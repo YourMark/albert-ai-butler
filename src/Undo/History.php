@@ -46,12 +46,34 @@ final class History {
 	private Repository $repository;
 
 	/**
+	 * The user whose own connections are read, or 0 for everyone's.
+	 *
+	 * @var int
+	 */
+	private int $scope = 0;
+
+	/**
 	 * Build a reader.
 	 *
 	 * @param Repository|null $repository Storage; the current blog's by default.
 	 */
 	public function __construct( ?Repository $repository = null ) {
 		$this->repository = $repository ?? new Repository();
+	}
+
+	/**
+	 * Read as one user sees it: the names of connections on a row are only
+	 * their own. The changes themselves are narrowed by the query or the
+	 * `user_id` argument.
+	 *
+	 * @param int $user_id The user, or 0 for everyone's.
+	 *
+	 * @return static
+	 * @since 1.7.0
+	 */
+	public function for_user( int $user_id ): self {
+		$this->scope = max( 0, $user_id );
+		return $this;
 	}
 
 	/**
@@ -83,8 +105,13 @@ final class History {
 		);
 		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
+		$rows     = is_array( $rows ) ? $rows : [];
+		$last     = array_map( static fn( array $row ): int => (int) $row['last_change'], $rows );
+		$entries  = $this->repository->entries( $last );
+		$reverted = $this->reverted_by( $last );
+
 		return [
-			'things' => array_map( fn( array $row ): array => $this->thing_row( $row ) + [ 'latest' => $this->latest( $row ) ], is_array( $rows ) ? $rows : [] ),
+			'things' => array_map( fn( array $row ): array => $this->thing_row( $row ) + [ 'latest' => $this->latest( $row, $entries, $reverted ) ], $rows ),
 			'total'  => $total,
 			'pages'  => (int) ceil( $total / max( 1, $query->per_page() ) ),
 		];
@@ -109,9 +136,9 @@ final class History {
 
 		$limit = max( 1, min( 100, (int) ( $args['limit'] ?? 50 ) ) );
 		$user  = (int) ( $args['user_id'] ?? 0 );
-		$ids   = $this->repository->thing_changes( $thing->hash(), null, isset( $args['before_id'] ) ? (int) $args['before_id'] : null, $user > 0 ? 200 : $limit + 1 );
+		$ids   = $this->repository->thing_changes( $thing->hash(), null, isset( $args['before_id'] ) ? (int) $args['before_id'] : null, $limit + 1, $user );
 		if ( $user > 0 ) {
-			$ids = array_slice( array_values( array_filter( $ids, fn( int $id ): bool => (int) ( $this->repository->entry( $id )['user_id'] ?? 0 ) === $user ) ), 0, $limit + 1 );
+			$this->scope = $user;
 		}
 		if ( $ids === [] ) {
 			return null;
@@ -121,9 +148,10 @@ final class History {
 		$ids  = array_slice( $ids, 0, $limit );
 
 		$items   = $this->repository->thing_items( $thing->hash(), $ids );
-		$entries = [];
-		foreach ( $ids as $id ) {
-			$entries[ $id ] = (array) $this->repository->entry( $id );
+		$entries = $this->repository->entries( $ids );
+		$ids     = array_values( array_filter( $ids, static fn( int $id ): bool => isset( $entries[ $id ] ) ) );
+		if ( $ids === [] ) {
+			return null;
 		}
 
 		$reverted = $this->reverted_by( $ids );
@@ -200,21 +228,24 @@ final class History {
 			$ids   = array_map( 'intval', array_column( $this->repository->find( $query )['rows'], 'id' ) );
 		}
 
-		$changes = [];
+		$entries  = $this->repository->entries( $ids );
+		$reverted = $this->reverted_by( $ids );
+		$changes  = [];
 		foreach ( $ids as $id ) {
-			$of = $this->repository->entry( $id );
+			$of = $entries[ $id ] ?? null;
 			if ( $of === null ) {
 				continue;
 			}
 
 			$things = $this->repository->change_things( $id );
 			if ( $things === [] ) {
-				$changes[] = $this->conversation_line( $of, null, [] );
+				$changes[] = $this->conversation_line( $of, null, [], $reverted[ $id ] ?? null );
 				continue;
 			}
 
+			$items = $this->repository->items( $id );
 			foreach ( $things as $hash => $key ) {
-				$changes[] = $this->conversation_line( $of, (string) $key, $this->repository->thing_items( (string) $hash, [ $id ] ) );
+				$changes[] = $this->conversation_line( $of, (string) $key, array_values( array_filter( $items, static fn( array $item ): bool => $item['thing_hash'] === $hash ) ), $reverted[ $id ] ?? null );
 			}
 		}
 
@@ -299,12 +330,13 @@ final class History {
 	 *
 	 * @param array<string, mixed>             $entry The change.
 	 * @param string|null                      $key   The thing, or null when the change kept nothing.
-	 * @param array<int, array<string, mixed>> $items Its items on the thing.
+	 * @param array<int, array<string, mixed>> $items    Its items on the thing.
+	 * @param array<string, mixed>|null        $reverted The revert that took it back, if any.
 	 *
 	 * @return array<string, mixed>
 	 */
-	private function conversation_line( array $entry, ?string $key, array $items ): array {
-		$dot   = $this->dot( $entry, $items, $this->reverted_by( [ (int) $entry['id'] ] )[ (int) $entry['id'] ] ?? null );
+	private function conversation_line( array $entry, ?string $key, array $items, ?array $reverted ): array {
+		$dot   = $this->dot( $entry, $items, $reverted );
 		$thing = $key === null ? null : $this->thing_row(
 			[
 				'thing_key'   => $key,
@@ -328,18 +360,20 @@ final class History {
 	/**
 	 * The latest change on a listed thing, as its collapsed row says it.
 	 *
-	 * @param array<string, mixed> $row The grouped row: `thing_hash`, `last_change`.
+	 * @param array<string, mixed>             $row      The grouped row: `thing_hash`, `last_change`.
+	 * @param array<int, array<string, mixed>> $entries  The rows' latest changes, by id.
+	 * @param array<int, array<string, mixed>> $reverted Reverts of them, by id.
 	 *
 	 * @return array<string, mixed>|null
 	 */
-	private function latest( array $row ): ?array {
+	private function latest( array $row, array $entries, array $reverted ): ?array {
 		$id    = (int) $row['last_change'];
-		$entry = $this->repository->entry( $id );
+		$entry = $entries[ $id ] ?? null;
 		if ( $entry === null ) {
 			return null;
 		}
 
-		$dot = $this->dot( $entry, $this->repository->thing_items( (string) $row['thing_hash'], [ $id ] ), $this->reverted_by( [ $id ] )[ $id ] ?? null );
+		$dot = $this->dot( $entry, $this->repository->thing_items( (string) $row['thing_hash'], [ $id ] ), $reverted[ $id ] ?? null );
 
 		return [
 			'change_id' => $id,
@@ -388,6 +422,10 @@ final class History {
 	 * @return array<string, mixed>
 	 */
 	private function filtered_dot( array $dot, string $thing_key ): array {
+		if ( ! has_filter( 'albert/changes/dot' ) ) {
+			return $dot;
+		}
+
 		$change = $dot['change_id'] !== null ? $this->change( (int) $dot['change_id'] ) : null;
 
 		/**
@@ -519,7 +557,8 @@ final class History {
 	}
 
 	/**
-	 * The connections that changed a thing, most recent first.
+	 * The connections that changed a thing, most recent first; only the
+	 * scoped user's own when the history is read for one.
 	 *
 	 * @param string $thing_hash The thing.
 	 *
@@ -528,13 +567,19 @@ final class History {
 	private function clients( string $thing_hash ): array {
 		global $wpdb;
 
+		if ( $thing_hash === '' ) {
+			return [];
+		}
+
 		$blog  = $this->repository->blog_id();
 		$names = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT c.client_name FROM %i t INNER JOIN %i c ON c.id = t.change_id WHERE t.thing_hash = %s AND c.client_name IS NOT NULL AND c.client_name <> '' GROUP BY c.client_name ORDER BY MAX(c.id) DESC LIMIT 3",
+				"SELECT c.client_name FROM %i t INNER JOIN %i c ON c.id = t.change_id WHERE t.thing_hash = %s AND c.client_name IS NOT NULL AND c.client_name <> '' AND ( %d = 0 OR c.user_id = %d ) GROUP BY c.client_name ORDER BY MAX(c.id) DESC LIMIT 3",
 				Tables::change_items( $blog ),
 				Tables::changes( $blog ),
-				$thing_hash
+				$thing_hash,
+				$this->scope,
+				$this->scope
 			)
 		);
 
@@ -565,7 +610,7 @@ final class History {
 				'key'   => $entity->type . ':' . $entity->key(),
 				'kind'  => $entity->type,
 				'label' => Labels::part( $entity, null, (string) $item['operation'] ),
-				'now'   => self::first_preview( $preview ),
+				'now'   => self::first_preview( $entity, $preview ),
 			];
 		}
 
@@ -829,6 +874,12 @@ final class History {
 			$reason = null;
 		}
 
+		// Not this user's to revert: held, whatever the parts say.
+		if ( ! $plan->can['revert'] && in_array( $state, [ 'revertable', 'partial' ], true ) ) {
+			$state  = 'stays';
+			$reason = is_string( $plan->can['reason'] ?? null ) ? $plan->can['reason'] : Reason::NO_PERMISSION;
+		}
+
 		if ( $scope > 0 && $later !== [] ) {
 			foreach ( $later as $change ) {
 				if ( (int) ( $change['actor']['authorised_by']['id'] ?? 0 ) !== $scope ) {
@@ -858,10 +909,6 @@ final class History {
 				'permitted'   => (bool) $plan->can['revert'],
 			]
 		);
-
-		if ( ! $plan->can['revert'] ) {
-			$dot['revert']['message'] = Reason::message( Reason::NO_PERMISSION );
-		}
 
 		return $dot;
 	}
@@ -897,10 +944,8 @@ final class History {
 					$was = Preview::text( $by_row ? ( $before[ $field ] ?? null ) : ( $before['values'] ?? $before['option_value'] ?? $before ) );
 				}
 
-				if ( $field === 'user_email' ) {
-					$was = $was === null ? null : self::masked_email( $was );
-					$now = self::masked_email( $now );
-				}
+				$was = Masking::text( $entity, (string) $field, $was );
+				$now = Masking::text( $entity, (string) $field, $now );
 
 				$noun    = $by_row ? Labels::field( (string) $field ) : Labels::noun( $entity );
 				$lines[] = [
@@ -909,7 +954,7 @@ final class History {
 					'label' => self::capitalised( $noun ),
 					'block' => null,
 					'was'   => $was === '' ? null : $was,
-					'now'   => $now === '' ? null : $now,
+					'now'   => $now === '' || $now === null ? null : $now,
 				];
 			}
 
@@ -996,19 +1041,6 @@ final class History {
 	}
 
 	/**
-	 * An email address with all but its first letter hidden.
-	 *
-	 * @param string $email The address.
-	 *
-	 * @return string
-	 */
-	private static function masked_email( string $email ): string {
-		$at = strpos( $email, '@' );
-
-		return $at === false || $at === 0 ? '•••' : mb_substr( $email, 0, 1 ) . '•••' . substr( $email, $at );
-	}
-
-	/**
 	 * Whether every item lost what a revert needs.
 	 *
 	 * @param array<int, array<string, mixed>> $items The items.
@@ -1028,18 +1060,19 @@ final class History {
 	/**
 	 * The first preview text of an item.
 	 *
+	 * @param Entity               $entity  The item's entity.
 	 * @param array<string, mixed> $preview The item's preview.
 	 *
-	 * @return string|null
+	 * @return string|null Masked as the privacy mode says.
 	 */
-	private static function first_preview( array $preview ): ?string {
+	private static function first_preview( Entity $entity, array $preview ): ?string {
 		foreach ( $preview as $key => $value ) {
 			if ( $key === Preview::BLOCKS && is_array( $value ) ) {
 				$first = reset( $value );
 				return is_string( $first ) ? $first : null;
 			}
 			if ( is_string( $value ) ) {
-				return $value;
+				return Masking::text( $entity, (string) $key, $value );
 			}
 		}
 

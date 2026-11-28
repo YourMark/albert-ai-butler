@@ -37,6 +37,11 @@ use WP_REST_Server;
  * {@see Reverter}. A revert is always previewed first: execute takes the
  * preview's token and refuses with a fresh plan when anything moved since.
  *
+ * A history read for one user still shows the people who edited a post
+ * between their changes, by the revision's author: they can edit that post,
+ * so they can open its revisions in WordPress anyway. Another user's
+ * assistant changes are never shown to them, nor what those changes wrote.
+ *
  * @since 1.7.0
  */
 class ChangesController implements Hookable {
@@ -284,12 +289,12 @@ class ChangesController implements Hookable {
 		}
 
 		// After the filter, so an add-on's query never widens what a user sees.
-		$scope = self::scope();
+		$scope = self::viewer_scope();
 		if ( $scope > 0 ) {
 			$query->where_user( $scope );
 		}
 
-		$history = new History();
+		$history = ( new History() )->for_user( $scope );
 		$list    = $history->things( $query );
 
 		return rest_ensure_response(
@@ -316,7 +321,7 @@ class ChangesController implements Hookable {
 			[
 				'before_id' => $request['before_id'],
 				'limit'     => (int) $request['limit'],
-				'user_id'   => self::scope(),
+				'user_id'   => self::viewer_scope(),
 				'live'      => true,
 			]
 		);
@@ -348,7 +353,7 @@ class ChangesController implements Hookable {
 		}
 
 		$data = self::scoped( $plan );
-		if ( $request['render'] ) {
+		if ( $request['render'] && $data['can']['revert'] ) {
 			$data['preview'] = self::rendered( $plan );
 		}
 
@@ -387,7 +392,7 @@ class ChangesController implements Hookable {
 	 * @since 1.7.0
 	 */
 	public function conversation( WP_REST_Request $request ) {
-		$conversation = ( new History() )->conversation( (int) $request['change'], self::scope() );
+		$conversation = ( new History() )->conversation( (int) $request['change'], self::viewer_scope() );
 		if ( $conversation === null ) {
 			return self::not_found();
 		}
@@ -443,7 +448,7 @@ class ChangesController implements Hookable {
 	 * @since 1.7.0
 	 */
 	public function conversation_preview( WP_REST_Request $request ) {
-		$conversation = ( new History() )->conversation( (int) $request['change'], self::scope() );
+		$conversation = ( new History() )->conversation( (int) $request['change'], self::viewer_scope() );
 		if ( $conversation === null ) {
 			return self::not_found();
 		}
@@ -465,7 +470,7 @@ class ChangesController implements Hookable {
 	 * @since 1.7.0
 	 */
 	public function conversation_revert( WP_REST_Request $request ) {
-		$conversation = ( new History() )->conversation( (int) $request['change'], self::scope() );
+		$conversation = ( new History() )->conversation( (int) $request['change'], self::viewer_scope() );
 		if ( $conversation === null ) {
 			return self::not_found();
 		}
@@ -523,11 +528,12 @@ class ChangesController implements Hookable {
 	}
 
 	/**
-	 * The user whose own changes are all this user may see, or 0 for everyone's.
+	 * The user whose own changes are all the current user may see, or 0 for everyone's.
 	 *
 	 * @return int
+	 * @since 1.7.0
 	 */
-	private static function scope(): int {
+	public static function viewer_scope(): int {
 		return current_user_can( self::SEE_ALL_CAPABILITY ) ? 0 : get_current_user_id();
 	}
 
@@ -542,7 +548,7 @@ class ChangesController implements Hookable {
 	 * @return WP_Error|null
 	 */
 	private static function denied( RevertPlan $plan, array $ids ): ?WP_Error {
-		$scope = self::scope();
+		$scope = self::viewer_scope();
 		if ( $scope === 0 ) {
 			return null;
 		}
@@ -566,7 +572,7 @@ class ChangesController implements Hookable {
 	 */
 	private static function scoped( RevertPlan $plan ): array {
 		$data  = $plan->to_array();
-		$scope = self::scope();
+		$scope = self::viewer_scope();
 
 		$data['can']['message'] = Reason::message( $data['can']['reason'] ?? null );
 
@@ -574,16 +580,43 @@ class ChangesController implements Hookable {
 			return $data;
 		}
 
+		$others = [];
 		foreach ( [ ...$plan->changes, ...$plan->later ] as $change ) {
 			if ( (int) ( $change['actor']['authorised_by']['id'] ?? 0 ) !== $scope ) {
-				$data['can'] = [
-					'revert'  => false,
-					'reason'  => Reason::OTHERS_CHANGE,
-					'message' => Reason::message( Reason::OTHERS_CHANGE ),
-				];
-				break;
+				$others[ (int) $change['id'] ] = true;
 			}
 		}
+
+		if ( $others === [] ) {
+			return $data;
+		}
+
+		$data['can'] = [
+			'revert'  => false,
+			'reason'  => Reason::OTHERS_CHANGE,
+			'message' => Reason::message( Reason::OTHERS_CHANGE ),
+		];
+
+		// Another user's change: only that it exists and when, never who or what it wrote.
+		foreach ( [ 'changes', 'later' ] as $list ) {
+			$data[ $list ] = array_map(
+				static fn( array $change ): array => isset( $others[ (int) $change['id'] ] ) ? [
+					'id' => (int) $change['id'],
+					'at' => $change['at'] ?? null,
+				] : $change,
+				$data[ $list ]
+			);
+		}
+		$data['parts'] = array_map(
+			static fn( array $part ): array => isset( $others[ (int) ( $part['change_id'] ?? 0 ) ] ) ? array_merge(
+				$part,
+				[
+					'was' => null,
+					'now' => null,
+				]
+			) : $part,
+			$data['parts']
+		);
 
 		return $data;
 	}
@@ -636,17 +669,55 @@ class ChangesController implements Hookable {
 				'thing' => $key,
 				'now'   => [
 					'title' => $post->post_title,
-					'html'  => wp_kses_post( do_blocks( $post->post_content ) ),
+					'html'  => self::render( $post, $post->post_content ),
 				],
 				'after' => [
 					'title' => $after['post_title'],
-					'html'  => wp_kses_post( do_blocks( $after['post_content'] ) ),
+					'html'  => self::render( $post, $after['post_content'] ),
 				],
 				'parts' => $parts,
 			];
 		}
 
 		return null;
+	}
+
+	/**
+	 * Post content as HTML, with the post as the global one so dynamic blocks
+	 * render for it. A block that throws is left out rather than failing the
+	 * whole preview.
+	 *
+	 * @param \WP_Post $subject The post.
+	 * @param string   $content The content to render.
+	 *
+	 * @return string Passed through `wp_kses_post()`.
+	 */
+	private static function render( \WP_Post $subject, string $content ): string {
+		global $post;
+
+		$previous = $post;
+		$post     = $subject; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Dynamic blocks read the global post; restored below.
+		setup_postdata( $post );
+
+		$html = '';
+		try {
+			foreach ( parse_blocks( $content ) as $block ) {
+				try {
+					$html .= render_block( $block );
+				} catch ( \Throwable $e ) {
+					unset( $e );
+				}
+			}
+		} finally {
+			$post = $previous; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restoring it.
+			if ( $previous instanceof \WP_Post ) {
+				setup_postdata( $previous );
+			} else {
+				wp_reset_postdata();
+			}
+		}
+
+		return wp_kses_post( $html );
 	}
 
 	/**

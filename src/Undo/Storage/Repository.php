@@ -542,6 +542,34 @@ class Repository {
 	}
 
 	/**
+	 * Several entry rows in one query.
+	 *
+	 * @param array<int, int> $change_ids Entry ids.
+	 *
+	 * @return array<int, array<string, mixed>> Entry id => row; unknown ids are left out.
+	 * @since 1.7.0
+	 */
+	public function entries( array $change_ids ): array {
+		global $wpdb;
+
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', $change_ids ) ) ) );
+		if ( $ids === [] ) {
+			return [];
+		}
+
+		$in = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Placeholders built to match the list.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE id IN ($in)", Tables::changes( $this->blog_id ), ...$ids ), ARRAY_A );
+
+		$by = [];
+		foreach ( is_array( $rows ) ? $rows : [] as $row ) {
+			$by[ (int) $row['id'] ] = $row;
+		}
+
+		return $by;
+	}
+
+	/**
 	 * An entry as add-ons see it: who, what and how much was recorded, and
 	 * the things it changed with their items' previews. No before-images.
 	 *
@@ -675,23 +703,37 @@ class Repository {
 	 * @param int|null $after_id   Only changes newer than this one.
 	 * @param int|null $before_id  Only changes older than this one.
 	 * @param int      $limit      Most ids.
+	 * @param int      $user_id    Only changes of connections this user authorised; 0 for everyone's.
 	 *
 	 * @return array<int, int>
 	 * @since 1.7.0
 	 */
-	public function thing_changes( string $thing_hash, ?int $after_id = null, ?int $before_id = null, int $limit = 200 ): array {
+	public function thing_changes( string $thing_hash, ?int $after_id = null, ?int $before_id = null, int $limit = 200, int $user_id = 0 ): array {
 		global $wpdb;
 
-		$ids = $wpdb->get_col(
-			$wpdb->prepare(
-				'SELECT DISTINCT change_id FROM %i WHERE thing_hash = %s AND change_id > %d AND change_id < %d ORDER BY change_id DESC LIMIT %d',
-				Tables::change_items( $this->blog_id ),
-				$thing_hash,
-				$after_id ?? 0,
-				$before_id ?? PHP_INT_MAX,
-				max( 1, $limit )
+		$ids = $user_id > 0
+			? $wpdb->get_col(
+				$wpdb->prepare(
+					'SELECT DISTINCT i.change_id FROM %i i INNER JOIN %i c ON c.id = i.change_id WHERE i.thing_hash = %s AND i.change_id > %d AND i.change_id < %d AND c.user_id = %d ORDER BY i.change_id DESC LIMIT %d',
+					Tables::change_items( $this->blog_id ),
+					Tables::changes( $this->blog_id ),
+					$thing_hash,
+					$after_id ?? 0,
+					$before_id ?? PHP_INT_MAX,
+					$user_id,
+					max( 1, $limit )
+				)
 			)
-		);
+			: $wpdb->get_col(
+				$wpdb->prepare(
+					'SELECT DISTINCT change_id FROM %i WHERE thing_hash = %s AND change_id > %d AND change_id < %d ORDER BY change_id DESC LIMIT %d',
+					Tables::change_items( $this->blog_id ),
+					$thing_hash,
+					$after_id ?? 0,
+					$before_id ?? PHP_INT_MAX,
+					max( 1, $limit )
+				)
+			);
 
 		return array_map( 'intval', is_array( $ids ) ? $ids : [] );
 	}

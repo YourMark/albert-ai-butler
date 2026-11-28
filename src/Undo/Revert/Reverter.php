@@ -17,6 +17,7 @@ use Albert\Undo\Entity;
 use Albert\Undo\FailureCounter;
 use Albert\Undo\Handlers\Registry;
 use Albert\Undo\Handlers\Reverts;
+use Albert\Undo\Masking;
 use Albert\Undo\Recorder;
 use Albert\Undo\Snapshot;
 use Albert\Undo\Storage\Repository;
@@ -843,8 +844,8 @@ final class Reverter {
 		$was = Snapshot::comparable( $entity, $before );
 		$now = Snapshot::comparable( $entity, $live );
 
-		$part['was'] = $was === null ? null : \Albert\Undo\Preview::text( $field === null ? self::whole_value( $was ) : ( $was[ $field ] ?? null ) );
-		$part['now'] = $now === null ? null : \Albert\Undo\Preview::text( $field === null ? self::whole_value( $now ) : ( $now[ $field ] ?? null ) );
+		$part['was'] = $was === null ? null : Masking::text( $entity, $field, \Albert\Undo\Preview::text( $field === null ? self::whole_value( $was ) : ( $was[ $field ] ?? null ) ) );
+		$part['now'] = $now === null ? null : Masking::text( $entity, $field, \Albert\Undo\Preview::text( $field === null ? self::whole_value( $now ) : ( $now[ $field ] ?? null ) ) );
 
 		return $part;
 	}

@@ -331,6 +331,192 @@ class ChangesScreenApiTest extends TestCase {
 	}
 
 	/**
+	 * In Strict mode an email address is masked in the history, in a plan's
+	 * parts and in the change's own parts.
+	 *
+	 * @return void
+	 */
+	public function test_personal_data_is_masked_by_privacy_mode(): void {
+		update_option( 'albert_privacy_mode', 'strict' );
+		$user_id = self::factory()->user->create( [ 'user_email' => 'sam.taylor@example.com' ] );
+
+		Window::open( new WindowContext( WindowContext::SOURCE_MCP, 'albert/update-user', $this->admin, 'client-acme', 'Acme' ) );
+		wp_update_user(
+			[
+				'ID'         => $user_id,
+				'user_email' => 'samuel.t@example.org',
+			]
+		);
+		$change = (int) Window::close();
+
+		$history = wp_json_encode( $this->get( '/albert/v1/changes/history', [ 'thing' => "user:{$user_id}" ] )->get_data() );
+		$plan    = wp_json_encode( $this->post( "/albert/v1/changes/{$change}/revert/preview", [ 'thing' => "user:{$user_id}" ] )->get_data() );
+
+		foreach ( [ $history, $plan ] as $json ) {
+			$this->assertStringNotContainsString( 'sam.taylor', (string) $json );
+			$this->assertStringNotContainsString( 'samuel.t', (string) $json );
+		}
+		$this->assertStringContainsString( 'example.org', (string) $history );
+
+		delete_option( 'albert_privacy_mode' );
+	}
+
+	/**
+	 * With privacy mode off the values show as stored.
+	 *
+	 * @return void
+	 */
+	public function test_values_show_with_privacy_mode_off(): void {
+		update_option( 'albert_privacy_mode', 'off' );
+		$user_id = self::factory()->user->create( [ 'user_email' => 'sam.taylor@example.com' ] );
+
+		Window::open( new WindowContext( WindowContext::SOURCE_MCP, 'albert/update-user', $this->admin, 'client-acme', 'Acme' ) );
+		wp_update_user(
+			[
+				'ID'         => $user_id,
+				'user_email' => 'samuel.t@example.org',
+			]
+		);
+		Window::close();
+
+		$this->assertStringContainsString( 'samuel.t@example.org', (string) wp_json_encode( $this->get( '/albert/v1/changes/history', [ 'thing' => "user:{$user_id}" ] )->get_data() ) );
+
+		delete_option( 'albert_privacy_mode' );
+	}
+
+	/**
+	 * A row names only the user's own connections.
+	 *
+	 * @return void
+	 */
+	public function test_a_row_names_only_the_users_own_connections(): void {
+		$post_id = self::factory()->post->create();
+		$this->record( $post_id, [ 'post_title' => 'Mine' ], $this->editor, null, 'EditorBot' );
+		$this->record( $post_id, [ 'post_excerpt' => 'Theirs' ], $this->admin, null, 'AdminBot' );
+
+		wp_set_current_user( $this->editor );
+
+		$this->assertSame( [ 'EditorBot' ], $this->get( '/albert/v1/changes' )->get_data()['things'][0]['changes']['last_clients'] );
+	}
+
+	/**
+	 * A preview that reaches another user's later change says when it was,
+	 * never who made it or what it wrote.
+	 *
+	 * @return void
+	 */
+	public function test_a_scoped_preview_hides_another_users_change(): void {
+		$post_id = self::factory()->post->create( [ 'post_title' => 'Team' ] );
+		$mine    = $this->record( $post_id, [ 'post_title' => 'Our team' ], $this->editor );
+		$theirs  = $this->record( $post_id, [ 'post_title' => 'Secret plan' ], $this->admin );
+
+		wp_set_current_user( $this->editor );
+
+		$preview = $this->post(
+			"/albert/v1/changes/{$mine}/revert/preview",
+			[
+				'thing'         => "post:{$post_id}",
+				'include_later' => true,
+				'render'        => true,
+			]
+		)->get_data();
+
+		$other = array_values( array_filter( $preview['changes'], static fn( $change ) => $change['id'] === $theirs ) )[0];
+		$this->assertSame( [ 'id', 'at' ], array_keys( $other ) );
+		$this->assertStringNotContainsString( 'Secret plan', (string) wp_json_encode( $preview ) );
+		$this->assertArrayNotHasKey( 'preview', $preview );
+	}
+
+	/**
+	 * The history pages with a cursor, scoped users included.
+	 *
+	 * @return void
+	 */
+	public function test_the_history_pages(): void {
+		$post_id = self::factory()->post->create( [ 'post_title' => 'A' ] );
+		$first   = $this->record( $post_id, [ 'post_title' => 'B' ], $this->editor );
+		$this->record( $post_id, [ 'post_title' => 'C' ], $this->admin );
+		$third = $this->record( $post_id, [ 'post_title' => 'D' ], $this->editor );
+
+		wp_set_current_user( $this->editor );
+
+		$page = $this->get(
+			'/albert/v1/changes/history',
+			[
+				'thing' => "post:{$post_id}",
+				'limit' => 1,
+			]
+		)->get_data();
+		$this->assertSame( [ "c:{$third}" ], array_column( array_filter( $page['dots'], static fn( $dot ) => $dot['kind'] === 'assistant' ), 'id' ) );
+		$this->assertSame( $third, $page['next_before_id'] );
+
+		$next = $this->get(
+			'/albert/v1/changes/history',
+			[
+				'thing'     => "post:{$post_id}",
+				'before_id' => $page['next_before_id'],
+			]
+		)->get_data();
+		$this->assertSame( [ "c:{$first}" ], array_values( array_column( array_filter( $next['dots'], static fn( $dot ) => $dot['kind'] === 'assistant' ), 'id' ) ) );
+		$this->assertNull( $next['next_before_id'] );
+	}
+
+	/**
+	 * A change the user may not revert is held, not offered.
+	 *
+	 * @return void
+	 */
+	public function test_a_change_the_user_cannot_make_is_held(): void {
+		$contributor = self::factory()->user->create( [ 'role' => 'contributor' ] );
+		$post_id     = self::factory()->post->create(
+			[
+				'post_title'  => 'Home',
+				'post_author' => $this->admin,
+			]
+		);
+		$change      = $this->record( $post_id, [ 'post_title' => 'Welcome' ], $contributor );
+
+		wp_set_current_user( $contributor );
+
+		$dot = array_column( $this->dots( $post_id ), null, 'id' )[ "c:{$change}" ];
+		$this->assertSame( 'stays', $dot['revert']['state'] );
+		$this->assertSame( 'no_permission', $dot['revert']['reason'] );
+		$this->assertFalse( $dot['revert']['permitted'] );
+	}
+
+	/**
+	 * A block that fails to render leaves the preview standing.
+	 *
+	 * @return void
+	 */
+	public function test_a_failing_block_does_not_break_the_preview(): void {
+		register_block_type(
+			'albert-test/broken',
+			[
+				'render_callback' => static function (): string {
+					throw new \RuntimeException( 'Broken block' );
+				},
+			]
+		);
+
+		$post_id = self::factory()->post->create( [ 'post_content' => '<!-- wp:albert-test/broken /-->' . "\n\n" . '<!-- wp:paragraph --><p>Before</p><!-- /wp:paragraph -->' ] );
+		$change  = $this->record( $post_id, [ 'post_content' => '<!-- wp:albert-test/broken /-->' . "\n\n" . '<!-- wp:paragraph --><p>After</p><!-- /wp:paragraph -->' ], $this->admin );
+
+		$response = $this->post(
+			"/albert/v1/changes/{$change}/revert/preview",
+			[
+				'thing'  => "post:{$post_id}",
+				'render' => true,
+			]
+		);
+
+		unregister_block_type( 'albert-test/broken' );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertStringContainsString( 'Before', $response->get_data()['preview']['after']['html'] );
+	}
+
+	/**
 	 * The dots of a post's history.
 	 *
 	 * @param int $post_id The post.
@@ -348,11 +534,12 @@ class ChangesScreenApiTest extends TestCase {
 	 * @param array<string, mixed> $fields  Fields to write.
 	 * @param int                  $user_id Who authorised the connection.
 	 * @param string|null          $session The MCP session.
+	 * @param string               $client  The connection's name.
 	 *
 	 * @return int The change.
 	 */
-	private function record( int $post_id, array $fields, int $user_id, ?string $session = null ): int {
-		Window::open( new WindowContext( WindowContext::SOURCE_MCP, 'albert/update-post', $user_id, 'client-' . $user_id, 'Acme', null, $session ) );
+	private function record( int $post_id, array $fields, int $user_id, ?string $session = null, string $client = 'Acme' ): int {
+		Window::open( new WindowContext( WindowContext::SOURCE_MCP, 'albert/update-post', $user_id, 'client-' . $user_id, $client, null, $session ) );
 		wp_update_post( [ 'ID' => $post_id ] + $fields );
 
 		return (int) Window::close();
