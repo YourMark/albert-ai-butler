@@ -270,6 +270,16 @@ export default function EditorChanges( { editor } ) {
 			history.dots.find( ( d ) => d.id === saveFirst.dotId );
 		const { includeLater } = saveFirst;
 		setSaveFirst( null );
+		if ( ! target ) {
+			notify(
+				__(
+					'Your edits are saved, but the change could not be loaded again, so nothing was reverted. Try reverting it once more.',
+					'albert-ai-butler'
+				),
+				'warning'
+			);
+			return true;
+		}
 		setReverting( { dot: target, includeLater } );
 		return true;
 	};
