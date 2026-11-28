@@ -14,8 +14,12 @@ defined( 'ABSPATH' ) || exit;
 use Albert\Database\Tables;
 use Albert\Undo\Retention\BoundedRetentionPolicy;
 use Albert\Undo\Retention\Registrar;
+use Albert\Undo\Revert\BlockPlanner;
 use Albert\Undo\Revert\Labels;
+use Albert\Undo\Revert\PlanOptions;
+use Albert\Undo\Revert\Reason;
 use Albert\Undo\Revert\Reverter;
+use Albert\Undo\Revert\RevertPlan;
 use Albert\Undo\Storage\Repository;
 
 /**
@@ -80,7 +84,7 @@ final class History {
 		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
 		return [
-			'things' => array_map( [ $this, 'thing_row' ], is_array( $rows ) ? $rows : [] ),
+			'things' => array_map( fn( array $row ): array => $this->thing_row( $row ) + [ 'latest' => $this->latest( $row ) ], is_array( $rows ) ? $rows : [] ),
 			'total'  => $total,
 			'pages'  => (int) ceil( $total / max( 1, $query->per_page() ) ),
 		];
@@ -90,7 +94,9 @@ final class History {
 	 * One thing's history, newest first.
 	 *
 	 * @param string               $thing_key The thing (`post:47`).
-	 * @param array<string, mixed> $args      `before_id` (cursor), `limit` (default 50), `include_people` (default true).
+	 * @param array<string, mixed> $args      `before_id` (cursor), `limit` (default 50), `include_people` (default true),
+	 *                                        `user_id` (only the changes of connections this user authorised),
+	 *                                        `live` (each change's revert state from a plan against the live site).
 	 *
 	 * @return array<string, mixed>|null Null when nothing was recorded for it.
 	 * @since 1.7.0
@@ -102,7 +108,11 @@ final class History {
 		}
 
 		$limit = max( 1, min( 100, (int) ( $args['limit'] ?? 50 ) ) );
-		$ids   = $this->repository->thing_changes( $thing->hash(), null, isset( $args['before_id'] ) ? (int) $args['before_id'] : null, $limit + 1 );
+		$user  = (int) ( $args['user_id'] ?? 0 );
+		$ids   = $this->repository->thing_changes( $thing->hash(), null, isset( $args['before_id'] ) ? (int) $args['before_id'] : null, $user > 0 ? 200 : $limit + 1 );
+		if ( $user > 0 ) {
+			$ids = array_slice( array_values( array_filter( $ids, fn( int $id ): bool => (int) ( $this->repository->entry( $id )['user_id'] ?? 0 ) === $user ) ), 0, $limit + 1 );
+		}
 		if ( $ids === [] ) {
 			return null;
 		}
@@ -143,6 +153,12 @@ final class History {
 		}
 
 		usort( $dots, static fn( $a, $b ) => strcmp( (string) $b['at'], (string) $a['at'] ) );
+
+		if ( ! empty( $args['live'] ) ) {
+			$reverter = new Reverter( $this->repository );
+			$dots     = array_map( fn( array $dot ): array => $this->live( $dot, $thing->key(), $reverter, $user ), $dots );
+		}
+
 		$dots = array_map( fn( array $dot ): array => $this->filtered_dot( $dot, $thing->key() ), $dots );
 
 		return [
@@ -158,6 +174,180 @@ final class History {
 			'dots'           => $dots,
 			'next_before_id' => $next,
 			'retention'      => self::retention(),
+		];
+	}
+
+	/**
+	 * The changes of one conversation: the MCP session a change was made in,
+	 * through the same connection, newest first. A change made outside a
+	 * session is a conversation of one.
+	 *
+	 * @param int $change_id Any change of the conversation.
+	 * @param int $user_id   Only changes of connections this user authorised; 0 for everyone's.
+	 *
+	 * @return array<string, mixed>|null Null when the change is unknown or not this user's.
+	 * @since 1.7.0
+	 */
+	public function conversation( int $change_id, int $user_id = 0 ): ?array {
+		$entry = $this->repository->entry( $change_id );
+		if ( $entry === null || $entry['status'] === 'recording' || ( $user_id > 0 && (int) $entry['user_id'] !== $user_id ) ) {
+			return null;
+		}
+
+		$ids = [ $change_id ];
+		if ( is_string( $entry['session_id'] ) && $entry['session_id'] !== '' ) {
+			$query = ( new ChangeQuery() )->where_session( $entry['session_id'] )->where_client( (string) $entry['client_id'] )->where_user( (int) $entry['user_id'] )->page( 1, ChangeQuery::MAX_PER_PAGE );
+			$ids   = array_map( 'intval', array_column( $this->repository->find( $query )['rows'], 'id' ) );
+		}
+
+		$changes = [];
+		foreach ( $ids as $id ) {
+			$of = $this->repository->entry( $id );
+			if ( $of === null ) {
+				continue;
+			}
+
+			$things = $this->repository->change_things( $id );
+			if ( $things === [] ) {
+				$changes[] = $this->conversation_line( $of, null, [] );
+				continue;
+			}
+
+			foreach ( $things as $hash => $key ) {
+				$changes[] = $this->conversation_line( $of, (string) $key, $this->repository->thing_items( (string) $hash, [ $id ] ) );
+			}
+		}
+
+		$times = array_column( $changes, 'at' );
+
+		return [
+			'change_id'  => $change_id,
+			'change_ids' => $ids,
+			'actor'      => Reverter::actor( $entry ),
+			'from'       => $times === [] ? null : min( $times ),
+			'to'         => $times === [] ? null : max( $times ),
+			'changes'    => $changes,
+		];
+	}
+
+	/**
+	 * Calls the journal could not record in the retention window: an entry
+	 * with nothing kept and the reason why, newest first.
+	 *
+	 * @param int $user_id Only calls of connections this user authorised; 0 for everyone's.
+	 * @param int $limit   Most rows.
+	 *
+	 * @return array{count: int, rows: array<int, array<string, mixed>>}
+	 * @since 1.7.0
+	 */
+	public function not_recorded( int $user_id = 0, int $limit = 20 ): array {
+		global $wpdb;
+
+		$table = Tables::changes( $this->repository->blog_id() );
+		$since = Repository::cutoff( Registrar::current()->max_age_days() );
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Fixed fragments with placeholders.
+		$where = "status <> 'recording' AND item_count = 0 AND reason IS NOT NULL AND created_at >= %s" . ( $user_id > 0 ? ' AND user_id = %d' : '' );
+		$args  = $user_id > 0 ? [ $since, $user_id ] : [ $since ];
+		$count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE {$where}", $table, ...$args ) );
+		$rows  = $count === 0 ? [] : $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE {$where} ORDER BY id DESC LIMIT %d", $table, ...[ ...$args, max( 1, $limit ) ] ), ARRAY_A );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+
+		$lines = [];
+		foreach ( is_array( $rows ) ? $rows : [] as $row ) {
+			$coverage = is_string( $row['coverage'] ) ? (array) json_decode( $row['coverage'], true ) : [];
+			$what     = (string) ( $coverage['not_recorded'][0]['what'] ?? Recorder::WHOLE_CALL );
+			$reason   = (string) ( $coverage['not_recorded'][0]['reason'] ?? $row['reason'] );
+			$lines[]  = [
+				'change_id' => (int) $row['id'],
+				'at'        => self::iso( (string) $row['created_at'] ),
+				'ability'   => (string) $row['ability_name'],
+				'what'      => $what === Recorder::WHOLE_CALL ? null : $what,
+				'reason'    => $reason,
+				'message'   => Reason::message( $reason ),
+				'actor'     => Reverter::actor( $row ),
+			];
+		}
+
+		$lost = FailureCounter::get();
+		if ( $lost['last_at'] !== null && $lost['last_at'] >= $since && $user_id === 0 ) {
+			$count += $lost['count'];
+		}
+
+		return [
+			'count' => $count,
+			'rows'  => $lines,
+		];
+	}
+
+	/**
+	 * When the oldest change still listed was made.
+	 *
+	 * @return string|null ISO 8601 UTC, or null when nothing is listed.
+	 * @since 1.7.0
+	 */
+	public function oldest_at(): ?string {
+		global $wpdb;
+
+		$at = $wpdb->get_var( $wpdb->prepare( "SELECT MIN(created_at) FROM %i WHERE status <> 'recording'", Tables::changes( $this->repository->blog_id() ) ) );
+
+		return is_string( $at ) && $at !== '' ? self::iso( $at ) : null;
+	}
+
+	/**
+	 * One change of a conversation on one thing.
+	 *
+	 * @param array<string, mixed>             $entry The change.
+	 * @param string|null                      $key   The thing, or null when the change kept nothing.
+	 * @param array<int, array<string, mixed>> $items Its items on the thing.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function conversation_line( array $entry, ?string $key, array $items ): array {
+		$dot   = $this->dot( $entry, $items, $this->reverted_by( [ (int) $entry['id'] ] )[ (int) $entry['id'] ] ?? null );
+		$thing = $key === null ? null : $this->thing_row(
+			[
+				'thing_key'   => $key,
+				'thing_hash'  => '',
+				'latest_at'   => (string) $entry['created_at'],
+				'changes'     => 1,
+				'last_change' => (int) $entry['id'],
+			]
+		);
+
+		return [
+			'change_id' => (int) $entry['id'],
+			'at'        => $dot['at'],
+			'ability'   => (string) $entry['ability_name'],
+			'label'     => $key === null ? __( 'Everything this change did', 'albert-ai-butler' ) : $dot['label'],
+			'emails'    => $dot['emails'],
+			'thing'     => $thing === null ? null : array_intersect_key( $thing, array_flip( [ 'key', 'type', 'subtype', 'label', 'exists', 'status' ] ) ),
+		];
+	}
+
+	/**
+	 * The latest change on a listed thing, as its collapsed row says it.
+	 *
+	 * @param array<string, mixed> $row The grouped row: `thing_hash`, `last_change`.
+	 *
+	 * @return array<string, mixed>|null
+	 */
+	private function latest( array $row ): ?array {
+		$id    = (int) $row['last_change'];
+		$entry = $this->repository->entry( $id );
+		if ( $entry === null ) {
+			return null;
+		}
+
+		$dot = $this->dot( $entry, $this->repository->thing_items( (string) $row['thing_hash'], [ $id ] ), $this->reverted_by( [ $id ] )[ $id ] ?? null );
+
+		return [
+			'change_id' => $id,
+			'kind'      => $dot['kind'],
+			'label'     => $dot['label'],
+			'actor'     => $dot['actor'],
+			'emails'    => $dot['emails'],
+			'revert'    => $dot['revert'],
 		];
 	}
 
@@ -385,6 +575,22 @@ final class History {
 			$items === [] || self::all_lost( $items )             => 'cannot',
 			default                                               => 'revertable',
 		};
+		$reason = $state === 'cannot' ? self::lost_reason( $items, $entry ) : null;
+		$diff   = self::diff( $items );
+		$label  = $parts[0]['label'] ?? (string) $entry['ability_name'];
+
+		$blocks = array_values( array_filter( $diff, static fn( array $line ): bool => $line['block'] !== null ) );
+		$fields = array_values( array_unique( array_column( array_filter( $diff, static fn( array $line ): bool => $line['block'] === null ), 'noun' ) ) );
+		if ( $blocks === [] && $fields !== [] && ! in_array( (string) ( $items[0]['operation'] ?? '' ), [ 'create', 'delete' ], true ) ) {
+			/* translators: %s: what changed, such as "title and slug". */
+			$label = sprintf( __( 'Changed the %s', 'albert-ai-butler' ), wp_sprintf( '%l', $fields ) );
+		}
+		if ( count( $items ) === 1 && $blocks !== [] && count( $blocks ) === count( $diff ) ) {
+			$label = count( $blocks ) === 1
+				? self::quoted( $blocks[0]['label'], $blocks[0]['block']['excerpt'] ?? null )
+				/* translators: %d: number of block changes. */
+				: sprintf( _n( 'Changed %d block', 'Made %d changes to the blocks', count( $blocks ), 'albert-ai-butler' ), count( $blocks ) );
+		}
 
 		return [
 			'id'        => 'c:' . (int) $entry['id'],
@@ -393,13 +599,21 @@ final class History {
 			'until'     => null,
 			'change_id' => (int) $entry['id'],
 			'log_id'    => isset( $entry['log_id'] ) ? (int) $entry['log_id'] : null,
-			'label'     => $parts[0]['label'] ?? (string) $entry['ability_name'],
+			'label'     => $label,
+			'ability'   => (string) $entry['ability_name'],
 			'note'      => $entry['note'] ?? null,
 			'actor'     => Reverter::actor( $entry ),
 			'parts'     => $parts,
+			'diff'      => $diff,
+			'emails'    => (int) ( $effects['emails']['attempted'] ?? 0 ),
+			'session'   => is_string( $entry['session_id'] ?? null ) && $entry['session_id'] !== '',
 			'revert'    => [
 				'state'       => $state,
-				'reason'      => $state === 'cannot' ? ( $entry['reason'] ?? null ) : null,
+				'reason'      => $reason,
+				'message'     => Reason::message( $reason ),
+				'later_count' => 0,
+				'later'       => [],
+				'permitted'   => true,
 				'reverted_by' => $reverted,
 			],
 			'between'   => null,
@@ -574,6 +788,224 @@ final class History {
 		}
 
 		return $by;
+	}
+
+	/**
+	 * A dot's revert state from a plan against the live site: whether its
+	 * parts are still what the assistant left, and which later changes come
+	 * with it. Only for changes the cheap summary calls revertable.
+	 *
+	 * @param array<string, mixed> $dot       The dot.
+	 * @param string               $thing_key The thing.
+	 * @param Reverter             $reverter  Planner.
+	 * @param int                  $scope     The user the history is limited to, or 0 for everyone's.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function live( array $dot, string $thing_key, Reverter $reverter, int $scope ): array {
+		if ( $dot['change_id'] === null || $dot['revert']['state'] !== 'revertable' ) {
+			return $dot;
+		}
+
+		$plan = $reverter->plan( $thing_key, [ (int) $dot['change_id'] ], new PlanOptions( false, false, get_current_user_id() ) );
+		if ( ! $plan instanceof RevertPlan ) {
+			return $dot;
+		}
+
+		$held    = array_values( array_filter( $plan->parts, static fn( array $part ): bool => $part['outcome'] !== RevertPlan::BACK ) );
+		$reasons = array_values( array_unique( array_column( $held, 'reason' ) ) );
+		$later   = $plan->later;
+		$state   = match ( $plan->outcome() ) {
+			RevertPlan::BACK    => 'revertable',
+			RevertPlan::PARTIAL => 'partial',
+			RevertPlan::CANNOT  => 'cannot',
+			default             => 'stays',
+		};
+		$reason = $reasons[0] ?? null;
+
+		// Held only by later assistant changes: revertable, together with them.
+		if ( $later !== [] && $reasons === [ Reason::LATER_CHANGE ] ) {
+			$state  = 'revertable';
+			$reason = null;
+		}
+
+		if ( $scope > 0 && $later !== [] ) {
+			foreach ( $later as $change ) {
+				if ( (int) ( $change['actor']['authorised_by']['id'] ?? 0 ) !== $scope ) {
+					$state  = 'stays';
+					$reason = Reason::OTHERS_CHANGE;
+					$later  = [];
+					break;
+				}
+			}
+		}
+
+		$dot['revert'] = array_merge(
+			$dot['revert'],
+			[
+				'state'       => $state,
+				'reason'      => $reason,
+				'message'     => Reason::message( $reason ),
+				'later_count' => $state === 'revertable' ? count( $later ) : 0,
+				'later'       => $state === 'revertable' ? array_map(
+					static fn( array $change ): array => [
+						'id'          => (int) $change['id'],
+						'at'          => $change['at'],
+						'client_name' => (string) ( $change['actor']['connection']['client_name'] ?? '' ),
+					],
+					$later
+				) : [],
+				'permitted'   => (bool) $plan->can['revert'],
+			]
+		);
+
+		if ( ! $plan->can['revert'] ) {
+			$dot['revert']['message'] = Reason::message( Reason::NO_PERMISSION );
+		}
+
+		return $dot;
+	}
+
+	/**
+	 * Before and after of what one change did, per field and per block, as
+	 * text: the before from the stored image, the after from its preview.
+	 *
+	 * @param array<int, array<string, mixed>> $items The change's items on one thing.
+	 *
+	 * @return array<int, array{key: string, noun: string|null, label: string, block: array<string, mixed>|null, was: string|null, now: string|null}>
+	 */
+	private static function diff( array $items ): array {
+		$lines = [];
+
+		foreach ( $items as $item ) {
+			$entity = Entity::from_key( (string) $item['entity_type'], (string) $item['entity_key'], (int) $item['blog_id'] );
+			if ( $entity === null ) {
+				continue;
+			}
+
+			$preview = is_string( $item['after_preview'] ) ? (array) json_decode( $item['after_preview'], true ) : [];
+			$before  = is_array( $item['before'] ) ? $item['before'] : null;
+			$by_row  = in_array( $entity->type, [ Entity::POST, Entity::USER, Entity::COMMENT, Entity::TERM ], true );
+
+			foreach ( $preview as $field => $now ) {
+				if ( $field === Preview::BLOCKS || ! is_string( $now ) ) {
+					continue;
+				}
+
+				$was = null;
+				if ( $before !== null ) {
+					$was = Preview::text( $by_row ? ( $before[ $field ] ?? null ) : ( $before['values'] ?? $before['option_value'] ?? $before ) );
+				}
+
+				if ( $field === 'user_email' ) {
+					$was = $was === null ? null : self::masked_email( $was );
+					$now = self::masked_email( $now );
+				}
+
+				$noun    = $by_row ? Labels::field( (string) $field ) : Labels::noun( $entity );
+				$lines[] = [
+					'key'   => $entity->type . ':' . $entity->key() . ':' . $field,
+					'noun'  => $noun,
+					'label' => self::capitalised( $noun ),
+					'block' => null,
+					'was'   => $was === '' ? null : $was,
+					'now'   => $now === '' ? null : $now,
+				];
+			}
+
+			$tree = is_string( $item['after_blocks'] ?? null ) ? json_decode( (string) $item['after_blocks'], true ) : null;
+			if ( $entity->type !== Entity::POST || ! is_array( $tree ) ) {
+				continue;
+			}
+
+			$content = is_string( $before['post_content'] ?? null ) ? $before['post_content'] : ( $item['operation'] === 'create' ? '' : null );
+			if ( $content === null ) {
+				continue;
+			}
+
+			$texts = is_array( $preview[ Preview::BLOCKS ] ?? null ) ? array_filter( $preview[ Preview::BLOCKS ], 'is_string' ) : [];
+			foreach ( BlockPlanner::diff( $content, $tree, $texts ) as $hunk ) {
+				$lines[] = [
+					'key'   => $hunk['key'],
+					'noun'  => null,
+					'label' => $hunk['label'],
+					'block' => $hunk['block'],
+					'was'   => $hunk['was'],
+					'now'   => $hunk['now'],
+				];
+			}
+		}
+
+		return $lines;
+	}
+
+	/**
+	 * Why nothing of a change can come back, from what its items lost.
+	 *
+	 * @param array<int, array<string, mixed>> $items Its items.
+	 * @param array<string, mixed>             $entry The change.
+	 *
+	 * @return string
+	 */
+	private static function lost_reason( array $items, array $entry ): string {
+		if ( $entry['status'] === Recorder::STATUS_INTERRUPTED ) {
+			return Recorder::REASON_INTERRUPTED;
+		}
+
+		foreach ( $items as $item ) {
+			$reason = match ( $item['pruned'] ?? null ) {
+				'age', 'size'             => Reason::EXPIRED,
+				Repository::REVISION_GONE => Reason::REVISION_GONE,
+				Repository::ERASED        => Reason::ERASED,
+				default                   => null,
+			};
+			if ( $reason !== null ) {
+				return $reason;
+			}
+		}
+
+		return is_string( $entry['reason'] ?? null ) && $entry['reason'] !== '' ? $entry['reason'] : Recorder::REASON_RECORD_FAILED;
+	}
+
+	/**
+	 * A label with a block's text after it, in quotes.
+	 *
+	 * @param string      $label   The label.
+	 * @param string|null $excerpt The text.
+	 *
+	 * @return string
+	 */
+	private static function quoted( string $label, ?string $excerpt ): string {
+		if ( $excerpt === null || $excerpt === '' ) {
+			return $label;
+		}
+
+		/* translators: 1: what changed, such as "Changed the Paragraph block", 2: the start of its text. */
+		return sprintf( __( '%1$s “%2$s”', 'albert-ai-butler' ), $label, $excerpt );
+	}
+
+	/**
+	 * A field name as the start of a caption.
+	 *
+	 * @param string $text The name.
+	 *
+	 * @return string
+	 */
+	private static function capitalised( string $text ): string {
+		return mb_strtoupper( mb_substr( $text, 0, 1 ) ) . mb_substr( $text, 1 );
+	}
+
+	/**
+	 * An email address with all but its first letter hidden.
+	 *
+	 * @param string $email The address.
+	 *
+	 * @return string
+	 */
+	private static function masked_email( string $email ): string {
+		$at = strpos( $email, '@' );
+
+		return $at === false || $at === 0 ? '•••' : mb_substr( $email, 0, 1 ) . '•••' . substr( $email, $at );
 	}
 
 	/**
