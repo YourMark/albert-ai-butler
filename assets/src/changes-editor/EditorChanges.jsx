@@ -119,7 +119,7 @@ function SaveFirstDialog( { onSave, onCancel } ) {
 			{ failed && (
 				<p className="albert-hint albert-hint--warning" role="alert">
 					{ __(
-						'Your edits could not be saved, so nothing was reverted. Try again, or save the post yourself first.',
+						'Your edits could not be saved, so nothing was reverted. Wait for any upload to finish and try again, or save the post yourself first.',
 						'albert-ai-butler'
 					) }
 				</p>

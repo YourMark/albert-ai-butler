@@ -21,14 +21,17 @@ let highlighted = null;
 /**
  * The block a history line points at, by its path in the saved content.
  * The name must match too: unsaved edits may have moved the blocks, and a
- * wrong block is worse than none.
+ * wrong block is worse than none. None in the code editor, which shows no blocks.
  *
  * @param {Object} block A diff line's `block`.
  * @return {string|null} The block's client id.
  */
 function blockFor( block ) {
 	const index = block?.path?.[ 0 ];
-	if ( typeof index !== 'number' ) {
+	if (
+		typeof index !== 'number' ||
+		select( editorStore ).getEditorMode?.() === 'text'
+	) {
 		return null;
 	}
 	const found = select( editorStore ).getEditorBlocks()[ index ];
@@ -93,13 +96,18 @@ function isDirty() {
 }
 
 /**
- * Save the post.
+ * Save the post. Saving is a no-op while it is locked (an upload under way),
+ * so it counts as saved only when nothing is left unsaved.
  *
  * @return {Promise<boolean>} Whether it saved.
  */
 async function save() {
+	if ( select( editorStore ).isPostSavingLocked() ) {
+		return false;
+	}
 	await dispatch( editorStore ).savePost();
-	return ! select( editorStore ).didPostSaveRequestFail();
+	const editor = select( editorStore );
+	return ! editor.didPostSaveRequestFail() && ! editor.isEditedPostDirty();
 }
 
 /**
