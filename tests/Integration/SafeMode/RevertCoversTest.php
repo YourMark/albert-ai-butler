@@ -14,6 +14,7 @@ use Albert\Database\Installer;
 use Albert\Database\Tables;
 use Albert\MCP\Server;
 use Albert\OAuth\Server\ConnectionContext;
+use Albert\SafeMode\Gate;
 use Albert\Support\WpCompat;
 use Albert\Tests\TestCase;
 use Albert\Undo\Journal;
@@ -22,6 +23,8 @@ use Albert\Undo\Revert\Reverter;
 use Albert\Undo\Revert\RevertPlan;
 use Albert\Undo\Revert\RevertResult;
 use Albert\Undo\Window;
+use Albert\Undo\WindowContext;
+use WP\MCP\Abilities\ExecuteAbilityAbility;
 use WP\MCP\Core\McpRequestContext;
 use WP\MCP\Core\McpServer;
 use WP\MCP\Domain\Tools\McpTool;
@@ -175,6 +178,123 @@ class RevertCoversTest extends TestCase {
 	}
 
 	/**
+	 * Content types and shapes a restore may touch, each reverted in full.
+	 *
+	 * @return array<string, array{0: array<string, mixed>, 1: string|null, 2: string|null}>
+	 */
+	public static function provideRestoreShapes(): array {
+		return [
+			'password-protected post' => [ [ 'post_password' => 'secret' ], null, null ],
+			'template'                => [
+				[
+					'post_type' => 'wp_template',
+					'post_name' => 'acme-template',
+					'tax_input' => [ 'wp_theme' => [ 'acme' ] ],
+				],
+				null,
+				null,
+			],
+			'navigation'              => [
+				[ 'post_type' => 'wp_navigation' ],
+				'<!-- wp:navigation-link {"label":"Old","url":"/old"} /-->',
+				'<!-- wp:navigation-link {"label":"New","url":"/new"} /-->',
+			],
+			'global styles'           => [
+				[ 'post_type' => 'wp_global_styles' ],
+				'{"version":3,"isGlobalStylesUserThemeJSON":true,"styles":{"color":{"text":"red"}}}',
+				'{"version":3,"isGlobalStylesUserThemeJSON":true,"styles":{"color":{"text":"blue"}}}',
+			],
+		];
+	}
+
+	/**
+	 * Each shape is restored unheld and reverted in full, verified.
+	 *
+	 * @dataProvider provideRestoreShapes
+	 *
+	 * @param array<string, mixed> $args    Extra arguments for the post.
+	 * @param string|null          $old     The older content.
+	 * @param string|null          $current The current content.
+	 * @return void
+	 */
+	public function test_a_restore_of_each_shape_reverts( array $args, ?string $old, ?string $current ): void {
+		[ $post_id, $revision ] = $this->revised_post( $args, $old, $current );
+		$before                 = get_post( $post_id );
+
+		$this->call( 'albert/restore-revision', [ 'revision_id' => $revision ] );
+
+		$this->assertSame( 0, $this->pending_count(), 'Not held.' );
+		$this->assertSame( 'Plans', get_post( $post_id )->post_title );
+
+		$result = $this->revert( $this->only_change( 'albert/restore-revision' ) );
+
+		$this->assertSame( RevertPlan::BACK, $result->outcome(), wp_json_encode( array_map( [ RevertPlan::class, 'public_part' ], $result->parts ) ) );
+		$this->assertTrue( $result->verified );
+		$after = get_post( $post_id );
+		$this->assertSame( $before->post_title, $after->post_title );
+		$this->assertSame( $before->post_content, $after->post_content );
+		$this->assertSame( $before->post_password, $after->post_password );
+	}
+
+	/**
+	 * Meta core keeps in revisions comes back with the restore, and goes back with the revert.
+	 *
+	 * @return void
+	 */
+	public function test_a_restore_of_revisioned_meta_reverts(): void {
+		register_post_meta(
+			'post',
+			'acme_subtitle',
+			[
+				'single'            => true,
+				'type'              => 'string',
+				'show_in_rest'      => true,
+				'revisions_enabled' => true,
+			]
+		);
+
+		try {
+			[ $post_id, $revision ] = $this->revised_post(
+				[],
+				null,
+				null,
+				static fn( int $id, string $which ) => update_post_meta( $id, 'acme_subtitle', $which === 'old' ? 'Old subtitle' : 'New subtitle' )
+			);
+
+			$this->call( 'albert/restore-revision', [ 'revision_id' => $revision ] );
+			$this->assertSame( 'Old subtitle', get_post_meta( $post_id, 'acme_subtitle', true ), 'Core restored the meta.' );
+
+			$result = $this->revert( $this->only_change( 'albert/restore-revision' ) );
+
+			$this->assertSame( RevertPlan::BACK, $result->outcome(), wp_json_encode( array_map( [ RevertPlan::class, 'public_part' ], $result->parts ) ) );
+			$this->assertTrue( $result->verified );
+			$this->assertSame( 'New subtitle', get_post_meta( $post_id, 'acme_subtitle', true ) );
+			$this->assertSame( 'Pricing', get_post( $post_id )->post_title );
+		} finally {
+			unregister_post_meta( 'post', 'acme_subtitle' );
+		}
+	}
+
+	/**
+	 * A featured image survives the restore and the revert.
+	 *
+	 * @return void
+	 */
+	public function test_a_restore_keeps_the_featured_image(): void {
+		$image                  = self::factory()->attachment->create( [ 'post_mime_type' => 'image/jpeg' ] );
+		[ $post_id, $revision ] = $this->revised_post( [], null, null, static fn( int $id ) => update_post_meta( $id, '_thumbnail_id', $image ) );
+		$this->assertSame( $image, get_post_thumbnail_id( $post_id ) );
+
+		$this->call( 'albert/restore-revision', [ 'revision_id' => $revision ] );
+		$result = $this->revert( $this->only_change( 'albert/restore-revision' ) );
+
+		$this->assertSame( RevertPlan::BACK, $result->outcome(), wp_json_encode( array_map( [ RevertPlan::class, 'public_part' ], $result->parts ) ) );
+		$this->assertTrue( $result->verified );
+		$this->assertSame( $image, get_post_thumbnail_id( $post_id ) );
+		$this->assertSame( 'Pricing', get_post( $post_id )->post_title );
+	}
+
+	/**
 	 * Hold and spam run unheld, are recorded, and Revert sets the status back.
 	 *
 	 * @dataProvider provideRevertedStatuses
@@ -185,6 +305,8 @@ class RevertCoversTest extends TestCase {
 	 */
 	public function test_a_moderation_runs_and_reverts( string $status, string $stored ): void {
 		[ $first, $second ] = $this->approved_comments();
+		$post_id            = (int) get_comment( $first )->comment_post_ID;
+		$this->assertSame( '2', get_post( $post_id )->comment_count );
 
 		$this->call(
 			'albert/moderate-comment',
@@ -196,6 +318,7 @@ class RevertCoversTest extends TestCase {
 
 		$this->assertSame( 0, $this->pending_count(), 'Not held.' );
 		$this->assertSame( $stored, get_comment( $first )->comment_approved );
+		$this->assertSame( '0', get_post( $post_id )->comment_count );
 
 		$result = $this->revert( $this->only_change( 'albert/moderate-comment' ) );
 
@@ -203,6 +326,7 @@ class RevertCoversTest extends TestCase {
 		$this->assertTrue( $result->verified );
 		$this->assertSame( '1', get_comment( $first )->comment_approved );
 		$this->assertSame( '1', get_comment( $second )->comment_approved );
+		$this->assertSame( '2', get_post( $post_id )->comment_count );
 	}
 
 	/**
@@ -279,6 +403,182 @@ class RevertCoversTest extends TestCase {
 	}
 
 	/**
+	 * Through the meta-tool, as Albert's server runs it: hold is released and reverts.
+	 *
+	 * @return void
+	 */
+	public function test_a_wrapped_hold_runs_and_reverts(): void {
+		[ $first ] = $this->approved_comments();
+
+		$this->call(
+			'albert/moderate-comment',
+			[
+				'comment_ids' => [ $first ],
+				'status'      => 'hold',
+			],
+			true
+		);
+
+		$this->assertSame( 0, $this->pending_count(), 'Not held.' );
+		$this->assertSame( '0', get_comment( $first )->comment_approved );
+
+		$result = $this->revert( $this->only_change( 'albert/moderate-comment' ) );
+
+		$this->assertSame( RevertPlan::BACK, $result->outcome() );
+		$this->assertSame( '1', get_comment( $first )->comment_approved );
+	}
+
+	/**
+	 * Through the meta-tool, approving is still held.
+	 *
+	 * @return void
+	 */
+	public function test_a_wrapped_approve_stays_held(): void {
+		$comment = self::factory()->comment->create(
+			[
+				'comment_post_ID'  => self::factory()->post->create(),
+				'comment_approved' => '0',
+			]
+		);
+
+		$this->call(
+			'albert/moderate-comment',
+			[
+				'comment_ids' => [ $comment ],
+				'status'      => 'approved',
+			],
+			true
+		);
+
+		$this->assertSame( 1, $this->pending_count() );
+		$this->assertSame( '0', get_comment( $comment )->comment_approved );
+	}
+
+	/**
+	 * Through the meta-tool, a restore is released and reverts.
+	 *
+	 * @return void
+	 */
+	public function test_a_wrapped_restore_runs_and_reverts(): void {
+		[ $post_id, $old ] = $this->revised_post();
+
+		$this->call( 'albert/restore-revision', [ 'revision_id' => $old ], true );
+
+		$this->assertSame( 0, $this->pending_count(), 'Not held.' );
+		$this->assertSame( 'Plans', get_post( $post_id )->post_title );
+
+		$result = $this->revert( $this->only_change( 'albert/restore-revision' ) );
+
+		$this->assertSame( RevertPlan::BACK, $result->outcome() );
+		$this->assertSame( 'Pricing', get_post( $post_id )->post_title );
+	}
+
+	/**
+	 * With Akismet active, spam stays held: it reports the comment to its service
+	 * as it happens. Hold is still released.
+	 *
+	 * @return void
+	 */
+	public function test_spam_stays_held_with_akismet(): void {
+		update_option( 'active_plugins', [ 'akismet/akismet.php' ] );
+		[ $first, $second ] = $this->approved_comments();
+
+		$this->call(
+			'albert/moderate-comment',
+			[
+				'comment_ids' => [ $first ],
+				'status'      => 'spam',
+			]
+		);
+		$this->assertSame( 1, $this->pending_count() );
+		$this->assertSame( '1', get_comment( $first )->comment_approved );
+
+		$this->call(
+			'albert/moderate-comment',
+			[
+				'comment_ids' => [ $second ],
+				'status'      => 'hold',
+			]
+		);
+		$this->assertSame( 1, $this->pending_count(), 'Hold is not held.' );
+		$this->assertSame( '0', get_comment( $second )->comment_approved );
+	}
+
+	/**
+	 * A site can keep a released call held, never release one.
+	 *
+	 * @return void
+	 */
+	public function test_the_revert_covers_filter_only_keeps_a_call_held(): void {
+		[ $post_id, $old ] = $this->revised_post();
+		add_filter( 'albert/safe_mode/revert_covers', '__return_false' );
+
+		$this->call( 'albert/restore-revision', [ 'revision_id' => $old ] );
+
+		$this->assertSame( 1, $this->pending_count() );
+		$this->assertSame( 'Pricing', get_post( $post_id )->post_title );
+
+		remove_filter( 'albert/safe_mode/revert_covers', '__return_false' );
+		add_filter( 'albert/safe_mode/revert_covers', '__return_true' );
+		$this->assertFalse( $this->gate_covers( 'albert/reply-to-comment', [ 'comment_id' => 5 ] ) );
+	}
+
+	/**
+	 * Only the exact status is released, and the input rules still hold a released call.
+	 *
+	 * @return void
+	 */
+	public function test_only_an_exact_status_is_released(): void {
+		$this->assertTrue( $this->gate_covers( 'albert/moderate-comment', [ 'status' => 'hold' ] ) );
+
+		foreach ( [ 'Hold', ' hold', [ 'hold' ], null ] as $status ) {
+			$this->assertFalse( $this->gate_covers( 'albert/moderate-comment', $status === null ? [] : [ 'status' => $status ] ), wp_json_encode( $status ) );
+		}
+
+		Window::open( new WindowContext( WindowContext::SOURCE_MCP, 'albert/moderate-comment', $this->user, 'client-acme', 'Acme' ) );
+		$gate    = new Gate();
+		$ability = wp_get_ability( 'albert/moderate-comment' );
+		$this->assertFalse(
+			$gate->must_gate(
+				$ability,
+				[
+					'comment_ids' => [ 5 ],
+					'status'      => 'spam',
+				]
+			)
+		);
+		$this->assertTrue(
+			$gate->must_gate(
+				$ability,
+				[
+					'comment_ids' => [ 5 ],
+					'status'      => 'spam',
+					'option'      => 'siteurl',
+				]
+			)
+		);
+	}
+
+	/**
+	 * A recording that already failed releases nothing.
+	 *
+	 * @return void
+	 */
+	public function test_a_failed_recording_releases_nothing(): void {
+		Window::open( new WindowContext( WindowContext::SOURCE_MCP, 'albert/moderate-comment', $this->user, 'client-acme', 'Acme' ) );
+		$this->assertTrue( ( new Gate() )->revert_covers( wp_get_ability( 'albert/moderate-comment' ), [ 'status' => 'hold' ] ) );
+
+		// The entry insert fails, so the recorder gives up on this call.
+		$fail = static fn( $query ) => is_string( $query ) && str_starts_with( $query, 'INSERT INTO `' . Tables::changes() . '`' ) ? '' : $query;
+		add_filter( 'query', $fail, 1 );
+		update_option( 'acme_touched', 'yes' );
+		remove_filter( 'query', $fail, 1 );
+
+		$this->assertTrue( Window::recorder()->is_failed() );
+		$this->assertFalse( ( new Gate() )->revert_covers( wp_get_ability( 'albert/moderate-comment' ), [ 'status' => 'hold' ] ) );
+	}
+
+	/**
 	 * Statuses Revert takes back, and what WordPress stores for each.
 	 *
 	 * @return array<string, array{0: string, 1: string}>
@@ -295,11 +595,14 @@ class RevertCoversTest extends TestCase {
 	 *
 	 * @param string               $ability   Ability id.
 	 * @param array<string, mixed> $arguments Its input.
+	 * @param bool                 $wrapped   Through the adapter's `execute-ability` meta-tool, as Albert's server
+	 *                                        exposes abilities, so the gate fires twice.
 	 * @return void
 	 */
-	private function call( string $ability, array $arguments ): void {
-		$tool   = McpTool::fromAbility( wp_get_ability( $ability ) );
-		$server = $this->createMock( McpServer::class );
+	private function call( string $ability, array $arguments, bool $wrapped = false ): void {
+		$tool_ability = $wrapped ? self::execute_ability() : $ability;
+		$tool         = McpTool::fromAbility( wp_get_ability( $tool_ability ) );
+		$server       = $this->createMock( McpServer::class );
 		$server->method( 'get_server_id' )->willReturn( Server::SERVER_ID );
 		$server->method( 'get_mcp_tool' )->willReturn( $tool );
 		$server->method( 'get_error_handler' )->willReturn( new NullMcpErrorHandler() );
@@ -312,8 +615,13 @@ class RevertCoversTest extends TestCase {
 				'id'      => 1,
 				'method'  => 'tools/call',
 				'params'  => (object) [
-					'name'      => str_replace( '/', '-', $ability ),
-					'arguments' => (object) $arguments,
+					'name'      => str_replace( '/', '-', $tool_ability ),
+					'arguments' => $wrapped
+						? (object) [
+							'ability_name' => $ability,
+							'parameters'   => (object) $arguments,
+						]
+						: (object) $arguments,
 				],
 			]
 		);
@@ -322,15 +630,83 @@ class RevertCoversTest extends TestCase {
 	}
 
 	/**
-	 * A post titled Pricing with an older revision titled Plans.
+	 * The adapter's `execute-ability` meta-tool, registered if the adapter has not.
 	 *
+	 * @return string Its ability id.
+	 */
+	private static function execute_ability(): string {
+		global $wp_current_filter;
+
+		$id = 'mcp-adapter/execute-ability';
+		if ( wp_has_ability( $id ) ) {
+			return $id;
+		}
+
+		if ( ! wp_has_ability_category( 'mcp-adapter' ) ) {
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WP core's own abilities tests use this pattern.
+			$wp_current_filter[] = 'wp_abilities_api_categories_init';
+			try {
+				wp_register_ability_category(
+					'mcp-adapter',
+					[
+						'label'       => 'MCP Adapter',
+						'description' => 'The adapter\'s own abilities.',
+					]
+				);
+			} finally {
+				array_pop( $wp_current_filter );
+			}
+		}
+
+		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WP core's own abilities tests use this pattern.
+		$wp_current_filter[] = 'wp_abilities_api_init';
+		try {
+			ExecuteAbilityAbility::register();
+		} finally {
+			array_pop( $wp_current_filter );
+		}
+
+		return $id;
+	}
+
+	/**
+	 * Whether the gate releases a call, inside an open recording window.
+	 *
+	 * @param string               $ability Ability id.
+	 * @param array<string, mixed> $input   Its input.
+	 * @return bool
+	 */
+	private function gate_covers( string $ability, array $input ): bool {
+		Window::open( new WindowContext( WindowContext::SOURCE_MCP, $ability, $this->user, 'client-acme', 'Acme' ) );
+		try {
+			return ( new Gate() )->revert_covers( wp_get_ability( $ability ), $input );
+		} finally {
+			Window::close();
+		}
+	}
+
+	/**
+	 * Content titled Pricing with an older revision titled Plans.
+	 *
+	 * @param array<string, mixed> $args    Extra arguments for the post.
+	 * @param string|null          $old     The older content; a paragraph by default.
+	 * @param string|null          $current The current content; a paragraph by default.
+	 * @param callable|null        $before  Runs before each save, with the post id and `old` or `current`.
 	 * @return array{0: int, 1: int} The post and the older revision.
 	 */
-	private function revised_post(): array {
-		$post_id = self::factory()->post->create( [ 'post_title' => 'Draft' ] );
-		$this->save( $post_id, 'Plans', self::paragraph( 'Old' ) );
+	private function revised_post( array $args = [], ?string $old = null, ?string $current = null, ?callable $before = null ): array {
+		$post_id = self::factory()->post->create( [ 'post_title' => 'Draft' ] + $args );
+
+		if ( $before !== null ) {
+			$before( $post_id, 'old' );
+		}
+		$this->save( $post_id, 'Plans', $old ?? self::paragraph( 'Old' ) );
 		$revision = (int) array_key_first( wp_get_post_revisions( $post_id ) );
-		$this->save( $post_id, 'Pricing', self::paragraph( 'New' ) );
+
+		if ( $before !== null ) {
+			$before( $post_id, 'current' );
+		}
+		$this->save( $post_id, 'Pricing', $current ?? self::paragraph( 'New' ) );
 
 		return [ $post_id, $revision ];
 	}

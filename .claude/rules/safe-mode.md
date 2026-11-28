@@ -28,12 +28,15 @@ Holds destructive assistant calls until a person approves them in Albert > Appro
 
 ## Released because Revert covers it
 `Gate::revert_covers()` lifts the name hold from a call the change journal records and Revert puts back. Owners approve less, and what they approve is what cannot be undone.
-- A literal list, like `is_trash_only()`, so a third party cannot release itself. An entry joins only with an end-to-end test over a connection (`RevertCoversTest`): run unheld, recorded, reverted and verified, and a person's edit in between stays.
-- Only while the journal records the call: a window is open (`Window::recorder()`) and both journal tables exist. The window writes its entry lazily, so the tables are checked at the gate. Otherwise the name hold stands.
-- `albert/restore-revision`: a title, content and excerpt change, and core keeps the revision.
-- `albert/moderate-comment` with `status` `hold` or `spam`. `approved` stays held: it publishes a visitor's text at once, which no revert takes back. One call sets one status for all its ids, so a batch is held or released as a whole. Trash is `albert/delete-comment`, released by `is_trash_only()`.
-- `wp_set_comment_status()` fires no hook before its write, so `QueryMonitor` takes the comment's before-image from that exact query. Without it the change is a direct write and the entry cannot be reverted.
-- Still held: deletes with `force`, `delete-term`, `delete-media`, users, `reply-to-comment`, high-risk options. `albert/safe_mode/should_hold` still runs and can hold a released call.
+- A literal list, like `is_trash_only()`, so a third party cannot release itself. An entry joins only with an end-to-end test over a connection (`RevertCoversTest`, direct and through `execute-ability`): run unheld, recorded, reverted and verified, and a person's edit in between stays.
+- Only while the journal can record the call: a window is open, its recorder has not failed (`Recorder::is_failed()`), and both journal tables exist. The window writes its entry lazily, so the tables are checked at the gate. Otherwise the name hold stands.
+- The gate decides before the call runs, so it cannot promise the record. A recording that fails after release leaves the change unrecorded; the failure counter (the notice on Albert > Changes) is the signal. A call past `Recorder::MAX_CALL_BYTES` or `MAX_ITEMS` is recorded as unrevertable.
+- `albert/restore-revision`: title, content, excerpt and revisioned meta, and core keeps the revision. Tested on posts, password-protected posts, posts with a featured image, `wp_template`, `wp_navigation` and `wp_global_styles`.
+- `albert/moderate-comment` with `status` exactly `hold`, or `spam` unless Akismet is active (it reports spam to its service as it happens, which no revert takes back). `approved` stays held: it publishes a visitor's text at once. One call sets one status for all its ids, so a batch is held or released as a whole. Trash is `albert/delete-comment`, released by `is_trash_only()`.
+- `wp_set_comment_status()` fires no hook before its write, so `QueryMonitor` takes the comment's before-image from that query shape. Without it the change is a direct write and the entry cannot be reverted.
+- `albert/safe_mode/revert_covers` is AND-ed: a site can keep a released call held, never release one. `albert/safe_mode/should_hold` still runs and can hold a released call too.
+- The Abilities screen keeps both on the Destructive chip (the environment policy reads the same answer) and says in its tooltip when they are not held.
+- Still held: deletes with `force`, `delete-term`, `delete-media`, users, `reply-to-comment`, high-risk options.
 
 ## Exempt abilities
 - `albert/safe_mode/exempt_abilities` lets an ability through ungated: neither axis nor `albert/safe_mode/should_hold` is asked for it.

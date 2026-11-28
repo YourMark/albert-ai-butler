@@ -519,6 +519,17 @@ final class Recorder {
 	}
 
 	/**
+	 * Whether this call can no longer be recorded in full: the entry could not
+	 * be created, or the call outgrew what one entry may hold.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public function is_failed(): bool {
+		return $this->failed || $this->too_large;
+	}
+
+	/**
 	 * Whether the journal is doing its own database work.
 	 *
 	 * @return bool

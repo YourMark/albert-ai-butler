@@ -245,7 +245,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 **Improvements**
 
-* Safe mode no longer asks you to approve restoring a revision, sending a comment back to moderation or marking it as spam, when Albert has recorded the change so you can undo it. Approving a comment still waits for you, since it is public at once.
+* Safe mode no longer asks you to approve restoring a revision, sending a comment back to moderation or marking it as spam, while Albert's change journal is on, so you can revert it from Albert > Changes. Approving a comment still waits for you, since it is public at once, and so does marking one as spam when Akismet is active.
 
 **Fixes**
 
@@ -254,6 +254,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 **Developer**
 
 * The Changes screen script is the public handle albert-changes-app, with the JS filters albert.changes.dot_actions, albert.changes.toolbar, albert.changes.footer and albert.changes.capabilities, and the action albert/changes/enqueue_assets.
+* New: the `albert/safe_mode/revert_covers` filter. Return false to keep holding a call safe mode would let through because it can be reverted.
 
 = 1.6.0 =
 Your assistant can now manage menus, comments and revisions, search your whole site and report Site Health. Requires WordPress 7.1 and PHP 8.2.
