@@ -40,21 +40,6 @@ class PluginsAbilityTest extends TestCase {
 			'Author'  => $author,
 		];
 
-		// get_plugins() reads this cache before it reads the disk.
-		wp_cache_set(
-			'plugins',
-			[
-				'' => [
-					ALBERT_PLUGIN_BASENAME            => $header( 'Albert', ALBERT_VERSION, 'Mark Jansen' ),
-					AdapterSource::PLUGIN_FILE        => $header( 'MCP Adapter', '0.5.0', 'WordPress.org' ),
-					'akismet/akismet.php'             => $header( 'Akismet', '5.3', 'Automattic' ),
-					'hello.php'                       => $header( 'Hello Dolly', '1.7.2', 'Matt Mullenweg' ),
-					'fresh-install/fresh-install.php' => $header( 'Fresh Install', '1.0.0', 'Jane Doe' ),
-				],
-			],
-			'plugins'
-		);
-
 		update_option( 'active_plugins', [ ALBERT_PLUGIN_BASENAME, AdapterSource::PLUGIN_FILE, 'akismet/akismet.php' ] );
 
 		set_site_transient(
@@ -74,6 +59,22 @@ class PluginsAbilityTest extends TestCase {
 					],
 				],
 			]
+		);
+
+		// get_plugins() reads this cache before it reads the disk. Seeded last: a plugin
+		// (WooCommerce) clears it when active_plugins or the update check changes.
+		wp_cache_set(
+			'plugins',
+			[
+				'' => [
+					ALBERT_PLUGIN_BASENAME            => $header( 'Albert', ALBERT_VERSION, 'Mark Jansen' ),
+					AdapterSource::PLUGIN_FILE        => $header( 'MCP Adapter', '0.5.0', 'WordPress.org' ),
+					'akismet/akismet.php'             => $header( 'Akismet', '5.3', 'Automattic' ),
+					'hello.php'                       => $header( 'Hello Dolly', '1.7.2', 'Matt Mullenweg' ),
+					'fresh-install/fresh-install.php' => $header( 'Fresh Install', '1.0.0', 'Jane Doe' ),
+				],
+			],
+			'plugins'
 		);
 	}
 
