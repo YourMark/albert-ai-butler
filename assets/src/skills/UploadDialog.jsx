@@ -28,10 +28,15 @@ export default function UploadDialog( { maxBytes, onAdded, onClose } ) {
 	const [ error, setError ] = useState( null );
 	const [ busy, setBusy ] = useState( false );
 	const inputRef = useRef( null );
+	// Only the latest chosen file's answer counts; an older, slower one is dropped.
+	const attempt = useRef( 0 );
 
 	const choose = ( event ) => {
 		const chosen = event.target.files?.[ 0 ];
+		const current = ++attempt.current;
+		const latest = () => current === attempt.current;
 		setRead( null );
+		setFile( null );
 		setError( null );
 		if ( ! chosen ) {
 			return;
@@ -55,12 +60,14 @@ export default function UploadDialog( { maxBytes, onAdded, onClose } ) {
 		chosen
 			.text()
 			.then( ( text ) => {
-				setFile( { name: chosen.name, size: chosen.size, text } );
+				if ( latest() ) {
+					setFile( { name: chosen.name, size: chosen.size, text } );
+				}
 				return uploadSkill( text, true );
 			} )
-			.then( setRead )
-			.catch( ( err ) => setError( errorMessage( err ) ) )
-			.finally( () => setBusy( false ) );
+			.then( ( result ) => latest() && setRead( result ) )
+			.catch( ( err ) => latest() && setError( errorMessage( err ) ) )
+			.finally( () => latest() && setBusy( false ) );
 	};
 
 	const add = () => {
