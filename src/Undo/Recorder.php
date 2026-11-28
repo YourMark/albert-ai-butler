@@ -291,12 +291,16 @@ final class Recorder {
 		$this->monitor->attach();
 
 		$this->mail = [
-			'wp_mail'        => function ( $atts ) {
+			'wp_mail'                   => function ( $atts ) {
 				++$this->emails['attempted'];
 				return $atts;
 			},
-			'wp_mail_failed' => function (): void {
+			'wp_mail_failed'            => function (): void {
 				++$this->emails['failed'];
+			},
+			// Installs and updates change files, which no row brings back.
+			'upgrader_process_complete' => function (): void {
+				$this->untracked( 'plugin, theme or core files', self::REASON_FILES );
 			},
 		];
 		foreach ( $this->mail as $hook => $callback ) {
