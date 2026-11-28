@@ -844,8 +844,8 @@ final class Reverter {
 		$was = Snapshot::comparable( $entity, $before );
 		$now = Snapshot::comparable( $entity, $live );
 
-		$part['was'] = $was === null ? null : Masking::text( $entity, $field, \Albert\Undo\Preview::text( $field === null ? self::whole_value( $was ) : ( $was[ $field ] ?? null ) ) );
-		$part['now'] = $now === null ? null : Masking::text( $entity, $field, \Albert\Undo\Preview::text( $field === null ? self::whole_value( $now ) : ( $now[ $field ] ?? null ) ) );
+		$part['was'] = $was === null ? null : Masking::text( $entity, $field, \Albert\Undo\Preview::text( $field === null ? self::whole_value( $was ) : ( $was[ $field ] ?? null ) ), $options->assistant );
+		$part['now'] = $now === null ? null : Masking::text( $entity, $field, \Albert\Undo\Preview::text( $field === null ? self::whole_value( $now ) : ( $now[ $field ] ?? null ) ), $options->assistant );
 
 		return $part;
 	}

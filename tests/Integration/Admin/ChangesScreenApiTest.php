@@ -11,6 +11,8 @@ use Albert\Database\Installer;
 use Albert\Database\Tables;
 use Albert\OAuth\Server\ConnectionContext;
 use Albert\Tests\TestCase;
+use Albert\Undo\Revert\PlanOptions;
+use Albert\Undo\Revert\Reverter;
 use Albert\Undo\Storage\Repository;
 use Albert\Undo\Window;
 use Albert\Undo\WindowContext;
@@ -331,34 +333,109 @@ class ChangesScreenApiTest extends TestCase {
 	}
 
 	/**
-	 * In Strict mode an email address is masked in the history, in a plan's
-	 * parts and in the change's own parts.
+	 * In Strict mode an administrator on the screen sees the real values:
+	 * privacy mode is about what an assistant reads back.
 	 *
 	 * @return void
 	 */
-	public function test_personal_data_is_masked_by_privacy_mode(): void {
+	public function test_an_administrator_sees_real_values_in_strict_mode(): void {
 		update_option( 'albert_privacy_mode', 'strict' );
+		[ $user_id, $change ] = $this->change_email( $this->admin );
+
+		$history = (string) wp_json_encode( $this->get( '/albert/v1/changes/history', [ 'thing' => "user:{$user_id}" ] )->get_data() );
+		$plan    = (string) wp_json_encode( $this->post( "/albert/v1/changes/{$change}/revert/preview", [ 'thing' => "user:{$user_id}" ] )->get_data() );
+
+		$this->assertStringContainsString( 'samuel.t@example.org', $history );
+		$this->assertStringContainsString( 'sam.taylor@example.com', $plan );
+
+		delete_option( 'albert_privacy_mode' );
+	}
+
+	/**
+	 * In Strict mode someone who sees only their own changes gets the values
+	 * masked, in the history and in a plan's parts.
+	 *
+	 * @return void
+	 */
+	public function test_a_scoped_user_gets_masked_values_in_strict_mode(): void {
+		update_option( 'albert_privacy_mode', 'strict' );
+		add_filter( 'map_meta_cap', [ $this, 'editors_edit_users' ], 10, 2 );
+		[ $user_id, $change ] = $this->change_email( $this->editor );
+
+		wp_set_current_user( $this->editor );
+
+		$history = (string) wp_json_encode( $this->get( '/albert/v1/changes/history', [ 'thing' => "user:{$user_id}" ] )->get_data() );
+		$plan    = (string) wp_json_encode( $this->post( "/albert/v1/changes/{$change}/revert/preview", [ 'thing' => "user:{$user_id}" ] )->get_data() );
+
+		remove_filter( 'map_meta_cap', [ $this, 'editors_edit_users' ], 10 );
+		delete_option( 'albert_privacy_mode' );
+
+		foreach ( [ $history, $plan ] as $json ) {
+			$this->assertStringNotContainsString( 'sam.taylor', $json );
+			$this->assertStringNotContainsString( 'samuel.t', $json );
+		}
+		$this->assertStringContainsString( 'example.org', $history );
+		$this->assertStringContainsString( 's***@', $plan, 'The plan was read, its values masked.' );
+	}
+
+	/**
+	 * The assistant lane is masked for an administrator too.
+	 *
+	 * @return void
+	 */
+	public function test_the_assistant_lane_is_masked_for_an_administrator(): void {
+		update_option( 'albert_privacy_mode', 'strict' );
+		$post_id = self::factory()->post->create();
+		update_post_meta( $post_id, 'contact_email', 'sales@example.com' );
+
+		Window::open( new WindowContext( WindowContext::SOURCE_MCP, 'albert/update-post', $this->admin, 'client-acme', 'Acme' ) );
+		update_post_meta( $post_id, 'contact_email', 'anna.lee@example.com' );
+		$change = (int) Window::close();
+
+		$lane   = ( new Reverter() )->plan_changes( [ $change ], new PlanOptions( false, true, $this->admin, true ) );
+		$screen = ( new Reverter() )->plan_changes( [ $change ], new PlanOptions( false, true, $this->admin ) );
+
+		ConnectionContext::set( 'client-acme' );
+		$over_mcp = ( new Reverter() )->plan_changes( [ $change ], new PlanOptions( false, true, $this->admin ) );
+		ConnectionContext::reset();
+		delete_option( 'albert_privacy_mode' );
+
+		$this->assertStringNotContainsString( 'anna.lee', (string) wp_json_encode( $lane->to_array() ) );
+		$this->assertStringNotContainsString( 'anna.lee', (string) wp_json_encode( $over_mcp->to_array() ) );
+		$this->assertStringContainsString( 'anna.lee@example.com', (string) wp_json_encode( $screen->to_array() ) );
+	}
+
+	/**
+	 * Lets editors edit users, so a scoped user can preview a user change.
+	 *
+	 * @param array<int, string> $caps Primitive capabilities.
+	 * @param string             $cap  Meta capability.
+	 *
+	 * @return array<int, string>
+	 */
+	public function editors_edit_users( array $caps, string $cap ): array {
+		return $cap === 'edit_user' ? [ 'edit_posts' ] : $caps;
+	}
+
+	/**
+	 * Record an assistant changing a user's email address.
+	 *
+	 * @param int $authorised_by Who authorised the connection.
+	 *
+	 * @return array{0: int, 1: int} The user and the change.
+	 */
+	private function change_email( int $authorised_by ): array {
 		$user_id = self::factory()->user->create( [ 'user_email' => 'sam.taylor@example.com' ] );
 
-		Window::open( new WindowContext( WindowContext::SOURCE_MCP, 'albert/update-user', $this->admin, 'client-acme', 'Acme' ) );
+		Window::open( new WindowContext( WindowContext::SOURCE_MCP, 'albert/update-user', $authorised_by, 'client-acme', 'Acme' ) );
 		wp_update_user(
 			[
 				'ID'         => $user_id,
 				'user_email' => 'samuel.t@example.org',
 			]
 		);
-		$change = (int) Window::close();
 
-		$history = wp_json_encode( $this->get( '/albert/v1/changes/history', [ 'thing' => "user:{$user_id}" ] )->get_data() );
-		$plan    = wp_json_encode( $this->post( "/albert/v1/changes/{$change}/revert/preview", [ 'thing' => "user:{$user_id}" ] )->get_data() );
-
-		foreach ( [ $history, $plan ] as $json ) {
-			$this->assertStringNotContainsString( 'sam.taylor', (string) $json );
-			$this->assertStringNotContainsString( 'samuel.t', (string) $json );
-		}
-		$this->assertStringContainsString( 'example.org', (string) $history );
-
-		delete_option( 'albert_privacy_mode' );
+		return [ $user_id, (int) Window::close() ];
 	}
 
 	/**
