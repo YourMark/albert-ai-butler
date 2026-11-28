@@ -95,6 +95,7 @@ use Albert\Admin\Connections;
 use Albert\Admin\Connections\ClaudeDesktopBundle;
 use Albert\Admin\Connections\ConnectCapability;
 use Albert\Admin\ConnectPage;
+use Albert\Admin\ChangesPage;
 use Albert\Admin\ContextPage;
 use Albert\Admin\Menu;
 use Albert\Admin\Dashboard;
@@ -126,8 +127,8 @@ use Albert\OAuth\Endpoints\OAuthDiscovery;
 use Albert\OAuth\DiscoveryHealth;
 use Albert\OAuth\PasswordChange;
 use Albert\OAuth\UserDeletion;
-use Albert\Privacy\ConnectedResultRedactor;
 use Albert\Privacy\ChangeDataPrivacy;
+use Albert\Privacy\ConnectedResultRedactor;
 use Albert\Privacy\PrivacyMode;
 use Albert\Execution\InterceptorDecision;
 use Albert\SafeMode\Gate as SafeModeGate;
@@ -342,6 +343,9 @@ class Plugin {
 			// Safe-mode approvals queue (approve or reject held destructive calls).
 			( new Approvals( $safe_mode_repository, new SafeModeApprover( $safe_mode_repository ), null, new SafeModeApprovalPolicy() ) )->register_hooks();
 
+			// What assistants changed, and Revert. After Approvals, at the same menu priority.
+			( new ChangesPage() )->register_hooks();
+
 			// Settings page (MCP endpoint, developer options, licenses).
 			( new Settings() )->register_hooks();
 
@@ -370,13 +374,13 @@ class Plugin {
 		// The change history and revert, for the Changes screen.
 		( new ChangesController() )->register_hooks();
 
+		// The change journal in WordPress's personal data export and erasure tools.
+		( new ChangeDataPrivacy() )->register_hooks();
+
 		// Register the media upload link redemption endpoint (doc 32, Path B).
 		( new UploadLinkController() )->register_hooks();
 
 		// Register OAuth controller (REST API endpoints for token exchange).
-		// The change journal in WordPress's personal data export and erasure tools.
-		( new ChangeDataPrivacy() )->register_hooks();
-
 		( new OAuthController() )->register_hooks();
 
 		// Register OAuth authorization page (HTML-based consent flow).

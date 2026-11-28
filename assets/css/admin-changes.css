@@ -1,0 +1,805 @@
+/**
+ * Albert > Changes screen.
+ *
+ * Consumes tokens only. Status is carried by an icon and a word, never by
+ * colour alone; dots differ in shape as well as fill.
+ *
+ * @package Albert
+ * @since 1.7.0
+ */
+
+/* Wide tier: one column of rows that has no use for 1440px of measure. */
+.albert-changes {
+	max-inline-size: var(--albert-page-width);
+}
+
+.albert-changes__day + .albert-changes__day {
+	margin-block-start: var(--albert-space-600);
+}
+
+.albert-changes__day-title {
+	margin: 0 0 var(--albert-space-200);
+	font-size: var(--albert-font-size-base);
+	font-weight: var(--albert-font-weight-semibold);
+	color: var(--albert-color-neutral);
+}
+
+.albert-changes__footnote {
+	margin: var(--albert-space-600) 0 0;
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text-muted);
+}
+
+.albert-changes__notice {
+	margin-block-end: var(--albert-space-400);
+}
+
+/* One row per changed thing. */
+.albert-things {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	background: var(--albert-color-surface);
+	border: 1px solid var(--albert-color-border);
+	border-radius: var(--albert-radius-md);
+}
+
+.albert-thing + .albert-thing {
+	border-block-start: 1px solid var(--albert-color-border);
+}
+
+.albert-thing__heading {
+	margin: 0;
+	font-size: inherit;
+	font-weight: inherit;
+}
+
+.albert-thing__toggle {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto auto;
+	align-items: center;
+	gap: var(--albert-space-300);
+	inline-size: 100%;
+	min-block-size: 44px;
+	padding: var(--albert-card-padding-block) var(--albert-card-padding);
+	border: 0;
+	background: none;
+	font: inherit;
+	color: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.albert-thing__toggle:hover {
+	background: var(--albert-color-surface-sunken);
+}
+
+.albert-thing__toggle:focus-visible {
+	outline: var(--albert-focus-width) solid var(--albert-focus-color);
+	outline-offset: calc(var(--albert-focus-width) * -1);
+}
+
+.albert-thing__icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: 36px;
+	block-size: 36px;
+	border-radius: var(--albert-radius-md);
+	background: var(--albert-color-canvas);
+	color: var(--albert-color-neutral);
+}
+
+.albert-thing__text {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-inline-size: 0;
+}
+
+.albert-thing__title-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--albert-space-100) var(--albert-space-200);
+}
+
+.albert-thing__name {
+	font-size: var(--albert-font-size-card-title);
+	font-weight: var(--albert-font-weight-semibold);
+	color: var(--albert-color-text);
+}
+
+.albert-thing__type,
+.albert-thing__summary,
+.albert-thing__time {
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text-muted);
+}
+
+.albert-thing__time {
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.albert-thing__chevron {
+	color: var(--albert-color-neutral);
+}
+
+.albert-thing__chevron .dashicons {
+	transition: transform 0.15s ease;
+}
+
+.albert-thing__toggle[aria-expanded="true"] .albert-thing__chevron .dashicons {
+	transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.albert-thing__chevron .dashicons {
+		transition: none;
+	}
+}
+
+/* A call Albert could not record: a row with nothing to open. */
+.albert-thing__static {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: var(--albert-space-300);
+	padding: var(--albert-card-padding-block) var(--albert-card-padding);
+}
+
+.albert-thing__loading {
+	display: flex;
+	align-items: center;
+	gap: var(--albert-space-200);
+	margin: 0 0 var(--albert-space-300);
+	color: var(--albert-color-text-muted);
+}
+
+.albert-changes__toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--albert-space-300);
+	margin-block-end: var(--albert-space-400);
+}
+
+.albert-changes__more {
+	margin: var(--albert-space-400) 0 0;
+}
+
+.albert-thing__panel {
+	padding: var(--albert-space-400) var(--albert-card-padding) var(--albert-space-200);
+	border-block-start: 1px solid var(--albert-color-border-subtle);
+}
+
+.albert-thing__panel-foot {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--albert-space-200) var(--albert-space-400);
+	margin: 0 calc(var(--albert-card-padding) * -1);
+	padding: var(--albert-space-300) var(--albert-card-padding);
+	border-block-start: 1px solid var(--albert-color-border-subtle);
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text-muted);
+}
+
+/* The history line: time, dot, content. The rail is drawn per item so a
+   person's edit or a gap can sit on it without breaking it. */
+.albert-history {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.albert-history__item {
+	position: relative;
+	display: grid;
+	grid-template-columns: 4.5rem 1.5rem minmax(0, 1fr);
+	column-gap: var(--albert-space-300);
+	padding-block-end: var(--albert-space-500);
+}
+
+.albert-history__item::before {
+	content: "";
+	position: absolute;
+	inset-block: 0.5rem -0.5rem;
+	inset-inline-start: calc(4.5rem + var(--albert-space-300) + 0.75rem - 1px);
+	inline-size: 2px;
+	background: var(--albert-color-border);
+}
+
+.albert-history__item:last-child::before {
+	display: none;
+}
+
+.albert-history__time {
+	padding-block-start: 1px;
+	font-size: var(--albert-font-size-sm);
+	font-variant-numeric: tabular-nums;
+	text-align: end;
+	color: var(--albert-color-text-muted);
+}
+
+.albert-history__dot {
+	position: relative;
+	z-index: 1;
+	justify-self: center;
+	inline-size: 12px;
+	block-size: 12px;
+	margin-block-start: 4px;
+	border-radius: 50%;
+	background: var(--albert-color-accent);
+	box-shadow: 0 0 0 4px var(--albert-color-surface);
+}
+
+/* A person's edit: hollow circle. */
+.albert-history__item--person .albert-history__dot {
+	background: var(--albert-color-surface);
+	border: 2px solid var(--albert-color-neutral);
+}
+
+/* Someone changed it in between and no revision says who: dashed ring. */
+.albert-history__item--gap .albert-history__dot,
+.albert-history__item--start .albert-history__dot {
+	background: var(--albert-color-surface);
+	border: 2px dashed var(--albert-color-neutral);
+}
+
+/* A revert: a square, so it reads apart from an assistant's change. */
+.albert-history__item--revert .albert-history__dot {
+	border-radius: 2px;
+	background: var(--albert-color-neutral);
+}
+
+.albert-history__item--day {
+	padding-block-end: var(--albert-space-400);
+}
+
+.albert-history__day {
+	grid-column: 3;
+	margin: 0;
+	font-size: var(--albert-font-size-sm);
+	font-weight: var(--albert-font-weight-semibold);
+	color: var(--albert-color-neutral);
+}
+
+.albert-history__body {
+	min-inline-size: 0;
+}
+
+.albert-history__item--selected .albert-history__body {
+	margin: calc(var(--albert-space-200) * -1);
+	padding: var(--albert-space-200);
+	border-radius: var(--albert-radius-md);
+	background: var(--albert-color-accent-surface);
+}
+
+/* One change. */
+.albert-change__title {
+	margin: 0;
+	font-size: var(--albert-font-size-body);
+	font-weight: var(--albert-font-weight-semibold);
+	line-height: var(--albert-line-height-snug);
+	color: var(--albert-color-text);
+}
+
+.albert-history__item--person .albert-change__title,
+.albert-history__item--gap .albert-change__title,
+.albert-history__item--start .albert-change__title {
+	font-weight: var(--albert-font-weight-normal);
+}
+
+.albert-change__byline {
+	margin: 2px 0 0;
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text-muted);
+}
+
+.albert-change__ability {
+	font-family: var(--albert-font-family-mono);
+	font-size: var(--albert-font-size-mono-sm);
+	color: var(--albert-color-text-faint);
+}
+
+.albert-change__status {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--albert-space-100) var(--albert-space-200);
+	margin: var(--albert-space-200) 0 0;
+	font-size: var(--albert-font-size-sm);
+	line-height: var(--albert-line-height-snug);
+	color: var(--albert-color-text);
+}
+
+.albert-change__status .albert-badge {
+	flex-shrink: 0;
+}
+
+.albert-change__note {
+	margin: var(--albert-space-200) 0 0;
+	max-inline-size: 44rem;
+	padding: var(--albert-space-200) var(--albert-space-300);
+	border: 1px solid var(--albert-color-border);
+	border-radius: var(--albert-radius-md);
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text);
+}
+
+.albert-change__note-label {
+	display: block;
+	font-size: var(--albert-font-size-micro);
+	font-weight: var(--albert-font-weight-semibold);
+	letter-spacing: var(--albert-letter-spacing-micro);
+	text-transform: uppercase;
+	color: var(--albert-color-text-faint);
+}
+
+.albert-change__note blockquote {
+	margin: 2px 0 0;
+}
+
+.albert-change__note blockquote p {
+	margin: 0;
+}
+
+.albert-change__emails {
+	margin: var(--albert-space-200) 0 0;
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text-muted);
+}
+
+.albert-change__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--albert-space-200) var(--albert-space-400);
+	margin-block-start: var(--albert-space-300);
+}
+
+.albert-change__links .button-link {
+	min-block-size: 24px;
+	font-size: inherit;
+}
+
+.albert-revert__errors {
+	margin: var(--albert-space-300) 0 0;
+	padding-inline-start: var(--albert-space-400);
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-danger);
+}
+
+.albert-change__links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--albert-space-100) var(--albert-space-400);
+	margin: var(--albert-space-200) 0 0;
+	padding: 0;
+	list-style: none;
+	font-size: var(--albert-font-size-sm);
+}
+
+/* Badges get a glyph so status never rests on the tint. */
+.albert-badge .dashicons {
+	inline-size: 14px;
+	block-size: 14px;
+	font-size: 14px;
+}
+
+/* Before and now, as text. */
+.albert-diff {
+	margin: var(--albert-space-300) 0 0;
+	max-inline-size: 44rem;
+	border: 1px solid var(--albert-color-border);
+	border-radius: var(--albert-radius-md);
+	background: var(--albert-color-surface);
+}
+
+.albert-diff__part {
+	margin: 0;
+	padding: var(--albert-space-200) var(--albert-space-300);
+	border-block-end: 1px solid var(--albert-color-border-subtle);
+	font-size: var(--albert-font-size-sm);
+	font-weight: var(--albert-font-weight-semibold);
+	color: var(--albert-color-neutral);
+}
+
+.albert-diff__sides {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	margin: 0;
+}
+
+.albert-diff__side {
+	padding: var(--albert-space-200) var(--albert-space-300) var(--albert-space-300);
+}
+
+.albert-diff__side + .albert-diff__side {
+	border-inline-start: 1px solid var(--albert-color-border-subtle);
+}
+
+.albert-diff__label {
+	font-size: var(--albert-font-size-micro);
+	font-weight: var(--albert-font-weight-semibold);
+	letter-spacing: var(--albert-letter-spacing-micro);
+	text-transform: uppercase;
+	color: var(--albert-color-text-faint);
+}
+
+.albert-diff__text {
+	margin: 2px 0 0;
+	font-size: var(--albert-font-size-body);
+	line-height: var(--albert-line-height-body);
+	color: var(--albert-color-text);
+	overflow-wrap: anywhere;
+}
+
+.albert-diff__text--empty {
+	color: var(--albert-color-text-muted);
+	font-style: italic;
+}
+
+/* Struck through and underlined as well as tinted: colour is the third cue. */
+.albert-diff__del {
+	background: var(--albert-color-danger-surface);
+	color: var(--albert-color-danger);
+	text-decoration: line-through;
+	text-decoration-thickness: 1px;
+}
+
+.albert-diff__ins {
+	background: var(--albert-color-success-surface);
+	color: var(--albert-color-success);
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 2px;
+}
+
+.albert-diff__media {
+	display: flex;
+	align-items: center;
+	gap: var(--albert-space-200);
+	margin-block-start: 2px;
+}
+
+.albert-diff__thumb {
+	inline-size: 48px;
+	block-size: 32px;
+	border-radius: 2px;
+	background: var(--albert-color-info-surface);
+	border: 1px solid var(--albert-color-border);
+}
+
+/* Before and now, rendered: a framed copy of the page. */
+.albert-render {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--albert-space-400);
+	margin: 0;
+}
+
+.albert-render__side {
+	margin: 0;
+	min-inline-size: 0;
+}
+
+.albert-render__caption {
+	margin-block-end: var(--albert-space-200);
+	font-size: var(--albert-font-size-sm);
+	font-weight: var(--albert-font-weight-semibold);
+	color: var(--albert-color-text);
+}
+
+.albert-render__frame {
+	display: block;
+	inline-size: 100%;
+	block-size: 24rem;
+	padding: 0;
+	border: 1px solid var(--albert-color-border);
+	border-radius: var(--albert-radius-md);
+	background: var(--albert-color-surface);
+}
+
+.albert-render__block {
+	position: relative;
+	margin: 0 0 var(--albert-space-300);
+	padding: var(--albert-space-100) var(--albert-space-200);
+	border: 1px solid transparent;
+	border-radius: var(--albert-radius-sm);
+}
+
+.albert-render__block:last-child {
+	margin-block-end: 0;
+}
+
+.albert-render__block--out {
+	border: 1px dashed var(--albert-color-danger);
+	background: var(--albert-color-danger-surface);
+}
+
+.albert-render__block--out .albert-render__content {
+	text-decoration: line-through;
+	text-decoration-color: var(--albert-color-danger);
+}
+
+.albert-render__block--back {
+	border: 1px solid var(--albert-color-success);
+	background: var(--albert-color-success-surface);
+}
+
+.albert-render__block--stays {
+	border: 1px solid var(--albert-color-warning);
+	background: var(--albert-color-warning-surface);
+}
+
+.albert-render__tag {
+	display: inline-flex;
+	font-family: var(--albert-font-family);
+	margin-block-end: var(--albert-space-100);
+}
+
+/* Revert dialog: wider than the default, the preview needs two columns. */
+.albert-dialog--revert {
+	inline-size: min(60rem, calc(100vw - 2 * var(--albert-space-400)));
+}
+
+.albert-revert__choice {
+	margin: 0 0 var(--albert-space-400);
+}
+
+.albert-revert__legend {
+	margin-block-end: var(--albert-space-200);
+	font-size: var(--albert-font-size-base);
+	font-weight: var(--albert-font-weight-semibold);
+}
+
+.albert-revert__views {
+	display: flex;
+	gap: var(--albert-space-100);
+	margin: 0 0 var(--albert-space-300);
+	padding: 0;
+	list-style: none;
+	border-block-end: 1px solid var(--albert-color-border);
+}
+
+.albert-revert__view {
+	display: inline-flex;
+	align-items: center;
+	min-block-size: 44px;
+	padding: 0 var(--albert-space-300);
+	border: 0;
+	border-block-end: 3px solid transparent;
+	background: none;
+	font: inherit;
+	color: var(--albert-color-text-muted);
+	cursor: pointer;
+}
+
+.albert-revert__view[aria-pressed="true"] {
+	color: var(--albert-color-text);
+	font-weight: var(--albert-font-weight-semibold);
+	border-block-end-color: var(--albert-color-accent);
+}
+
+.albert-revert__view:focus-visible {
+	outline: var(--albert-focus-width) solid var(--albert-focus-color);
+	outline-offset: calc(var(--albert-focus-width) * -1);
+}
+
+.albert-revert__summary {
+	margin: var(--albert-space-400) 0 0;
+	font-size: var(--albert-font-size-body);
+	color: var(--albert-color-text);
+}
+
+.albert-revert__footnote {
+	margin-inline-end: auto;
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text-muted);
+}
+
+/* What will be reverted, what stays: grouped lists with a count each. */
+.albert-outcomes {
+	margin: 0;
+}
+
+.albert-outcomes__group + .albert-outcomes__group {
+	margin-block-start: var(--albert-space-500);
+}
+
+.albert-outcomes__title {
+	display: flex;
+	align-items: center;
+	gap: var(--albert-space-200);
+	margin: 0 0 var(--albert-space-200);
+	font-size: var(--albert-font-size-base);
+	font-weight: var(--albert-font-weight-semibold);
+	color: var(--albert-color-text);
+}
+
+.albert-outcomes__list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	border: 1px solid var(--albert-color-border);
+	border-radius: var(--albert-radius-md);
+}
+
+.albert-outcomes__item {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: var(--albert-space-200);
+	padding: var(--albert-space-300);
+	font-size: var(--albert-font-size-sm);
+	line-height: var(--albert-line-height-snug);
+	color: var(--albert-color-text-muted);
+}
+
+.albert-outcomes__item + .albert-outcomes__item {
+	border-block-start: 1px solid var(--albert-color-border-subtle);
+}
+
+.albert-outcomes__item .dashicons {
+	inline-size: 18px;
+	block-size: 18px;
+	font-size: 18px;
+}
+
+.albert-outcomes__item--back .dashicons {
+	color: var(--albert-color-success);
+}
+
+.albert-outcomes__item--stays .dashicons {
+	color: var(--albert-color-warning);
+}
+
+.albert-outcomes__item--failed .dashicons {
+	color: var(--albert-color-danger);
+}
+
+.albert-outcomes__item--cannot .dashicons {
+	color: var(--albert-color-neutral);
+}
+
+.albert-outcomes__what {
+	display: block;
+	font-weight: var(--albert-font-weight-semibold);
+	color: var(--albert-color-text);
+}
+
+/* Coverage of one conversation: a sentence first, the breakdown under it. */
+.albert-coverage {
+	padding: var(--albert-space-300) var(--albert-space-400);
+	border: 1px solid var(--albert-color-border);
+	border-radius: var(--albert-radius-md);
+	background: var(--albert-color-surface-sunken);
+}
+
+.albert-coverage__headline {
+	margin: 0;
+	font-size: var(--albert-font-size-card-title);
+	font-weight: var(--albert-font-weight-semibold);
+	color: var(--albert-color-text);
+}
+
+.albert-coverage__breakdown {
+	margin: var(--albert-space-100) 0 0;
+	padding: 0;
+	list-style: none;
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text-muted);
+}
+
+/* A conversation's changes, newest first, in the fly-in. */
+.albert-convo {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.albert-convo__item {
+	padding-block: var(--albert-space-300);
+}
+
+.albert-convo__item + .albert-convo__item {
+	border-block-start: 1px solid var(--albert-color-border-subtle);
+}
+
+.albert-convo__thing {
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text-muted);
+}
+
+/* The result of a revert, announced in place. */
+.albert-result__headline {
+	display: flex;
+	align-items: center;
+	gap: var(--albert-space-200);
+	margin: 0 0 var(--albert-space-100);
+	font-size: var(--albert-font-size-section-title);
+	font-weight: var(--albert-font-weight-semibold);
+}
+
+/* Touch: every target at least 44px. */
+@media screen and (max-width: 782px) {
+	.albert-page .albert-change__actions .button,
+	.albert-dialog__footer .button,
+	.albert-flyin__footer .button,
+	.albert-changes__more .button {
+		min-block-size: 44px;
+		block-size: auto;
+	}
+
+	.albert-dialog__footer,
+	.albert-flyin__footer {
+		flex-wrap: wrap;
+	}
+
+	.albert-dialog__footer .button {
+		flex: 1 1 auto;
+	}
+
+	.albert-revert__footnote {
+		flex-basis: 100%;
+	}
+
+	.albert-thing__toggle {
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		padding-inline: var(--albert-space-300);
+	}
+
+	.albert-thing__time {
+		display: none;
+	}
+
+	.albert-thing__static {
+		grid-template-columns: auto minmax(0, 1fr);
+		padding-inline: var(--albert-space-300);
+	}
+
+	.albert-thing__panel {
+		padding-inline: var(--albert-space-300);
+	}
+
+	.albert-history__item {
+		grid-template-columns: 1.5rem minmax(0, 1fr);
+	}
+
+	.albert-history__item::before {
+		inset-inline-start: calc(0.75rem - 1px);
+	}
+
+	.albert-history__time {
+		grid-column: 2;
+		grid-row: 1;
+		text-align: start;
+	}
+
+	.albert-history__dot {
+		grid-row: 1;
+	}
+
+	.albert-history__body {
+		grid-column: 2;
+		grid-row: 2;
+	}
+
+	.albert-history__day {
+		grid-column: 2;
+	}
+
+	.albert-history__item--selected .albert-history__body {
+		margin: 0;
+	}
+
+	.albert-diff__sides,
+	.albert-render {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.albert-diff__side + .albert-diff__side {
+		border-inline-start: 0;
+		border-block-start: 1px solid var(--albert-color-border-subtle);
+	}
+}
