@@ -136,20 +136,18 @@ class ChangeDataPrivacy implements Hookable {
 
 		if ( $page === 1 ) {
 			foreach ( $this->repository()->items_of_thing( 'user:' . $user->ID ) as $item ) {
-				$fields = [];
-				foreach ( is_array( $item['before'] ) ? $item['before'] : [] as $field => $value ) {
-					$text = Preview::text( $value );
-					if ( is_string( $field ) && $text !== null && $text !== '' ) {
-						$fields[] = self::pair( $field, $text );
-					}
-				}
+				$fields = [
+					...self::fields( is_array( $item['before'] ) ? $item['before'] : [], '' ),
+					/* translators: %s: field name. */
+					...self::fields( is_array( $item['preview'] ) ? $item['preview'] : [], __( '%s after the change', 'albert-ai-butler' ) ),
+				];
 
 				if ( $fields !== [] ) {
 					$data[] = [
 						'group_id'    => 'albert-change-account',
-						'group_label' => __( 'Earlier versions of your account kept for a revert', 'albert-ai-butler' ),
+						'group_label' => __( 'Versions of your account kept for a revert', 'albert-ai-butler' ),
 						'item_id'     => 'albert-change-item-' . (int) $item['id'],
-						'data'        => array_values( array_filter( $fields ) ),
+						'data'        => $fields,
 					];
 				}
 			}
@@ -205,6 +203,27 @@ class ChangeDataPrivacy implements Hookable {
 		$this->repository ??= new Repository();
 
 		return $this->repository;
+	}
+
+	/**
+	 * Export pairs of a stored state or preview.
+	 *
+	 * @param array<mixed> $values Field => value.
+	 * @param string       $format Name format with `%s` for the field, or '' for the field alone.
+	 *
+	 * @return array<int, array{name: string, value: string}>
+	 */
+	private static function fields( array $values, string $format ): array {
+		$fields = [];
+		foreach ( $values as $field => $value ) {
+			$text = Preview::text( $value );
+			$pair = is_string( $field ) && $field !== Preview::BLOCKS && $text !== null ? self::pair( $format === '' ? $field : sprintf( $format, $field ), $text ) : null;
+			if ( $pair !== null ) {
+				$fields[] = $pair;
+			}
+		}
+
+		return $fields;
 	}
 
 	/**

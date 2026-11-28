@@ -97,6 +97,7 @@ class ChangeDataPrivacyTest extends TestCase {
 		$values = array_merge( ...array_map( static fn( $item ) => array_column( $item['data'], 'value' ), $export['data'] ) );
 		$this->assertContains( 'Fixing your name', $values );
 		$this->assertContains( 'Sam Taylor', $values );
+		$this->assertContains( 'Sam T.', $values, 'The value after the change is exported too, as the eraser clears it.' );
 	}
 
 	/**

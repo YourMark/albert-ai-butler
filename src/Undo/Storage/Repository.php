@@ -428,7 +428,10 @@ class Repository {
 	}
 
 	/**
-	 * Items recorded on one thing, any change, with before-images decoded.
+	 * Everything held about one thing, in one query: every item with its
+	 * before-image decoded (`before`) and its after preview decoded
+	 * (`preview`), retention not applied. For the privacy export, which
+	 * shows what is stored, the same rows the eraser clears.
 	 *
 	 * @param string $thing_key The thing (`user:12`).
 	 *
@@ -436,17 +439,26 @@ class Repository {
 	 * @since 1.7.0
 	 */
 	public function items_of_thing( string $thing_key ): array {
+		global $wpdb;
+
 		$thing = Thing::from_key( $thing_key );
 		if ( $thing === null ) {
 			return [];
 		}
 
-		$items = [];
-		foreach ( $this->thing_changes( $thing->hash(), null, null, PHP_INT_MAX ) as $change_id ) {
-			$items = [ ...$items, ...$this->thing_items( $thing->hash(), [ $change_id ] ) ];
-		}
+		$rows = $wpdb->get_results(
+			$wpdb->prepare( 'SELECT * FROM %i WHERE thing_hash = %s ORDER BY id', Tables::change_items( $this->blog_id ), $thing->hash() ),
+			ARRAY_A
+		);
 
-		return $items;
+		return array_map(
+			static function ( array $row ): array {
+				$row['before']  = is_string( $row['before_image'] ) ? self::decode( $row['before_image'] ) : null;
+				$row['preview'] = is_string( $row['after_preview'] ) ? json_decode( $row['after_preview'], true ) : null;
+				return $row;
+			},
+			is_array( $rows ) ? $rows : []
+		);
 	}
 
 	/**
