@@ -306,8 +306,8 @@ final class QueryMonitor {
 	/**
 	 * Take the before-image of the one comment a status update names.
 	 *
-	 * Only the exact query `wp_set_comment_status()` builds; anything else stays
-	 * a direct write.
+	 * Only the query shape `wp_set_comment_status()` builds, with one of the
+	 * statuses it sets; anything else stays a direct write.
 	 *
 	 * @param string $table The table written.
 	 * @param string $query The query.
@@ -318,7 +318,7 @@ final class QueryMonitor {
 		global $wpdb;
 
 		if ( strtolower( $table ) !== strtolower( $wpdb->comments )
-			|| preg_match( "/^UPDATE\\s+`[^`]+`\\s+SET\\s+`comment_approved`\\s*=\\s*'[a-z0-9]+'\\s+WHERE\\s+`comment_ID`\\s*=\\s*'?(\\d+)'?\\s*$/i", $query, $match ) !== 1 ) {
+			|| preg_match( "/^UPDATE\\s+`[^`]+`\\s+SET\\s+`comment_approved`\\s*=\\s*'(?:0|1|spam|trash)'\\s+WHERE\\s+`comment_ID`\\s*=\\s*'?(\\d+)'?\\s*$/", $query, $match ) !== 1 ) {
 			return false;
 		}
 
