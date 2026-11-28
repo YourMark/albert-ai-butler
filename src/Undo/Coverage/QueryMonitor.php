@@ -11,6 +11,7 @@ namespace Albert\Undo\Coverage;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Undo\Entity;
 use Albert\Undo\Exclusions;
 use Albert\Undo\Handlers\Registry;
 use Albert\Undo\Recorder;
@@ -25,7 +26,8 @@ use Albert\Undo\Recorder;
  * WooCommerce's atomic stock update, is noted with the function that wrote it.
  * Any other table, or a query it cannot read, is noted too.
  *
- * It never changes, delays or blocks a query, and does no database work itself.
+ * It never changes, delays or blocks a query. Its one read is a comment's
+ * before-image ahead of `wp_set_comment_status()`, which fires no hook first.
  *
  * @since 1.7.0
  */
@@ -279,6 +281,9 @@ final class QueryMonitor {
 			$class    = $frame['class'] ?? '';
 
 			if ( $class === '' && self::is_core_file( $file ) && ! self::is_uncovered_query( $function, $query ) ) {
+				if ( $function === 'wp_set_comment_status' && $this->capture_comment( $table, $query ) ) {
+					return;
+				}
 				if ( in_array( $function, self::COVERED_WRITERS, true ) ) {
 					return;
 				}
@@ -296,6 +301,30 @@ final class QueryMonitor {
 		}
 
 		$this->recorder->direct_write( $table, 'an unknown caller' );
+	}
+
+	/**
+	 * Take the before-image of the one comment a status update names.
+	 *
+	 * Only the exact query `wp_set_comment_status()` builds; anything else stays
+	 * a direct write.
+	 *
+	 * @param string $table The table written.
+	 * @param string $query The query.
+	 *
+	 * @return bool Whether the comment was handed to the recorder.
+	 */
+	private function capture_comment( string $table, string $query ): bool {
+		global $wpdb;
+
+		if ( strtolower( $table ) !== strtolower( $wpdb->comments )
+			|| preg_match( "/^UPDATE\\s+`[^`]+`\\s+SET\\s+`comment_approved`\\s*=\\s*'[a-z0-9]+'\\s+WHERE\\s+`comment_ID`\\s*=\\s*'?(\\d+)'?\\s*$/i", $query, $match ) !== 1 ) {
+			return false;
+		}
+
+		$this->recorder->capture( Entity::comment( (int) $match[1] ), 'hook' );
+
+		return true;
 	}
 
 	/**

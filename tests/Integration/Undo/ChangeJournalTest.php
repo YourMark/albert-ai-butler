@@ -1024,6 +1024,43 @@ class ChangeJournalTest extends TestCase {
 	}
 
 	/**
+	 * `wp_set_comment_status()` fires no hook before its write, so the comment
+	 * is captured from the query and the entry stays revertable.
+	 *
+	 * @return void
+	 */
+	public function test_a_comment_status_change_is_captured(): void {
+		$comment_id = self::factory()->comment->create( [ 'comment_approved' => '1' ] );
+
+		$this->work = static fn() => wp_set_comment_status( $comment_id, 'hold' );
+
+		$this->call();
+
+		$entry = $this->only_entry();
+		$items = $this->items_by_key( (int) $entry['id'] );
+
+		$this->assertNull( $entry['reason'], (string) $entry['other_tables'] );
+		$this->assertSame( '1', $items[ "comment:{$comment_id}" ]['before']['comment_approved'] );
+	}
+
+	/**
+	 * A plugin's own status query on the comments table is still a direct write.
+	 *
+	 * @return void
+	 */
+	public function test_a_plugins_comment_status_query_is_a_direct_write(): void {
+		global $wpdb;
+
+		$comment_id = self::factory()->comment->create( [ 'comment_approved' => '1' ] );
+
+		$this->work = static fn() => $wpdb->update( $wpdb->comments, [ 'comment_approved' => '0' ], [ 'comment_ID' => $comment_id ] ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The direct write under test.
+
+		$this->call();
+
+		$this->assertSame( Recorder::REASON_DIRECT_WRITE, $this->only_entry()['reason'] );
+	}
+
+	/**
 	 * What WordPress rewrites in one query as a side effect is captured one by
 	 * one, so deleting a parent or trashing a post stays revertable.
 	 *
