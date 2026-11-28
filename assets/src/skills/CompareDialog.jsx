@@ -3,21 +3,26 @@
  *
  * Two answers (Mark, design round 3): use the new version, keeping the
  * owner's text as their own lines under it, or keep theirs. A line only on
- * one side is marked with an element and a word, not colour alone.
+ * one side is an `ins` (new version) or `del` (yours): underlined or struck
+ * through, with a hidden word for screen readers, so colour is never the only cue.
  */
 import { Button, Modal } from '@wordpress/components';
 import { useMemo } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 /**
- * Each line of `text`, marked when `other` does not have it.
+ * Each line of `text`, wrapped in `Tag` when `other` has no such line.
+ *
+ * A line-set comparison, not a diff: enough to point the owner at what
+ * differs, cheap on 32 KB texts.
  *
  * @param {string} text  The side to render.
  * @param {string} other The other side.
  * @param {string} Tag   `ins` or `del`.
+ * @param {string} word  Hidden label read before a marked line.
  * @return {Array} Elements.
  */
-function markLines( text, other, Tag ) {
+function markLines( text, other, Tag, word ) {
 	const others = new Set(
 		other.split( '\n' ).map( ( line ) => line.trim() )
 	);
@@ -25,6 +30,7 @@ function markLines( text, other, Tag ) {
 		const key = `${ index }-${ line }`;
 		return line.trim() !== '' && ! others.has( line.trim() ) ? (
 			<Tag key={ key } className="albert-compare__changed">
+				<span className="screen-reader-text">{ word }</span>
 				{ line + '\n' }
 			</Tag>
 		) : (
@@ -39,17 +45,36 @@ function markLines( text, other, Tag ) {
  * @param {Object}   props          Props.
  * @param {Object}   props.skill    The skill row.
  * @param {boolean}  props.busy     Whether an answer is being saved.
+ * @param {string}   [props.error]  Why the last answer was not saved.
  * @param {Function} props.onChoose Called with `to-additions` or `keep`.
  * @param {Function} props.onClose  Close handler.
  * @return {Element} The dialog.
  */
-export default function CompareDialog( { skill, busy, onChoose, onClose } ) {
+export default function CompareDialog( {
+	skill,
+	busy,
+	error,
+	onChoose,
+	onClose,
+} ) {
 	const theirs = useMemo(
-		() => markLines( skill.original, skill.replacement, 'ins' ),
+		() =>
+			markLines(
+				skill.original,
+				skill.replacement,
+				'ins',
+				__( 'Added:', 'albert-ai-butler' )
+			),
 		[ skill.original, skill.replacement ]
 	);
 	const mine = useMemo(
-		() => markLines( skill.replacement, skill.original, 'del' ),
+		() =>
+			markLines(
+				skill.replacement,
+				skill.original,
+				'del',
+				__( 'Not in the new version:', 'albert-ai-butler' )
+			),
 		[ skill.original, skill.replacement ]
 	);
 
@@ -72,28 +97,45 @@ export default function CompareDialog( { skill, busy, onChoose, onClose } ) {
 			</p>
 			<div className="albert-compare">
 				<figure className="albert-compare__side">
-					<figcaption className="albert-compare__caption">
+					<figcaption
+						className="albert-compare__caption"
+						id="albert-compare-theirs"
+					>
 						{ sprintf(
 							/* translators: %s: who ships the skill, e.g. "Albert". */
 							__( '%s’s new version', 'albert-ai-butler' ),
 							skill.source
 						) }
 					</figcaption>
-					{  }
-					<pre className="albert-compare__text" tabIndex={ 0 }>
+					<pre
+						className="albert-compare__text"
+						tabIndex={ 0 }
+						aria-labelledby="albert-compare-theirs"
+					>
 						{ theirs }
 					</pre>
 				</figure>
 				<figure className="albert-compare__side">
-					<figcaption className="albert-compare__caption">
+					<figcaption
+						className="albert-compare__caption"
+						id="albert-compare-mine"
+					>
 						{ __( 'Your version', 'albert-ai-butler' ) }
 					</figcaption>
-					{  }
-					<pre className="albert-compare__text" tabIndex={ 0 }>
+					<pre
+						className="albert-compare__text"
+						tabIndex={ 0 }
+						aria-labelledby="albert-compare-mine"
+					>
 						{ mine }
 					</pre>
 				</figure>
 			</div>
+			{ error && (
+				<p className="albert-skill-form__error" role="alert">
+					{ error }
+				</p>
+			) }
 			<ul className="albert-compare__choices">
 				<li className="albert-compare__choice">
 					<Button
