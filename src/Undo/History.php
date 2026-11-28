@@ -143,6 +143,7 @@ final class History {
 		}
 
 		usort( $dots, static fn( $a, $b ) => strcmp( (string) $b['at'], (string) $a['at'] ) );
+		$dots = array_map( fn( array $dot ): array => $this->filtered_dot( $dot, $thing->key() ), $dots );
 
 		return [
 			'thing'          => $this->thing_row(
@@ -170,6 +171,53 @@ final class History {
 	 */
 	public function change( int $change_id ): ?array {
 		return $this->repository->view( $change_id );
+	}
+
+	/**
+	 * The change an ability-log row belongs to, for the Activity Log link.
+	 *
+	 * @param int $log_id The log row.
+	 *
+	 * @return array<string, mixed>|null
+	 * @since 1.7.0
+	 */
+	public function change_for_log( int $log_id ): ?array {
+		global $wpdb;
+
+		$id = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE log_id = %d ORDER BY id DESC LIMIT 1', Tables::changes( $this->repository->blog_id() ), $log_id ) );
+
+		return $id === null ? null : $this->change( (int) $id );
+	}
+
+	/**
+	 * A dot after add-ons had their say: they may add keys, never change Albert's.
+	 *
+	 * @param array<string, mixed> $dot       The dot.
+	 * @param string               $thing_key The thing.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function filtered_dot( array $dot, string $thing_key ): array {
+		$change = $dot['change_id'] !== null ? $this->change( (int) $dot['change_id'] ) : null;
+
+		/**
+		 * Filters one dot of a thing's history. Append-only: keys Albert set
+		 * are kept as they were; `links` may gain entries.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @param array<string, mixed>      $dot       The dot.
+		 * @param array<string, mixed>|null $change    Its change ({@see Repository::view()}), null for a person's edit or gap.
+		 * @param string                    $thing_key The thing.
+		 */
+		$filtered = apply_filters( 'albert/changes/dot', $dot, $change, $thing_key );
+		if ( ! is_array( $filtered ) ) {
+			return $dot;
+		}
+
+		$links = is_array( $filtered['links'] ?? null ) ? array_values( $filtered['links'] ) : [];
+
+		return array_merge( $filtered, $dot, [ 'links' => array_merge( $dot['links'], array_slice( $links, count( $dot['links'] ) ) ) ] );
 	}
 
 	/**
