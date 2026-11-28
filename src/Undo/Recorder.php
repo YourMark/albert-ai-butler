@@ -173,6 +173,13 @@ final class Recorder {
 	private array $refused = [];
 
 	/**
+	 * What reverts run inside this call took back.
+	 *
+	 * @var array<int, array{change_id: int, parts: array<int, string>}>
+	 */
+	private array $reverts = [];
+
+	/**
 	 * Revisions and autosaves the call wrote, by id: never items.
 	 *
 	 * @var array<int, true>
@@ -403,6 +410,24 @@ final class Recorder {
 	 */
 	public function untracked( string $what, string $reason = self::REASON_OTHER_TABLE ): void {
 		$this->untracked[ $what ] ??= $reason;
+	}
+
+	/**
+	 * Note what a revert run inside this call takes back, when the call is an
+	 * assistant's tool call rather than a revert window of its own.
+	 *
+	 * @param array<int, array{change_id: int, parts: array<int, string>}> $reverts Changes and their parts.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	public function reverting( array $reverts ): void {
+		foreach ( $reverts as $revert ) {
+			$this->reverts[] = [
+				'change_id' => (int) $revert['change_id'],
+				'parts'     => array_values( array_map( 'strval', $revert['parts'] ) ),
+			];
+		}
 	}
 
 	/**
@@ -1071,8 +1096,9 @@ final class Recorder {
 			$effects['secrets'] = array_keys( $this->secrets );
 		}
 
-		if ( $this->context->reverts !== [] ) {
-			$effects['reverts'] = $this->context->reverts;
+		$reverts = [ ...$this->context->reverts, ...$this->reverts ];
+		if ( $reverts !== [] ) {
+			$effects['reverts'] = $reverts;
 		}
 
 		if ( $this->revisions !== [] ) {
