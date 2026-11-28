@@ -16,6 +16,8 @@ use Albert\Core\AbilitiesState;
 use Albert\MCP\Server as McpServer;
 use Albert\MCP\Skills\SkillRegistry;
 use Albert\OAuth\Endpoints\ClientRegistration;
+use Albert\Undo\History;
+use Albert\Undo\Retention\Registrar;
 
 /**
  * What on this site needs the owner to do something.
@@ -100,7 +102,8 @@ class Attention {
 			$this->plain_permalinks(),
 			$this->unreachable_skills(),
 			$this->broken_endpoint_override(),
-			$this->client_limit_reached()
+			$this->client_limit_reached(),
+			$this->changes_not_recorded()
 		);
 
 		/**
@@ -307,6 +310,52 @@ class Attention {
 					'url'   => admin_url( 'admin.php?page=albert-connections' ),
 				],
 				'dismissible' => false,
+			],
+		];
+	}
+
+	/**
+	 * Assistant changes in the retention window that Albert could not record,
+	 * so nobody can revert them. Standing state: it clears when they age out.
+	 * The id carries the newest one, so a new failure is said again after a dismissal.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 * @since 1.7.0
+	 */
+	private function changes_not_recorded(): array {
+		try {
+			$failed = ( new History() )->not_recorded( 0, 1 );
+			$days   = Registrar::current()->max_age_days();
+		} catch ( \Throwable $e ) {
+			return [];
+		}
+
+		if ( $failed['count'] === 0 ) {
+			return [];
+		}
+
+		return [
+			[
+				'id'          => 'changes-not-recorded-' . ( $failed['rows'][0]['change_id'] ?? 'lost' ),
+				'tone'        => 'warning',
+				'tone_label'  => __( 'Not recorded', 'albert-ai-butler' ),
+				'title'       => sprintf(
+					/* translators: 1: number of changes, 2: number of days. */
+					_n(
+						'%1$d assistant change in the last %2$d days was not recorded, so it can\'t be reverted',
+						'%1$d assistant changes in the last %2$d days were not recorded, so they can\'t be reverted',
+						$failed['count'],
+						'albert-ai-butler'
+					),
+					$failed['count'],
+					$days
+				),
+				'detail'      => __( 'The Changes screen says why for each one. Albert records everything else as usual.', 'albert-ai-butler' ),
+				'action'      => [
+					'label' => __( 'Open Changes', 'albert-ai-butler' ),
+					'url'   => admin_url( 'admin.php?page=albert-changes' ),
+				],
+				'dismissible' => true,
 			],
 		];
 	}
