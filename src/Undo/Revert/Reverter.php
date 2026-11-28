@@ -113,6 +113,21 @@ final class Reverter {
 	private Snapshot $snapshot;
 
 	/**
+	 * Each entity's field hashes as read when planning, before the virtual
+	 * state moved them: what execute expects to find right before it writes.
+	 *
+	 * @var array<string, array<string, string>>
+	 */
+	private array $observed = [];
+
+	/**
+	 * Whether a revert of this request holds a transaction open.
+	 *
+	 * @var bool
+	 */
+	private static bool $in_transaction = false;
+
+	/**
 	 * Build a reverter.
 	 *
 	 * @param Repository|null $repository Storage; the current blog's by default.
@@ -398,7 +413,8 @@ final class Reverter {
 		$id = $entity->id();
 		if ( ! array_key_exists( $id, $virtual ) ) {
 			try {
-				$virtual[ $id ] = $this->snapshot->read( $entity );
+				$virtual[ $id ]        = $this->snapshot->read( $entity );
+				$this->observed[ $id ] = Recorder::field_hashes( Snapshot::comparable( $entity, $virtual[ $id ] ) );
 			} catch ( \Throwable $e ) {
 				return [ $this->part( $item, $thing, $entity, null, RevertPlan::CANNOT, Recorder::REASON_RECORD_FAILED ) ];
 			}
@@ -796,6 +812,7 @@ final class Reverter {
 			'_entity'    => $entity,
 			'_operation' => (string) $item['operation'],
 			'_op'        => null,
+			'_live'      => $this->observed[ $entity->id() ] ?? [],
 		];
 	}
 
@@ -1054,19 +1071,17 @@ final class Reverter {
 	 * @return RevertResult
 	 */
 	private function write( RevertPlan $plan, int $actor_id ): RevertResult {
-		$groups  = self::groups( $plan->parts );
-		$writer  = new Writer( $this->handlers );
-		$reverts = self::reverts( $plan->parts );
+		$groups = self::groups( $plan->parts );
+		$writer = new Writer( $this->handlers );
 
 		$own_window = Window::recorder() === null;
 		if ( $own_window ) {
-			Window::open( new WindowContext( WindowContext::SOURCE_REVERT, $plan->options->assistant ? 'albert/revert-change' : 'albert/changes', $actor_id, (string) ( ConnectionContext::client_id() ?? '' ), ConnectionContext::client_name(), null, null, null, null, $reverts ) );
-		} else {
-			Window::recorder()?->reverting( $reverts );
+			Window::open( new WindowContext( WindowContext::SOURCE_REVERT, $plan->options->assistant ? 'albert/revert-change' : 'albert/changes', $actor_id, (string) ( ConnectionContext::client_id() ?? '' ), ConnectionContext::client_name() ) );
 		}
 
 		$failure = null;
 		$done    = [];
+		$moved   = [];
 		$atomic  = self::begin();
 
 		try {
@@ -1074,12 +1089,18 @@ final class Reverter {
 				$entity = $group['entity'];
 				$pre    = $this->snapshot->read( $entity );
 
+				// Compare and set: a person who saved since the plan keeps their edit.
+				if ( Recorder::field_hashes( Snapshot::comparable( $entity, $pre ) ) !== $group['expect'] ) {
+					$moved[ $entity->id() ] = true;
+					continue;
+				}
+
 				if ( $group['op'] === Writer::POST_FIELDS && array_intersect_key( (array) $group['values'], array_flip( [ 'post_title', 'post_content', 'post_excerpt' ] ) ) !== [] ) {
 					// A recovery point: the state just before the revert, as a revision.
 					wp_save_post_revision( (int) $entity->parts[0] );
 				}
 
-				$written = $writer->write( $entity, $group['op'], $group['values'], (array) $group['expect'] );
+				$written = $writer->write( $entity, $group['op'], $group['values'], $group['expect'] );
 				if ( is_wp_error( $written ) ) {
 					$failure = $written;
 					break;
@@ -1091,44 +1112,109 @@ final class Reverter {
 			$failure = new WP_Error( 'albert_changes_write_failed', $e->getMessage() );
 		}
 
-		if ( $failure !== null ) {
-			self::roll_back( $atomic, $writer, $done );
-		} elseif ( $atomic ) {
-			self::query( 'COMMIT' );
+		if ( $failure === null && $atomic && ! self::end( 'COMMIT' ) ) {
+			$failure = new WP_Error( 'albert_changes_commit_failed', __( 'The database did not save the revert.', 'albert-ai-butler' ) );
+		}
+
+		$stayed = $failure !== null ? self::roll_back( $atomic, $writer, $done ) : [];
+		$parts  = self::moved( $plan->parts, $moved );
+
+		if ( $failure === null ) {
+			Window::recorder()?->reverting( self::reverts( $parts ) );
+		} elseif ( $stayed !== [] ) {
+			Window::recorder()?->reverting( self::reverts( self::only( $parts, $stayed ) ) );
 		}
 
 		$change_id = $own_window ? Window::close() : null;
 
 		if ( $failure !== null ) {
-			$parts = array_map(
-				static fn( array $part ): array => $part['outcome'] === RevertPlan::BACK ? array_merge(
-					$part,
-					[
-						'outcome' => RevertPlan::CANNOT,
-						'reason'  => Reason::WRITE_FAILED,
-					]
-				) : $part,
-				$plan->parts
-			);
-
-			return new RevertResult(
-				$plan->things,
-				$parts,
-				false,
-				$change_id,
-				[],
-				[
-					[
-						'code'    => (string) $failure->get_error_code(),
-						'message' => $failure->get_error_message(),
-					],
-				]
-			);
+			return self::failed( $plan, $parts, $stayed, $failure, $change_id );
 		}
 
-		[ $parts, $differences ] = $this->verify( $plan->parts, $groups );
+		$groups = array_values( array_filter( $groups, static fn( array $group ): bool => ! isset( $moved[ $group['entity']->id() ] ) ) );
+
+		[ $parts, $differences ] = $this->verify( $parts, $groups );
 
 		return new RevertResult( $plan->things, $parts, $differences === [], $change_id, array_slice( $differences, 0, self::MAX_DIFFERENCES ) );
+	}
+
+	/**
+	 * Parts of entities that changed between planning and writing stay.
+	 *
+	 * @param array<int, array<string, mixed>> $parts The parts.
+	 * @param array<string, true>              $moved Entity ids that moved.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function moved( array $parts, array $moved ): array {
+		foreach ( $parts as $i => $part ) {
+			if ( $part['outcome'] === RevertPlan::BACK && $part['_entity'] instanceof Entity && isset( $moved[ $part['_entity']->id() ] ) ) {
+				$parts[ $i ]['outcome'] = RevertPlan::STAYS;
+				$parts[ $i ]['reason']  = Reason::CHANGED_SINCE;
+				$parts[ $i ]['detail']  = __( 'Changed while reverting, so it stays as it is now.', 'albert-ai-butler' );
+			}
+		}
+
+		return $parts;
+	}
+
+	/**
+	 * The `back` parts of some entities.
+	 *
+	 * @param array<int, array<string, mixed>> $parts      The parts.
+	 * @param array<int, string>               $entity_ids The entities.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function only( array $parts, array $entity_ids ): array {
+		return array_values( array_filter( $parts, static fn( array $part ): bool => $part['_entity'] instanceof Entity && in_array( $part['_entity']->id(), $entity_ids, true ) ) );
+	}
+
+	/**
+	 * The result of a revert whose writes failed: nothing claims to be back,
+	 * except a step that could not be undone, which stays written and is said so.
+	 *
+	 * @param RevertPlan                       $plan      The plan.
+	 * @param array<int, array<string, mixed>> $parts     Its parts.
+	 * @param array<int, string>               $stayed    Entities whose step stayed written.
+	 * @param WP_Error                         $failure   What failed.
+	 * @param int|null                         $change_id The revert's change.
+	 *
+	 * @return RevertResult
+	 */
+	private static function failed( RevertPlan $plan, array $parts, array $stayed, WP_Error $failure, ?int $change_id ): RevertResult {
+		$errors = [
+			[
+				'code'    => (string) $failure->get_error_code(),
+				'message' => $failure->get_error_message(),
+			],
+		];
+		$kept   = [];
+
+		foreach ( $parts as $i => $part ) {
+			if ( $part['outcome'] !== RevertPlan::BACK ) {
+				continue;
+			}
+
+			if ( $part['_entity'] instanceof Entity && in_array( $part['_entity']->id(), $stayed, true ) ) {
+				$parts[ $i ]['detail'] = __( 'Written, and could not be undone when a later step failed. Check it.', 'albert-ai-butler' );
+				$kept[]                = (string) $part['key'];
+				continue;
+			}
+
+			$parts[ $i ]['outcome'] = RevertPlan::CANNOT;
+			$parts[ $i ]['reason']  = Reason::WRITE_FAILED;
+		}
+
+		if ( $kept !== [] ) {
+			$errors[] = [
+				'code'    => 'albert_changes_put_back_failed',
+				/* translators: %s: comma-separated part keys. */
+				'message' => sprintf( __( 'These stayed written and could not be undone: %s.', 'albert-ai-butler' ), implode( ', ', $kept ) ),
+			];
+		}
+
+		return new RevertResult( $plan->things, $parts, false, $change_id, $kept, $errors );
 	}
 
 	/**
@@ -1254,7 +1340,7 @@ final class Reverter {
 					'entity' => $part['_entity'],
 					'op'     => $part['_op'],
 					'values' => $part['_values'],
-					'expect' => [],
+					'expect' => (array) ( $part['_live'] ?? [] ),
 				];
 				continue;
 			}
@@ -1344,24 +1430,57 @@ final class Reverter {
 	}
 
 	/**
-	 * Start a transaction when the database can take one: InnoDB tables and
-	 * autocommit on, so no caller's transaction is silently committed by it.
+	 * Start a transaction when it looks safe: InnoDB tables, autocommit on,
+	 * and no transaction of Albert's own already open.
+	 *
+	 * MySQL cannot tell a connection whether another plugin opened a
+	 * transaction with START TRANSACTION, which leaves autocommit on; such a
+	 * transaction would be committed by this one. That is why a site can turn
+	 * transactions off with the filter, and why without one a failed revert
+	 * puts its steps back by writing them.
 	 *
 	 * @return bool Whether one was started.
 	 */
 	private static function begin(): bool {
-		global $wpdb;
+		$available = ! self::$in_transaction && self::transactions_available();
 
 		/**
 		 * Filters whether a revert writes inside a database transaction.
 		 *
 		 * @since 1.7.0
 		 *
-		 * @param bool $atomic Whether to try.
+		 * @param bool $atomic Whether Albert found the database able to: InnoDB tables, autocommit on,
+		 *                     and no revert transaction already open.
 		 */
-		if ( ! apply_filters( 'albert/changes/revert_transaction', true ) ) {
+		if ( ! apply_filters( 'albert/changes/revert_transaction', $available ) ) {
 			return false;
 		}
+
+		self::$in_transaction = self::query( 'START TRANSACTION' );
+
+		return self::$in_transaction;
+	}
+
+	/**
+	 * End the open transaction.
+	 *
+	 * @param string $statement COMMIT or ROLLBACK.
+	 *
+	 * @return bool Whether the database took it.
+	 */
+	private static function end( string $statement ): bool {
+		self::$in_transaction = false;
+
+		return self::query( $statement );
+	}
+
+	/**
+	 * Whether the tables a revert writes are transactional and autocommit is on.
+	 *
+	 * @return bool
+	 */
+	private static function transactions_available(): bool {
+		global $wpdb;
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Session state.
 		if ( (string) $wpdb->get_var( 'SELECT @@autocommit' ) !== '1' ) {
@@ -1370,41 +1489,47 @@ final class Reverter {
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Schema read.
 		$engines = $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (%s, %s, %s, %s, %s)', $wpdb->posts, $wpdb->postmeta, $wpdb->term_relationships, $wpdb->options, $wpdb->terms ) );
-		if ( ! is_array( $engines ) || $engines === [] || array_map( 'strtolower', $engines ) !== [ 'innodb' ] ) {
-			return false;
-		}
 
-		return self::query( 'START TRANSACTION' );
+		return is_array( $engines ) && $engines !== [] && array_map( 'strtolower', $engines ) === [ 'innodb' ];
 	}
 
 	/**
 	 * Undo the steps of a failed revert: roll the transaction back, or write
 	 * each done step's previous state back, last first.
 	 *
+	 * A failed ROLLBACK is not followed by writing steps back: what the
+	 * database kept is unknown, and writing over it could make it worse.
+	 *
 	 * @param bool                          $atomic Whether a transaction is open.
 	 * @param Writer                        $writer The writer.
 	 * @param array<int, array<int, mixed>> $done   `[ entity, op, pre, values ]` per step.
 	 *
-	 * @return void
+	 * @return array<int, string> Ids of the entities whose step stayed written.
 	 */
-	private static function roll_back( bool $atomic, Writer $writer, array $done ): void {
-		if ( $atomic && self::query( 'ROLLBACK' ) ) {
+	private static function roll_back( bool $atomic, Writer $writer, array $done ): array {
+		if ( $atomic ) {
+			$rolled = self::end( 'ROLLBACK' );
 			foreach ( $done as [ $entity ] ) {
 				self::clean( $entity );
 			}
-			return;
+			return $rolled ? [] : array_map( static fn( array $step ): string => $step[0]->id(), $done );
 		}
 
+		$stayed = [];
 		foreach ( array_reverse( $done ) as [ $entity, $op, $pre, $values ] ) {
 			try {
 				$back = $writer->put_back( $entity, $op, $pre, $values );
-				if ( is_wp_error( $back ) ) {
-					FailureCounter::record( 1 );
-				}
 			} catch ( \Throwable $e ) {
+				$back = new WP_Error( 'albert_changes_put_back_failed', $e->getMessage() );
+			}
+
+			if ( is_wp_error( $back ) ) {
 				FailureCounter::record( 1 );
+				$stayed[] = $entity->id();
 			}
 		}
+
+		return $stayed;
 	}
 
 	/**

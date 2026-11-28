@@ -69,6 +69,76 @@ class RevertSafetyTest extends TestCase {
 	}
 
 	/**
+	 * A person who saves between the final check and the write keeps their edit.
+	 *
+	 * @return void
+	 */
+	public function test_an_edit_made_during_the_revert_survives(): void {
+		$post_id = self::factory()->post->create( [ 'post_title' => 'Plans' ] );
+		$change  = $this->record(
+			static fn() => wp_update_post(
+				[
+					'ID'         => $post_id,
+					'post_title' => 'Pricing',
+				]
+			)
+		);
+
+		// Fires after execute planned again, right before it writes.
+		$edit = static function ( $atomic ) use ( $post_id ) {
+			wp_update_post(
+				[
+					'ID'         => $post_id,
+					'post_title' => 'Anna, mid-revert',
+				]
+			);
+			return false;
+		};
+		add_filter( 'albert/changes/revert_transaction', $edit );
+		try {
+			$result = $this->revert( "post:{$post_id}", [ $change ] );
+		} finally {
+			remove_filter( 'albert/changes/revert_transaction', $edit );
+		}
+
+		$this->assertSame( 'Anna, mid-revert', get_post( $post_id )->post_title );
+		$this->assertSame( Reason::CHANGED_SINCE, $result->parts[0]['reason'] );
+		$this->assertSame( RevertPlan::STAYS, $result->outcome() );
+	}
+
+	/**
+	 * A handler is given the field hashes it must find, not a digest.
+	 *
+	 * @return void
+	 */
+	public function test_a_handler_gets_the_field_hashes_it_must_find(): void {
+		$store   = new \ArrayObject(
+			[
+				'stock'    => '5',
+				'expected' => null,
+			]
+		);
+		$handler = $this->handler( $store );
+		$filter  = static fn( $handlers ) => array_merge( (array) $handlers, [ $handler ] );
+		add_filter( 'albert/undo/handlers', $filter );
+
+		try {
+			$change = $this->record(
+				static function () use ( $store ): void {
+					Window::recorder()?->capture( Entity::custom( 'acme-stock', 'item-1' ) );
+					$store['stock'] = '3';
+				}
+			);
+			$this->revert( 'custom:acme-stock:item-1', [ $change ] );
+		} finally {
+			remove_filter( 'albert/undo/handlers', $filter );
+		}
+
+		$this->assertSame( Recorder::field_hashes( [ 'stock' => '3' ] ), $store['expected'] );
+		$this->assertSame( '5', $store['stock'] );
+	}
+
+	/**
 	 * Two reverts whose things overlap block each other, whatever else they cover.
 	 *
 	 * @return void
@@ -106,6 +176,40 @@ class RevertSafetyTest extends TestCase {
 	}
 
 	/**
+	 * When a step fails after one that cannot be undone, the result says what
+	 * stayed written instead of claiming nothing was.
+	 *
+	 * @return void
+	 */
+	public function test_a_step_that_could_not_be_undone_is_reported(): void {
+		$term_id = 0;
+		$post_id = 0;
+		$change  = $this->record(
+			static function () use ( &$term_id, &$post_id ): void {
+				$term_id = (int) wp_insert_term( 'Made by Claude', 'category' )['term_id'];
+				$post_id = (int) wp_insert_post( [ 'post_title' => 'Also by Claude' ] );
+			}
+		);
+
+		$refuse = static fn() => false;
+		add_filter( 'pre_trash_post', $refuse );
+		try {
+			$reverter = new Reverter();
+			$result   = $reverter->execute( $reverter->plan_changes( [ $change ] ), $this->admin );
+		} finally {
+			remove_filter( 'pre_trash_post', $refuse );
+		}
+
+		$this->assertInstanceOf( RevertResult::class, $result );
+		$this->assertNull( get_term( $term_id ), 'The term delete went through.' );
+		$this->assertSame( RevertPlan::PARTIAL, $result->outcome() );
+		$this->assertFalse( $result->verified );
+		$this->assertContains( 'albert_changes_put_back_failed', array_column( $result->errors, 'code' ) );
+		$this->assertSame( [ "term:{$term_id}" ], $result->differences );
+		$this->assertNotSame( 'trash', get_post_status( $post_id ) );
+	}
+
+	/**
 	 * Bringing back a deleted page needs the right to create, and publish, pages.
 	 *
 	 * @return void
@@ -125,6 +229,85 @@ class RevertSafetyTest extends TestCase {
 
 		wp_set_current_user( $this->admin );
 		$this->assertTrue( ( new Reverter() )->plan( "post:{$page_id}", [ $change ] )->can['revert'] );
+	}
+
+	/**
+	 * With a transaction, the revert commits it.
+	 *
+	 * @return void
+	 */
+	public function test_a_transaction_is_committed(): void {
+		$post_id = self::factory()->post->create( [ 'post_title' => 'Plans' ] );
+		$change  = $this->record(
+			static fn() => wp_update_post(
+				[
+					'ID'         => $post_id,
+					'post_title' => 'Pricing',
+				]
+			)
+		);
+
+		$result = $this->with_transactions( [], fn() => $this->revert( "post:{$post_id}", [ $change ] ) );
+
+		$this->assertSame( [ 'START TRANSACTION', 'COMMIT' ], $this->statements );
+		$this->assertTrue( $result->verified );
+	}
+
+	/**
+	 * A commit the database refused is a failed revert, rolled back.
+	 *
+	 * @return void
+	 */
+	public function test_a_refused_commit_is_a_failure(): void {
+		$post_id = self::factory()->post->create( [ 'post_title' => 'Plans' ] );
+		$change  = $this->record(
+			static fn() => wp_update_post(
+				[
+					'ID'         => $post_id,
+					'post_title' => 'Pricing',
+				]
+			)
+		);
+
+		$result = $this->with_transactions( [ 'COMMIT' ], fn() => $this->revert( "post:{$post_id}", [ $change ] ) );
+
+		$this->assertSame( [ 'START TRANSACTION', 'COMMIT', 'ROLLBACK' ], $this->statements );
+		$this->assertFalse( $result->verified );
+		$this->assertSame( 'albert_changes_commit_failed', $result->errors[0]['code'] );
+	}
+
+	/**
+	 * After a refused rollback nothing is written back by hand, and what
+	 * stayed written is named.
+	 *
+	 * @return void
+	 */
+	public function test_a_refused_rollback_writes_nothing_back(): void {
+		$post_id = self::factory()->post->create( [ 'post_title' => 'Plans' ] );
+		update_post_meta( $post_id, 'acme_color', 'blue' );
+		$change = $this->record(
+			static function () use ( $post_id ): void {
+				wp_update_post(
+					[
+						'ID'         => $post_id,
+						'post_title' => 'Pricing',
+					]
+				);
+				update_post_meta( $post_id, 'acme_color', 'red' );
+			}
+		);
+
+		$refuse = static fn( $check, $object_id, $meta_key ) => $meta_key === 'acme_color' ? false : $check;
+		add_filter( 'update_post_metadata', $refuse, 10, 3 );
+		try {
+			$result = $this->with_transactions( [ 'ROLLBACK' ], fn() => $this->revert( "post:{$post_id}", [ $change ] ) );
+		} finally {
+			remove_filter( 'update_post_metadata', $refuse, 10 );
+		}
+
+		$this->assertSame( 'Plans', get_post( $post_id )->post_title, 'Not written back after the rollback failed.' );
+		$this->assertContains( 'post:post_title', $result->differences );
+		$this->assertContains( 'albert_changes_put_back_failed', array_column( $result->errors, 'code' ) );
 	}
 
 	/**
