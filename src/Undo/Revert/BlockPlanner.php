@@ -170,8 +170,9 @@ final class BlockPlanner {
 	}
 
 	/**
-	 * Where the first block a hunk left is in some content now, as a path of
-	 * top-level indexes, so the block editor can point at it. Null for a hunk
+	 * Where the first block a hunk left is in some content now, so the block
+	 * editor can point at it. Always one top-level index: hunks are top-level
+	 * blocks, so a change inside a Group points at the Group. Null for a hunk
 	 * that only removed blocks, or whose block is no longer there.
 	 *
 	 * @param string             $key  A hunk's key, as {@see self::diff()} gives it.
