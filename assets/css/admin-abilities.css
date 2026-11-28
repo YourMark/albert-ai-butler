@@ -833,3 +833,80 @@ code.albert-flyin__card-value {
 	-webkit-line-clamp: 3;
 	line-clamp: 3;
 }
+
+/* Fly-in: the skills sent along with an ability (1.7.0). */
+
+.albert-linked-skills__intro,
+.albert-linked-skills__hint {
+	margin: 0;
+	font-size: var(--albert-font-size-sm);
+	line-height: var(--albert-line-height-snug);
+	color: var(--albert-color-text-muted);
+}
+
+.albert-linked-skills {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	border: 1px solid var(--albert-color-border);
+	border-radius: var(--albert-radius-md);
+}
+
+.albert-linked-skills__item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--albert-space-300);
+	min-block-size: 44px;
+	padding: var(--albert-space-200) var(--albert-space-300);
+}
+
+.albert-linked-skills__item + .albert-linked-skills__item {
+	border-block-start: 1px solid var(--albert-color-border-subtle);
+}
+
+.albert-linked-skills__text {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+
+.albert-linked-skills__name {
+	font-weight: var(--albert-font-weight-semibold);
+	overflow-wrap: anywhere;
+}
+
+.albert-linked-skills__meta {
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text-muted);
+}
+
+.albert-linked-skills__add {
+	display: flex;
+	flex-direction: column;
+	gap: var(--albert-space-200);
+}
+
+.albert-linked-skills__row {
+	display: flex;
+	align-items: flex-end;
+	gap: var(--albert-space-200);
+}
+
+.albert-linked-skills__row .components-base-control {
+	flex: 1 1 auto;
+}
+
+.albert-linked-skills__error {
+	margin: 0;
+	font-size: var(--albert-font-size-sm);
+	font-weight: var(--albert-font-weight-semibold);
+	color: var(--albert-color-danger);
+}
+
+@media screen and (max-width: 782px) {
+	.albert-linked-skills__item .components-button,
+	.albert-linked-skills__row .components-button {
+		min-block-size: 44px;
+	}
+}
