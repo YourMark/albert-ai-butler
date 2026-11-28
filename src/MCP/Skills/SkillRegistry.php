@@ -45,6 +45,22 @@ class SkillRegistry {
 	private static ?array $skills = null;
 
 	/**
+	 * Per-request memo of each skill as registered, before the owner's additions or replacement.
+	 *
+	 * @since 1.7.0
+	 * @var array<string, Skill>
+	 */
+	private static array $originals = [];
+
+	/**
+	 * Per-request memo of owner skills whose slug code also registers, with that code's source.
+	 *
+	 * @since 1.7.0
+	 * @var array<string, string>
+	 */
+	private static array $shadowed = [];
+
+	/**
 	 * Every registered skill, keyed by slug, regardless of preconditions.
 	 *
 	 * @return array<string, Skill>
@@ -88,10 +104,17 @@ class SkillRegistry {
 		$definitions += self::from_legacy_files( $definitions );
 
 		// The owner's own skill wins a slug collision: it is what this site asked for.
-		$definitions = OwnerSkills::definitions() + $definitions;
+		$owner          = OwnerSkills::definitions();
+		self::$shadowed = [];
+		foreach ( array_intersect_key( $definitions, $owner ) as $slug => $definition ) {
+			$source                           = is_array( $definition ) && is_string( $definition['source'] ?? null ) ? $definition['source'] : '';
+			self::$shadowed[ (string) $slug ] = $source !== '' ? $source : __( 'Add-on', 'albert-ai-butler' );
+		}
+		$definitions = $owner + $definitions;
 		$overlays    = OwnerSkills::overlays();
 
-		$skills = [];
+		$skills          = [];
+		self::$originals = [];
 
 		foreach ( $definitions as $slug => $definition ) {
 			if ( ! is_array( $definition ) ) {
@@ -103,8 +126,11 @@ class SkillRegistry {
 			$definition['slug'] = (string) $slug;
 
 			$skill = Skill::from_array( $definition );
+			if ( $skill instanceof Skill ) {
+				self::$originals[ $skill->slug() ] = $skill;
+			}
 
-			if ( $skill instanceof Skill && isset( $overlays[ $skill->slug() ] ) ) {
+			if ( $skill instanceof Skill && ! isset( $owner[ $skill->slug() ] ) && isset( $overlays[ $skill->slug() ] ) ) {
 				$skill = self::with_overlay( $skill, $definition, $overlays[ $skill->slug() ] );
 			}
 
@@ -176,6 +202,38 @@ class SkillRegistry {
 	 */
 	public static function get( string $slug ): ?Skill {
 		return self::all()[ $slug ] ?? null;
+	}
+
+	/**
+	 * One skill as its maker registered it, without the owner's additions or replacement.
+	 *
+	 * What the update notice compares against, and what "Albert's text" shows.
+	 *
+	 * @param string $slug The skill slug.
+	 *
+	 * @return Skill|null
+	 * @since 1.7.0
+	 */
+	public static function original( string $slug ): ?Skill {
+		self::all();
+
+		return self::$originals[ $slug ] ?? null;
+	}
+
+	/**
+	 * Who else registers the slug of an owner skill, or null when nobody does.
+	 *
+	 * The owner's skill wins; the screen says so instead of hiding the other.
+	 *
+	 * @param string $slug The owner skill's slug.
+	 *
+	 * @return string|null The other skill's source.
+	 * @since 1.7.0
+	 */
+	public static function shadowed_by( string $slug ): ?string {
+		self::all();
+
+		return self::$shadowed[ $slug ] ?? null;
 	}
 
 	/**
@@ -333,7 +391,9 @@ class SkillRegistry {
 	 * @since 1.4.0
 	 */
 	public static function reset_cache(): void {
-		self::$skills = null;
+		self::$skills    = null;
+		self::$originals = [];
+		self::$shadowed  = [];
 		Skill::reset_cache();
 	}
 }
