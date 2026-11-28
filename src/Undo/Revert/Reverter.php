@@ -489,7 +489,8 @@ final class Reverter {
 	}
 
 	/**
-	 * Plan undoing a create: to the trash, or gone, never deleted for good.
+	 * Plan undoing a create: a post or comment to the trash, meta, terms and
+	 * options removed, a term deleted only while unused, an account never.
 	 *
 	 * @param array<string, mixed>             $item        The item.
 	 * @param Thing                            $thing       Its thing.
@@ -644,6 +645,11 @@ final class Reverter {
 
 		$planned = BlockPlanner::plan( (string) $before[ $field ], $tree, $live[ $field ] );
 		$parts   = [];
+
+		// No block-level difference to work with: the whole-content answer stands.
+		if ( $planned['parts'] === [] ) {
+			return [ $whole ];
+		}
 
 		foreach ( $planned['parts'] as $block ) {
 			$part = array_merge( $this->part( $item, $thing, $entity, $field, $block['outcome'], $block['reason'] ), $block );

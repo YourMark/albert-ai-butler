@@ -110,7 +110,7 @@ final class BlockPlanner {
 				'outcome' => RevertPlan::BACK,
 				'reason'  => null,
 			];
-			$edits[] = [ $place[0], $place[1], $restore ];
+			$edits[] = [ $place[0], $place[1], $restore, count( $edits ) ];
 		}
 
 		if ( $edits === [] ) {
@@ -120,8 +120,9 @@ final class BlockPlanner {
 			];
 		}
 
-		// From the end, so earlier positions stay valid.
-		usort( $edits, static fn( $a, $b ) => $b[0] <=> $a[0] );
+		// From the end, so earlier positions stay valid; at one position, the
+		// later hunk first, so the earlier one lands before it.
+		usort( $edits, static fn( $a, $b ) => [ $b[0], $b[3] ] <=> [ $a[0], $a[3] ] );
 		foreach ( $edits as [ $position, $length, $blocks ] ) {
 			array_splice( $live_blocks, $position, $length, $blocks );
 		}

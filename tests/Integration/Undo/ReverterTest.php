@@ -181,6 +181,23 @@ class ReverterTest extends TestCase {
 	}
 
 	/**
+	 * Two blocks the assistant removed from one place both go back, in their order.
+	 *
+	 * @return void
+	 */
+	public function test_removed_blocks_go_back_in_order(): void {
+		$post_id = self::factory()->post->create( [ 'post_content' => self::content( self::paragraph( 'A' ), self::paragraph( 'B' ), self::paragraph( 'C' ), self::paragraph( 'D' ) ) ] );
+
+		$change = $this->record( fn() => $this->set_content( $post_id, self::content( self::paragraph( 'A' ), self::paragraph( 'D' ) ) ) );
+		$this->set_content( $post_id, self::content( self::paragraph( 'A' ), self::paragraph( 'D' ), self::paragraph( 'E by Anna' ) ) );
+
+		$result = $this->revert( "post:{$post_id}", [ $change ] );
+
+		$this->assertSame( RevertPlan::BACK, $result->outcome() );
+		$this->assertSame( [ 'A', 'B', 'C', 'D', 'E by Anna' ], self::texts( get_post( $post_id )->post_content ) );
+	}
+
+	/**
 	 * When the content was rearranged too much, nothing is written and the
 	 * plan says why.
 	 *

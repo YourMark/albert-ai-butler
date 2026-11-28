@@ -31,7 +31,8 @@ use WP_REST_Server;
  * as Approvals). Reverting also needs the right to change the thing itself,
  * checked per thing by the {@see Reverter}. A revert is always previewed
  * first: execute takes the preview's token and refuses with a fresh plan
- * when anything moved since.
+ * when anything moved since. The preview's `render` mode (rendered before
+ * and after HTML) is not built yet; a preview carries short was/now text.
  *
  * @since 1.7.0
  */
