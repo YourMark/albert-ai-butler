@@ -522,9 +522,12 @@ class OwnerSkills implements Hookable {
 	private static function write( string $kind, string $slug, array $data, ?WP_Post $existing ): int|WP_Error {
 		$body = is_string( $data['body'] ?? null ) ? $data['body'] : '';
 
-		$reserved = $kind === 'owner' && ( in_array( $slug, self::RESERVED, true ) || preg_match( '/^(additions|customised)-/', $slug ) === 1 );
-		if ( ! in_array( $kind, self::KINDS, true ) || ! self::is_valid_slug( $slug ) || $reserved ) {
+		if ( ! in_array( $kind, self::KINDS, true ) || ! self::is_valid_slug( $slug ) ) {
 			return new WP_Error( 'albert_skill_invalid', __( 'That is not a valid skill name.', 'albert-ai-butler' ), [ 'status' => 400 ] );
+		}
+		$refused = $kind === 'owner' ? self::name_error( $slug ) : null;
+		if ( $refused !== null ) {
+			return $refused;
 		}
 
 		if ( strlen( $body ) > self::MAX_BYTES ) {
@@ -578,6 +581,44 @@ class OwnerSkills implements Hookable {
 		SkillRegistry::reset_cache();
 
 		return (int) $id;
+	}
+
+	/**
+	 * Why a name cannot be an owner skill's, or null when it can.
+	 *
+	 * The format's rule, then the names WordPress would rename and the
+	 * prefixes this class gives the other kinds' posts.
+	 *
+	 * @param string $slug The name.
+	 *
+	 * @return WP_Error|null
+	 * @since 1.7.0
+	 */
+	public static function name_error( string $slug ): ?WP_Error {
+		if ( ! self::is_valid_slug( $slug ) ) {
+			return new WP_Error(
+				'albert_skill_invalid',
+				sprintf(
+					/* translators: %s: the name. */
+					__( 'The name "%s" is not valid. Use small letters, numbers and single hyphens, at most 64 characters.', 'albert-ai-butler' ),
+					$slug
+				),
+				[ 'status' => 400 ]
+			);
+		}
+		if ( in_array( $slug, self::RESERVED, true ) || preg_match( '/^(additions|customised)-/', $slug ) === 1 ) {
+			return new WP_Error(
+				'albert_skill_invalid',
+				sprintf(
+					/* translators: %s: the name. */
+					__( 'The name "%s" is reserved. Choose another name.', 'albert-ai-butler' ),
+					$slug
+				),
+				[ 'status' => 400 ]
+			);
+		}
+
+		return null;
 	}
 
 	/**

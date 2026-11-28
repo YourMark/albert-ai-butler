@@ -655,6 +655,66 @@ class SkillsControllerTest extends TestCase {
 	}
 
 	/**
+	 * The dry run shows what a save keeps: real, linkable abilities and an allowed name.
+	 *
+	 * @return void
+	 */
+	public function test_upload_dry_run_matches_the_save(): void {
+		$file    = "---\nname: recipes\ndescription: x\nmetadata:\n  abilities: \"albert/create-page not/registered mcp-adapter/execute-ability\"\n---\n\nText.";
+		$preview = $this->call(
+			'POST',
+			'/albert/v1/skills',
+			[
+				'file'    => $file,
+				'dry_run' => true,
+			]
+		)->get_data();
+		$this->call( 'POST', '/albert/v1/skills', [ 'file' => $file ] );
+
+		$this->assertSame( [ 'albert/create-page' ], $preview['abilities'] );
+		$this->assertSame( $preview['abilities'], SkillRegistry::get( 'recipes' )->abilities() );
+
+		$reserved = $this->call(
+			'POST',
+			'/albert/v1/skills',
+			[
+				'file'    => "---\nname: feed\ndescription: x\n---\n\nText.",
+				'dry_run' => true,
+			]
+		);
+		$this->assertSame( 400, $reserved->get_status() );
+		$this->assertStringContainsString( 'reserved', $reserved->get_data()['message'] );
+	}
+
+	/**
+	 * The MCP transport's own abilities cannot carry a skill.
+	 *
+	 * @return void
+	 */
+	public function test_transport_abilities_are_not_linkable(): void {
+		$this->call(
+			'POST',
+			'/albert/v1/skills',
+			[
+				'name'      => 'house-style',
+				'body'      => 'Text.',
+				'abilities' => [ 'mcp-adapter/execute-ability', 'albert/create-post' ],
+			]
+		);
+		$linked = $this->call(
+			'POST',
+			'/albert/v1/skills/house-style/abilities',
+			[
+				'ability' => 'mcp-adapter/get-ability-info',
+				'linked'  => true,
+			]
+		);
+
+		$this->assertContains( $linked->get_status(), [ 400, 404 ] );
+		$this->assertSame( [ 'albert/create-post' ], SkillRegistry::get( 'house-style' )->abilities() );
+	}
+
+	/**
 	 * Deleting an owner skill that shadowed a registered one leaves that skill's switch alone.
 	 *
 	 * @return void

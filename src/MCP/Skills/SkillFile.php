@@ -53,16 +53,9 @@ final class SkillFile {
 		if ( $name === '' ) {
 			return new WP_Error( 'albert_skill_no_name', __( 'This file has no name. A skill file starts with a block between two --- lines that holds at least a name and a description.', 'albert-ai-butler' ), [ 'status' => 400 ] );
 		}
-		if ( ! OwnerSkills::is_valid_slug( $name ) ) {
-			return new WP_Error(
-				'albert_skill_invalid',
-				sprintf(
-					/* translators: %s: the name in the file. */
-					__( 'The name "%s" is not valid. Use small letters, numbers and single hyphens, at most 64 characters.', 'albert-ai-butler' ),
-					$name
-				),
-				[ 'status' => 400 ]
-			);
+		$refused = OwnerSkills::name_error( $name );
+		if ( $refused !== null ) {
+			return $refused;
 		}
 		if ( trim( $parsed['body'] ) === '' ) {
 			return new WP_Error( 'albert_skill_empty', __( 'This file has no guide text after its name and description.', 'albert-ai-butler' ), [ 'status' => 400 ] );

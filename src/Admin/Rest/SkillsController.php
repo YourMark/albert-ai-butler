@@ -13,6 +13,7 @@ namespace Albert\Admin\Rest;
 
 use Albert\Admin\SkillsPayload;
 use Albert\Contracts\Interfaces\Hookable;
+use Albert\Core\AbilitiesRegistry;
 use Albert\Core\Plugin;
 use Albert\MCP\Skills\OwnerSkills;
 use Albert\MCP\Skills\Skill;
@@ -284,7 +285,11 @@ class SkillsController implements Hookable {
 			];
 		}
 
-		$name = $fields['name'];
+		$name    = $fields['name'];
+		$refused = OwnerSkills::name_error( $name );
+		if ( $refused !== null ) {
+			return $refused;
+		}
 		if ( SkillRegistry::get( $name ) !== null || OwnerSkills::find( 'owner', $name ) !== null ) {
 			return new WP_Error(
 				'albert_skill_taken',
@@ -308,7 +313,7 @@ class SkillsController implements Hookable {
 					'name'      => $name,
 					'summary'   => $fields['summary'],
 					'bytes'     => strlen( $fields['body'] ),
-					'abilities' => $fields['abilities'],
+					'abilities' => self::ability_ids( $fields['abilities'] ),
 					'ignored'   => $ignored,
 				]
 			);
@@ -545,6 +550,9 @@ class SkillsController implements Hookable {
 		if ( ! function_exists( 'wp_has_ability' ) || ! wp_has_ability( $ability ) ) {
 			return new WP_Error( 'albert_ability_not_found', __( 'Ability not found.', 'albert-ai-butler' ), [ 'status' => 404 ] );
 		}
+		if ( in_array( $ability, AbilitiesRegistry::get_protected_abilities(), true ) ) {
+			return new WP_Error( 'albert_ability_not_linkable', __( 'A skill cannot be linked to this ability.', 'albert-ai-butler' ), [ 'status' => 400 ] );
+		}
 
 		OwnerSkills::link( $slug, $ability, (bool) $request->get_param( 'linked' ) );
 
@@ -659,7 +667,7 @@ class SkillsController implements Hookable {
 	}
 
 	/**
-	 * The registered ability ids among the ones given.
+	 * The registered ability ids among the ones given, without the MCP transport's own.
 	 *
 	 * @param array<mixed> $ids Ability ids.
 	 *
@@ -667,10 +675,12 @@ class SkillsController implements Hookable {
 	 * @since 1.7.0
 	 */
 	private static function ability_ids( array $ids ): array {
+		$protected = AbilitiesRegistry::get_protected_abilities();
+
 		return array_values(
 			array_filter(
 				array_map( static fn( $id ): string => is_string( $id ) ? $id : '', $ids ),
-				static fn( string $id ): bool => $id !== '' && function_exists( 'wp_has_ability' ) && wp_has_ability( $id )
+				static fn( string $id ): bool => $id !== '' && ! in_array( $id, $protected, true ) && function_exists( 'wp_has_ability' ) && wp_has_ability( $id )
 			)
 		);
 	}
