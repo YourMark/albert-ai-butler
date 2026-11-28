@@ -118,6 +118,7 @@ use Albert\OAuth\Endpoints\OAuthController;
 use Albert\Admin\Rest\AbilitiesController;
 use Albert\Admin\Rest\ContextController;
 use Albert\Admin\Rest\ConnectController;
+use Albert\Admin\Rest\ChangesController;
 use Albert\Admin\Rest\SkillsController;
 use Albert\OAuth\Endpoints\OAuthDiscovery;
 use Albert\OAuth\DiscoveryHealth;
@@ -362,6 +363,9 @@ class Plugin {
 
 		// Register the skills REST controller (read-only data for the Skills screen).
 		( new SkillsController() )->register_hooks();
+
+		// The change history and revert, for the Changes screen.
+		( new ChangesController() )->register_hooks();
 
 		// Register the media upload link redemption endpoint (doc 32, Path B).
 		( new UploadLinkController() )->register_hooks();
