@@ -59,6 +59,13 @@ class Repository {
 	public const REVISION_GONE = 'revision_gone';
 
 	/**
+	 * What an item's `pruned` says when its personal data was erased.
+	 *
+	 * @var string
+	 */
+	public const ERASED = 'erased';
+
+	/**
 	 * Longest a revert may hold its claim on items.
 	 *
 	 * @var int
@@ -397,6 +404,96 @@ class Repository {
 		$this->finish_entry( $entry['id'], Recorder::STATUS_RECORDED, Recorder::REASON_RECORD_FAILED, [], [], 0, null, $coverage );
 
 		return $entry['id'];
+	}
+
+	/**
+	 * Changes made through connections a user authorised, newest first.
+	 *
+	 * @param int $user_id The user.
+	 * @param int $limit   Most rows.
+	 * @param int $offset  Rows to skip.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 * @since 1.7.0
+	 */
+	public function user_entries( int $user_id, int $limit, int $offset = 0 ): array {
+		global $wpdb;
+
+		$rows = $wpdb->get_results(
+			$wpdb->prepare( "SELECT * FROM %i WHERE user_id = %d AND status <> 'recording' ORDER BY id DESC LIMIT %d OFFSET %d", Tables::changes( $this->blog_id ), $user_id, max( 1, $limit ), max( 0, $offset ) ),
+			ARRAY_A
+		);
+
+		return is_array( $rows ) ? $rows : [];
+	}
+
+	/**
+	 * Items recorded on one thing, any change, with before-images decoded.
+	 *
+	 * @param string $thing_key The thing (`user:12`).
+	 *
+	 * @return array<int, array<string, mixed>>
+	 * @since 1.7.0
+	 */
+	public function items_of_thing( string $thing_key ): array {
+		$thing = Thing::from_key( $thing_key );
+		if ( $thing === null ) {
+			return [];
+		}
+
+		$items = [];
+		foreach ( $this->thing_changes( $thing->hash(), null, null, PHP_INT_MAX ) as $change_id ) {
+			$items = [ ...$items, ...$this->thing_items( $thing->hash(), [ $change_id ] ) ];
+		}
+
+		return $items;
+	}
+
+	/**
+	 * Erase what the journal keeps about one thing: its before-images and
+	 * previews. The rows stay, so the history still says something changed
+	 * and a revert says why it cannot.
+	 *
+	 * @param string $thing_key The thing (`user:12`).
+	 *
+	 * @return int Items erased.
+	 * @since 1.7.0
+	 */
+	public function erase_thing( string $thing_key ): int {
+		global $wpdb;
+
+		$thing = Thing::from_key( $thing_key );
+		if ( $thing === null ) {
+			return 0;
+		}
+
+		$erased = $wpdb->query(
+			$wpdb->prepare(
+				'UPDATE %i SET before_image = NULL, image_bytes = 0, after_preview = NULL, pruned = %s WHERE thing_hash = %s AND ( pruned IS NULL OR pruned <> %s OR after_preview IS NOT NULL )',
+				Tables::change_items( $this->blog_id ),
+				self::ERASED,
+				$thing->hash(),
+				self::ERASED
+			)
+		);
+
+		return is_int( $erased ) ? $erased : 0;
+	}
+
+	/**
+	 * Drop the assistant's notes from the changes a user's connections made.
+	 *
+	 * @param int $user_id The user.
+	 *
+	 * @return int Notes dropped.
+	 * @since 1.7.0
+	 */
+	public function forget_notes( int $user_id ): int {
+		global $wpdb;
+
+		$dropped = $wpdb->query( $wpdb->prepare( 'UPDATE %i SET note = NULL WHERE user_id = %d AND note IS NOT NULL', Tables::changes( $this->blog_id ), $user_id ) );
+
+		return is_int( $dropped ) ? $dropped : 0;
 	}
 
 	/**

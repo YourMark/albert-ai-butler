@@ -922,6 +922,7 @@ final class Reverter {
 			'age', 'size'                => Reason::EXPIRED,
 			Repository::REVISION_GONE    => Reason::REVISION_GONE,
 			default                      => is_string( $entry['reason'] ) && $entry['reason'] !== '' ? $entry['reason'] : Recorder::REASON_RECORD_FAILED,
+			Repository::ERASED           => Reason::ERASED,
 		};
 	}
 

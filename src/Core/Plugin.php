@@ -127,6 +127,7 @@ use Albert\OAuth\DiscoveryHealth;
 use Albert\OAuth\PasswordChange;
 use Albert\OAuth\UserDeletion;
 use Albert\Privacy\ConnectedResultRedactor;
+use Albert\Privacy\ChangeDataPrivacy;
 use Albert\Privacy\PrivacyMode;
 use Albert\Execution\InterceptorDecision;
 use Albert\SafeMode\Gate as SafeModeGate;
@@ -373,6 +374,9 @@ class Plugin {
 		( new UploadLinkController() )->register_hooks();
 
 		// Register OAuth controller (REST API endpoints for token exchange).
+		// The change journal in WordPress's personal data export and erasure tools.
+		( new ChangeDataPrivacy() )->register_hooks();
+
 		( new OAuthController() )->register_hooks();
 
 		// Register OAuth authorization page (HTML-based consent flow).
