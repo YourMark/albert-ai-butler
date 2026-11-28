@@ -69,13 +69,14 @@ class ClientDiagnostics implements Hookable {
 	/**
 	 * Register the hooks.
 	 *
-	 * After the permission check, so `ConnectionContext` names the connection.
+	 * After the callbacks: core runs `rest_request_before_callbacks` before the
+	 * permission check, when `ConnectionContext` does not yet name the connection.
 	 *
 	 * @return void
 	 * @since 1.7.0
 	 */
 	public function register_hooks(): void {
-		add_filter( 'rest_request_before_callbacks', [ $this, 'observe' ], 10, 3 );
+		add_filter( 'rest_request_after_callbacks', [ $this, 'observe' ], 10, 3 );
 		add_filter( 'debug_information', [ $this, 'add_debug_information' ] );
 	}
 
