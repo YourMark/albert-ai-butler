@@ -12,7 +12,13 @@ import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import CompareDialog from './CompareDialog';
 import History from './History';
-import { ReapprovalNote, SizeCount, byteLength, errorMessage } from './parts';
+import {
+	ConfirmButton,
+	ReapprovalNote,
+	SizeCount,
+	byteLength,
+	errorMessage,
+} from './parts';
 import {
 	downloadSkill,
 	resolveUpdate,
@@ -45,10 +51,10 @@ export default function RegisteredSkillPanel( {
 	const [ additions, setAdditions ] = useState( skill.additions );
 	const [ replacement, setReplacement ] = useState( skill.replacement );
 	const [ comparing, setComparing ] = useState( false );
-	const [ confirmReset, setConfirmReset ] = useState( false );
 	const [ busy, setBusy ] = useState( false );
 	const [ error, setError ] = useState( null );
 	const fieldRef = useRef( null );
+	const addRef = useRef( null );
 	const errorRef = useRef( null );
 
 	// A fresh row from the server (after a save) resets the fields.
@@ -70,19 +76,30 @@ export default function RegisteredSkillPanel( {
 	const dirty = text !== saved;
 	useEffect( () => setDirty( dirty ), [ dirty, setDirty ] );
 
+	// Resolves to whether it saved, so a caller can act on success only.
 	const run = ( request ) => {
 		setBusy( true );
 		setError( null );
 		return request
 			.then( ( row ) => {
 				setReplacing( false );
-				setConfirmReset( false );
 				onSaved( row );
-				return row;
+				return true;
 			} )
-			.catch( ( err ) => setError( errorMessage( err ) ) )
+			.catch( ( err ) => {
+				setError( errorMessage( err ) );
+				return false;
+			} )
 			.finally( () => setBusy( false ) );
 	};
+
+	// After removing text the field is gone: focus goes to "Add your own lines".
+	const remove = ( request ) =>
+		run( request ).then(
+			( ok ) =>
+				ok &&
+				window.requestAnimationFrame( () => addRef.current?.focus() )
+		);
 
 	const focusField = () =>
 		window.requestAnimationFrame( () => fieldRef.current?.focus() );
@@ -110,8 +127,8 @@ export default function RegisteredSkillPanel( {
 		);
 
 	const choose = ( choice ) =>
-		run( resolveUpdate( skill.slug, choice ) ).then( () =>
-			setComparing( false )
+		run( resolveUpdate( skill.slug, choice ) ).then(
+			( ok ) => ok && setComparing( false )
 		);
 
 	const tooLong = byteLength( text ) > maxBytes;
@@ -143,7 +160,7 @@ export default function RegisteredSkillPanel( {
 
 	const originalText = (
 		<details className="albert-skill-original" open={ ! adding }>
-			<summary>
+			<summary id="albert-skill-original-title">
 				{ sprintf(
 					/* translators: 1: who ships the skill, e.g. "Albert"; 2: its size in KB. */
 					__(
@@ -154,8 +171,11 @@ export default function RegisteredSkillPanel( {
 					( byteLength( skill.original ) / 1024 ).toFixed( 1 )
 				) }
 			</summary>
-			{  }
-			<pre className="albert-skill-flyin__body" tabIndex={ 0 }>
+			<pre
+				className="albert-skill-flyin__body"
+				tabIndex={ 0 }
+				aria-labelledby="albert-skill-original-title"
+			>
 				{ skill.original }
 			</pre>
 		</details>
@@ -291,7 +311,11 @@ export default function RegisteredSkillPanel( {
 				) : (
 					editable && (
 						<div className="albert-skill-form__field">
-							<Button variant="primary" onClick={ startAdding }>
+							<Button
+								ref={ addRef }
+								variant="primary"
+								onClick={ startAdding }
+							>
 								{ __(
 									'Add your own lines',
 									'albert-ai-butler'
@@ -365,20 +389,19 @@ export default function RegisteredSkillPanel( {
 				</section>
 			) }
 			{ content }
-			{ ( skill.additions !== '' || replaced ) && (
-				<History
-					slug={ skill.slug }
-					version={ skill.body }
-					onUse={ ( value ) => {
-						if ( editingReplacement ) {
-							setReplacement( value );
-						} else {
-							setAdditions( value );
-						}
-						fieldRef.current?.focus();
-					} }
-				/>
-			) }
+			<History
+				slug={ skill.slug }
+				version={ skill.body }
+				onUse={ ( value ) => {
+					if ( editingReplacement ) {
+						setReplacement( value );
+					} else {
+						setAdditions( value );
+						setAdding( true );
+					}
+					focusField();
+				} }
+			/>
 			{ sentAlong }
 			{ ( adding || editingReplacement ) && <ReapprovalNote /> }
 		</div>
@@ -386,32 +409,23 @@ export default function RegisteredSkillPanel( {
 
 	let reset = null;
 	if ( editable && replaced ) {
-		reset = confirmReset ? (
-			<span className="albert-skill-flyin__confirm" role="group">
-				<span>{ __( 'Remove your text?', 'albert-ai-butler' ) }</span>
-				<Button
-					variant="secondary"
-					isDestructive
-					onClick={ () => run( saveReplacement( skill.slug, null ) ) }
-					disabled={ busy }
-				>
-					{ __( 'Remove', 'albert-ai-butler' ) }
-				</Button>
-				<Button
-					variant="tertiary"
-					onClick={ () => setConfirmReset( false ) }
-				>
-					{ __( 'Keep it', 'albert-ai-butler' ) }
-				</Button>
-			</span>
-		) : (
-			<Button variant="link" onClick={ () => setConfirmReset( true ) }>
-				{ sprintf(
+		reset = (
+			<ConfirmButton
+				label={ sprintf(
 					/* translators: %s: who ships the skill, e.g. "Albert". */
 					__( 'Back to %s’s text', 'albert-ai-butler' ),
 					skill.source
 				) }
-			</Button>
+				question={ __(
+					'Remove your text? It stays in History, and so do any lines you had added before replacing.',
+					'albert-ai-butler'
+				) }
+				confirmLabel={ __( 'Remove', 'albert-ai-butler' ) }
+				onConfirm={ () =>
+					remove( saveReplacement( skill.slug, null ) )
+				}
+				busy={ busy }
+			/>
 		);
 	} else if ( editable && replacing ) {
 		reset = (
@@ -421,14 +435,17 @@ export default function RegisteredSkillPanel( {
 		);
 	} else if ( editable && skill.additions !== '' ) {
 		reset = (
-			<Button
-				variant="link"
-				isDestructive
-				onClick={ () => run( saveAdditions( skill.slug, null ) ) }
-				disabled={ busy }
-			>
-				{ __( 'Remove your lines', 'albert-ai-butler' ) }
-			</Button>
+			<ConfirmButton
+				label={ __( 'Remove your lines', 'albert-ai-butler' ) }
+				question={ __(
+					'Remove your lines? They stay in History.',
+					'albert-ai-butler'
+				) }
+				confirmLabel={ __( 'Remove', 'albert-ai-butler' ) }
+				onConfirm={ () => remove( saveAdditions( skill.slug, null ) ) }
+				busy={ busy }
+				destructive
+			/>
 		);
 	}
 
@@ -465,6 +482,7 @@ export default function RegisteredSkillPanel( {
 				<CompareDialog
 					skill={ skill }
 					busy={ busy }
+					error={ error }
 					onChoose={ choose }
 					onClose={ () => setComparing( false ) }
 				/>

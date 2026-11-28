@@ -904,9 +904,18 @@ code.albert-flyin__card-value {
 	color: var(--albert-color-danger);
 }
 
-@media screen and (max-width: 782px) {
-	.albert-linked-skills__item .components-button,
-	.albert-linked-skills__row .components-button {
-		min-block-size: 44px;
-	}
+.albert-linked-skills__item .components-button,
+.albert-linked-skills__row .components-button {
+	min-block-size: 44px;
+}
+
+.albert-linked-skills__body {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.albert-linked-skills__body:focus-visible {
+	outline: var(--albert-focus-width) solid var(--albert-focus-color);
+	outline-offset: var(--albert-focus-offset);
 }

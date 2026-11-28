@@ -13,6 +13,25 @@ import { dateI18n, getSettings } from '@wordpress/date';
 import { fetchHistory } from './api';
 
 /**
+ * Who saved a version, and whether it removed the text.
+ *
+ * @param {Object} item The version.
+ * @return {string} The label.
+ */
+function historyLabel( item ) {
+	if ( item.body === '' ) {
+		return item.author
+			? /* translators: %s: a person's name. */
+			  sprintf( __( 'Removed by %s', 'albert-ai-butler' ), item.author )
+			: __( 'Removed', 'albert-ai-butler' );
+	}
+	return item.author
+		? /* translators: %s: a person's name. */
+		  sprintf( __( 'Saved by %s', 'albert-ai-butler' ), item.author )
+		: __( 'Saved', 'albert-ai-butler' );
+}
+
+/**
  * Render the history.
  *
  * @param {Object}   props         Props.
@@ -63,24 +82,19 @@ export default function History( { slug, version, onUse } ) {
 					<li key={ item.id } className="albert-skill-history__item">
 						<span>
 							<span className="albert-skill-history__who">
-								{ item.author
-									? sprintf(
-											/* translators: %s: a person's name. */
-											__(
-												'Saved by %s',
-												'albert-ai-butler'
-											),
-											item.author
-									  )
-									: __( 'Saved', 'albert-ai-butler' ) }
+								{ historyLabel( item ) }
 							</span>
 							{ ' · ' }
 							<time dateTime={ item.date }>
 								{ dateI18n( format, item.date ) }
 							</time>
 						</span>
-						{ item.current ? (
-							<span>{ __( 'Current', 'albert-ai-butler' ) }</span>
+						{ item.current || item.body === '' ? (
+							<span>
+								{ item.current
+									? __( 'Current', 'albert-ai-butler' )
+									: '' }
+							</span>
 						) : (
 							<Button
 								variant="secondary"

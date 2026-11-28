@@ -1,6 +1,8 @@
 /**
  * Small pieces the Skills fly-ins share.
  */
+import { Button } from '@wordpress/components';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 const KB = new Intl.NumberFormat( undefined, {
@@ -114,4 +116,79 @@ export function ReapprovalNote() {
  */
 export function unusableReason( skill ) {
 	return skill.available ? '' : skill.status;
+}
+
+/**
+ * A button that asks before it acts, in place: the question and two buttons replace it.
+ *
+ * Focus moves to the confirm button when the question opens and back to the
+ * trigger when the owner keeps things as they are, so it is never lost on
+ * an element that has gone.
+ *
+ * @param {Object}   props               Props.
+ * @param {string}   props.label         The trigger's text.
+ * @param {string}   props.question      The question, also the group's name.
+ * @param {string}   props.confirmLabel  The confirm button's text.
+ * @param {Function} props.onConfirm     Called on confirm.
+ * @param {boolean}  [props.busy]        Whether the action is running.
+ * @param {boolean}  [props.destructive] Style the trigger as destructive.
+ * @return {Element} The control.
+ */
+export function ConfirmButton( {
+	label,
+	question,
+	confirmLabel,
+	onConfirm,
+	busy = false,
+	destructive = false,
+} ) {
+	const [ open, setOpen ] = useState( false );
+	const triggerRef = useRef( null );
+	const confirmRef = useRef( null );
+	const wasOpen = useRef( false );
+
+	useEffect( () => {
+		if ( open ) {
+			confirmRef.current?.focus();
+		} else if ( wasOpen.current ) {
+			triggerRef.current?.focus();
+		}
+		wasOpen.current = open;
+	}, [ open ] );
+
+	if ( ! open ) {
+		return (
+			<Button
+				ref={ triggerRef }
+				variant="link"
+				isDestructive={ destructive }
+				onClick={ () => setOpen( true ) }
+			>
+				{ label }
+			</Button>
+		);
+	}
+
+	return (
+		<span
+			className="albert-skill-flyin__confirm"
+			role="group"
+			aria-label={ question }
+		>
+			<span>{ question }</span>
+			<Button
+				ref={ confirmRef }
+				variant="secondary"
+				isDestructive
+				onClick={ onConfirm }
+				disabled={ busy }
+				accessibleWhenDisabled
+			>
+				{ confirmLabel }
+			</Button>
+			<Button variant="tertiary" onClick={ () => setOpen( false ) }>
+				{ __( 'Keep it', 'albert-ai-butler' ) }
+			</Button>
+		</span>
+	);
 }

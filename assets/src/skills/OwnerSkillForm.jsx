@@ -11,6 +11,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import AbilityPicker from './AbilityPicker';
 import History from './History';
 import {
+	ConfirmButton,
 	ReapprovalNote,
 	SizeCount,
 	byteLength,
@@ -49,6 +50,9 @@ export default function OwnerSkillForm( {
 	const isNew = ! skill;
 	const editable = isNew || skill.editable === true;
 	const [ template, setTemplate ] = useState( '' );
+	const [ pendingTemplate, setPendingTemplate ] = useState( null );
+	const replaceRef = useRef( null );
+	const templatesRef = useRef( null );
 	const [ name, setName ] = useState( skill?.slug || '' );
 	const [ summary, setSummary ] = useState( skill?.summary || '' );
 	const [ body, setBody ] = useState( skill?.body || '' );
@@ -57,7 +61,6 @@ export default function OwnerSkillForm( {
 	);
 	const [ busy, setBusy ] = useState( false );
 	const [ error, setError ] = useState( null );
-	const [ confirmDelete, setConfirmDelete ] = useState( false );
 	const bodyRef = useRef( null );
 	const errorRef = useRef( null );
 
@@ -97,13 +100,34 @@ export default function OwnerSkillForm( {
 		! tooLong &&
 		( isNew || dirty );
 
-	const chooseTemplate = ( id ) => {
+	const applyTemplate = ( id ) => {
 		setTemplate( id );
+		setPendingTemplate( null );
 		const chosen = payload.templates[ id ];
 		setName( chosen?.name || '' );
 		setSummary( chosen?.summary || '' );
 		setBody( chosen?.body || '' );
 	};
+
+	// Another template would overwrite what the owner typed: ask first.
+	const chooseTemplate = ( id ) => {
+		const current = payload.templates[ template ];
+		const typed =
+			name !== ( current?.name || '' ) ||
+			summary !== ( current?.summary || '' ) ||
+			body !== ( current?.body || '' );
+		if ( typed ) {
+			setPendingTemplate( id );
+			return;
+		}
+		applyTemplate( id );
+	};
+
+	useEffect( () => {
+		if ( pendingTemplate !== null ) {
+			replaceRef.current?.focus();
+		}
+	}, [ pendingTemplate ] );
 
 	const save = () => {
 		setBusy( true );
@@ -178,7 +202,10 @@ export default function OwnerSkillForm( {
 			) }
 
 			{ isNew && templates.length > 0 && (
-				<fieldset className="albert-field-fieldset albert-skill-form__field">
+				<fieldset
+					className="albert-field-fieldset albert-skill-form__field"
+					ref={ templatesRef }
+				>
 					<legend className="albert-skill-form__label">
 						{ __( 'Start from', 'albert-ai-butler' ) }
 					</legend>
@@ -235,6 +262,43 @@ export default function OwnerSkillForm( {
 							</label>
 						) ) }
 					</div>
+					{ pendingTemplate !== null && (
+						<p
+							className="albert-skill-flyin__confirm albert-skill-form__confirm"
+							role="group"
+							aria-label={ __(
+								'Replace what you typed?',
+								'albert-ai-butler'
+							) }
+						>
+							<span>
+								{ __(
+									'Replace what you typed with this template?',
+									'albert-ai-butler'
+								) }
+							</span>
+							<Button
+								ref={ replaceRef }
+								variant="secondary"
+								onClick={ () =>
+									applyTemplate( pendingTemplate )
+								}
+							>
+								{ __( 'Replace', 'albert-ai-butler' ) }
+							</Button>
+							<Button
+								variant="tertiary"
+								onClick={ () => {
+									setPendingTemplate( null );
+									templatesRef.current
+										?.querySelector( 'input:checked' )
+										?.focus();
+								} }
+							>
+								{ __( 'Keep mine', 'albert-ai-butler' ) }
+							</Button>
+						</p>
+					) }
 				</fieldset>
 			) }
 
@@ -367,40 +431,19 @@ export default function OwnerSkillForm( {
 	const footer = (
 		<>
 			<span className="albert-skill-flyin__footer-start">
-				{ ! isNew &&
-					editable &&
-					( confirmDelete ? (
-						<span
-							className="albert-skill-flyin__confirm"
-							role="group"
-						>
-							<span>
-								{ __( 'Delete for good?', 'albert-ai-butler' ) }
-							</span>
-							<Button
-								variant="secondary"
-								isDestructive
-								onClick={ remove }
-								disabled={ busy }
-							>
-								{ __( 'Delete', 'albert-ai-butler' ) }
-							</Button>
-							<Button
-								variant="tertiary"
-								onClick={ () => setConfirmDelete( false ) }
-							>
-								{ __( 'Keep it', 'albert-ai-butler' ) }
-							</Button>
-						</span>
-					) : (
-						<Button
-							variant="link"
-							isDestructive
-							onClick={ () => setConfirmDelete( true ) }
-						>
-							{ __( 'Delete skill', 'albert-ai-butler' ) }
-						</Button>
-					) ) }
+				{ ! isNew && editable && (
+					<ConfirmButton
+						label={ __( 'Delete skill', 'albert-ai-butler' ) }
+						question={ __(
+							'Delete this skill and its history for good?',
+							'albert-ai-butler'
+						) }
+						confirmLabel={ __( 'Delete', 'albert-ai-butler' ) }
+						onConfirm={ remove }
+						busy={ busy }
+						destructive
+					/>
+				) }
 			</span>
 			<span className="albert-skills__create">
 				{ ! isNew && (
