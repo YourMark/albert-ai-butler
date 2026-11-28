@@ -242,6 +242,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 * Albert > Changes lists what assistants changed in the last 14 days, one row per page, post, term or user. Open one for its history with each change before and after, see a whole conversation, and revert a change or a conversation after a preview of the page. A Dashboard card shows the latest changes, and changes Albert could not record are flagged.
 * WordPress's personal data export and erase tools now include the changes made through a person's connections and the earlier versions of their account.
+* The block editor has a Changes sidebar with the same history for the post or page you are editing. Point at a change to see the block it touched, and revert it from there. If you have edits that are not saved, Albert asks to save them first, then loads the reverted content into the editor.
 
 **Fixes**
 
@@ -250,6 +251,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 **Developer**
 
 * The Changes screen script is the public handle albert-changes-app, with the JS filters albert.changes.dot_actions, albert.changes.toolbar, albert.changes.footer and albert.changes.capabilities, and the action albert/changes/enqueue_assets.
+* The editor's Changes sidebar is the public handle albert-changes-editor. The action albert/changes/enqueue_assets also fires there, with the surface editor, and a block change in the history carries block.path, its position in the saved content.
 
 = 1.6.0 =
 Your assistant can now manage menus, comments and revisions, search your whole site and report Site Health. Requires WordPress 7.1 and PHP 8.2.
