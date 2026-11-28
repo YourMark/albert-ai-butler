@@ -942,7 +942,7 @@ final class Reverter {
 		$id = (int) $thing->id;
 
 		$allowed = match ( $thing->type ) {
-			Thing::POST    => get_post( $id ) === null ? user_can( $user_id, 'edit_posts' ) : user_can( $user_id, 'edit_post', $id ),
+			Thing::POST    => get_post( $id ) === null ? self::may_recreate( $thing, $parts, $user_id ) : user_can( $user_id, 'edit_post', $id ),
 			Thing::TERM    => get_term( $id ) instanceof \WP_Term ? user_can( $user_id, 'edit_term', $id ) : user_can( $user_id, 'manage_categories' ),
 			Thing::USER    => user_can( $user_id, 'edit_user', $id ) && ( ! self::touches_roles( $thing, $parts ) || user_can( $user_id, 'promote_users' ) ),
 			Thing::COMMENT => user_can( $user_id, 'edit_comment', $id ),
@@ -967,6 +967,44 @@ final class Reverter {
 		$extra = apply_filters( 'albert/changes/revert_capability', '', $thing, $user_id );
 
 		return ! is_string( $extra ) || $extra === '' || user_can( $user_id, $extra );
+	}
+
+	/**
+	 * Whether a user may bring back a deleted post: create posts of its type,
+	 * and publish them when it comes back published.
+	 *
+	 * @param Thing                            $thing   The post.
+	 * @param array<int, array<string, mixed>> $parts   The parts.
+	 * @param int                              $user_id The user.
+	 *
+	 * @return bool
+	 */
+	private static function may_recreate( Thing $thing, array $parts, int $user_id ): bool {
+		foreach ( $parts as $part ) {
+			if ( $part['thing'] !== $thing->key() || ( $part['_op'] ?? null ) !== Writer::POST_RECREATE ) {
+				continue;
+			}
+
+			$type = get_post_type_object( (string) ( $part['_values']['post_type'] ?? '' ) );
+			if ( $type === null ) {
+				return false;
+			}
+
+			$caps = [ (string) $type->cap->create_posts ];
+			if ( in_array( (string) ( $part['_values']['post_status'] ?? '' ), [ 'publish', 'future', 'private' ], true ) ) {
+				$caps[] = (string) $type->cap->publish_posts;
+			}
+
+			foreach ( $caps as $cap ) {
+				if ( ! user_can( $user_id, $cap ) ) {
+					return false;
+				}
+			}
+
+			return true;
+		}
+
+		return user_can( $user_id, 'edit_posts' );
 	}
 
 	/**

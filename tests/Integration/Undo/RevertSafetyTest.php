@@ -106,6 +106,28 @@ class RevertSafetyTest extends TestCase {
 	}
 
 	/**
+	 * Bringing back a deleted page needs the right to create, and publish, pages.
+	 *
+	 * @return void
+	 */
+	public function test_recreating_a_page_needs_page_capabilities(): void {
+		$page_id = self::factory()->post->create(
+			[
+				'post_type'   => 'page',
+				'post_status' => 'publish',
+				'post_title'  => 'About',
+			]
+		);
+		$change  = $this->record( static fn() => wp_delete_post( $page_id, true ) );
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'author' ] ) );
+		$this->assertFalse( ( new Reverter() )->plan( "post:{$page_id}", [ $change ] )->can['revert'], 'An author cannot create pages.' );
+
+		wp_set_current_user( $this->admin );
+		$this->assertTrue( ( new Reverter() )->plan( "post:{$page_id}", [ $change ] )->can['revert'] );
+	}
+
+	/**
 	 * Run a revert as if the database took transactions: the statements are
 	 * recorded and answered without reaching MySQL, whose test run is already
 	 * inside a transaction of its own.
