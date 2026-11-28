@@ -224,8 +224,8 @@ final class Reverter {
 			return self::error( 'albert_changes_forbidden', (string) Reason::message( Reason::NO_PERMISSION ), 403 );
 		}
 
-		$lock = 'albert_revert_' . md5( get_current_blog_id() . ':' . implode( ',', $plan->things ) );
-		if ( ! self::lock( $lock ) ) {
+		$locks = self::lock_things( $plan->things );
+		if ( $locks === null ) {
 			return self::busy();
 		}
 
@@ -251,7 +251,9 @@ final class Reverter {
 			$result = $this->write( $fresh, $actor_id );
 		} finally {
 			$this->repository->release_items( $claim );
-			self::unlock( $lock );
+			foreach ( $locks as $lock ) {
+				self::unlock( $lock );
+			}
 		}
 
 		try {
@@ -1411,6 +1413,44 @@ final class Reverter {
 		}
 
 		return $done;
+	}
+
+	/**
+	 * The lock that keeps two reverts of one thing apart.
+	 *
+	 * @param string $thing_key The thing.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	public static function lock_name( string $thing_key ): string {
+		return 'albert_revert_' . md5( get_current_blog_id() . ':' . $thing_key );
+	}
+
+	/**
+	 * Lock every thing of a plan, in sorted order so two overlapping reverts
+	 * cannot each hold half. None is kept when one is taken.
+	 *
+	 * @param array<int, string> $things Thing keys.
+	 *
+	 * @return array<int, string>|null The locks held, or null when one was busy.
+	 */
+	private static function lock_things( array $things ): ?array {
+		$names = array_values( array_unique( array_map( [ self::class, 'lock_name' ], $things ) ) );
+		sort( $names );
+
+		$held = [];
+		foreach ( $names as $name ) {
+			if ( ! self::lock( $name ) ) {
+				foreach ( $held as $lock ) {
+					self::unlock( $lock );
+				}
+				return null;
+			}
+			$held[] = $name;
+		}
+
+		return $held;
 	}
 
 	/**
