@@ -28,10 +28,17 @@ export function needsDialog( result ) {
  * @param {Object}   props.result  The revert result.
  * @param {Object}   props.labels  Thing key => name.
  * @param {string}   [props.edit]  Edit link of the thing, when there is one.
+ * @param {string}   [props.returnFocus] Id to focus on close when the opener is gone.
  * @param {Function} props.onClose Close.
  * @return {Element} The dialog.
  */
-export default function ResultDialog( { result, labels, edit, onClose } ) {
+export default function ResultDialog( {
+	result,
+	labels,
+	edit,
+	returnFocus,
+	onClose,
+} ) {
 	const groups = grouped( result.parts, labels, true );
 	const total = ( result.parts || [] ).length;
 	const back = groups.back.length;
@@ -66,6 +73,7 @@ export default function ResultDialog( { result, labels, edit, onClose } ) {
 					  )
 			}
 			onClose={ onClose }
+			returnFocus={ returnFocus }
 			footer={
 				<>
 					{ edit && (

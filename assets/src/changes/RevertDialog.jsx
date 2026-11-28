@@ -18,7 +18,8 @@ import { whenOf } from './format';
  * @param {Object}   props.thing          The thing.
  * @param {Object}   props.dot            The change.
  * @param {boolean}  props.includeLater   Start with the later changes included.
- * @param {Function} props.onClose        Close without reverting.
+ * @param {string}   [props.returnFocus] Id to focus on close when the opener is gone.
+ * @param {Function} props.onClose        Close without reverting; ignored while reverting.
  * @param {Function} props.onDone         Called with the result after reverting.
  * @return {Element} The dialog.
  */
@@ -26,6 +27,7 @@ export default function RevertDialog( {
 	thing,
 	dot,
 	includeLater,
+	returnFocus,
 	onClose,
 	onDone,
 } ) {
@@ -35,6 +37,13 @@ export default function RevertDialog( {
 	const [ moved, setMoved ] = useState( false );
 	const [ busy, setBusy ] = useState( false );
 	const [ view, setView ] = useState( 'page' );
+
+	// A revert under way finishes before the dialog may close.
+	const close = () => {
+		if ( ! busy ) {
+			onClose();
+		}
+	};
 
 	const load = useCallback( () => {
 		setPlan( null );
@@ -91,7 +100,8 @@ export default function RevertDialog( {
 					__( 'An assistant', 'albert-ai-butler' ),
 				whenOf( dot.at )
 			) }
-			onClose={ onClose }
+			onClose={ close }
+			returnFocus={ returnFocus }
 			footer={
 				<>
 					<span className="albert-revert__footnote">
@@ -103,7 +113,8 @@ export default function RevertDialog( {
 					<button
 						type="button"
 						className="button"
-						onClick={ onClose }
+						disabled={ busy }
+						onClick={ close }
 					>
 						{ __( 'Cancel', 'albert-ai-butler' ) }
 					</button>
@@ -270,7 +281,8 @@ export default function RevertDialog( {
 									rendered[ side ].title
 								) }
 								sandbox=""
-								srcDoc={ `<!doctype html><meta charset="utf-8"><style>body{font:16px/1.5 system-ui,sans-serif;margin:16px;color:#1e1e1e}img{max-width:100%;height:auto}</style><h1>${ escapeHtml(
+								referrerPolicy="no-referrer"
+								srcDoc={ `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data:; style-src 'unsafe-inline'"><style>body{font:16px/1.5 system-ui,sans-serif;margin:16px;color:#1e1e1e}img{max-width:100%;height:auto}</style><h1>${ escapeHtml(
 									rendered[ side ].title
 								) }</h1>${ rendered[ side ].html }` }
 							/>

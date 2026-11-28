@@ -19,6 +19,7 @@ import { __ } from '@wordpress/i18n';
  * @param {Element}  props.footer        Footer buttons.
  * @param {string}   [props.className]   Extra class, e.g. `albert-dialog--wide`.
  * @param {boolean}  [props.status]      Announce the heading as a status (a result).
+ * @param {string}   [props.returnFocus] Id to focus on close when the opener is gone.
  * @return {Element} The dialog.
  */
 export default function Dialog( {
@@ -31,18 +32,25 @@ export default function Dialog( {
 	footer,
 	className = '',
 	status = false,
+	returnFocus,
 } ) {
 	const ref = useRef( null );
 
 	useEffect( () => {
-		const opener = ref.current?.ownerDocument.activeElement;
+		const doc = ref.current?.ownerDocument;
+		const opener = doc?.activeElement;
 		ref.current?.showModal?.();
 		return () => {
-			if ( opener && opener.isConnected ) {
-				opener.focus();
-			}
+			// The opener may be gone after the list reloaded: fall back to the
+			// thing's row, then to the page heading.
+			const target = [
+				opener,
+				returnFocus && doc?.getElementById( returnFocus ),
+				doc?.querySelector( '.albert-changes .albert-page__title' ),
+			].find( ( el ) => el && el.isConnected && el !== doc.body );
+			target?.focus();
 		};
-	}, [] );
+	}, [ returnFocus ] );
 
 	return (
 		<dialog

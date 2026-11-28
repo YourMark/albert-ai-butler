@@ -27,6 +27,13 @@ export function stateBadge( revert ) {
 				tone: 'warning',
 			};
 		case 'stays':
+			if ( revert.reason === 'no_permission' ) {
+				return {
+					icon: 'lock',
+					label: __( 'Not yours to revert', 'albert-ai-butler' ),
+					tone: '',
+				};
+			}
 			return revert.reason === 'already_back'
 				? {
 						icon: 'yes',

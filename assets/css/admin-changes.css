@@ -168,6 +168,10 @@
 	margin: var(--albert-space-400) 0 0;
 }
 
+.albert-thing__earlier {
+	margin: 0 0 var(--albert-space-300);
+}
+
 .albert-thing__panel {
 	padding: var(--albert-space-400) var(--albert-card-padding) var(--albert-space-200);
 	border-block-start: 1px solid var(--albert-color-border-subtle);
@@ -726,7 +730,8 @@
 	.albert-page .albert-change__actions .button,
 	.albert-dialog__footer .button,
 	.albert-flyin__footer .button,
-	.albert-changes__more .button {
+	.albert-changes__more .button,
+	.albert-thing__earlier .button {
 		min-block-size: 44px;
 		block-size: auto;
 	}

@@ -253,6 +253,24 @@ function Dot( { dot, ctx, onConversation } ) {
 }
 
 /**
+ * Whether an add-on's link may be rendered: http, https or relative only.
+ *
+ * @param {*} url The URL.
+ * @return {boolean} True when safe to put in an href.
+ */
+export function isSafeUrl( url ) {
+	if ( typeof url !== 'string' || url === '' ) {
+		return false;
+	}
+	try {
+		const parsed = new URL( url, window.location.href );
+		return [ 'http:', 'https:' ].includes( parsed.protocol );
+	} catch {
+		return false;
+	}
+}
+
+/**
  * Links under a dot: its conversation, a person's revision, add-ons' links.
  *
  * @param {Object}   props                Props.
@@ -285,7 +303,7 @@ function Links( { dot, onConversation } ) {
 		);
 	}
 	( dot.links || [] ).forEach( ( link ) => {
-		if ( link?.url && link?.label ) {
+		if ( link?.label && isSafeUrl( link.url ) ) {
 			items.push( <a href={ link.url }>{ link.label }</a> );
 		}
 	} );

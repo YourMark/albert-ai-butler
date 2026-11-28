@@ -10,6 +10,16 @@ import { timeOf } from './format';
 import { stateBadge, thingSummary, thingType, TRASH_BADGE } from './words';
 
 /**
+ * Id of a row's disclosure button, where focus goes back after a dialog.
+ *
+ * @param {string} key Thing key.
+ * @return {string} The id.
+ */
+export function toggleId( key ) {
+	return `albert-toggle-${ key.replace( /[^a-z0-9-]/gi, '-' ) }`;
+}
+
+/**
  * The badge a collapsed row carries, when its state is not the usual one.
  *
  * @param {Object} thing The thing.
@@ -35,6 +45,7 @@ function rowBadge( thing ) {
  * @param {Object}   [props.history]      Loaded history, `{ dots }`, or an `error`.
  * @param {Function} props.ctxFor         Seam context for a dot.
  * @param {Function} props.onConversation Open a conversation.
+ * @param {Function} props.onEarlier      Load the next page of its history.
  * @return {Element} The row.
  */
 export default function ThingRow( {
@@ -44,6 +55,7 @@ export default function ThingRow( {
 	history,
 	ctxFor,
 	onConversation,
+	onEarlier,
 } ) {
 	const type = thingType( thing );
 	const panelId = `albert-thing-${ thing.key.replace(
@@ -57,6 +69,7 @@ export default function ThingRow( {
 			<h3 className="albert-thing__heading">
 				<button
 					type="button"
+					id={ toggleId( thing.key ) }
 					className="albert-thing__toggle"
 					aria-expanded={ open }
 					aria-controls={ panelId }
@@ -119,6 +132,18 @@ export default function ThingRow( {
 						ctxFor={ ( dot ) => ctxFor( dot, thing, history ) }
 						onConversation={ onConversation }
 					/>
+				) }
+				{ open && history?.next_before_id && (
+					<p className="albert-thing__earlier">
+						<button
+							type="button"
+							className="button"
+							disabled={ !! history.loadingMore }
+							onClick={ onEarlier }
+						>
+							{ __( 'Show earlier changes', 'albert-ai-butler' ) }
+						</button>
+					</p>
 				) }
 				{ ( thing.links?.edit || thing.links?.view ) && (
 					<p className="albert-thing__panel-foot">

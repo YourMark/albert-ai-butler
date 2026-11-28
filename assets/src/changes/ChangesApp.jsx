@@ -15,7 +15,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import Conversation from './Conversation';
 import RevertDialog from './RevertDialog';
 import ResultDialog, { needsDialog } from './ResultDialog';
-import ThingRow, { NotRecordedRow } from './ThingRow';
+import ThingRow, { NotRecordedRow, toggleId } from './ThingRow';
 import { fetchHistory, fetchList, request } from './api';
 import { dayLabel, dayOf } from './format';
 import {
@@ -94,6 +94,48 @@ export default function ChangesApp() {
 			);
 	}, [] );
 
+	const loadEarlier = useCallback(
+		( key ) => {
+			const current = histories[ key ];
+			if ( ! current?.next_before_id || current.loadingMore ) {
+				return;
+			}
+			setHistories( ( all ) => ( {
+				...all,
+				[ key ]: { ...all[ key ], loadingMore: true },
+			} ) );
+			fetchHistory( key, current.next_before_id )
+				.then( ( data ) =>
+					setHistories( ( all ) => {
+						const seen = new Set(
+							all[ key ].dots.map( ( d ) => d.id )
+						);
+						return {
+							...all,
+							[ key ]: {
+								...all[ key ],
+								dots: [
+									...all[ key ].dots,
+									...data.dots.filter(
+										( d ) => ! seen.has( d.id )
+									),
+								],
+								next_before_id: data.next_before_id,
+								loadingMore: false,
+							},
+						};
+					} )
+				)
+				.catch( () =>
+					setHistories( ( all ) => ( {
+						...all,
+						[ key ]: { ...all[ key ], loadingMore: false },
+					} ) )
+				);
+		},
+		[ histories ]
+	);
+
 	// Load the history of every open row that has none yet.
 	useEffect( () => {
 		Object.keys( open )
@@ -148,12 +190,12 @@ export default function ChangesApp() {
 		},
 	} );
 
-	const afterRevert = ( outcome, labels, edit ) => {
+	const afterRevert = ( outcome, labels, edit, focusId ) => {
 		setReverting( null );
 		setConversation( null );
 		reloadAll();
 		if ( needsDialog( outcome ) ) {
-			setResult( { result: outcome, labels, edit } );
+			setResult( { result: outcome, labels, edit, focusId } );
 			return;
 		}
 		const trashed = ( outcome.trashed || [] ).length > 0;
@@ -214,7 +256,7 @@ export default function ChangesApp() {
 		<div className="albert-page albert-changes">
 			<header className="albert-page__header">
 				<div className="albert-page__text">
-					<h1 className="albert-page__title">
+					<h1 className="albert-page__title" tabIndex={ -1 }>
 						{ __( 'Changes', 'albert-ai-butler' ) }
 					</h1>
 					<p className="albert-page__description">
@@ -393,6 +435,9 @@ export default function ChangesApp() {
 										} ) )
 									}
 									history={ histories[ row.thing.key ] }
+									onEarlier={ () =>
+										loadEarlier( row.thing.key )
+									}
 									ctxFor={ ctxFor }
 									onConversation={ setConversation }
 								/>
@@ -432,12 +477,14 @@ export default function ChangesApp() {
 					thing={ reverting.thing }
 					dot={ reverting.dot }
 					includeLater={ reverting.includeLater }
+					returnFocus={ toggleId( reverting.thing.key ) }
 					onClose={ () => setReverting( null ) }
 					onDone={ ( outcome ) =>
 						afterRevert(
 							outcome,
 							{ [ reverting.thing.key ]: '' },
-							reverting.thing.links?.edit
+							reverting.thing.links?.edit,
+							toggleId( reverting.thing.key )
 						)
 					}
 				/>
@@ -458,6 +505,7 @@ export default function ChangesApp() {
 					result={ result.result }
 					labels={ result.labels }
 					edit={ result.edit }
+					returnFocus={ result.focusId }
 					onClose={ () => setResult( null ) }
 				/>
 			) }

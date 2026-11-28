@@ -40,13 +40,19 @@ export function fetchList( page = 1, query = {} ) {
 }
 
 /**
- * One thing's history.
+ * One thing's history, a page at a time.
  *
- * @param {string} thing Thing key.
- * @return {Promise<Object>} The history.
+ * @param {string} thing      Thing key.
+ * @param {number} [beforeId] Cursor: only changes older than this one.
+ * @return {Promise<Object>} The history, with `next_before_id` when there is more.
  */
-export function fetchHistory( thing ) {
-	return apiFetch( { path: addQueryArgs( `${ BASE }/history`, { thing } ) } );
+export function fetchHistory( thing, beforeId ) {
+	return apiFetch( {
+		path: addQueryArgs( `${ BASE }/history`, {
+			thing,
+			before_id: beforeId,
+		} ),
+	} );
 }
 
 /**
