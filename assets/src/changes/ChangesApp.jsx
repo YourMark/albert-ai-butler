@@ -18,6 +18,7 @@ import ResultDialog, { needsDialog } from './ResultDialog';
 import ThingRow, { NotRecordedRow, toggleId } from './ThingRow';
 import { fetchHistory, fetchList, request } from './api';
 import { dayLabel, dayOf } from './format';
+import { revertedMessage } from './words';
 import {
 	API_VERSION,
 	capabilities as resolveCapabilities,
@@ -198,19 +199,7 @@ export default function ChangesApp() {
 			setResult( { result: outcome, labels, edit, focusId } );
 			return;
 		}
-		const trashed = ( outcome.trashed || [] ).length > 0;
-		notify(
-			trashed
-				? __(
-						'Reverted. It is in the trash, so you can still bring it back. WordPress empties the trash after 30 days.',
-						'albert-ai-butler'
-				  )
-				: __(
-						'Reverted. Albert checked afterwards: it is back as it was.',
-						'albert-ai-butler'
-				  ),
-			'success'
-		);
+		notify( revertedMessage( outcome ), 'success' );
 	};
 
 	const notRecorded = list?.not_recorded;

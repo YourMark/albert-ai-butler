@@ -182,9 +182,12 @@ function title( dot ) {
  * @param {Object}   props.dot            The dot.
  * @param {Object}   props.ctx            Seam context for this dot.
  * @param {Function} props.onConversation Open the dot's conversation.
+ * @param {boolean}  props.selected       Whether it is the one pointed at.
+ * @param {Function} [props.onPoint]      Called with `( dot, how )` on hover or focus, `( null )` on leaving.
+ * @param {Function} [props.extra]        More to show under the dot, by the surface.
  * @return {Element} The item.
  */
-function Dot( { dot, ctx, onConversation } ) {
+function Dot( { dot, ctx, onConversation, selected, onPoint, extra } ) {
 	const reasonId = `albert-why-${ dot.id.replace( /[^a-z0-9-]/gi, '-' ) }`;
 	const isChange = dot.kind === 'assistant' || dot.kind === 'revert';
 	const note = dot.note;
@@ -198,9 +201,23 @@ function Dot( { dot, ctx, onConversation } ) {
 			  )
 			: undefined;
 
+	const point = onPoint
+		? {
+				onMouseEnter: () => onPoint( dot, 'hover' ),
+				onMouseLeave: () => onPoint( null ),
+				onFocus: () => onPoint( dot, 'focus' ),
+				onBlur: ( event ) =>
+					! event.currentTarget.contains( event.relatedTarget ) &&
+					onPoint( null ),
+		  }
+		: {};
+
 	return (
 		<li
-			className={ `albert-history__item albert-history__item--${ dot.kind }` }
+			className={ `albert-history__item albert-history__item--${
+				dot.kind
+			}${ selected ? ' albert-history__item--selected' : '' }` }
+			{ ...point }
 		>
 			<time className="albert-history__time" dateTime={ dot.at }>
 				{ timeOf( dot.at ) }
@@ -246,6 +263,7 @@ function Dot( { dot, ctx, onConversation } ) {
 					</p>
 				) }
 				{ isChange && <Actions ctx={ ctx } reasonId={ reasonId } /> }
+				{ extra?.( dot ) }
 				<Links dot={ dot } onConversation={ onConversation } />
 			</div>
 		</li>
@@ -327,14 +345,29 @@ function Links( { dot, onConversation } ) {
  * @param {Array}    props.dots           Its dots, newest first.
  * @param {Function} props.ctxFor         Seam context for a dot.
  * @param {Function} props.onConversation Open a conversation.
+ * @param {string}   [props.selectedId]   Id of the dot pointed at.
+ * @param {Function} [props.onPoint]      Hover and focus of a dot, for the editor's highlight.
+ * @param {Function} [props.extra]        More under each dot, by the surface.
+ * @param {boolean}  [props.compact]      The narrow layout, for a sidebar.
  * @return {Element} The list.
  */
-export default function History( { thing, dots, ctxFor, onConversation } ) {
+export default function History( {
+	thing,
+	dots,
+	ctxFor,
+	onConversation,
+	selectedId,
+	onPoint,
+	extra,
+	compact = false,
+} ) {
 	let day = dayOf( dots[ 0 ]?.at || new Date() );
 
 	return (
 		<ol
-			className="albert-history"
+			className={ `albert-history${
+				compact ? ' albert-history--compact' : ''
+			}` }
 			aria-label={ sprintf(
 				/* translators: %s: the thing's name. */
 				__( 'History of %s', 'albert-ai-butler' ),
@@ -360,6 +393,9 @@ export default function History( { thing, dots, ctxFor, onConversation } ) {
 							dot={ dot }
 							ctx={ ctxFor( dot ) }
 							onConversation={ onConversation }
+							selected={ dot.id === selectedId }
+							onPoint={ onPoint }
+							extra={ extra }
 						/>
 					</Fragment>
 				);
