@@ -625,6 +625,36 @@ class SkillsControllerTest extends TestCase {
 	}
 
 	/**
+	 * Markdown is saved as written, also by someone without `unfiltered_html`.
+	 *
+	 * @return void
+	 */
+	public function test_text_is_not_filtered_as_html(): void {
+		$no_html = static fn( array $caps, string $cap ): array => $cap === 'unfiltered_html' ? [ 'do_not_allow' ] : $caps;
+		add_filter( 'map_meta_cap', $no_html, 10, 2 );
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$this->assertNotFalse( has_filter( 'content_save_pre', 'wp_filter_post_kses' ), 'kses is on for this user.' );
+
+		$text = "Write <placeholder> where the name goes.\n\nNever use <b>bold</b> or <script>x</script>.";
+		$this->call(
+			'POST',
+			'/albert/v1/skills',
+			[
+				'name'    => 'raw-text',
+				'summary' => 'Use <name> & more.',
+				'body'    => $text,
+			]
+		);
+		$this->call( 'POST', '/albert/v1/skills/test-guide/additions', [ 'body' => 'Keep <this>.' ] );
+
+		$this->assertSame( $text, SkillRegistry::get( 'raw-text' )->body() );
+		$this->assertSame( 'Keep <this>.', OwnerSkills::find( 'additions', 'test-guide' )->post_content );
+		$this->assertContains( $text, array_column( OwnerSkills::history( 'owner', 'raw-text' ), 'body' ) );
+		$this->assertNotFalse( has_filter( 'content_save_pre', 'wp_filter_post_kses' ), 'kses is back on after the save.' );
+		remove_filter( 'map_meta_cap', $no_html );
+	}
+
+	/**
 	 * Deleting an owner skill that shadowed a registered one leaves that skill's switch alone.
 	 *
 	 * @return void

@@ -541,14 +541,27 @@ class OwnerSkills implements Hookable {
 			'post_content' => $body,
 		];
 
-		$id = wp_insert_post( wp_slash( $postarr ), true );
-		if ( is_wp_error( $id ) ) {
-			return $id;
+		// The text is only ever served as plain text, never rendered as HTML, so kses
+		// would only damage it: `<placeholder>` in a guide is an instruction, not a tag.
+		$kses = has_filter( 'content_save_pre', 'wp_filter_post_kses' ) !== false;
+		if ( $kses ) {
+			kses_remove_filters();
+		}
+		try {
+			$id = wp_insert_post( wp_slash( $postarr ), true );
+
+			// Core keeps a revision only from the first update on, which would leave the first version out of History.
+			if ( ! is_wp_error( $id ) && $existing === null ) {
+				wp_save_post_revision( $id );
+			}
+		} finally {
+			if ( $kses ) {
+				kses_init_filters();
+			}
 		}
 
-		// Core keeps a revision only from the first update on, which would leave the first version out of History.
-		if ( $existing === null ) {
-			wp_save_post_revision( $id );
+		if ( is_wp_error( $id ) ) {
+			return $id;
 		}
 
 		// The slug lives in meta: WordPress may suffix `post_name` to keep it unique.
