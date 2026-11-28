@@ -521,15 +521,16 @@ del.albert-compare__changed {
 	margin-block-start: var(--albert-space-400);
 }
 
+/* 44px targets at every width, in the fly-in and its dialogs. */
+.albert-skills .albert-flyin .components-button,
+.albert-skills-modal .components-button {
+	min-block-size: 44px;
+}
+
 @media screen and (max-width: 782px) {
 	.albert-skills .albert-flyin__footer,
 	.albert-upload__actions {
 		flex-wrap: wrap;
-	}
-
-	.albert-skills .components-button,
-	.albert-skills-modal .components-button {
-		min-block-size: 44px;
 	}
 
 	.albert-compare,
