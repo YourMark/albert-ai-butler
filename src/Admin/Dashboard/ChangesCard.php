@@ -12,6 +12,7 @@ namespace Albert\Admin\Dashboard;
 defined( 'ABSPATH' ) || exit;
 
 use Albert\Admin\ChangesPage;
+use Albert\Admin\Rest\ChangesController;
 use Albert\Undo\ChangeQuery;
 use Albert\Undo\History;
 use Albert\Undo\Retention\Registrar;
@@ -41,8 +42,16 @@ class ChangesCard {
 	 */
 	public function render(): void {
 		try {
-			$things = ( new History() )->things( ( new ChangeQuery() )->page( 1, self::ROWS ) )['things'];
-			$week   = ( new Repository() )->find( ( new ChangeQuery() )->where_between( gmdate( 'Y-m-d H:i:s', time() - WEEK_IN_SECONDS ), null )->page( 1, 1 ) )['total'];
+			$scope = ChangesController::viewer_scope();
+			$list  = ( new ChangeQuery() )->page( 1, self::ROWS );
+			$week  = ( new ChangeQuery() )->where_between( gmdate( 'Y-m-d H:i:s', time() - WEEK_IN_SECONDS ), null )->page( 1, 1 );
+			if ( $scope > 0 ) {
+				$list->where_user( $scope );
+				$week->where_user( $scope );
+			}
+
+			$things = ( new History() )->for_user( $scope )->things( $list )['things'];
+			$week   = ( new Repository() )->find( $week )['total'];
 			$days   = Registrar::current()->max_age_days();
 		} catch ( \Throwable $e ) {
 			return;
@@ -103,11 +112,11 @@ class ChangesCard {
 		$clients = (array) ( $thing['changes']['last_clients'] ?? [] );
 		$by      = $clients === [] ? __( 'an assistant', 'albert-ai-butler' ) : wp_sprintf( '%l', $clients );
 
+		// Only what holds without reading the site: whether it is revertable now is the screen's to say.
 		$state = match ( $thing['latest']['revert']['state'] ?? null ) {
-			'revertable', 'partial' => __( 'Can be reverted', 'albert-ai-butler' ),
-			'reverted'              => __( 'Reverted', 'albert-ai-butler' ),
-			'cannot'                => __( 'Can\'t be reverted', 'albert-ai-butler' ),
-			default                 => '',
+			'reverted' => __( 'Reverted', 'albert-ai-butler' ),
+			'cannot'   => __( 'Can\'t be reverted', 'albert-ai-butler' ),
+			default    => '',
 		};
 
 		/* translators: 1: number of changes, 2: assistant names, such as "Claude and ChatGPT". */

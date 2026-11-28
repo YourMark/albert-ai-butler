@@ -69,7 +69,8 @@ class ChangesCardTest extends TestCase {
 
 		$this->assertStringContainsString( 'Plans and pricing', $html );
 		$this->assertStringContainsString( 'thing=post%3A' . $post_id, $html );
-		$this->assertStringContainsString( '1 change by Claude · Can be reverted', $html );
+		$this->assertStringContainsString( '1 change by Claude', $html );
+		$this->assertStringNotContainsString( 'Can be reverted', $html );
 		$this->assertStringContainsString( '1 change this week', $html );
 	}
 

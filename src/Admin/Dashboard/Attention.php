@@ -11,6 +11,7 @@ namespace Albert\Admin\Dashboard;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Admin\ChangesPage;
 use Albert\Context\SkillIndex;
 use Albert\Core\AbilitiesState;
 use Albert\MCP\Server as McpServer;
@@ -353,7 +354,7 @@ class Attention {
 				'detail'      => __( 'The Changes screen says why for each one. Albert records everything else as usual.', 'albert-ai-butler' ),
 				'action'      => [
 					'label' => __( 'Open Changes', 'albert-ai-butler' ),
-					'url'   => admin_url( 'admin.php?page=albert-changes' ),
+					'url'   => admin_url( 'admin.php?page=' . ChangesPage::PAGE_SLUG ),
 				],
 				'dismissible' => true,
 			],
