@@ -304,7 +304,7 @@ final class Recorder {
 			},
 		];
 		foreach ( $this->mail as $hook => $callback ) {
-			add_filter( $hook, $callback, PHP_INT_MAX );
+			add_filter( $hook, $callback, self::listener_priority( $hook ) );
 		}
 
 		foreach ( $this->handlers->all() as $id => $handler ) {
@@ -315,6 +315,22 @@ final class Recorder {
 				++$this->failures;
 			}
 		}
+	}
+
+	/**
+	 * When a call-wide listener runs.
+	 *
+	 * Mail is counted last, after every plugin had its say. An install or update
+	 * is noted first: it changed files whatever another listener does after,
+	 * and a listener that throws must not hide that.
+	 *
+	 * @param string $hook The hook.
+	 *
+	 * @return int
+	 * @since 1.7.0
+	 */
+	private static function listener_priority( string $hook ): int {
+		return $hook === 'upgrader_process_complete' ? PHP_INT_MIN : PHP_INT_MAX;
 	}
 
 	/**
@@ -1170,7 +1186,7 @@ final class Recorder {
 		$this->hooks->detach();
 
 		foreach ( $this->mail as $hook => $callback ) {
-			remove_filter( $hook, $callback, PHP_INT_MAX );
+			remove_filter( $hook, $callback, self::listener_priority( $hook ) );
 		}
 		$this->mail = [];
 
