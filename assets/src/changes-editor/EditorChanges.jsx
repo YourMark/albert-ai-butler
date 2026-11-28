@@ -4,7 +4,6 @@
  * person's own edits before anything is reverted.
  */
 import { Spinner } from '@wordpress/components';
-import { speak } from '@wordpress/a11y';
 import {
 	Fragment,
 	useCallback,
@@ -206,8 +205,8 @@ export default function EditorChanges( { editor } ) {
 	};
 
 	const notify = useCallback( ( message, type = 'info' ) => {
+		// The live region below announces it.
 		setNotice( { message, type } );
-		speak( message );
 	}, [] );
 
 	const caps = useMemo(
@@ -296,19 +295,19 @@ export default function EditorChanges( { editor } ) {
 		editor.highlight( null );
 		setPointed( null );
 		load();
+		const stale = __(
+			'Reverted, but the editor could not load the reverted content. Reload the page to see it before you edit.',
+			'albert-ai-butler'
+		);
 		if ( needsDialog( outcome ) ) {
 			setResult( { result: outcome, labels } );
-		} else {
+			if ( ! reloaded ) {
+				notify( stale, 'warning' );
+			}
+		} else if ( reloaded ) {
 			notify( revertedMessage( outcome ), 'success' );
-		}
-		if ( ! reloaded ) {
-			notify(
-				__(
-					'Reverted, but the editor could not load the reverted content. Reload the page to see it before you edit.',
-					'albert-ai-butler'
-				),
-				'warning'
-			);
+		} else {
+			notify( stale, 'warning' );
 		}
 	};
 
