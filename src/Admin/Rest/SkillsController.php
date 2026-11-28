@@ -412,7 +412,7 @@ class SkillsController implements Hookable {
 
 		$body = (string) $request->get_param( 'body' );
 		if ( trim( $body ) === '' ) {
-			OwnerSkills::delete( 'additions', $slug );
+			OwnerSkills::clear( 'additions', $slug );
 			return self::row( $slug );
 		}
 
@@ -422,7 +422,7 @@ class SkillsController implements Hookable {
 	}
 
 	/**
-	 * DELETE /skills/{slug}/additions: remove the owner's lines.
+	 * DELETE /skills/{slug}/additions: remove the owner's lines. Their history stays.
 	 *
 	 * @param WP_REST_Request<array<string, mixed>> $request The request.
 	 *
@@ -436,7 +436,7 @@ class SkillsController implements Hookable {
 			return $skill;
 		}
 
-		OwnerSkills::delete( 'additions', $slug );
+		OwnerSkills::clear( 'additions', $slug );
 
 		return self::row( $slug );
 	}
@@ -473,7 +473,7 @@ class SkillsController implements Hookable {
 	}
 
 	/**
-	 * DELETE /skills/{slug}/replacement: back to the original text.
+	 * DELETE /skills/{slug}/replacement: back to the original text. The owner's text stays in History.
 	 *
 	 * @param WP_REST_Request<array<string, mixed>> $request The request.
 	 *
@@ -487,7 +487,7 @@ class SkillsController implements Hookable {
 			return $skill;
 		}
 
-		OwnerSkills::delete( 'customised', $slug );
+		OwnerSkills::clear( 'customised', $slug );
 
 		return self::row( $slug );
 	}

@@ -189,10 +189,19 @@ class SkillsControllerTest extends TestCase {
 		$this->assertStringStartsWith( $this->original, $row['body'] );
 		$this->assertStringEndsWith( 'Our own line.', $row['body'] );
 
+		$post    = OwnerSkills::find( 'additions', 'test-guide' );
 		$cleared = $this->call( 'DELETE', '/albert/v1/skills/test-guide/additions' )->get_data();
 		$this->assertSame( '', $cleared['additions'] );
 		$this->assertSame( $this->original, $cleared['body'] );
 		$this->assertSame( [ 'saved', 'reset' ], array_column( $this->changes, 1 ) );
+
+		// The post and its history survive the removal.
+		$this->assertSame( $post->ID, OwnerSkills::find( 'additions', 'test-guide' )->ID );
+		$this->assertContains( 'Our own line.', array_column( OwnerSkills::history( 'additions', 'test-guide' ), 'body' ) );
+
+		$this->call( 'POST', '/albert/v1/skills/test-guide/additions', [ 'body' => 'Back again.' ] );
+		$this->call( 'POST', '/albert/v1/skills/test-guide/additions', [ 'body' => ' ' ] );
+		$this->assertSame( $post->ID, OwnerSkills::find( 'additions', 'test-guide' )->ID, 'Saving blank lines clears them the same way.' );
 	}
 
 	/**
@@ -206,10 +215,19 @@ class SkillsControllerTest extends TestCase {
 		$this->assertSame( 'All mine.', $row['replacement'] );
 		$this->assertFalse( $row['updated'] );
 
+		$id   = OwnerSkills::find( 'customised', 'test-guide' )->ID;
 		$back = $this->call( 'DELETE', '/albert/v1/skills/test-guide/replacement' )->get_data();
 		$this->assertSame( $this->original, $back['body'] );
 		$this->assertSame( '', $back['replacement'] );
+		$this->assertSame( '', $back['additions'] );
 		$this->assertSame( [ 'customised', 'reset' ], array_column( $this->changes, 1 ) );
+
+		// Back to the original keeps one post, now empty additions, with the replacement in its history.
+		$this->assertNull( OwnerSkills::find( 'customised', 'test-guide' ) );
+		$this->assertSame( $id, OwnerSkills::find( 'additions', 'test-guide' )->ID );
+		$this->assertSame( '', get_post_meta( $id, OwnerSkills::META_ORIGINAL, true ) );
+		$history = $this->call( 'GET', '/albert/v1/skills/test-guide/history' )->get_data();
+		$this->assertContains( 'All mine.', array_column( $history['versions'], 'body' ) );
 	}
 
 	/**
@@ -604,6 +622,26 @@ class SkillsControllerTest extends TestCase {
 		$this->assertSame( OwnerSkills::digest( $this->original ), get_post_meta( $post->ID, OwnerSkills::META_ORIGINAL, true ) );
 		$this->assertSame( [], SkillRegistry::get( 'house-style' )->abilities() );
 		$this->assertSame( [], $this->changes );
+	}
+
+	/**
+	 * Deleting an owner skill that shadowed a registered one leaves that skill's switch alone.
+	 *
+	 * @return void
+	 */
+	public function test_deleting_a_shadowing_skill_keeps_the_switch(): void {
+		OwnerSkills::save( 'owner', 'test-guide', [ 'body' => 'Mine.' ] );
+		OwnerSkills::save( 'owner', 'lonely', [ 'body' => 'Mine.' ] );
+		SkillSwitch::set( 'test-guide', false );
+		SkillSwitch::set( 'lonely', false );
+		$this->fresh();
+
+		$this->call( 'DELETE', '/albert/v1/skills/test-guide/owner' );
+		$this->call( 'DELETE', '/albert/v1/skills/lonely/owner' );
+
+		$this->assertSame( 'Test Add-on', SkillRegistry::get( 'test-guide' )->source() );
+		$this->assertFalse( SkillSwitch::is_on( 'test-guide' ) );
+		$this->assertTrue( SkillSwitch::is_on( 'lonely' ) );
 	}
 
 	/**

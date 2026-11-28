@@ -402,6 +402,38 @@ class OwnerSkills implements Hookable {
 	}
 
 	/**
+	 * Empty the owner's additions or replacement, keeping the post and its revisions.
+	 *
+	 * The registered skill goes back to its original text; History still holds
+	 * everything the owner wrote. A cleared replacement becomes an empty
+	 * additions post, so a later "Add your own lines" continues that history.
+	 *
+	 * @param string $kind `additions` or `customised`.
+	 * @param string $slug The registered skill.
+	 *
+	 * @return bool Whether there was text to clear.
+	 * @since 1.7.0
+	 */
+	public static function clear( string $kind, string $slug ): bool {
+		$post = in_array( $kind, [ 'additions', 'customised' ], true ) ? self::find( $kind, $slug ) : null;
+		if ( $post === null || trim( $post->post_content ) === '' ) {
+			return false;
+		}
+
+		$becomes = $kind === 'customised' && self::find( 'additions', $slug ) === null ? 'additions' : $kind;
+		$id      = self::write( $becomes, $slug, [ 'body' => '' ], $post );
+		if ( is_wp_error( $id ) ) {
+			return false;
+		}
+
+		delete_post_meta( $id, self::META_ORIGINAL );
+		SkillRegistry::reset_cache();
+		self::changed( $slug, 'reset' );
+
+		return true;
+	}
+
+	/**
 	 * Delete an owner skill, additions or a customised copy, for good.
 	 *
 	 * Fires `albert/skills/changed`: `deleted` for an owner skill, `reset`
@@ -423,7 +455,8 @@ class OwnerSkills implements Hookable {
 		SkillRegistry::reset_cache();
 
 		if ( $deleted ) {
-			if ( $kind === 'owner' ) {
+			// Only when nothing else answers to the name now: a skill the owner's had shadowed keeps its switch.
+			if ( $kind === 'owner' && SkillRegistry::get( $slug ) === null ) {
 				SkillSwitch::forget( $slug );
 			}
 			self::changed( $slug, $kind === 'owner' ? 'deleted' : 'reset' );
