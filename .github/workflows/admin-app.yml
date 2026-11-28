@@ -60,7 +60,7 @@ jobs:
 
       - name: Confirm the bundles were produced
         run: |
-          for entry in abilities skills context runtime dataviews; do
+          for entry in abilities skills context changes changes-editor runtime dataviews; do
             test -f "assets/build/js/${entry}.js" \
               || { echo "::error::assets/build/js/${entry}.js was not produced"; exit 1; }
             test -f "assets/build/js/${entry}.asset.php" \
