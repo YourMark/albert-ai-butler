@@ -51,14 +51,6 @@ class Gate {
 	public const DEFAULT_VALUE = 'on';
 
 	/**
-	 * Abilities whose call without `force` only moves the item to the trash.
-	 *
-	 * Each refuses, through core's REST delete, rather than purges when the site has no trash.
-	 *
-	 * @since 1.6.0
-	 * @var string[]
-	 */
-	/**
 	 * Abilities safe mode does not hold unless a site says otherwise.
 	 * `albert/revert-change` only takes out what the same connection put in,
 	 * so holding it would make an owner approve undoing a mistake.
@@ -68,6 +60,14 @@ class Gate {
 	 */
 	public const DEFAULT_EXEMPT = [ 'albert/revert-change' ];
 
+	/**
+	 * Abilities whose call without `force` only moves the item to the trash.
+	 *
+	 * Each refuses, through core's REST delete, rather than purges when the site has no trash.
+	 *
+	 * @since 1.6.0
+	 * @var string[]
+	 */
 	private const TRASH_ABILITIES = [ 'albert/delete-post', 'albert/delete-page', 'albert/delete-pattern', 'albert/delete-comment' ];
 
 	/**
