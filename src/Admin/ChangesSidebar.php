@@ -91,11 +91,11 @@ class ChangesSidebar implements Hookable {
 			return;
 		}
 
-		$asset        = require ALBERT_PLUGIN_DIR . 'assets/build/js/changes-editor.asset.php';
+		$asset        = require ALBERT_PLUGIN_DIR . self::ASSET_FILE;
 		$dependencies = array_merge( $asset['dependencies'] ?? [], self::EDITOR_HANDLES );
 
 		if ( file_exists( ALBERT_PLUGIN_DIR . self::RUNTIME_FILE ) ) {
-			$runtime = require ALBERT_PLUGIN_DIR . 'assets/build/js/runtime.asset.php';
+			$runtime = require ALBERT_PLUGIN_DIR . self::RUNTIME_FILE;
 			wp_register_script( Assets::RUNTIME_HANDLE, ALBERT_PLUGIN_URL . 'assets/build/js/runtime.js', $runtime['dependencies'] ?? [], $runtime['version'] ?? ALBERT_VERSION, true );
 			$dependencies[] = Assets::RUNTIME_HANDLE;
 		}
