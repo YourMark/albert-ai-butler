@@ -23,6 +23,7 @@ use WP_REST_Request;
  * @covers \Albert\Admin\Rest\ChangesController
  * @covers \Albert\Undo\History
  * @covers \Albert\Undo\Revert\BlockPlanner::diff
+ * @covers \Albert\Undo\Revert\BlockPlanner::path
  */
 class ChangesScreenApiTest extends TestCase {
 
@@ -147,6 +148,56 @@ class ChangesScreenApiTest extends TestCase {
 		$this->assertCount( 1, $dot['diff'] );
 		$this->assertSame( 'Start free and upgrade later.', $dot['diff'][0]['was'] );
 		$this->assertSame( 'Start free, move up when you add people.', $dot['diff'][0]['now'] );
+	}
+
+	/**
+	 * A block line says where its block is in the saved content now, so the
+	 * editor can highlight it, also after a person added a block above it.
+	 *
+	 * @return void
+	 */
+	public function test_a_block_line_points_at_its_block_now(): void {
+		$heading = '<!-- wp:heading --><h2 class="wp-block-heading">Plans</h2><!-- /wp:heading -->';
+		$post_id = self::factory()->post->create( [ 'post_content' => $heading . "\n\n" . '<!-- wp:paragraph --><p>Start free.</p><!-- /wp:paragraph -->' ] );
+		$after   = $heading . "\n\n" . '<!-- wp:paragraph --><p>Start free, move up later.</p><!-- /wp:paragraph -->';
+		$this->record( $post_id, [ 'post_content' => $after ], $this->admin );
+
+		$this->assertSame( [ 1 ], $this->dots( $post_id )[0]['diff'][0]['block']['path'] );
+
+		wp_update_post(
+			[
+				'ID'           => $post_id,
+				'post_content' => '<!-- wp:paragraph --><p>New intro.</p><!-- /wp:paragraph -->' . "\n\n" . $after,
+			]
+		);
+
+		$assistant = array_values( array_filter( $this->dots( $post_id ), static fn( $dot ) => $dot['kind'] === 'assistant' ) )[0];
+		$this->assertSame( [ 2 ], $assistant['diff'][0]['block']['path'] );
+	}
+
+	/**
+	 * A block that is no longer in the content, or that a change only took
+	 * out, points nowhere.
+	 *
+	 * @return void
+	 */
+	public function test_a_block_that_is_gone_has_no_path(): void {
+		$heading = '<!-- wp:heading --><h2 class="wp-block-heading">Plans</h2><!-- /wp:heading -->';
+		$post_id = self::factory()->post->create( [ 'post_content' => $heading . "\n\n" . '<!-- wp:paragraph --><p>Start free.</p><!-- /wp:paragraph -->' ] );
+		$edited  = $this->record( $post_id, [ 'post_content' => $heading . "\n\n" . '<!-- wp:paragraph --><p>Start free, move up later.</p><!-- /wp:paragraph -->' ], $this->admin );
+		$removed = $this->record( $post_id, [ 'post_content' => '<!-- wp:paragraph --><p>Start free, move up later.</p><!-- /wp:paragraph -->' ], $this->admin );
+
+		$this->assertNull( $this->block_path( $post_id, $removed ), 'The heading was only taken out.' );
+		$this->assertSame( [ 0 ], $this->block_path( $post_id, $edited ) );
+
+		wp_update_post(
+			[
+				'ID'           => $post_id,
+				'post_content' => '<!-- wp:paragraph --><p>Anna wrote this.</p><!-- /wp:paragraph -->',
+			]
+		);
+
+		$this->assertNull( $this->block_path( $post_id, $edited ), 'Anna rewrote the paragraph.' );
 	}
 
 	/**
@@ -514,6 +565,20 @@ class ChangesScreenApiTest extends TestCase {
 
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertStringContainsString( 'Before', $response->get_data()['preview']['after']['html'] );
+	}
+
+	/**
+	 * The `block.path` of a change's first line.
+	 *
+	 * @param int $post_id   The post.
+	 * @param int $change_id The change.
+	 *
+	 * @return array<int, int>|null
+	 */
+	private function block_path( int $post_id, int $change_id ): ?array {
+		$dot = array_values( array_filter( $this->dots( $post_id ), static fn( $dot ) => ( $dot['change_id'] ?? null ) === $change_id ) )[0];
+
+		return $dot['diff'][0]['block']['path'];
 	}
 
 	/**

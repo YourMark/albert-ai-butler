@@ -185,6 +185,10 @@ final class History {
 		if ( ! empty( $args['live'] ) ) {
 			$reverter = new Reverter( $this->repository );
 			$dots     = array_map( fn( array $dot ): array => $this->live( $dot, $thing->key(), $reverter, $user ), $dots );
+
+			if ( $thing->type === Thing::POST ) {
+				$dots = self::with_block_paths( $dots, (int) $thing->id );
+			}
 		}
 
 		$dots = array_map( fn( array $dot ): array => $this->filtered_dot( $dot, $thing->key() ), $dots );
@@ -911,6 +915,34 @@ final class History {
 		);
 
 		return $dot;
+	}
+
+	/**
+	 * Each block line's `block.path` in the post's saved content, so the
+	 * block editor can highlight the block a change touched.
+	 *
+	 * @param array<int, array<string, mixed>> $dots    The dots.
+	 * @param int                              $post_id The post.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function with_block_paths( array $dots, int $post_id ): array {
+		$post = get_post( $post_id );
+		if ( ! $post instanceof \WP_Post ) {
+			return $dots;
+		}
+
+		$live = array_map( [ BlockTree::class, 'hash' ], BlockPlanner::top_level( $post->post_content ) );
+
+		foreach ( $dots as $d => $dot ) {
+			foreach ( $dot['diff'] ?? [] as $l => $line ) {
+				if ( is_array( $line['block'] ?? null ) ) {
+					$dots[ $d ]['diff'][ $l ]['block']['path'] = BlockPlanner::path( (string) $line['key'], $live );
+				}
+			}
+		}
+
+		return $dots;
 	}
 
 	/**
