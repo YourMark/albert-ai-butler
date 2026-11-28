@@ -58,6 +58,16 @@ class Gate {
 	 * @since 1.6.0
 	 * @var string[]
 	 */
+	/**
+	 * Abilities safe mode does not hold unless a site says otherwise.
+	 * `albert/revert-change` only takes out what the same connection put in,
+	 * so holding it would make an owner approve undoing a mistake.
+	 *
+	 * @since 1.7.0
+	 * @var list<string>
+	 */
+	public const DEFAULT_EXEMPT = [ 'albert/revert-change' ];
+
 	private const TRASH_ABILITIES = [ 'albert/delete-post', 'albert/delete-page', 'albert/delete-pattern', 'albert/delete-comment' ];
 
 	/**
@@ -230,7 +240,7 @@ class Gate {
 		 *
 		 * @param list<string> $abilities Ability ids to let through ungated.
 		 */
-		$exempt = apply_filters( 'albert/safe_mode/exempt_abilities', [] );
+		$exempt = apply_filters( 'albert/safe_mode/exempt_abilities', self::DEFAULT_EXEMPT );
 
 		return is_array( $exempt ) && in_array( $ability_name, $exempt, true );
 	}

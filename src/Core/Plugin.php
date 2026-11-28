@@ -74,6 +74,8 @@ use Albert\Abilities\WordPress\SiteHealth\ViewSiteHealth;
 use Albert\Abilities\WordPress\Revisions\FindRevisions;
 use Albert\Abilities\WordPress\Revisions\ViewRevision;
 use Albert\Abilities\WordPress\Revisions\RestoreRevision;
+use Albert\Abilities\WordPress\Changes\FindChanges;
+use Albert\Abilities\WordPress\Changes\RevertChange;
 use Albert\Abilities\WordPress\Taxonomies\FindTaxonomies;
 use Albert\Abilities\WordPress\Taxonomies\FindTerms;
 use Albert\Abilities\WordPress\Taxonomies\ViewTerm;
@@ -518,6 +520,10 @@ class Plugin {
 		$this->abilities_manager->add_ability( new FindRevisions() );
 		$this->abilities_manager->add_ability( new ViewRevision() );
 		$this->abilities_manager->add_ability( new RestoreRevision() );
+
+		// The change history, for the assistant's own changes.
+		$this->abilities_manager->add_ability( new FindChanges() );
+		$this->abilities_manager->add_ability( new RevertChange() );
 
 		// Block abilities (block type discovery).
 		$this->abilities_manager->add_ability( new ListBlockTypes() );
