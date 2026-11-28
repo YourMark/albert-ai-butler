@@ -1,18 +1,15 @@
 /**
  * Albert → Skills screen.
  *
- * A read-only library of every skill in the doc-21 registry, on the same
- * DataViews table Abilities uses (search, filter, sort, density, a table/grid
- * switch), so this screen matches the one it was scoped to mirror
- * (docs/features/23-skills.md's Claude Code prompt: "mirror Abilities screen
- * conventions"). Data loads once over REST and is filtered/sorted/paginated
- * client-side via filterSortAndPaginate, same as Abilities. Clicking a row
- * opens the read-only detail fly-in; there is nothing to enable, disable, or
- * bulk-act on; 23a ships visibility only.
+ * Every skill on the site on the same DataViews table Abilities uses, with
+ * the instant switch at the end of each row. Clicking a row opens its
+ * fly-in: the owner's own skill to edit, or Albert's or an add-on's to add
+ * lines to or replace. Data loads once over REST and is filtered client-side.
  */
 import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
 import { Spinner } from '@wordpress/components';
 import {
+	createInterpolateElement,
 	useCallback,
 	useEffect,
 	useMemo,
@@ -21,12 +18,16 @@ import {
 } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { speak } from '@wordpress/a11y';
-import { fetchSkills } from './api';
+import { fetchSkills, setSkillEnabled } from './api';
 import { getFields } from './fields';
 import { viewFromUrl, syncViewToUrl } from './url';
-import Toolbar from './Toolbar';
+import Toolbar, { CreateButtons } from './Toolbar';
 import SkillFlyIn from './SkillFlyIn';
+import UploadDialog from './UploadDialog';
+import { errorMessage } from './parts';
 import useNarrowLayout from '../shared/useNarrowLayout';
+
+const NEW_SKILL = '\u0000new';
 
 const DEFAULT_VIEW = {
 	type: 'table',
@@ -35,13 +36,14 @@ const DEFAULT_VIEW = {
 	perPage: 20,
 	titleField: 'slug',
 	showMedia: false,
-	fields: [ 'source' ],
+	fields: [ 'source', 'status' ],
 	sort: { field: 'slug', direction: 'asc' },
 	filters: [],
 	layout: {
 		styles: {
 			slug: { minWidth: 240 },
 			source: { minWidth: 120, maxWidth: 200 },
+			status: { width: 84 },
 		},
 	},
 };
@@ -54,51 +56,135 @@ const DEFAULT_LAYOUTS = {
 
 export default function SkillsApp() {
 	const [ items, setItems ] = useState( [] );
-	// Initialise from the URL so a shared/bookmarked link opens pre-filtered.
+	const [ payload, setPayload ] = useState( {
+		templates: {},
+		abilities: [],
+		maxBytes: 32768,
+	} );
 	const [ view, setView ] = useState( () => viewFromUrl( DEFAULT_VIEW ) );
-
-	// Same table/list switch as Abilities, so the two screens in the same menu
-	// do not behave differently at the same window width.
 	const onChangeView = useNarrowLayout( view, setView );
 	const [ isLoading, setIsLoading ] = useState( true );
 	const [ error, setError ] = useState( null );
-
-	// Whether any assistant can read any of this. Switching off
-	// `albert/get-skill` suppresses the whole skills index, so the list below
-	// can be complete and reach nobody.
 	const [ isReachable, setIsReachable ] = useState( true );
-	const [ openSlug, setOpenSlug ] = useState( null );
+	// `&skill=<slug>` opens that skill, as the Abilities screen links to it.
+	const [ openSlug, setOpenSlug ] = useState( () =>
+		new URLSearchParams( window.location.search ).get( 'skill' )
+	);
+	const [ uploading, setUploading ] = useState( false );
+	const addRef = useRef( null );
+	const errorRef = useRef( null );
 
-	// Mirror the view (search, filters, sort, layout, page) into the URL so it
-	// can be shared and bookmarked. replaceState keeps history clean.
 	useEffect( () => {
 		syncViewToUrl( view );
 	}, [ view ] );
 
+	// Drop `&skill=` once that fly-in is closed, so a reload shows the list.
+	useEffect( () => {
+		const url = new URL( window.location.href );
+		if ( ! openSlug && url.searchParams.has( 'skill' ) ) {
+			url.searchParams.delete( 'skill' );
+			window.history.replaceState( null, '', url );
+		}
+	}, [ openSlug ] );
+
+	useEffect( () => {
+		if ( error ) {
+			errorRef.current?.focus();
+		}
+	}, [ error ] );
+
 	useEffect( () => {
 		let active = true;
 		fetchSkills()
-			.then( ( payload ) => {
+			.then( ( result ) => {
 				if ( ! active ) {
 					return;
 				}
 				setItems(
-					Array.isArray( payload?.skills ) ? payload.skills : []
+					Array.isArray( result?.skills ) ? result.skills : []
 				);
-				setIsReachable( payload?.reachable !== false );
+				setIsReachable( result?.reachable !== false );
+				setPayload( {
+					templates: result?.templates || {},
+					abilities: result?.abilities || [],
+					maxBytes: result?.maxBytes || 32768,
+				} );
 			} )
-			.catch(
-				( err ) => active && setError( err.message || String( err ) )
-			)
+			.catch( ( err ) => active && setError( errorMessage( err ) ) )
 			.finally( () => active && setIsLoading( false ) );
 		return () => {
 			active = false;
 		};
 	}, [] );
 
-	// Source filter options are the deduped union of every source present in
-	// the loaded data, same reasoning as Abilities' badge filter: options
-	// reflect what's actually here rather than a hardcoded list.
+	const replaceRow = useCallback( ( row ) => {
+		setItems( ( prev ) => {
+			const exists = prev.some( ( item ) => item.slug === row.slug );
+			return exists
+				? prev.map( ( item ) =>
+						item.slug === row.slug ? row : item
+				  )
+				: [ ...prev, row ];
+		} );
+	}, [] );
+
+	const onToggle = useCallback(
+		( item, enabled ) => {
+			setError( null );
+			replaceRow( { ...item, enabled } );
+			setSkillEnabled( item.slug, enabled )
+				.then( replaceRow )
+				.catch( ( err ) => {
+					replaceRow( item );
+					setError( errorMessage( err ) );
+				} );
+		},
+		[ replaceRow ]
+	);
+
+	const onSaved = useCallback(
+		( row ) => {
+			replaceRow( row );
+			setOpenSlug( row.slug );
+			speak( __( 'Saved.', 'albert-ai-butler' ) );
+		},
+		[ replaceRow ]
+	);
+
+	// Focus goes back to "Add skill" when the element that opened the fly-in is gone.
+	const returnFocus = useCallback( () => {
+		window.requestAnimationFrame( () => {
+			const doc = addRef.current?.ownerDocument;
+			if (
+				doc &&
+				( ! doc.activeElement || doc.activeElement === doc.body )
+			) {
+				addRef.current?.focus();
+			}
+		} );
+	}, [] );
+
+	const onDeleted = useCallback(
+		( slug ) => {
+			setItems( ( prev ) =>
+				prev.filter( ( item ) => item.slug !== slug )
+			);
+			setOpenSlug( null );
+			speak( __( 'Skill deleted.', 'albert-ai-butler' ) );
+			returnFocus();
+		},
+		[ returnFocus ]
+	);
+
+	const onAdded = useCallback(
+		( row ) => {
+			setUploading( false );
+			// After the dialog has returned focus, so the fly-in can take it.
+			window.requestAnimationFrame( () => onSaved( row ) );
+		},
+		[ onSaved ]
+	);
+
 	const sources = useMemo( () => {
 		const seen = new Set();
 		items.forEach( ( item ) => seen.add( item.source ) );
@@ -107,17 +193,16 @@ export default function SkillsApp() {
 			.map( ( value ) => ( { value, label: value } ) );
 	}, [ items ] );
 
-	const fields = useMemo( () => getFields( { sources } ), [ sources ] );
+	const fields = useMemo(
+		() => getFields( { sources, onToggle } ),
+		[ sources, onToggle ]
+	);
 
 	const { data, paginationInfo } = useMemo(
 		() => filterSortAndPaginate( items, view, fields ),
 		[ items, view, fields ]
 	);
 
-	// Search/filter/sort change the table's content without a page reload or
-	// a focus change, so nothing tells a screen-reader user the result count
-	// changed unless something announces it. Skipped on the initial load
-	// (isFirstResult) since that isn't a filter changing.
 	const isFirstResult = useRef( true );
 	useEffect( () => {
 		if ( isLoading ) {
@@ -143,39 +228,58 @@ export default function SkillsApp() {
 
 	const getItemId = useCallback( ( item ) => item.slug, [] );
 	const onClickItem = useCallback( ( item ) => setOpenSlug( item.slug ), [] );
-	const onCloseFlyIn = useCallback( () => setOpenSlug( null ), [] );
+	const onCloseFlyIn = useCallback( () => {
+		setOpenSlug( null );
+		returnFocus();
+	}, [ returnFocus ] );
 
 	const openItem = useMemo(
 		() => items.find( ( item ) => item.slug === openSlug ) || null,
 		[ items, openSlug ]
+	);
+	const isOpen = openSlug === NEW_SKILL || !! openItem;
+	const hidden = isOpen || uploading;
+	const offCount = items.filter( ( item ) => ! item.enabled ).length;
+
+	const actions = (
+		<CreateButtons
+			onUpload={ () => setUploading( true ) }
+			onAdd={ () => setOpenSlug( NEW_SKILL ) }
+			addRef={ addRef }
+		/>
 	);
 
 	return (
 		<div className="albert-page albert-page--full albert-skills">
 			<header
 				className="albert-page__header albert-skills__header"
-				aria-hidden={ openItem ? true : undefined }
-				inert={ openItem ? '' : undefined }
+				aria-hidden={ hidden ? true : undefined }
+				inert={ hidden ? '' : undefined }
 			>
 				<div className="albert-page__text">
 					<h1 className="albert-page__title">
 						{ __( 'Skills', 'albert-ai-butler' ) }
 					</h1>
 					<p className="albert-page__description">
-						{ __(
-							'An overview of the task guides Albert currently ships. Open one to read the exact guidance a connected assistant follows.',
-							'albert-ai-butler'
+						{ createInterpolateElement(
+							__(
+								'Skills are short guides an assistant reads when a task calls for one. Anything it should know in every conversation belongs in <a>Instructions</a> instead.',
+								'albert-ai-butler'
+							),
+							// eslint-disable-next-line jsx-a11y/anchor-has-content -- Filled by createInterpolateElement.
+							{ a: <a href="admin.php?page=albert-context" /> }
 						) }
 					</p>
 					{ ! isLoading && (
 						<div className="albert-skills__summary-row">
-							<p
-								className="albert-skills__summary"
-								aria-live="polite"
-							>
+							<p className="albert-skills__summary">
 								<span>
 									<strong>{ items.length }</strong>{ ' ' }
-									{ __( 'registered', 'albert-ai-butler' ) }
+									{ __( 'skills', 'albert-ai-butler' ) }
+								</span>
+								<span>
+									<strong>{ offCount }</strong>{ ' ' }
+									{ __( 'switched off', 'albert-ai-butler' ) }
 								</span>
 							</p>
 						</div>
@@ -187,51 +291,56 @@ export default function SkillsApp() {
 				<div
 					className="albert-skills__error notice notice-error"
 					role="alert"
+					tabIndex={ -1 }
+					ref={ errorRef }
 				>
 					<p>{ error }</p>
 				</div>
 			) }
 
-			{ /*
-			   * The list below can be complete and reach nobody: switching off
-			   * `albert/get-skill` suppresses the entire skills index, so no
-			   * assistant is ever told any of this exists. Said here because
-			   * this is the screen somebody looks at to find out whether their
-			   * skills are working — the Abilities screen shows the switch, but
-			   * not what it costs.
-			   */ }
-			{ ! isLoading && ! isReachable && items.length > 0 && (
+			{ ! isLoading && ! isReachable && (
 				<p className="albert-hint albert-hint--warning">
-					{ __(
-						'No assistant can read these. Fetching a skill needs the Get skill ability, which is switched off.',
-						'albert-ai-butler'
-					) }{ ' ' }
-					<a
-						href={ `admin.php?page=albert-abilities&ability=${ encodeURIComponent(
-							'albert/get-skill'
-						) }` }
-					>
-						{ __( 'Switch it on', 'albert-ai-butler' ) }
-					</a>
+					<span
+						className="dashicons dashicons-warning"
+						aria-hidden="true"
+					/>
+					<span>
+						{ __(
+							'No assistant can read these. Fetching a skill needs the Get skill ability, which is switched off.',
+							'albert-ai-butler'
+						) }{ ' ' }
+						<a
+							href={ `admin.php?page=albert-abilities&ability=${ encodeURIComponent(
+								'albert/get-skill'
+							) }` }
+						>
+							{ __( 'Switch it on', 'albert-ai-butler' ) }
+						</a>
+					</span>
 				</p>
 			) }
 
-			{ isLoading ? (
+			{ isLoading && (
 				<div className="albert-skills__loading">
 					<Spinner />
 				</div>
-			) : items.length === 0 ? (
-				<p className="albert-hint albert-hint--info">
-					{ __(
-						'No skills are registered on this site.',
-						'albert-ai-butler'
-					) }
-				</p>
-			) : (
+			) }
+			{ ! isLoading && items.length === 0 && (
+				<div className="albert-skills__empty">
+					<p className="albert-hint albert-hint--info">
+						{ __(
+							'No skills are registered on this site.',
+							'albert-ai-butler'
+						) }
+					</p>
+					{ actions }
+				</div>
+			) }
+			{ ! isLoading && items.length > 0 && (
 				<div
 					className="albert-skills__card"
-					aria-hidden={ openItem ? true : undefined }
-					inert={ openItem ? '' : undefined }
+					aria-hidden={ hidden ? true : undefined }
+					inert={ hidden ? '' : undefined }
 				>
 					<DataViews
 						data={ data }
@@ -247,6 +356,7 @@ export default function SkillsApp() {
 							view={ view }
 							onChangeView={ onChangeView }
 							sources={ sources }
+							actions={ actions }
 						/>
 						<DataViews.Layout />
 						<DataViews.Footer />
@@ -254,8 +364,23 @@ export default function SkillsApp() {
 				</div>
 			) }
 
-			{ openItem && (
-				<SkillFlyIn skill={ openItem } onClose={ onCloseFlyIn } />
+			{ isOpen && (
+				<SkillFlyIn
+					skill={ openItem }
+					payload={ payload }
+					onClose={ onCloseFlyIn }
+					onToggle={ onToggle }
+					onSaved={ onSaved }
+					onDeleted={ onDeleted }
+				/>
+			) }
+
+			{ uploading && (
+				<UploadDialog
+					maxBytes={ payload.maxBytes }
+					onAdded={ onAdded }
+					onClose={ () => setUploading( false ) }
+				/>
 			) }
 		</div>
 	);
