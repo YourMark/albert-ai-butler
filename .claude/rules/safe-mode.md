@@ -23,7 +23,17 @@ Holds destructive assistant calls until a person approves them in Albert > Appro
 1. The annotation: `destructive !== false`. Never `=== true`: an undeclared ability must be held, or the gate becomes fail-open. This is wider than the Destructive chip, which only shows what an ability declares.
    - One release, `Gate::is_trash_only()`: `albert/delete-post`, `albert/delete-page`, `albert/delete-pattern` and `albert/delete-comment` are not held on this axis when `force` is absent or exactly `false`. Trash is core's undo, and core's REST delete refuses rather than purges when the site has no trash. A literal list, not a declaration, so a third party cannot release itself. Axes 2 and 3 still apply.
 2. `RiskPolicy`: Albert's high-risk abilities by name, and any call (third-party too) that grants an administrator-capability role or writes a high-risk option. The option lookup ignores bare `name` and `key`; they are ordinary words.
+   - Two of those names are released while Revert covers the call (below). The input rules still apply.
 3. An add-on, through `albert/safe_mode/should_hold`. It runs after both axes and is OR-ed with them, so it can add a hold but never release one, and it is not asked when safe mode is off or the ability is exempt.
+
+## Released because Revert covers it
+`Gate::revert_covers()` lifts the name hold from a call the change journal records and Revert puts back. Owners approve less, and what they approve is what cannot be undone.
+- A literal list, like `is_trash_only()`, so a third party cannot release itself. An entry joins only with an end-to-end test over a connection (`RevertCoversTest`): run unheld, recorded, reverted and verified, and a person's edit in between stays.
+- Only while the journal records the call: a window is open (`Window::recorder()`) and both journal tables exist. The window writes its entry lazily, so the tables are checked at the gate. Otherwise the name hold stands.
+- `albert/restore-revision`: a title, content and excerpt change, and core keeps the revision.
+- `albert/moderate-comment` with `status` `hold` or `spam`. `approved` stays held: it publishes a visitor's text at once, which no revert takes back. One call sets one status for all its ids, so a batch is held or released as a whole. Trash is `albert/delete-comment`, released by `is_trash_only()`.
+- `wp_set_comment_status()` fires no hook before its write, so `QueryMonitor` takes the comment's before-image from that exact query. Without it the change is a direct write and the entry cannot be reverted.
+- Still held: deletes with `force`, `delete-term`, `delete-media`, users, `reply-to-comment`, high-risk options. `albert/safe_mode/should_hold` still runs and can hold a released call.
 
 ## Exempt abilities
 - `albert/safe_mode/exempt_abilities` lets an ability through ungated: neither axis nor `albert/safe_mode/should_hold` is asked for it.

@@ -11,7 +11,9 @@ namespace Albert\SafeMode;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Database\Tables;
 use Albert\Settings\Value;
+use Albert\Undo\Window;
 use WP_Ability;
 
 /**
@@ -178,6 +180,7 @@ class Gate {
 	 * @since 1.5.0
 	 * @since 1.6.0 Add-ons can hold a call through `albert/safe_mode/should_hold`.
 	 * @since 1.6.0 A trash-only call is not held ({@see self::is_trash_only()}).
+	 * @since 1.7.0 A call Revert covers is not held by name ({@see self::revert_covers()}).
 	 */
 	public function must_gate( WP_Ability $ability, array $input = [] ): bool {
 		if ( ! $this->is_enabled() ) {
@@ -190,7 +193,7 @@ class Gate {
 			return false;
 		}
 
-		$hold = $this->risk->must_hold( $ability, $input )
+		$hold = $this->risk->must_hold( $ability, $input, ! $this->revert_covers( $ability, $input ) )
 			|| ( $this->is_gated_ability( $ability ) && ! $this->is_trash_only( $ability, $input ) );
 
 		/**
@@ -297,5 +300,58 @@ class Gate {
 	public function is_trash_only( WP_Ability $ability, array $input ): bool {
 		return in_array( $ability->get_name(), self::TRASH_ABILITIES, true )
 			&& ( ! array_key_exists( 'force', $input ) || $input['force'] === false );
+	}
+
+	/**
+	 * Whether Revert can put this call back, so its ability is not held by name.
+	 *
+	 * A literal list, like {@see self::is_trash_only()}, so a third party cannot
+	 * release itself; each entry is here because its revert is tested end to end.
+	 * Only while the journal records the call: without the record there is
+	 * nothing to revert. The input axis of {@see RiskPolicy} still applies.
+	 *
+	 * @param WP_Ability           $ability The ability about to execute.
+	 * @param array<string, mixed> $input   Its captured input.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public function revert_covers( WP_Ability $ability, array $input ): bool {
+		$covered = match ( $ability->get_name() ) {
+			// A post's title, content and excerpt change, and core keeps the revision too.
+			'albert/restore-revision' => true,
+			// Hold and spam set a status back. Approve publishes a visitor's text at
+			// once, which no revert takes back; one call sets one status for all its ids.
+			'albert/moderate-comment' => in_array( $input['status'] ?? null, [ 'hold', 'spam' ], true ),
+			default                   => false,
+		};
+
+		return $covered && self::journal_records();
+	}
+
+	/**
+	 * Whether the change journal is recording the current call.
+	 *
+	 * The window opens before the ability runs and writes its entry lazily, so
+	 * the tables are checked too: a missing one fails only after the change.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	private static function journal_records(): bool {
+		global $wpdb;
+
+		if ( Window::recorder() === null ) {
+			return false;
+		}
+
+		foreach ( [ Tables::changes(), Tables::change_items() ] as $table ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Whether the table exists now; a cached answer could release a call nothing records.
+			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) !== $table ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 }

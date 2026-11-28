@@ -243,6 +243,10 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * Albert > Changes lists what assistants changed in the last 14 days, one row per page, post, term or user. Open one for its history with each change before and after, see a whole conversation, and revert a change or a conversation after a preview of the page. A Dashboard card shows the latest changes, and changes Albert could not record are flagged.
 * WordPress's personal data export and erase tools now include the changes made through a person's connections and the earlier versions of their account.
 
+**Improvements**
+
+* Safe mode no longer asks you to approve restoring a revision, sending a comment back to moderation or marking it as spam, when Albert has recorded the change so you can undo it. Approving a comment still waits for you, since it is public at once.
+
 **Fixes**
 
 * Another plugin's ability that declares its options in a common shorthand no longer stops Albert from working on the Balanced privacy setting.
