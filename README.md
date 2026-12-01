@@ -177,7 +177,7 @@ Website: https://yourmark.nl
 
 **Features**
 
-- Albert > Changes lists what assistants changed in the last 14 days, one row per page, post, term or user. Open one for its history with each change before and after, see a whole conversation, and revert a change or a conversation after a preview of the page. A Dashboard card shows the latest changes, and changes Albert could not record are flagged.
+- Albert > Changes lists what assistants changed, one row per page, post, term or user, and keeps the last conversation that changed each one. Open one for its history with each change before and after, see a whole conversation, and revert a change or a conversation after a preview of the page. A Dashboard card shows the latest changes, and changes Albert could not record are flagged.
 - WordPress's personal data export and erase tools now include the changes made through a person's connections and the earlier versions of their account.
 
 **Improvements**

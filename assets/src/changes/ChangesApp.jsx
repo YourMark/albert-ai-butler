@@ -152,7 +152,7 @@ export default function ChangesApp() {
 		() => resolveCapabilities( list?.capabilities ),
 		[ list ]
 	);
-	const retention = list?.retention || { days: 14 };
+	const retention = list?.retention || { days: 0 };
 
 	const notify = useCallback( ( message, type = 'info' ) => {
 		setNotice( { message, type } );
@@ -215,6 +215,7 @@ export default function ChangesApp() {
 
 	const notRecorded = list?.not_recorded;
 	const days = retention.days;
+	const notRecordedDays = notRecorded?.days || 14;
 	const groups = useMemo( () => {
 		const byDay = new Map();
 		things.forEach( ( thing ) => {
@@ -260,23 +261,38 @@ export default function ChangesApp() {
 						{ __( 'Changes', 'albert-ai-butler' ) }
 					</h1>
 					<p className="albert-page__description">
-						{ settings.seesAll
-							? sprintf(
-									/* translators: %d: number of days. */
-									__(
-										'What assistants changed on this site in the last %d days. Open an item to see its history and revert a change. Edits people make are shown for context and are never reverted.',
-										'albert-ai-butler'
-									),
-									days
-							  )
-							: sprintf(
-									/* translators: %d: number of days. */
-									__(
-										'What your assistants changed on this site in the last %d days. You see the changes made through your own connections, and you can revert the ones you could have made yourself.',
-										'albert-ai-butler'
-									),
-									days
-							  ) }
+						{ settings.seesAll &&
+							days > 0 &&
+							sprintf(
+								/* translators: %d: number of days. */
+								__(
+									'What assistants changed on this site in the last %d days. Open an item to see its history and revert a change. Edits people make are shown for context and are never reverted.',
+									'albert-ai-butler'
+								),
+								days
+							) }
+						{ settings.seesAll &&
+							days === 0 &&
+							__(
+								'What assistants changed on this site. Open an item to see its history and revert a change. Edits people make are shown for context and are never reverted.',
+								'albert-ai-butler'
+							) }
+						{ ! settings.seesAll &&
+							days > 0 &&
+							sprintf(
+								/* translators: %d: number of days. */
+								__(
+									'What your assistants changed on this site in the last %d days. You see the changes made through your own connections, and you can revert the ones you could have made yourself.',
+									'albert-ai-butler'
+								),
+								days
+							) }
+						{ ! settings.seesAll &&
+							days === 0 &&
+							__(
+								'What your assistants changed on this site. You see the changes made through your own connections, and you can revert the ones you could have made yourself.',
+								'albert-ai-butler'
+							) }
 					</p>
 				</div>
 			</header>
@@ -338,7 +354,7 @@ export default function ChangesApp() {
 										'albert-ai-butler'
 									),
 									notRecorded.count,
-									days
+									notRecordedDays
 								) }
 							</strong>
 						</p>
@@ -375,24 +391,34 @@ export default function ChangesApp() {
 							className="albert-card__title"
 							id="albert-changes-empty"
 						>
-							{ sprintf(
-								/* translators: %d: number of days. */
-								__(
-									'No assistant changes in the last %d days',
-									'albert-ai-butler'
-								),
-								days
-							) }
+							{ days > 0
+								? sprintf(
+										/* translators: %d: number of days. */
+										__(
+											'No assistant changes in the last %d days',
+											'albert-ai-butler'
+										),
+										days
+								  )
+								: __(
+										'No assistant changes to revert',
+										'albert-ai-butler'
+								  ) }
 						</h2>
 						<p>
-							{ sprintf(
-								/* translators: %d: number of days. */
-								__(
-									'When an assistant changes a post, page, image, category, tag or user through Albert, it shows up here and you can revert it for %d days.',
-									'albert-ai-butler'
-								),
-								days
-							) }
+							{ days > 0
+								? sprintf(
+										/* translators: %d: number of days. */
+										__(
+											'When an assistant changes a post, page, image, category, tag or user through Albert, it shows up here and you can revert it for %d days.',
+											'albert-ai-butler'
+										),
+										days
+								  )
+								: __(
+										'When an assistant changes a post, page, image, category, tag or user through Albert, it shows up here. You can revert it until a later conversation changes the same item.',
+										'albert-ai-butler'
+								  ) }
 						</p>
 						<p className="albert-changes__footnote">
 							{ sprintf(
@@ -401,7 +427,7 @@ export default function ChangesApp() {
 									'Recording is on. Nothing failed to record in the last %d days.',
 									'albert-ai-butler'
 								),
-								days
+								notRecordedDays
 							) }
 						</p>
 					</div>

@@ -844,8 +844,8 @@ final class Reverter {
 		$was = Snapshot::comparable( $entity, $before );
 		$now = Snapshot::comparable( $entity, $live );
 
-		$part['was'] = $was === null ? null : Masking::text( $entity, $field, \Albert\Undo\Preview::text( $field === null ? self::whole_value( $was ) : ( $was[ $field ] ?? null ) ) );
-		$part['now'] = $now === null ? null : Masking::text( $entity, $field, \Albert\Undo\Preview::text( $field === null ? self::whole_value( $now ) : ( $now[ $field ] ?? null ) ) );
+		$part['was'] = $was === null ? null : Masking::text( $entity, $field, \Albert\Undo\Preview::text( $field === null ? self::whole_value( $was ) : ( $was[ $field ] ?? null ) ), $options->assistant );
+		$part['now'] = $now === null ? null : Masking::text( $entity, $field, \Albert\Undo\Preview::text( $field === null ? self::whole_value( $now ) : ( $now[ $field ] ?? null ) ), $options->assistant );
 
 		return $part;
 	}
@@ -921,7 +921,7 @@ final class Reverter {
 	 */
 	private static function lost_reason( array $item, array $entry ): string {
 		return match ( $item['pruned'] ) {
-			'age', 'size'                => Reason::EXPIRED,
+			'age', Repository::SUPERSEDED => Reason::EXPIRED,
 			Repository::REVISION_GONE    => Reason::REVISION_GONE,
 			Repository::ERASED           => Reason::ERASED,
 			default                      => is_string( $entry['reason'] ) && $entry['reason'] !== '' ? $entry['reason'] : Recorder::REASON_RECORD_FAILED,

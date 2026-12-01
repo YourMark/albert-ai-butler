@@ -13,7 +13,6 @@ use Albert\Database\Tables;
 use Albert\Tests\TestCase;
 use Albert\Undo\Entity;
 use Albert\Undo\FailureCounter;
-use Albert\Undo\Retention\BoundedRetentionPolicy;
 use Albert\Undo\Retention\FreeRetentionPolicy;
 use Albert\Undo\Retention\Registrar;
 use Albert\Undo\Retention\RetentionPolicy;
@@ -56,165 +55,244 @@ class ChangeJournalPruneTest extends TestCase {
 	}
 
 	/**
-	 * Free's limits are the documented constants.
+	 * Free keeps the last session per item, with no time limit.
 	 *
 	 * @return void
 	 */
-	public function test_free_limits(): void {
+	public function test_free_rule(): void {
 		$policy = Registrar::current();
 
 		$this->assertInstanceOf( FreeRetentionPolicy::class, $policy );
-		$this->assertSame( 14, $policy->max_age_days() );
-		$this->assertSame( 50 * 1024 * 1024, $policy->max_bytes() );
+		$this->assertSame( 0, $policy->max_age_days() );
+		$this->assertSame( 1, $policy->sessions_per_item() );
+		$this->assertSame( [], Repository::cutoffs( $policy ) );
 	}
 
 	/**
-	 * Only a registered policy class changes the limits.
+	 * Only a registered policy class changes the rule.
 	 *
 	 * @return void
 	 */
 	public function test_a_registered_policy_replaces_free(): void {
-		$policy = $this->policy( 90, 1000 );
-		$hook   = static fn( Registrar $registrar ) => $registrar->register( $policy );
+		$policy = $this->policy( 90, 0 );
 
-		add_action( 'albert/undo/register_retention_policy', $hook );
-		try {
-			$this->assertSame( $policy, Registrar::current() );
-		} finally {
-			remove_action( 'albert/undo/register_retention_policy', $hook );
-		}
+		$this->assertSame( $policy, $this->with_policy( $policy, static fn() => Registrar::current() ) );
 	}
 
 	/**
-	 * A session is pruned whole, counted from its last call: an old first call
-	 * stays revertable while the session it belongs to is recent.
+	 * A newer session changing an item drops the older session's records of
+	 * that item as the entry closes, and only of that item.
 	 *
 	 * @return void
 	 */
-	public function test_a_session_is_pruned_whole(): void {
-		$first = $this->record( 'client-a', Entity::post( 42 ) );
-		$last  = $this->record( 'client-a', Entity::post( 42 ) );
-		$this->age( $first, 15 * DAY_IN_SECONDS );
+	public function test_a_newer_session_drops_the_older_one_for_that_item(): void {
+		$older      = $this->record( 'client-a', Entity::post( 42 ), Entity::meta( 'post', 42, 'subtitle' ), Entity::option( 'blogname' ) );
+		$older_more = $this->record( 'client-a', Entity::post( 42 ) );
+		$newer      = $this->record( 'client-b', Entity::post( 42 ) );
+
+		ChangeJournalPrune::superseded_by( get_current_blog_id(), $newer );
+
+		$this->assertSame( [ 'option' ], array_column( $this->journal->items( $older ), 'entity_type' ), 'The post and its meta are gone; the option stays.' );
+		$this->assertNull( $this->journal->items( $older )[0]['pruned'] );
+		$this->assertNull( $this->journal->entry( $older_more ), 'An entry left with nothing is deleted.' );
+		$this->assertNotNull( $this->journal->entry( $older ) );
+		$this->assertSame( [ null ], $this->stored( $newer ) );
+	}
+
+	/**
+	 * Later calls in the same session keep the whole session's records of the
+	 * item, so "revert this and later changes" still has its chain.
+	 *
+	 * @return void
+	 */
+	public function test_the_same_session_keeps_every_change_to_an_item(): void {
+		$first  = $this->record( 'client-a', Entity::post( 42 ) );
+		$second = $this->record( 'client-a', Entity::post( 42 ) );
+
+		ChangeJournalPrune::superseded_by( get_current_blog_id(), $second );
+		( new ChangeJournalPrune( $this->journal, new FreeRetentionPolicy() ) )->run();
+
+		$this->assertSame( [ null ], $this->stored( $first ) );
+		$this->assertSame( [ null ], $this->stored( $second ) );
+	}
+
+	/**
+	 * With no time limit, a session nothing replaced stays revertable however old.
+	 *
+	 * @return void
+	 */
+	public function test_free_has_no_time_limit(): void {
+		$old = $this->record( 'client-a', Entity::option( 'a' ) );
+		$this->age( $old, 400 * DAY_IN_SECONDS );
 
 		( new ChangeJournalPrune( $this->journal, new FreeRetentionPolicy() ) )->run();
+
+		$this->assertNull( $this->item( $old )['pruned'] );
+		$this->assertNotNull( $this->item( $old )['before'] );
+	}
+
+	/**
+	 * A session that only reverted an item does not replace the session it
+	 * reverted, so reverting one part leaves the rest revertable.
+	 *
+	 * @return void
+	 */
+	public function test_a_revert_does_not_replace_the_session_it_reverts(): void {
+		$change = $this->record( 'client-a', Entity::post( 42 ), Entity::meta( 'post', 42, 'subtitle' ) );
+		$revert = $this->record( 'client-b', Entity::post( 42 ) );
+		$this->as_revert( $revert );
+
+		ChangeJournalPrune::superseded_by( get_current_blog_id(), $revert );
+		( new ChangeJournalPrune( $this->journal, new FreeRetentionPolicy() ) )->run();
+
+		$this->assertSame( [ null, null ], $this->stored( $change ) );
+		$this->assertSame( [ null ], $this->stored( $revert ) );
+
+		$later = $this->record( 'client-c', Entity::post( 42 ) );
+		ChangeJournalPrune::superseded_by( get_current_blog_id(), $later );
+
+		$this->assertNull( $this->journal->entry( $change ), 'A newer assistant session replaces both.' );
+		$this->assertNull( $this->journal->entry( $revert ) );
+	}
+
+	/**
+	 * The nightly prune catches up on what the write-time drop missed, in batches.
+	 *
+	 * @return void
+	 */
+	public function test_the_prune_drops_superseded_records_in_batches(): void {
+		$entities = array_map( static fn( int $i ): Entity => Entity::option( 'opt_' . $i ), range( 1, 205 ) );
+		$older    = $this->record( 'client-a', ...$entities );
+		$kept     = $this->record( 'client-a2', Entity::option( 'untouched' ) );
+		$newer    = $this->record( 'client-b', ...$entities );
+
+		( new ChangeJournalPrune( $this->journal, new FreeRetentionPolicy() ) )->run();
+
+		$this->assertNull( $this->journal->entry( $older ) );
+		$this->assertCount( 205, $this->stored( $newer ) );
+		$this->assertSame( [ null ], $this->stored( $kept ) );
+	}
+
+	/**
+	 * Before the drop has run, a superseded item already reads as gone.
+	 *
+	 * @return void
+	 */
+	public function test_the_rule_holds_without_the_prune(): void {
+		$older = $this->record( 'client-a', Entity::post( 42 ), Entity::option( 'a' ) );
+		$this->record( 'client-b', Entity::post( 42 ) );
+
+		$items = $this->journal->items( $older );
+
+		$this->assertSame( Repository::SUPERSEDED, $items[0]['pruned'] );
+		$this->assertNull( $items[0]['before'] );
+		$this->assertNull( $items[1]['pruned'], 'Its other item is untouched.' );
+	}
+
+	/**
+	 * A registered policy replaces Free's rule entirely: with no per-item
+	 * limit, an older session stays until the policy's own window ends.
+	 *
+	 * @return void
+	 */
+	public function test_a_registered_policy_keeps_what_free_would_drop(): void {
+		$policy = $this->policy( 30, 0 );
+		$older  = $this->record( 'client-a', Entity::post( 42 ) );
+		$newer  = $this->record( 'client-b', Entity::post( 42 ) );
+
+		$this->with_policy( $policy, static fn() => ChangeJournalPrune::superseded_by( get_current_blog_id(), $newer ) );
+		( new ChangeJournalPrune( $this->journal, $policy ) )->run();
+
+		$this->assertNull( $this->with_policy( $policy, fn() => $this->item( $older )['pruned'] ) );
+		$this->assertSame( [ null ], $this->stored( $older ) );
+
+		$this->age( $older, 30 * DAY_IN_SECONDS + HOUR_IN_SECONDS );
+		( new ChangeJournalPrune( $this->journal, $policy ) )->run();
+
+		$this->assertSame( [ 'age' ], $this->stored( $older ) );
+	}
+
+	/**
+	 * A registered count keeps that many sessions per item.
+	 *
+	 * @return void
+	 */
+	public function test_a_registered_count_keeps_that_many_sessions(): void {
+		$policy   = $this->policy( 0, 2 );
+		$sessions = [];
+		foreach ( [ 'client-a', 'client-b', 'client-c' ] as $client ) {
+			$sessions[] = $this->record( $client, Entity::post( 42 ) );
+		}
+
+		$this->assertSame( Repository::SUPERSEDED, $this->with_policy( $policy, fn() => $this->item( $sessions[0] )['pruned'] ) );
+		$this->assertNull( $this->with_policy( $policy, fn() => $this->item( $sessions[1] )['pruned'] ) );
+
+		( new ChangeJournalPrune( $this->journal, $policy ) )->run();
+
+		$this->assertNull( $this->journal->entry( $sessions[0] ) );
+		$this->assertSame( [ null ], $this->stored( $sessions[1] ) );
+		$this->assertSame( [ null ], $this->stored( $sessions[2] ) );
+	}
+
+	/**
+	 * Under a policy with a time limit a session is pruned whole, counted
+	 * from its last call.
+	 *
+	 * @return void
+	 */
+	public function test_a_session_is_pruned_whole_by_age(): void {
+		$policy = $this->policy( 14, 0 );
+		$first  = $this->record( 'client-a', Entity::post( 42 ) );
+		$last   = $this->record( 'client-a', Entity::option( 'b' ) );
+		$this->age( $first, 15 * DAY_IN_SECONDS );
+
+		( new ChangeJournalPrune( $this->journal, $policy ) )->run();
 
 		$this->assertSame( [ null ], $this->stored( $first ), 'Its session had a call within the window.' );
 
 		$this->age( $last, 15 * DAY_IN_SECONDS );
-		( new ChangeJournalPrune( $this->journal, new FreeRetentionPolicy() ) )->run();
+		( new ChangeJournalPrune( $this->journal, $policy ) )->run();
 
 		$this->assertSame( [ 'age' ], $this->stored( $first ) );
 		$this->assertSame( [ 'age' ], $this->stored( $last ) );
+		$this->assertSame( 'age', $this->with_policy( $policy, fn() => $this->item( $first )['pruned'] ) );
 	}
 
 	/**
-	 * The window holds at read time too, before the nightly prune has run.
+	 * A time limit holds at read time too, before the prune has run.
 	 *
 	 * @return void
 	 */
-	public function test_the_window_holds_without_the_prune(): void {
+	public function test_a_time_limit_holds_without_the_prune(): void {
 		$old = $this->record( 'client-a', Entity::option( 'a' ) );
 		$this->age( $old, 15 * DAY_IN_SECONDS );
 
-		$this->assertSame( 'age', $this->item( $old )['pruned'] );
-		$this->assertNull( $this->item( $old )['before'] );
+		$item = $this->with_policy( $this->policy( 14, 0 ), fn() => $this->item( $old ) );
+
+		$this->assertSame( 'age', $item['pruned'] );
+		$this->assertNull( $item['before'] );
 	}
 
 	/**
-	 * Retention is by time and size only: an item changed by many sessions
-	 * keeps every one of them inside the window.
+	 * A call Albert could not record keeps nothing to revert, so under Free it
+	 * is listed for a fixed number of days, then deleted.
 	 *
 	 * @return void
 	 */
-	public function test_many_sessions_on_one_item_are_all_kept(): void {
-		$sessions = [];
-		foreach ( [ 'client-a', 'client-b', 'client-c', 'client-d' ] as $client ) {
-			$sessions[] = $this->record( $client, Entity::post( 42 ) );
-		}
+	public function test_an_unrecorded_call_goes_after_its_days(): void {
+		$context = new WindowContext( WindowContext::SOURCE_MCP, 'acme/work', 1, 'client-a' );
+		$old     = $this->journal->not_recorded( $context );
+		$recent  = $this->journal->not_recorded( $context );
+		$kept    = $this->record( 'client-b', Entity::option( 'a' ) );
+		$this->age( $old, ( ChangeJournalPrune::NOTHING_KEPT_DAYS + 1 ) * DAY_IN_SECONDS );
+		$this->age( $recent, ( ChangeJournalPrune::NOTHING_KEPT_DAYS - 1 ) * DAY_IN_SECONDS );
+		$this->age( $kept, 400 * DAY_IN_SECONDS );
 
 		( new ChangeJournalPrune( $this->journal, new FreeRetentionPolicy() ) )->run();
 
-		foreach ( $sessions as $session ) {
-			$this->assertSame( [ null ], $this->stored( $session ) );
-			$this->assertNull( $this->item( $session )['pruned'] );
-		}
-	}
-
-	/**
-	 * A longer window is not retroactive: a session last active before the
-	 * policy's start keeps Free's 14 days, a later one the longer window.
-	 *
-	 * @return void
-	 */
-	public function test_a_bounded_policy_only_extends_later_sessions(): void {
-		$before = $this->record( 'client-a', Entity::option( 'a' ) );
-		$after  = $this->record( 'client-b', Entity::option( 'b' ) );
-		$this->age( $before, 14 * DAY_IN_SECONDS + 6 * HOUR_IN_SECONDS );
-		$this->age( $after, 14 * DAY_IN_SECONDS + HOUR_IN_SECONDS );
-
-		$policy = $this->bounded( 365, time() - 14 * DAY_IN_SECONDS - 3 * HOUR_IN_SECONDS );
-
-		$this->assertSame( 'age', $this->with_policy( $policy, fn() => $this->item( $before )['pruned'] ), 'Enforced on read.' );
-		$this->assertNull( $this->with_policy( $policy, fn() => $this->item( $after )['pruned'] ) );
-
-		( new ChangeJournalPrune( $this->journal, $policy ) )->run();
-
-		$this->assertSame( [ 'age' ], $this->stored( $before ) );
-		$this->assertSame( [ null ], $this->stored( $after ) );
-	}
-
-	/**
-	 * Entries older than the window lose their before-images but keep their rows.
-	 *
-	 * @return void
-	 */
-	public function test_old_entries_are_pruned_by_age(): void {
-		$old   = $this->record( 'client-a', Entity::option( 'a' ) );
-		$fresh = $this->record( 'client-b', Entity::option( 'b' ) );
-		$this->age( $old, 15 * DAY_IN_SECONDS );
-
-		( new ChangeJournalPrune( $this->journal, new FreeRetentionPolicy() ) )->run();
-
-		$this->assertNotNull( $this->journal->entry( $old ), 'A pruned entry keeps its row.' );
-		$this->assertSame( [ 'age' ], $this->stored( $old ) );
-		$this->assertSame( [ null ], $this->stored( $fresh ) );
-	}
-
-	/**
-	 * Past the byte ceiling the oldest go first.
-	 *
-	 * @return void
-	 */
-	public function test_the_byte_ceiling_prunes_oldest_first(): void {
-		$first  = $this->record( 'client-a', Entity::option( 'a' ) );
-		$second = $this->record( 'client-b', Entity::option( 'b' ) );
-		$third  = $this->record( 'client-c', Entity::option( 'c' ) );
-		$bytes  = (int) $this->item( $third )['image_bytes'];
-
-		( new ChangeJournalPrune( $this->journal, $this->policy( 14, $bytes * 2 ) ) )->run();
-
-		$this->assertSame( 'size', $this->item( $first )['pruned'] );
-		$this->assertNull( $this->item( $second )['pruned'] );
-		$this->assertNull( $this->item( $third )['pruned'] );
-	}
-
-	/**
-	 * Past the byte ceiling, the session active longest ago goes first, not
-	 * the one that started first.
-	 *
-	 * @return void
-	 */
-	public function test_the_byte_ceiling_spares_a_long_running_session(): void {
-		$long_running = $this->record( 'client-a', Entity::option( 'a' ) );
-		$quiet        = $this->record( 'client-b', Entity::option( 'b' ) );
-		$latest       = $this->record( 'client-a', Entity::option( 'c' ) );
-		$bytes        = (int) $this->item( $latest )['image_bytes'];
-
-		( new ChangeJournalPrune( $this->journal, $this->policy( 14, $bytes * 2 ) ) )->run();
-
-		$this->assertSame( 'size', $this->item( $quiet )['pruned'] );
-		$this->assertNull( $this->item( $long_running )['pruned'] );
-		$this->assertNull( $this->item( $latest )['pruned'] );
+		$this->assertNull( $this->journal->entry( (int) $old ) );
+		$this->assertNotNull( $this->journal->entry( (int) $recent ) );
+		$this->assertNotNull( $this->journal->entry( $kept ) );
 	}
 
 	/**
@@ -224,7 +302,7 @@ class ChangeJournalPruneTest extends TestCase {
 	 */
 	public function test_a_failing_prune_is_counted(): void {
 		delete_option( FailureCounter::OPTION );
-		$break = static fn( $query ) => is_string( $query ) && str_contains( $query, 'HAVING MAX(created_at)' ) ? 'SELECT broken FROM nowhere_at_all' : $query;
+		$break = static fn( $query ) => is_string( $query ) && str_contains( $query, 'HAVING COUNT(DISTINCT run_id)' ) ? 'SELECT broken FROM nowhere_at_all' : $query;
 
 		add_filter( 'query', $break );
 		$suppress = $GLOBALS['wpdb']->suppress_errors( true );
@@ -273,17 +351,18 @@ class ChangeJournalPruneTest extends TestCase {
 	}
 
 	/**
-	 * Entries are deleted outright once long past the window.
+	 * Under a time limit, entries are deleted outright once long past the window.
 	 *
 	 * @return void
 	 */
 	public function test_entries_are_deleted_long_after_the_window(): void {
+		$policy  = $this->policy( 14, 0 );
 		$ancient = $this->record( 'client-a', Entity::option( 'a' ) );
 		$pruned  = $this->record( 'client-b', Entity::option( 'b' ) );
 		$this->age( $ancient, ( 14 + ChangeJournalPrune::DELETE_AFTER_DAYS ) * DAY_IN_SECONDS + HOUR_IN_SECONDS );
 		$this->age( $pruned, 14 * DAY_IN_SECONDS + HOUR_IN_SECONDS );
 
-		( new ChangeJournalPrune( $this->journal, new FreeRetentionPolicy() ) )->run();
+		( new ChangeJournalPrune( $this->journal, $policy ) )->run();
 
 		$this->assertNull( $this->journal->entry( $ancient ) );
 		$this->assertSame( [], $this->journal->items( $ancient ) );
@@ -371,23 +450,23 @@ class ChangeJournalPruneTest extends TestCase {
 	}
 
 	/**
-	 * A policy with given limits.
+	 * A policy with a given rule.
 	 *
-	 * @param int $days  Days.
-	 * @param int $bytes Byte ceiling.
+	 * @param int $days     Days; 0 for no time limit.
+	 * @param int $sessions Sessions per item; 0 for no limit.
 	 *
 	 * @return RetentionPolicy
 	 */
-	private function policy( int $days, int $bytes ): RetentionPolicy {
-		return new class( $days, $bytes ) implements RetentionPolicy {
+	private function policy( int $days, int $sessions ): RetentionPolicy {
+		return new class( $days, $sessions ) implements RetentionPolicy {
 
 			/**
 			 * Build.
 			 *
-			 * @param int $days  Days.
-			 * @param int $bytes Bytes.
+			 * @param int $days     Days.
+			 * @param int $sessions Sessions per item.
 			 */
-			public function __construct( private int $days, private int $bytes ) {}
+			public function __construct( private int $days, private int $sessions ) {}
 
 			/**
 			 * {@inheritDoc}
@@ -399,52 +478,24 @@ class ChangeJournalPruneTest extends TestCase {
 			/**
 			 * {@inheritDoc}
 			 */
-			public function max_bytes(): int {
-				return $this->bytes;
+			public function sessions_per_item(): int {
+				return $this->sessions;
 			}
 		};
 	}
 
 	/**
-	 * A longer policy that starts at a given time.
+	 * Mark an entry as a revert.
 	 *
-	 * @param int $days  Days.
-	 * @param int $since Unix timestamp it applies from.
+	 * @param int $change_id Entry id.
 	 *
-	 * @return BoundedRetentionPolicy
+	 * @return void
 	 */
-	private function bounded( int $days, int $since ): BoundedRetentionPolicy {
-		return new class( $days, $since ) implements BoundedRetentionPolicy {
+	private function as_revert( int $change_id ): void {
+		global $wpdb;
 
-			/**
-			 * Build.
-			 *
-			 * @param int $days  Days.
-			 * @param int $since Start.
-			 */
-			public function __construct( private int $days, private int $since ) {}
-
-			/**
-			 * {@inheritDoc}
-			 */
-			public function max_age_days(): int {
-				return $this->days;
-			}
-
-			/**
-			 * {@inheritDoc}
-			 */
-			public function max_bytes(): int {
-				return PHP_INT_MAX;
-			}
-
-			/**
-			 * {@inheritDoc}
-			 */
-			public function not_before(): int {
-				return $this->since;
-			}
-		};
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Test fixture.
+		$wpdb->update( Tables::changes(), [ 'source' => WindowContext::SOURCE_REVERT ], [ 'id' => $change_id ] );
 	}
 
 	/**
