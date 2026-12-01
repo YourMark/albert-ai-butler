@@ -18,10 +18,13 @@ use Albert\SafeMode\Gate;
 use Albert\Support\WpCompat;
 use Albert\Tests\TestCase;
 use Albert\Undo\Journal;
+use Albert\Undo\Retention\Registrar;
+use Albert\Undo\Retention\RetentionPolicy;
 use Albert\Undo\Revert\Reason;
 use Albert\Undo\Revert\Reverter;
 use Albert\Undo\Revert\RevertPlan;
 use Albert\Undo\Revert\RevertResult;
+use Albert\Undo\Storage\Repository;
 use Albert\Undo\Window;
 use Albert\Undo\WindowContext;
 use WP\MCP\Abilities\ExecuteAbilityAbility;
@@ -505,6 +508,84 @@ class RevertCoversTest extends TestCase {
 	}
 
 	/**
+	 * The release never depends on how long changes are kept: a registered
+	 * retention policy changes nothing about it.
+	 *
+	 * @return void
+	 */
+	public function test_the_release_ignores_the_retention_policy(): void {
+		$input = [
+			'comment_ids' => [ 1 ],
+			'status'      => 'hold',
+		];
+		$this->assertTrue( $this->gate_covers( 'albert/moderate-comment', $input ) );
+
+		$policy = new class() implements RetentionPolicy {
+
+			/**
+			 * {@inheritDoc}
+			 */
+			public function max_age_days(): int {
+				return 1;
+			}
+
+			/**
+			 * {@inheritDoc}
+			 */
+			public function sessions_per_item(): int {
+				return 1;
+			}
+		};
+		$hook   = static fn( Registrar $registrar ) => $registrar->register( $policy );
+		add_action( 'albert/undo/register_retention_policy', $hook );
+		try {
+			$this->assertTrue( $this->gate_covers( 'albert/moderate-comment', $input ) );
+		} finally {
+			remove_action( 'albert/undo/register_retention_policy', $hook );
+		}
+	}
+
+	/**
+	 * A released moderation stays revertable until a newer conversation
+	 * changes the same comment; other comments it moderated stay revertable.
+	 *
+	 * @return void
+	 */
+	public function test_a_released_moderation_stays_revertable_until_its_comment_changes_again(): void {
+		[ $first, $second ] = $this->approved_comments();
+
+		$this->call(
+			'albert/moderate-comment',
+			[
+				'comment_ids' => [ $first, $second ],
+				'status'      => 'hold',
+			]
+		);
+		$change = $this->only_change( 'albert/moderate-comment' );
+
+		Window::open( new WindowContext( WindowContext::SOURCE_MCP, 'albert/update-post', $this->user, 'client-other', 'Other' ) );
+		wp_update_post(
+			[
+				'ID'         => self::factory()->post->create(),
+				'post_title' => 'Elsewhere',
+			]
+		);
+		Window::close();
+
+		$this->assertSame( [ "comment:{$first}", "comment:{$second}" ], $this->comment_things( $change ), 'Another item changing keeps it.' );
+
+		Window::open( new WindowContext( WindowContext::SOURCE_MCP, 'albert/moderate-comment', $this->user, 'client-other', 'Other' ) );
+		wp_set_comment_status( $first, 'approve' );
+		Window::close();
+
+		$this->assertSame( [ "comment:{$second}" ], $this->comment_things( $change ) );
+
+		$result = $this->revert( $change );
+		$this->assertSame( RevertPlan::BACK, $result->outcome(), wp_json_encode( $result->parts ) );
+		$this->assertSame( '1', get_comment( $second )->comment_approved );
+	}
+
+	/**
 	 * A site can keep a released call held, never release one.
 	 *
 	 * @return void
@@ -787,6 +868,19 @@ class RevertCoversTest extends TestCase {
 		$this->assertInstanceOf( RevertResult::class, $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
 
 		return $result;
+	}
+
+	/**
+	 * The comments a change still holds records of.
+	 *
+	 * @param int $change The change.
+	 * @return array<int, string> Thing keys, sorted.
+	 */
+	private function comment_things( int $change ): array {
+		$keys = array_values( array_filter( ( new Repository() )->change_things( $change ), static fn( string $key ) => str_starts_with( $key, 'comment:' ) ) );
+		sort( $keys );
+
+		return $keys;
 	}
 
 	/**
