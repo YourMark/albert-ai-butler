@@ -9,6 +9,7 @@ namespace Albert\Tests\Integration\MCP;
 
 use Albert\Database\Installer;
 use Albert\Logging\Repository;
+use Albert\MCP\AdapterAbilities;
 use Albert\MCP\DiscoveryContext;
 use Albert\MCP\PermittedAbilities;
 use Albert\MCP\Server;
@@ -43,11 +44,23 @@ class PermittedAbilitiesTest extends TestCase {
 	private const EDIT_ONE = 'other-plugin/edit-one';
 
 	/**
+	 * Requires an id, and checks `edit_post` on it: cannot answer without input.
+	 */
+	private const NEEDS_ID = 'other-plugin/edit-by-id';
+
+	/**
 	 * Under test.
 	 *
 	 * @var PermittedAbilities
 	 */
 	private PermittedAbilities $gate;
+
+	/**
+	 * Whether set_up registered the meta-tools, so tear_down removes only those.
+	 *
+	 * @var bool
+	 */
+	private bool $registered_meta_tools = false;
 
 	/**
 	 * Register the abilities and a read-only role, and open a connection.
@@ -62,7 +75,10 @@ class PermittedAbilitiesTest extends TestCase {
 		}
 
 		$this->gate = new PermittedAbilities();
-		PermittedAbilities::reset();
+
+		// Non-readonly abilities start switched off on a fresh install.
+		update_option( 'albert_abilities_saved', true );
+		update_option( 'albert_disabled_abilities', [] );
 
 		add_role(
 			self::READER_ROLE,
@@ -105,8 +121,27 @@ class PermittedAbilitiesTest extends TestCase {
 						]
 					)
 				);
+				wp_register_ability(
+					self::NEEDS_ID,
+					self::args(
+						static fn( $input ): bool => current_user_can( 'edit_post', (int) ( $input['id'] ?? 0 ) ),
+						[
+							'type'       => 'object',
+							'properties' => [ 'id' => [ 'type' => 'integer' ] ],
+							'required'   => [ 'id' ],
+						]
+					)
+				);
 			}
 		);
+
+		// Another test may have unregistered them, as on a site with the default server off.
+		if ( ! wp_has_ability( 'mcp-adapter/execute-ability' ) ) {
+			$adapter = new AdapterAbilities();
+			$this->during( 'wp_abilities_api_categories_init', [ $adapter, 'register_category' ] );
+			$this->during( 'wp_abilities_api_init', [ $adapter, 'register_abilities' ] );
+			$this->registered_meta_tools = true;
+		}
 
 		ConnectionContext::set( 'client-1' );
 	}
@@ -117,14 +152,19 @@ class PermittedAbilitiesTest extends TestCase {
 	 * @return void
 	 */
 	public function tear_down(): void {
-		foreach ( [ self::EDIT, self::PEOPLE, self::EDIT_ONE ] as $id ) {
+		foreach ( [ self::EDIT, self::PEOPLE, self::EDIT_ONE, self::NEEDS_ID ] as $id ) {
 			if ( wp_has_ability( $id ) ) {
 				wp_unregister_ability( $id );
 			}
 		}
 
+		if ( $this->registered_meta_tools ) {
+			foreach ( [ 'mcp-adapter/discover-abilities', 'mcp-adapter/get-ability-info', 'mcp-adapter/execute-ability' ] as $id ) {
+				wp_unregister_ability( $id );
+			}
+		}
+
 		remove_role( self::READER_ROLE );
-		PermittedAbilities::reset();
 		ConnectionContext::reset();
 		parent::tear_down();
 	}
@@ -169,26 +209,62 @@ class PermittedAbilitiesTest extends TestCase {
 	}
 
 	/**
-	 * Get-info answers "not found" for what discovery hid, in either spelling.
+	 * Get-info, through the real meta-tool, describes only what the user may run.
 	 *
 	 * @return void
 	 */
 	public function test_get_info_does_not_describe_a_hidden_ability(): void {
+		$this->require_meta_tool();
 		$this->connect_as( self::READER_ROLE );
 
-		foreach ( [ 'mcp-adapter/get-ability-info', 'mcp-adapter-get-ability-info' ] as $tool ) {
-			$refused = $this->gate->refuse_info( [ 'ability_name' => self::EDIT ], $tool, null, $this->server() );
+		$refused = $this->meta( 'mcp-adapter/get-ability-info', self::EDIT );
 
-			$this->assertInstanceOf( WP_Error::class, $refused, $tool );
-			$this->assertSame( 'ability_not_found', $refused->get_error_code() );
-		}
-
-		$args = [ 'ability_name' => self::PEOPLE ];
-		$this->assertSame( $args, $this->gate->refuse_info( $args, 'mcp-adapter/get-ability-info', null, $this->server() ) );
+		$this->assertInstanceOf( WP_Error::class, $refused );
+		$this->assertSame( 'ability_not_found', $refused->get_error_code() );
+		$this->assertTrue( $this->meta( 'mcp-adapter/get-ability-info', self::PEOPLE ) );
 	}
 
 	/**
-	 * Execute refuses a hidden ability as not found, and the denial is still logged as Blocked.
+	 * A hidden ability reads exactly like an unknown name: same wording, no hidden suggestions.
+	 *
+	 * @return void
+	 */
+	public function test_a_hidden_ability_reads_like_an_unknown_one(): void {
+		$this->require_meta_tool();
+		$this->connect_as( self::READER_ROLE );
+
+		$hidden  = $this->meta( 'mcp-adapter/get-ability-info', self::EDIT );
+		$unknown = $this->meta( 'mcp-adapter/get-ability-info', 'other-plugin/edit-thing' );
+
+		$this->assertSame( 'ability_not_found', $unknown->get_error_code() );
+		$this->assertStringStartsWith( "Ability 'other-plugin/edit-things' not found on this WordPress site", $hidden->get_error_message() );
+
+		foreach ( [ $hidden, $unknown ] as $error ) {
+			$this->assertNotContains( self::EDIT, $error->get_error_data()['suggestions'] );
+			$this->assertNotContains( self::EDIT_ONE, $error->get_error_data()['suggestions'] );
+		}
+
+		$this->connect_as( 'administrator' );
+		$this->assertContains( self::EDIT, $this->meta( 'mcp-adapter/get-ability-info', 'other-plugin/edit-thing' )->get_error_data()['suggestions'] );
+	}
+
+	/**
+	 * A switched-off ability the user may not run does not give away that it exists.
+	 *
+	 * @return void
+	 */
+	public function test_a_hidden_switched_off_ability_is_not_found_not_switched_off(): void {
+		$this->require_meta_tool();
+		update_option( 'albert_disabled_abilities', [ self::EDIT ] );
+		$this->connect_as( self::READER_ROLE );
+
+		foreach ( [ 'mcp-adapter/get-ability-info', 'mcp-adapter/execute-ability' ] as $tool ) {
+			$this->assertSame( 'ability_not_found', $this->meta( $tool, self::EDIT )->get_error_code(), $tool );
+		}
+	}
+
+	/**
+	 * Execute refuses a hidden ability as not found, and the attempt is still logged as Blocked.
 	 *
 	 * @return void
 	 */
@@ -200,12 +276,7 @@ class PermittedAbilitiesTest extends TestCase {
 
 		$this->connect_as( self::READER_ROLE );
 
-		$result = wp_get_ability( 'mcp-adapter/execute-ability' )->check_permissions(
-			[
-				'ability_name' => self::EDIT,
-				'parameters'   => [],
-			]
-		);
+		$result = $this->meta( 'mcp-adapter/execute-ability', self::EDIT );
 
 		$this->assertInstanceOf( WP_Error::class, $result );
 		$this->assertSame( 'ability_not_found', $result->get_error_code() );
@@ -230,29 +301,49 @@ class PermittedAbilitiesTest extends TestCase {
 		$this->connect_as( 'author' );
 		$this->assertSame( [ self::EDIT, self::EDIT_ONE ], $this->discover() );
 
-		$result = wp_get_ability( 'mcp-adapter/execute-ability' )->check_permissions(
-			[
-				'ability_name' => self::EDIT_ONE,
-				'parameters'   => [ 'id' => $post_id ],
-			]
-		);
+		$result = $this->meta( 'mcp-adapter/execute-ability', self::EDIT_ONE, [ 'id' => $post_id ] );
 
 		$this->assertNotTrue( $result );
 		$this->assertFalse( is_wp_error( $result ) && $result->get_error_code() === 'ability_not_found' );
 	}
 
 	/**
-	 * Without an Albert connection, execute's answer is not Albert's to change.
+	 * A third-party check that needs required input cannot answer without it, so it stays shown.
+	 *
+	 * Execute still runs the check with the real input. A site can hide it with a filter.
 	 *
 	 * @return void
 	 */
-	public function test_execute_is_left_alone_without_a_connection(): void {
+	public function test_a_check_that_needs_input_leaves_the_ability_shown(): void {
+		$this->require_meta_tool();
+		$this->connect_as( 'administrator' );
+		$this->assertTrue( PermittedAbilities::permits( self::NEEDS_ID ), 'An administrator must not lose it.' );
+
+		$this->connect_as( 'subscriber' );
+		$this->assertTrue( PermittedAbilities::permits( self::NEEDS_ID ) );
+
+		$result = $this->meta( 'mcp-adapter/execute-ability', self::NEEDS_ID, [ 'id' => self::factory()->post->create() ] );
+		$this->assertNotTrue( $result, 'Execute still refuses.' );
+
+		$hide = static fn( bool $visible, string $name ): bool => $name === self::NEEDS_ID ? false : $visible;
+		add_filter( 'albert/mcp/ability_visible', $hide, 10, 2 );
+		$this->assertFalse( PermittedAbilities::permits( self::NEEDS_ID ) );
+		remove_filter( 'albert/mcp/ability_visible', $hide, 10 );
+	}
+
+	/**
+	 * Without an Albert connection, the meta-tools' answers are not Albert's to change.
+	 *
+	 * @return void
+	 */
+	public function test_meta_tools_are_left_alone_without_a_connection(): void {
 		$this->connect_as( 'subscriber' );
 		ConnectionContext::reset();
 
 		$denied = new WP_Error( 'denied', 'No.' );
 
-		$this->assertSame( $denied, $this->gate->refuse_execute( $denied, 'mcp-adapter/execute-ability', [ 'ability_name' => self::EDIT ] ) );
+		$this->assertSame( $denied, $this->gate->refuse_hidden( $denied, 'mcp-adapter/execute-ability', [ 'ability_name' => self::EDIT ] ) );
+		$this->assertTrue( $this->gate->refuse_hidden( true, 'mcp-adapter/get-ability-info', [ 'ability_name' => self::EDIT ] ) );
 	}
 
 	/**
@@ -265,39 +356,45 @@ class PermittedAbilitiesTest extends TestCase {
 
 		$result = [ 'abilities' => [ [ 'name' => self::EDIT ] ] ];
 		$this->assertSame( $result, $this->gate->hide_from_discovery( $result, [], 'mcp-adapter/discover-abilities', null, $this->server( 'someone-else' ) ) );
-
-		$args = [ 'ability_name' => self::EDIT ];
-		$this->assertSame( $args, $this->gate->refuse_info( $args, 'mcp-adapter/get-ability-info', null, $this->server( 'someone-else' ) ) );
 	}
 
 	/**
-	 * A user who may run nothing is told why, not handed a bare empty list.
+	 * An empty list explains itself only when abilities were hidden for this user.
 	 *
 	 * @return void
 	 */
-	public function test_an_empty_discovery_explains_itself(): void {
-		$result = ( new DiscoveryContext() )->add_context( [ 'abilities' => [] ], [], 'mcp-adapter/discover-abilities', null, $this->server() );
+	public function test_an_empty_discovery_explains_itself_only_when_abilities_were_hidden(): void {
+		$this->connect_as( 'subscriber' );
+		$this->assertSame( [], $this->discover() );
 
+		$result = ( new DiscoveryContext() )->add_context( [ 'abilities' => [] ], [], 'mcp-adapter/discover-abilities', null, $this->server() );
 		$this->assertStringContainsString( 'cannot use any abilities', $result['notice'] ?? '' );
 
-		$result = ( new DiscoveryContext() )->add_context( [ 'abilities' => [ [ 'name' => self::EDIT ] ] ], [], 'mcp-adapter/discover-abilities', null, $this->server() );
+		// Everything switched off: nothing was hidden for lack of permission.
+		$this->connect_as( 'administrator' );
+		$this->gate->hide_from_discovery( [ 'abilities' => [] ], [], 'mcp-adapter/discover-abilities', null, $this->server() );
 
+		$result = ( new DiscoveryContext() )->add_context( [ 'abilities' => [] ], [], 'mcp-adapter/discover-abilities', null, $this->server() );
 		$this->assertStringNotContainsString( 'cannot use any abilities', $result['notice'] ?? '' );
 	}
 
 	/**
-	 * Albert's server wires the gate onto the adapter's filters.
+	 * Check a meta-tool's permission the way the adapter does before a call.
 	 *
-	 * @return void
+	 * @param string               $tool         The meta-tool.
+	 * @param string               $ability_name The ability it targets.
+	 * @param array<string, mixed> $parameters   Parameters for execute.
+	 *
+	 * @return bool|WP_Error
 	 */
-	public function test_the_server_registers_the_gate(): void {
-		( new Server() )->register_hooks();
-		$this->connect_as( 'subscriber' );
+	private function meta( string $tool, string $ability_name, array $parameters = [] ): bool|WP_Error {
+		$input = [ 'ability_name' => $ability_name ];
 
-		$result = apply_filters( 'mcp_adapter_pre_tool_call', [ 'ability_name' => self::EDIT ], 'mcp-adapter/get-ability-info', null, $this->server() );
+		if ( $tool === 'mcp-adapter/execute-ability' ) {
+			$input['parameters'] = $parameters;
+		}
 
-		$this->assertInstanceOf( WP_Error::class, $result );
-		$this->assertSame( 'ability_not_found', $result->get_error_code() );
+		return wp_get_ability( $tool )->check_permissions( $input );
 	}
 
 	/**

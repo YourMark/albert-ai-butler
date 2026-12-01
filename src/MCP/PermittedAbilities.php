@@ -13,9 +13,12 @@ defined( 'ABSPATH' ) || exit;
 
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\Core\AbilitiesRegistry;
+use Albert\Core\AbilitiesState;
+use Albert\Core\Plugin;
 use Albert\Logging\ExecutionObserver;
 use Albert\OAuth\Server\ConnectionContext;
 use Throwable;
+use WP\MCP\Abilities\AbilityNameSuggester;
 use WP\MCP\Domain\Utils\AbilityArgumentNormalizer;
 use WP_Ability;
 use WP_Error;
@@ -25,14 +28,9 @@ use WP_Error;
  *
  * Albert's server lists only the adapter's meta-tools, so `discover-abilities`
  * is where an assistant learns what it can do. The adapter lists every public
- * ability there and only refuses on execute, so an assistant was offered tools
- * it could never run. This leaves them out of discovery and answers get-info
- * and execute for them as for an unknown name.
- *
- * "May run" is the ability's own permission check with no input, the same
- * check discovery can make: may this user use this ability at all. Abilities
- * that also check per object (one post, one order) still do so on execute, and
- * keep their own message there.
+ * ability there and refuses only on execute. This leaves those abilities out of
+ * discovery and of "did you mean" suggestions, and answers get-info and execute
+ * for them exactly as for an unknown name.
  *
  * @since 1.7.0
  */
@@ -43,27 +41,26 @@ class PermittedAbilities implements Hookable {
 	private const EXECUTE_TOOL  = 'mcp-adapter/execute-ability';
 
 	/**
-	 * Verdicts already reached this request, by ability name.
+	 * Whether the last discovery result had abilities removed for this user.
 	 *
 	 * @since 1.7.0
-	 * @var array<string, bool>
+	 * @var bool
 	 */
-	private static array $verdicts = [];
+	private static bool $hid_any = false;
 
 	/**
 	 * Register the hooks.
 	 *
 	 * Discovery at 16: after {@see DisabledAbilities} (15), before
-	 * {@see DiscoveryContext} (20) reads the final list. Execute's permission
-	 * result before PHP_INT_MAX, where the loggers read it.
+	 * {@see DiscoveryContext} (20) reads the final list. The meta-tools'
+	 * permission result before PHP_INT_MAX, where the loggers read it.
 	 *
 	 * @return void
 	 * @since 1.7.0
 	 */
 	public function register_hooks(): void {
 		add_filter( 'mcp_adapter_tool_call_result', [ $this, 'hide_from_discovery' ], 16, 5 );
-		add_filter( 'mcp_adapter_pre_tool_call', [ $this, 'refuse_info' ], 10, 4 );
-		add_filter( 'wp_ability_permission_result', [ $this, 'refuse_execute' ], 10, 3 );
+		add_filter( 'wp_ability_permission_result', [ $this, 'refuse_hidden' ], 10, 3 );
 	}
 
 	/**
@@ -87,50 +84,41 @@ class PermittedAbilities implements Hookable {
 			return $result;
 		}
 
-		$result['abilities'] = array_values(
+		$kept = array_values(
 			array_filter(
 				$result['abilities'],
 				static fn( $ability ): bool => ! is_array( $ability ) || ! is_string( $ability['name'] ?? null ) || self::permits( $ability['name'] )
 			)
 		);
 
+		self::$hid_any       = count( $kept ) < count( $result['abilities'] );
+		$result['abilities'] = $kept;
+
 		return $result;
 	}
 
 	/**
-	 * Answer get-info for an ability the user may not run as for an unknown one.
+	 * Whether the last discovery left out abilities this user may not run.
 	 *
-	 * The adapter's get-info only checks that the ability is public, so without
-	 * this an assistant could still read the schema of what discovery hid.
-	 *
-	 * @param mixed  $args      The tool arguments.
-	 * @param string $tool_name The tool being called.
-	 * @param mixed  $mcp_tool  The adapter's tool instance (unused).
-	 * @param mixed  $server    The MCP server firing the filter.
-	 *
-	 * @return mixed The arguments unchanged, or a WP_Error that stops the call.
+	 * @return bool
 	 * @since 1.7.0
 	 */
-	public function refuse_info( $args, string $tool_name, $mcp_tool = null, $server = null ): mixed {
-		if ( ! is_array( $args ) || ! Server::is_albert_server( $server ) || ! self::is_tool( $tool_name, self::GET_INFO_TOOL ) ) {
-			return $args;
-		}
-
-		$ability_name = $args['ability_name'] ?? null;
-
-		if ( ! is_string( $ability_name ) || $ability_name === '' || self::permits( $ability_name ) ) {
-			return $args;
-		}
-
-		return self::not_found( $ability_name );
+	public static function hid_any(): bool {
+		return self::$hid_any;
 	}
 
 	/**
-	 * Turn execute's refusal into "not found" when the user may not run the ability at all.
+	 * Answer get-info and execute for a hidden ability as for an unknown one.
 	 *
-	 * The adapter checks permission before any tool filter runs, so this is the
-	 * only place to change what the assistant reads. Only the meta-tool's result
-	 * changes: the inner ability's denial, which the loggers record, is untouched.
+	 * This is the meta-tool's own permission result, which the adapter checks
+	 * before any tool filter, so it also wins over {@see DisabledAbilities}: a
+	 * switched-off ability the user may not run must not show it exists. An
+	 * unknown name gets its suggestions filtered the same way.
+	 *
+	 * Execute is only overridden when it was refused: an ability that denies
+	 * without input but allows this input is a per-object check, and runs. The
+	 * inner ability's denial is untouched, so the attempt is still logged as
+	 * Blocked with its real reason.
 	 *
 	 * @param mixed  $permission   The meta-tool's permission result.
 	 * @param string $ability_name The ability whose permission was checked.
@@ -139,23 +127,38 @@ class PermittedAbilities implements Hookable {
 	 * @return mixed The result unchanged, or the not-found error.
 	 * @since 1.7.0
 	 */
-	public function refuse_execute( mixed $permission, string $ability_name, mixed $input = null ): mixed {
-		if ( $permission === true || $ability_name !== self::EXECUTE_TOOL || ConnectionContext::client_id() === null ) {
+	public function refuse_hidden( mixed $permission, string $ability_name, mixed $input = null ): mixed {
+		$is_execute = $ability_name === self::EXECUTE_TOOL;
+
+		if ( ( ! $is_execute && $ability_name !== self::GET_INFO_TOOL ) || ConnectionContext::client_id() === null ) {
 			return $permission;
 		}
 
 		$target = is_array( $input ) ? ( $input['ability_name'] ?? null ) : null;
 
-		// An unknown or private ability is already refused as not found.
-		if ( ! is_string( $target ) || ! wp_has_ability( $target ) || self::permits( $target ) ) {
+		if ( ! is_string( $target ) || $target === '' ) {
 			return $permission;
 		}
 
-		return self::not_found( $target );
+		if ( is_wp_error( $permission ) && $permission->get_error_code() === 'ability_not_found' ) {
+			return self::not_found( $target );
+		}
+
+		if ( $is_execute && $permission === true ) {
+			return $permission;
+		}
+
+		return self::permits( $target ) ? $permission : self::not_found( $target );
 	}
 
 	/**
 	 * Whether the current user may use an ability at all.
+	 *
+	 * The ability's permission check without input: may this user use it at
+	 * all. Albert's own checks never read input, so their answer is final. A
+	 * third-party check can need input it is not given here, so a refusal it
+	 * cannot make without input (required input, or a check that throws) leaves
+	 * the ability shown, and execute decides with the real input.
 	 *
 	 * An ability that is not registered is not Albert's to hide: the adapter
 	 * already answers for it.
@@ -170,33 +173,38 @@ class PermittedAbilities implements Hookable {
 			return true;
 		}
 
-		$key = get_current_user_id() . ':' . $ability_name;
+		$ability = wp_get_ability( $ability_name );
 
-		if ( ! isset( self::$verdicts[ $key ] ) ) {
-			$ability = wp_get_ability( $ability_name );
-
-			self::$verdicts[ $key ] = $ability instanceof WP_Ability && self::check( $ability );
+		if ( ! $ability instanceof WP_Ability ) {
+			return true;
 		}
 
-		return self::$verdicts[ $key ];
-	}
+		$visible = self::is_albert_ability( $ability_name ) || ! self::needs_input( $ability )
+			? self::check( $ability )
+			: true;
 
-	/**
-	 * Forget this request's verdicts.
-	 *
-	 * @return void
-	 * @since 1.7.0
-	 */
-	public static function reset(): void {
-		self::$verdicts = [];
+		/**
+		 * Filters whether an ability is shown to, and callable by, the connected user.
+		 *
+		 * For a third-party ability whose permission check needs input to answer
+		 * correctly. Execute still runs the ability's own check with the real input.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @param bool   $visible      Whether the user may use the ability at all.
+		 * @param string $ability_name The ability name.
+		 * @param int    $user_id      The connected user.
+		 */
+		return (bool) apply_filters( 'albert/mcp/ability_visible', $visible, $ability_name, get_current_user_id() );
 	}
 
 	/**
 	 * Run the ability's permission check the way an MCP call with no arguments would.
 	 *
 	 * Unobserved: this is a question, not a call, so it must not be logged or
-	 * replace the denial a real call left for the logger. A check that throws
-	 * hides the ability, since a broken check is not a yes.
+	 * replace the denial a real call left for the logger. Core turns a callback
+	 * that throws into `ability_callback_exception`; a filter that throws is
+	 * caught here. Neither is a no.
 	 *
 	 * @param WP_Ability $ability The ability.
 	 *
@@ -209,14 +217,45 @@ class PermittedAbilities implements Hookable {
 			: null;
 
 		try {
-			return ExecutionObserver::unobserved( static fn() => $ability->check_permissions( $input ) ) === true;
+			$result = ExecutionObserver::unobserved( static fn() => $ability->check_permissions( $input ) );
 		} catch ( Throwable ) {
-			return false;
+			return true;
 		}
+
+		return $result === true || ( is_wp_error( $result ) && $result->get_error_code() === 'ability_callback_exception' );
 	}
 
 	/**
-	 * The answer for an ability the user may not run: the same as for one that does not exist.
+	 * Whether the ability is one of Albert's (or an add-on's), whose permission check takes no input.
+	 *
+	 * @param string $ability_name The ability name.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	private static function is_albert_ability( string $ability_name ): bool {
+		return Plugin::get_instance()->get_abilities_manager()?->get_ability( $ability_name ) !== null;
+	}
+
+	/**
+	 * Whether the ability's schema requires input, which its permission check may read.
+	 *
+	 * @param WP_Ability $ability The ability.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	private static function needs_input( WP_Ability $ability ): bool {
+		$required = $ability->get_input_schema()['required'] ?? [];
+
+		return is_array( $required ) && $required !== [];
+	}
+
+	/**
+	 * The adapter's answer for an unknown name, with suggestions this user may run.
+	 *
+	 * Built with the adapter's own wording so a hidden ability and an unknown
+	 * one read the same.
 	 *
 	 * @param string $ability_name The ability name the client asked for.
 	 *
@@ -224,14 +263,52 @@ class PermittedAbilities implements Hookable {
 	 * @since 1.7.0
 	 */
 	private static function not_found( string $ability_name ): WP_Error {
+		$suggestions = [];
+
+		if ( class_exists( AbilityNameSuggester::class ) ) {
+			$suggestions = array_slice(
+				array_values(
+					array_filter(
+						AbilityNameSuggester::suggest( $ability_name, 10 ),
+						static fn( string $name ): bool => AbilitiesState::is_enabled( $name ) && self::permits( $name )
+					)
+				),
+				0,
+				3
+			);
+		}
+
 		return new WP_Error(
 			'ability_not_found',
-			sprintf(
-				/* translators: %s: ability name */
-				__( 'Ability "%s" not found on this WordPress site. Call the mcp-adapter-discover-abilities tool to see what you can use here, or tell the user this site cannot do it.', 'albert-ai-butler' ),
-				$ability_name
-			),
-			[ 'status' => 404 ]
+			self::not_found_message( $ability_name, $suggestions ),
+			[ 'suggestions' => $suggestions ]
+		);
+	}
+
+	/**
+	 * The adapter's not-found message, word for word.
+	 *
+	 * Copied from `McpAbilityHelperTrait::ability_not_found_message()`, which is
+	 * protected. Keep the two in step, or hidden and unknown names read differently.
+	 *
+	 * @param string        $ability_name The ability name the client asked for.
+	 * @param array<string> $suggestions  Names to suggest.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	private static function not_found_message( string $ability_name, array $suggestions ): string {
+		if ( $suggestions !== [] ) {
+			return sprintf(
+				'Ability \'%1$s\' not found on this WordPress site. Closest abilities you can call: %2$s. Use one of these if it does what you need; guessing other spellings will not find \'%1$s\'.',
+				$ability_name,
+				implode( ', ', $suggestions )
+			);
+		}
+
+		return sprintf(
+			'Ability \'%s\' not found on this WordPress site, and no ability you can call has a similar name. Call the mcp-adapter-discover-abilities tool to see what this site offers, or tell the user this site cannot do it.',
+			$ability_name
 		);
 	}
 

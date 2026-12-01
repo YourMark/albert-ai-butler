@@ -146,7 +146,7 @@ class DiscoveryContext implements Hookable {
 
 		$payload = Payload::build();
 
-		$notice = $this->notice( $result['abilities'] === [] );
+		$notice = $this->notice( $result['abilities'] === [] && PermittedAbilities::hid_any() );
 		if ( $notice !== '' ) {
 			$payload['notice'] = $notice;
 		}
@@ -172,7 +172,7 @@ class DiscoveryContext implements Hookable {
 	 * Outside the site context: that describes the site and can be switched off
 	 * or filtered, this is Albert asking for something only a person can do.
 	 *
-	 * @param bool $nothing_to_run Whether discovery left this user no abilities.
+	 * @param bool $nothing_to_run Whether discovery left this user nothing, for lack of permission.
 	 *
 	 * @return string The message, or an empty string when there is nothing to say.
 	 * @since 1.5.0
@@ -181,7 +181,8 @@ class DiscoveryContext implements Hookable {
 	private function notice( bool $nothing_to_run = false ): string {
 		$notices = [];
 
-		// Without it an empty list reads as a broken connection.
+		// Without it an empty list reads as a broken connection. Not when the
+		// list was empty anyway: then a person asking an administrator is no fix.
 		if ( $nothing_to_run ) {
 			$notices[] = 'This account cannot use any abilities on this site. Ask a site administrator to give it the access it needs.';
 		}
