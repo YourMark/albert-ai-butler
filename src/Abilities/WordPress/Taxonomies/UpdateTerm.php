@@ -62,7 +62,7 @@ class UpdateTerm extends BaseAbility {
 
 		return [
 			'type'        => 'object',
-			'description' => 'Send the id and at least one of name, slug, description or parent.',
+			'description' => 'Send the id and at least one of ' . implode( ', ', array_slice( $fields, 0, -1 ) ) . ' or ' . end( $fields ) . '.',
 			'properties'  => [
 				'taxonomy'    => [
 					'type'        => 'string',

@@ -70,7 +70,7 @@ class Update extends BaseAbility {
 
 		return [
 			'type'        => 'object',
-			'description' => 'Send the id and at least one of first_name, last_name, roles, url or description.',
+			'description' => 'Send the id and at least one of ' . implode( ', ', array_slice( $fields, 0, -1 ) ) . ' or ' . end( $fields ) . '.',
 			'properties'  => [
 				'id'          => [
 					'type'        => 'integer',
