@@ -139,17 +139,23 @@ export function registerFreeSeams() {
 				id: 'retention-note',
 				priority: 10,
 				render: () => {
-					const days = ctx?.retention?.days || 14;
-					const removed = sprintf(
-						/* translators: %d: number of days. */
-						_n(
-							'Changes older than %d day are removed.',
-							'Changes older than %d days are removed.',
-							days,
-							'albert-ai-butler'
-						),
-						days
-					);
+					const days = ctx?.retention?.days || 0;
+					const removed =
+						days > 0
+							? sprintf(
+									/* translators: %d: number of days. */
+									_n(
+										'Changes older than %d day are removed.',
+										'Changes older than %d days are removed.',
+										days,
+										'albert-ai-butler'
+									),
+									days
+							  )
+							: __(
+									'Albert keeps the last conversation that changed each item.',
+									'albert-ai-butler'
+							  );
 					const oldest = ctx?.retention?.oldest_at;
 					return (
 						<p className="albert-changes__footnote">
