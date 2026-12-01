@@ -20,7 +20,7 @@ use WP_Error;
 
 /**
  * The chat lane: an assistant sees and reverts only the changes made through
- * its own connection, as the same user, within the retention window. Content
+ * its own connection, as the same user, while the journal keeps them. Content
  * only; settings, accounts and anything safe mode held stay with the owner.
  *
  * @since 1.7.0

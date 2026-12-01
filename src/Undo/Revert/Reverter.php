@@ -921,7 +921,7 @@ final class Reverter {
 	 */
 	private static function lost_reason( array $item, array $entry ): string {
 		return match ( $item['pruned'] ) {
-			'age', 'size'                => Reason::EXPIRED,
+			'age', Repository::SUPERSEDED => Reason::EXPIRED,
 			Repository::REVISION_GONE    => Reason::REVISION_GONE,
 			Repository::ERASED           => Reason::ERASED,
 			default                      => is_string( $entry['reason'] ) && $entry['reason'] !== '' ? $entry['reason'] : Recorder::REASON_RECORD_FAILED,

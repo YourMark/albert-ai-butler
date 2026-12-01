@@ -681,6 +681,7 @@ class Installer {
 			KEY entity_run (entity_hash, run_id),
 			KEY run_pruned (run_id, pruned),
 			KEY thing_change (thing_hash, change_id),
+			KEY thing_run (thing_hash, run_id, change_id),
 			KEY content_revision (content_revision_id)
 		) $charset_collate;\n\n";
 	}

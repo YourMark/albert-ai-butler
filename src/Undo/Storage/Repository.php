@@ -14,8 +14,6 @@ defined( 'ABSPATH' ) || exit;
 use Albert\Database\Tables;
 use Albert\Undo\Entity;
 use Albert\Undo\Recorder;
-use Albert\Undo\Retention\BoundedRetentionPolicy;
-use Albert\Undo\Retention\FreeRetentionPolicy;
 use Albert\Undo\Retention\Registrar;
 use Albert\Undo\Retention\RetentionPolicy;
 use Albert\Undo\Snapshot;
@@ -25,10 +23,10 @@ use Albert\Undo\WindowContext;
 /**
  * Reads and writes `albert_changes` and `albert_change_items`.
  *
- * Retention prunes whole sessions (`run_id`), never part of one, so "revert
- * this session" never finds half its before-images gone. A session goes when
- * its last call is past the window, or, past the byte ceiling, least recently
- * active first.
+ * Retention works per session (`run_id`). By age a session goes whole, so
+ * "revert this session" never finds half its before-images gone. Per item a
+ * session loses only its records of an item newer sessions changed, so what
+ * is left of it for each item is still complete.
  *
  * @since 1.7.0
  *
@@ -71,6 +69,21 @@ class Repository {
 	 * @var int
 	 */
 	public const CLAIM_SECONDS = 60;
+
+	/**
+	 * What an item's `pruned` says, on read, when newer sessions changed its
+	 * thing and the prune has not deleted it yet.
+	 *
+	 * @var string
+	 */
+	public const SUPERSEDED = 'superseded';
+
+	/**
+	 * Things handled per query when dropping superseded records.
+	 *
+	 * @var int
+	 */
+	private const THING_BATCH = 200;
 
 	/**
 	 * Most names kept in `other_tables` or an effect's list.
@@ -621,8 +634,8 @@ class Repository {
 	 * An entry's items, with before-images decoded.
 	 *
 	 * Retention is enforced here too, so a prune that has not run yet never
-	 * stretches it: an item of a session past the window comes back without
-	 * its before-image, as if pruned.
+	 * stretches it: an item of a session past the window, or of a thing newer
+	 * sessions changed, comes back without its before-image, as if pruned.
 	 *
 	 * @param int $change_id Entry id.
 	 *
@@ -641,19 +654,22 @@ class Repository {
 			return [];
 		}
 
-		$last_seen = $this->run_last_seen( (int) $rows[0]['run_id'] );
-		$expired   = null;
-		foreach ( self::cutoffs( Registrar::current() ) as $cutoff ) {
-			if ( $last_seen < $cutoff ) {
+		$policy  = Registrar::current();
+		$run_id  = (int) $rows[0]['run_id'];
+		$expired = null;
+		foreach ( self::cutoffs( $policy ) as $cutoff ) {
+			if ( $this->run_last_seen( $run_id ) < $cutoff ) {
 				$expired = 'age';
 			}
 		}
+		$superseded = $expired === null ? $this->superseded_things( $run_id, array_column( $rows, 'thing_hash' ), $policy->sessions_per_item() ) : [];
 
 		return array_map(
-			static function ( array $row ) use ( $expired ): array {
-				if ( $expired !== null && $row['pruned'] === null ) {
+			static function ( array $row ) use ( $expired, $superseded ): array {
+				$reason = $expired ?? ( isset( $superseded[ $row['thing_hash'] ] ) ? self::SUPERSEDED : null );
+				if ( $reason !== null && $row['pruned'] === null ) {
 					$row['before_image'] = null;
-					$row['pruned']       = $expired;
+					$row['pruned']       = $reason;
 				}
 				$row['before'] = is_string( $row['before_image'] ) ? self::decode( $row['before_image'] ) : null;
 
@@ -888,42 +904,119 @@ class Repository {
 	}
 
 	/**
-	 * Prune sessions, least recently active first, until the stored before-images fit the ceiling.
+	 * Delete a session's records of each thing that at least `$keep` newer
+	 * sessions changed, then entries left with no items.
 	 *
-	 * @param int $max_bytes Ceiling.
+	 * Deleted, not pruned: the newer session's entry says what the thing is
+	 * now, and with no time limit the old rows would never go. Indexed per
+	 * thing and batched; the nightly sweep finds little once the write-time
+	 * drop ({@see self::drop_superseded_by()}) keeps up.
 	 *
-	 * @return bool Whether anything was pruned.
+	 * @param int                     $keep         Sessions kept per thing; 0 does nothing.
+	 * @param array<int, string>|null $thing_hashes Only these things; null for all.
+	 *
+	 * @return int Items deleted.
 	 * @since 1.7.0
 	 */
-	public function prune_to_bytes( int $max_bytes ): bool {
+	public function drop_superseded( int $keep, ?array $thing_hashes = null ): int {
 		global $wpdb;
 
-		$items  = Tables::change_items( $this->blog_id );
-		$excess = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(SUM(image_bytes), 0) FROM %i WHERE pruned IS NULL', $items ) ) - $max_bytes;
-		self::check();
-
-		if ( $excess <= 0 ) {
-			return false;
+		if ( $keep <= 0 ) {
+			return 0;
 		}
 
-		$sizes = $wpdb->get_results(
-			$wpdb->prepare( 'SELECT run_id, SUM(image_bytes) AS bytes, MAX(change_id) AS last_change FROM %i WHERE pruned IS NULL GROUP BY run_id ORDER BY last_change', $items ),
-			ARRAY_A
-		);
-		self::check();
+		if ( $thing_hashes !== null ) {
+			$deleted = 0;
+			foreach ( array_chunk( array_values( array_unique( $thing_hashes ) ), self::THING_BATCH ) as $chunk ) {
+				$deleted += $this->drop_superseded_in( $chunk, $keep );
+			}
+			return $deleted;
+		}
 
-		$prune = [];
-		foreach ( is_array( $sizes ) ? $sizes : [] as $size ) {
-			if ( $excess <= 0 ) {
+		$deleted = 0;
+		$after   = '';
+		do {
+			// Things with more sessions than kept, answered from the `thing_run` index alone.
+			$chunk = $wpdb->get_col(
+				$wpdb->prepare(
+					'SELECT thing_hash FROM %i WHERE thing_hash > %s GROUP BY thing_hash HAVING COUNT(DISTINCT run_id) > %d ORDER BY thing_hash LIMIT %d',
+					Tables::change_items( $this->blog_id ),
+					$after,
+					$keep,
+					self::THING_BATCH
+				)
+			);
+			self::check();
+
+			if ( $chunk === [] ) {
 				break;
 			}
-			$prune[] = (int) $size['run_id'];
-			$excess -= (int) $size['bytes'];
+
+			$deleted += $this->drop_superseded_in( $chunk, $keep );
+			$after    = (string) end( $chunk );
+			$full     = count( $chunk ) === self::THING_BATCH;
+		} while ( $full );
+
+		return $deleted;
+	}
+
+	/**
+	 * Drop older sessions' records of the things one entry changed. Run as
+	 * the entry closes, so a newer session replaces them at once.
+	 *
+	 * @param int $change_id The entry just recorded.
+	 * @param int $keep      Sessions kept per thing; 0 does nothing.
+	 *
+	 * @return int Items deleted.
+	 * @since 1.7.0
+	 */
+	public function drop_superseded_by( int $change_id, int $keep ): int {
+		global $wpdb;
+
+		if ( $keep <= 0 ) {
+			return 0;
 		}
 
-		$this->prune_runs( $prune, 'size' );
+		$hashes = $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT thing_hash FROM %i WHERE change_id = %d', Tables::change_items( $this->blog_id ), $change_id ) );
+		self::check();
 
-		return $prune !== [];
+		return $hashes === [] ? 0 : $this->drop_superseded( $keep, $hashes );
+	}
+
+	/**
+	 * Delete everything the journal holds on this blog.
+	 *
+	 * @return void
+	 * @throws \RuntimeException When a query failed.
+	 * @since 1.7.0
+	 */
+	public function delete_all(): void {
+		global $wpdb;
+
+		foreach ( [ Tables::change_items( $this->blog_id ), Tables::changes( $this->blog_id ) ] as $table ) {
+			// Truncated: instant where DELETE would rewrite hundreds of megabytes.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- Albert's own table, kept.
+			$wpdb->query( $wpdb->prepare( 'TRUNCATE TABLE %i', $table ) );
+			self::check();
+		}
+	}
+
+	/**
+	 * Bytes the journal's two tables take, data and indexes, as the database reports them.
+	 *
+	 * @return int
+	 * @since 1.7.0
+	 */
+	public function size_bytes(): int {
+		global $wpdb;
+
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				'SELECT COALESCE(SUM(data_length + index_length), 0) FROM information_schema.TABLES WHERE table_schema = DATABASE() AND table_name IN (%s, %s)',
+				Tables::changes( $this->blog_id ),
+				Tables::change_items( $this->blog_id )
+			)
+		);
 	}
 
 	/**
@@ -968,27 +1061,17 @@ class Repository {
 
 	/**
 	 * The UTC cutoffs a policy sets: a session last active before any of them
-	 * is past retention.
-	 *
-	 * A {@see BoundedRetentionPolicy} adds one: a session last active before
-	 * its start keeps only Free's window.
+	 * is past retention. None when the policy has no time limit.
 	 *
 	 * @param RetentionPolicy $policy     The policy.
-	 * @param int             $extra_days Days added to every window, for the
+	 * @param int             $extra_days Days added to the window, for the
 	 *                                    deletion that follows pruning.
 	 *
 	 * @return array<int, string>
 	 * @since 1.7.0
 	 */
 	public static function cutoffs( RetentionPolicy $policy, int $extra_days = 0 ): array {
-		$cutoffs = [ self::cutoff( $policy->max_age_days() + $extra_days ) ];
-
-		if ( $policy instanceof BoundedRetentionPolicy ) {
-			// Both conditions are "before", so the earlier of the two decides.
-			$cutoffs[] = min( gmdate( 'Y-m-d H:i:s', $policy->not_before() ), self::cutoff( FreeRetentionPolicy::MAX_AGE_DAYS + $extra_days ) );
-		}
-
-		return $cutoffs;
+		return $policy->max_age_days() > 0 ? [ self::cutoff( $policy->max_age_days() + $extra_days ) ] : [];
 	}
 
 	/**
@@ -1053,6 +1136,118 @@ class Repository {
 	}
 
 	/**
+	 * Which of a session's things at least `$keep` other sessions changed
+	 * later, not counting sessions that only reverted them.
+	 *
+	 * @param int                $run_id       Session id.
+	 * @param array<int, string> $thing_hashes The session's things to check.
+	 * @param int                $keep         Sessions kept per thing; 0 for no limit.
+	 *
+	 * @return array<string, true> Thing hash => true.
+	 */
+	private function superseded_things( int $run_id, array $thing_hashes, int $keep ): array {
+		global $wpdb;
+
+		$thing_hashes = array_values( array_unique( $thing_hashes ) );
+		if ( $keep <= 0 || $thing_hashes === [] ) {
+			return [];
+		}
+
+		$items = Tables::change_items( $this->blog_id );
+		$in    = implode( ',', array_fill( 0, count( $thing_hashes ), '%s' ) );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Placeholders built to match the list.
+		$hashes = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT mine.thing_hash FROM ( SELECT thing_hash, MAX(change_id) AS last_change FROM %i WHERE run_id = %d AND thing_hash IN ($in) GROUP BY thing_hash ) mine
+				INNER JOIN %i later ON later.thing_hash = mine.thing_hash AND later.change_id > mine.last_change AND later.run_id <> %d
+				INNER JOIN %i c ON c.id = later.change_id AND c.source <> %s
+				GROUP BY mine.thing_hash HAVING COUNT(DISTINCT later.run_id) >= %d",
+				...[ $items, $run_id, ...$thing_hashes, $items, $run_id, Tables::changes( $this->blog_id ), WindowContext::SOURCE_REVERT, $keep ]
+			)
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+
+		return array_fill_keys( is_array( $hashes ) ? $hashes : [], true );
+	}
+
+	/**
+	 * Drop superseded records of a batch of things.
+	 *
+	 * Per thing, a session is superseded when at least `$keep` other sessions
+	 * changed it, other than by a revert, after its own last change to it.
+	 * Ranked by last change, not by start: two assistants working at once overlap.
+	 *
+	 * @param array<int, string> $thing_hashes The things.
+	 * @param int                $keep         Sessions kept per thing.
+	 *
+	 * @return int Items deleted.
+	 */
+	private function drop_superseded_in( array $thing_hashes, int $keep ): int {
+		global $wpdb;
+
+		$items   = Tables::change_items( $this->blog_id );
+		$changes = Tables::changes( $this->blog_id );
+		$in      = implode( ',', array_fill( 0, count( $thing_hashes ), '%s' ) );
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Placeholders built to match the list.
+		$sessions = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT i.thing_hash, i.run_id, MAX(i.change_id) AS last_change, MAX(CASE WHEN c.source <> %s THEN i.change_id ELSE 0 END) AS last_own
+				FROM %i i INNER JOIN %i c ON c.id = i.change_id
+				WHERE i.thing_hash IN ($in) GROUP BY i.thing_hash, i.run_id",
+				...[ WindowContext::SOURCE_REVERT, $items, $changes, ...$thing_hashes ]
+			),
+			ARRAY_A
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+		self::check();
+
+		$by_thing = [];
+		foreach ( is_array( $sessions ) ? $sessions : [] as $session ) {
+			$by_thing[ $session['thing_hash'] ][ (int) $session['run_id'] ] = [ (int) $session['last_change'], (int) $session['last_own'] ];
+		}
+
+		$deleted = 0;
+		$runs    = [];
+		foreach ( $by_thing as $thing_hash => $thing_sessions ) {
+			$drop = [];
+			foreach ( $thing_sessions as $run_id => [ $last_change ] ) {
+				$newer = 0;
+				foreach ( $thing_sessions as $other_id => [ , $other_own ] ) {
+					if ( $other_id !== $run_id && $other_own > $last_change ) {
+						++$newer;
+					}
+				}
+				if ( $newer >= $keep ) {
+					$drop[] = $run_id;
+				}
+			}
+
+			if ( $drop === [] ) {
+				continue;
+			}
+
+			$run_in = implode( ',', array_fill( 0, count( $drop ), '%d' ) );
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Placeholders built to match the list.
+			$deleted += (int) $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE thing_hash = %s AND run_id IN ($run_in)", $items, $thing_hash, ...$drop ) );
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+			self::check();
+			$runs = array_merge( $runs, $drop );
+		}
+
+		foreach ( array_chunk( array_values( array_unique( $runs ) ), 500 ) as $chunk ) {
+			$run_in = implode( ',', array_fill( 0, count( $chunk ), '%d' ) );
+			// Entries that recorded items and have none left. One still recording counts 0 and stays.
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Placeholders built to match the chunk.
+			$wpdb->query( $wpdb->prepare( "DELETE c FROM %i c WHERE c.run_id IN ($run_in) AND c.item_count > 0 AND NOT EXISTS ( SELECT 1 FROM %i i WHERE i.change_id = c.id )", $changes, ...[ ...$chunk, $items ] ) );
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+			self::check();
+		}
+
+		return $deleted;
+	}
+
+	/**
 	 * Throw when the last query failed: wpdb reports errors by return value,
 	 * so a failing prune would otherwise pass for one with nothing to do.
 	 *
@@ -1071,7 +1266,7 @@ class Repository {
 	 * Drop the before-images of whole sessions, keeping their rows.
 	 *
 	 * @param array<int, int> $runs   Session ids.
-	 * @param string          $reason age or size.
+	 * @param string          $reason Why: `age`.
 	 *
 	 * @return void
 	 */

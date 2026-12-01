@@ -9,7 +9,8 @@ metadata:
 
 Albert records what you change through this connection, so you can put it back. You can only
 revert your own changes, made through this connection, as the same user, while Albert still keeps
-them (14 days on a standard site). The site owner can revert anything from Albert > Changes.
+them: on a standard site, until a later conversation changes the same page, post or setting. The
+site owner can revert anything from Albert > Changes.
 
 ## Always look first
 

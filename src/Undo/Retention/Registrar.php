@@ -16,7 +16,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * An action handing over this object rather than a filter over numbers:
  * `register()` accepts only a class implementing the interface, so changing the
- * limits means writing one, not publishing a `__return_` one-liner.
+ * rule means writing one, not publishing a `__return_` one-liner. The
+ * registered policy replaces Free's rule entirely.
  *
  * ```php
  * add_action( 'albert/undo/register_retention_policy', function ( $registrar ) {
@@ -60,7 +61,7 @@ final class Registrar {
 		 * Fires when the change journal resolves its retention policy.
 		 *
 		 * Call `$registrar->register()` with a {@see RetentionPolicy} to replace
-		 * Free's fixed limits.
+		 * Free's rule (the last session per item).
 		 *
 		 * @since 1.7.0
 		 *
