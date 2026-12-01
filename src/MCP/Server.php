@@ -104,6 +104,9 @@ class Server implements Hookable {
 		// Switched-off abilities: hidden from discovery, refused on call.
 		( new DisabledAbilities() )->register_hooks();
 
+		// Abilities the user may not run: hidden from discovery, not found on call.
+		( new PermittedAbilities() )->register_hooks();
+
 		// Add `site` and `skills` to the discovery response, so an assistant
 		// knows what this site is before it starts guessing.
 		( new DiscoveryContext() )->register_hooks();
@@ -217,7 +220,8 @@ class Server implements Hookable {
 	 * The adapter lists every registered tool regardless of permission — only
 	 * tools/call enforces it — so a client (e.g. Claude Desktop) sees tools it
 	 * can't actually run. This drops any tool whose permission check fails for the
-	 * connected user, making discovery consistent with execution. It reuses the
+	 * connected user. Albert's server lists only the meta-tools, which always pass;
+	 * the abilities behind them are filtered by {@see PermittedAbilities}. It reuses the
 	 * ability permission pipeline (WP_Ability::check_permissions() via the wrapped
 	 * permission_callback), so it honours both the baseline capability and Albert
 	 * Premium's advanced permission rules without knowing about either.

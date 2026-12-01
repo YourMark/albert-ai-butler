@@ -313,10 +313,10 @@ class AdapterNudgeTest extends TestCase {
 		$server->method( 'get_server_id' )->willReturn( Server::SERVER_ID );
 
 		wp_set_current_user( $this->admin_id );
-		$for_admin = $context->add_context( [ 'abilities' => [] ], [], DiscoveryContext::DISCOVERY_ABILITY, null, $server );
+		$for_admin = $context->add_context( [ 'abilities' => [ [ 'name' => 'albert/find-posts' ] ] ], [], DiscoveryContext::DISCOVERY_ABILITY, null, $server );
 
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
-		$for_editor = $context->add_context( [ 'abilities' => [] ], [], DiscoveryContext::DISCOVERY_ABILITY, null, $server );
+		$for_editor = $context->add_context( [ 'abilities' => [ [ 'name' => 'albert/find-posts' ] ] ], [], DiscoveryContext::DISCOVERY_ABILITY, null, $server );
 
 		$this->assertStringContainsString( 'Install and activate MCP Adapter', $for_admin['notice'] );
 		$this->assertArrayNotHasKey( 'notice', $for_editor );
@@ -333,7 +333,7 @@ class AdapterNudgeTest extends TestCase {
 		wp_set_current_user( $this->admin_id );
 		add_filter( 'albert/mcp/adapter_notice', '__return_empty_string' );
 
-		$result = ( new DiscoveryContext() )->add_context( [ 'abilities' => [] ], [], DiscoveryContext::DISCOVERY_ABILITY, null, $server );
+		$result = ( new DiscoveryContext() )->add_context( [ 'abilities' => [ [ 'name' => 'albert/find-posts' ] ] ], [], DiscoveryContext::DISCOVERY_ABILITY, null, $server );
 
 		remove_filter( 'albert/mcp/adapter_notice', '__return_empty_string' );
 
