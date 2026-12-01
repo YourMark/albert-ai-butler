@@ -213,7 +213,7 @@ export default function EditorChanges( { editor } ) {
 		() => resolveCapabilities( history?.capabilities ),
 		[ history ]
 	);
-	const retention = history?.retention || { days: 14 };
+	const retention = history?.retention || { days: 0 };
 	const thing = useMemo(
 		() =>
 			history?.thing || {
