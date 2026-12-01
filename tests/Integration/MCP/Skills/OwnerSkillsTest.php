@@ -280,6 +280,68 @@ class OwnerSkillsTest extends TestCase {
 	}
 
 	/**
+	 * A filter that retypes a post into a skill post over a connection makes the save fail, not land elsewhere.
+	 *
+	 * @return void
+	 */
+	public function test_a_retype_by_filter_is_refused(): void {
+		$other  = self::factory()->post->create( [ 'post_title' => 'Plain' ] );
+		$retype = static function ( array $data ): array {
+			$data['post_type'] = OwnerSkills::POST_TYPE;
+			return $data;
+		};
+		add_filter( 'wp_insert_post_data', $retype );
+
+		ConnectionContext::set( 'client-1' );
+		$updated  = wp_update_post(
+			[
+				'ID'         => $other,
+				'post_title' => 'Retyped',
+			],
+			true
+		);
+		$inserted = wp_insert_post(
+			[
+				'post_title'   => 'New',
+				'post_content' => 'Injected.',
+			],
+			true
+		);
+		ConnectionContext::reset();
+		remove_filter( 'wp_insert_post_data', $retype );
+
+		$this->assertWPError( $updated );
+		$this->assertWPError( $inserted );
+		clean_post_cache( $other );
+		$this->assertSame( 'post', get_post_type( $other ) );
+		$this->assertSame( 'Plain', get_post( $other )->post_title );
+		$this->assertSame(
+			[],
+			get_posts(
+				[
+					'post_type'   => OwnerSkills::POST_TYPE,
+					'post_status' => 'any',
+				]
+			)
+		);
+		$this->assertIsInt( wp_insert_post( [ 'post_title' => 'Later write' ], true ), 'Only the refused write fails.' );
+	}
+
+	/**
+	 * Every owner skill is read, past any page size.
+	 *
+	 * @return void
+	 */
+	public function test_every_owner_skill_is_read(): void {
+		for ( $i = 0; $i < 101; $i++ ) {
+			OwnerSkills::save( 'owner', "guide-{$i}", [ 'body' => 'Text.' ] );
+		}
+		$this->fresh();
+
+		$this->assertCount( 101, array_filter( array_keys( SkillRegistry::all() ), static fn( string $slug ): bool => str_starts_with( $slug, 'guide-' ) ) );
+	}
+
+	/**
 	 * Only an administrator can read or change a skill post.
 	 *
 	 * @return void

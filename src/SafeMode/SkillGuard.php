@@ -83,22 +83,46 @@ class SkillGuard implements Hookable {
 	/**
 	 * Refuse turning another post into a skill post.
 	 *
-	 * A backstop: `wp_insert_post_empty_content` already refuses through `wp_insert_post()`.
+	 * A backstop for a filter that retypes the post after `refuse_insert()` ran.
+	 * This filter cannot stop the save, so it fails the posts-table write that
+	 * follows it: `wp_insert_post()` returns its database error and writes nothing.
 	 *
 	 * @param mixed $data    Slashed post data about to be saved.
 	 * @param mixed $postarr The raw post array.
 	 *
-	 * @return mixed The data, or the data with the type put back.
+	 * @return mixed The data, unchanged.
 	 * @since 1.7.0
 	 */
 	public function refuse_retype( $data, $postarr ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- Hook signature.
 		if ( self::connected() && is_array( $data ) && ( $data['post_type'] ?? '' ) === OwnerSkills::POST_TYPE ) {
 			self::note( 'write' );
-			$data['post_type']   = 'post';
-			$data['post_status'] = 'draft';
+			add_filter( 'query', [ $this, 'refuse_post_write' ], PHP_INT_MAX );
 		}
 
 		return $data;
+	}
+
+	/**
+	 * Empty the next insert into or update of the posts table, once.
+	 *
+	 * `wpdb::query()` returns false for an empty query, which `wp_insert_post()`
+	 * reports as a failed write.
+	 *
+	 * @param mixed $query The SQL.
+	 *
+	 * @return mixed The SQL, or an empty string for the refused write.
+	 * @since 1.7.0
+	 */
+	public function refuse_post_write( $query ) {
+		global $wpdb;
+
+		if ( ! is_string( $query ) || preg_match( '/^\s*(?:INSERT\s+INTO|UPDATE)\s+`?' . preg_quote( $wpdb->posts, '/' ) . '`?\s/i', $query ) !== 1 ) {
+			return $query;
+		}
+
+		remove_filter( 'query', [ $this, 'refuse_post_write' ], PHP_INT_MAX );
+
+		return '';
 	}
 
 	/**
