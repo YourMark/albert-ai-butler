@@ -7,6 +7,7 @@
 
 namespace Albert\Tests\Integration\Core;
 
+use Albert\Abilities\WordPress\Users\FindUsers;
 use Albert\Abilities\WordPress\Users\ViewUser;
 use Albert\Admin\AbilitiesPage;
 use Albert\Core\AbilitiesManager;
@@ -23,6 +24,7 @@ use Albert\Tests\TestCase;
  * @covers \Albert\Core\CoreAbilityOverlap
  * @covers \Albert\Core\AbilitiesManager::reconcile_new_abilities
  * @covers \Albert\Core\AbilitiesRegistry::get_default_disabled_abilities
+ * @covers \Albert\Abilities\WordPress\Users\FindUsers::prepare_input_schema
  */
 class CoreAbilityOverlapTest extends TestCase {
 
@@ -52,34 +54,38 @@ class CoreAbilityOverlapTest extends TestCase {
 			$this->markTestSkipped( 'The Abilities API is not available.' );
 		}
 
-		$this->during(
-			'wp_abilities_api_init',
-			function (): void {
-				foreach ( self::CORE_IDS as $id ) {
-					if ( wp_has_ability( $id ) ) {
-						continue;
-					}
-					wp_register_ability(
-						$id,
-						[
-							'label'               => $id,
-							'description'         => 'Core stand-in.',
-							'category'            => 'site',
-							'execute_callback'    => '__return_empty_array',
-							'permission_callback' => '__return_true',
-							'meta'                => [
-								'annotations' => [
-									'readonly'    => true,
-									'destructive' => false,
-								],
-								'mcp'         => [ 'public' => true ],
-							],
-						]
-					);
-					$this->registered[] = $id;
-				}
+		$this->during( 'wp_abilities_api_init', [ $this, 'register_stand_ins' ] );
+	}
+
+	/**
+	 * Register a stand-in for each core id the site does not have.
+	 *
+	 * @return void
+	 */
+	public function register_stand_ins(): void {
+		foreach ( self::CORE_IDS as $id ) {
+			if ( wp_has_ability( $id ) ) {
+				continue;
 			}
-		);
+			wp_register_ability(
+				$id,
+				[
+					'label'               => $id,
+					'description'         => 'Core stand-in.',
+					'category'            => 'site',
+					'execute_callback'    => '__return_empty_array',
+					'permission_callback' => '__return_true',
+					'meta'                => [
+						'annotations' => [
+							'readonly'    => true,
+							'destructive' => false,
+						],
+						'mcp'         => [ 'public' => true ],
+					],
+				]
+			);
+			$this->registered[] = $id;
+		}
 	}
 
 	/**
@@ -139,6 +145,45 @@ class CoreAbilityOverlapTest extends TestCase {
 
 		$this->during( 'wp_abilities_api_init', [ $manager, 'register_abilities' ] );
 		$this->assertTrue( wp_has_ability( 'albert/view-user' ) );
+	}
+
+	/**
+	 * Find Users names core's user query, though it was built before core registered it.
+	 *
+	 * @return void
+	 */
+	public function test_find_users_names_the_user_query_when_core_has_it(): void {
+		if ( is_multisite() ) {
+			$this->markTestSkipped( 'On a network view-user stays.' );
+		}
+
+		wp_unregister_ability( 'core/users-query' );
+		$this->registered = array_values( array_diff( $this->registered, [ 'core/users-query' ] ) );
+		$find_users       = new FindUsers();
+		$this->during( 'wp_abilities_api_init', [ $this, 'register_stand_ins' ] );
+
+		$this->assertSame( 'Return only the user with this ID, as a one-item list. For all of one user\'s details use core/users-query.', $this->registered_id_description( $find_users ) );
+
+		wp_unregister_ability( 'core/users-query' );
+		$this->registered = array_values( array_diff( $this->registered, [ 'core/users-query' ] ) );
+
+		$this->assertStringEndsWith( 'use albert/view-user.', $this->registered_id_description( new FindUsers() ) );
+	}
+
+	/**
+	 * Register Find Users afresh and read back its `id` description.
+	 *
+	 * @param FindUsers $find_users The instance to register.
+	 *
+	 * @return string
+	 */
+	private function registered_id_description( FindUsers $find_users ): string {
+		if ( wp_has_ability( 'albert/find-users' ) ) {
+			wp_unregister_ability( 'albert/find-users' );
+		}
+		$this->during( 'wp_abilities_api_init', [ $find_users, 'register_ability' ] );
+
+		return wp_get_ability( 'albert/find-users' )->get_input_schema()['properties']['id']['description'];
 	}
 
 	/**
