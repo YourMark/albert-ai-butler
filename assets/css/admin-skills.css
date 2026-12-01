@@ -136,3 +136,414 @@
 	font-size: var(--albert-font-size-sm);
 	color: var(--albert-color-text-faint);
 }
+
+/* Editing (1.7.0): the owner's own skills, their lines under Albert's, a
+   replacement and its update notice, history, upload. */
+
+.albert-skills__create {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--albert-space-200);
+}
+
+.albert-skills__empty {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--albert-space-300);
+}
+
+/* Shown only when a switched-on skill cannot be used now. */
+.albert-skill-cell__reason {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--albert-space-100);
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text);
+}
+
+.albert-skill-cell__reason .dashicons {
+	inline-size: 16px;
+	block-size: 16px;
+	font-size: 16px;
+	color: var(--albert-color-neutral);
+}
+
+.albert-skill-cell__markers {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--albert-space-100);
+	margin: var(--albert-space-100) 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* Wider than the read-only fly-in: a guide's text needs the room. */
+.albert-skills .albert-flyin {
+	width: 40rem;
+}
+
+.albert-skill-form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--albert-space-500);
+}
+
+.albert-skill-form__field {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	min-inline-size: 0;
+}
+
+.albert-skill-form__label {
+	display: block;
+	margin-block-end: var(--albert-space-100);
+	padding: 0;
+	font-size: var(--albert-font-size-base);
+	font-weight: var(--albert-font-weight-semibold);
+	color: var(--albert-color-text);
+}
+
+.albert-skill-form__hint {
+	margin: var(--albert-space-100) 0 0;
+	font-size: var(--albert-font-size-sm);
+	line-height: var(--albert-line-height-snug);
+	color: var(--albert-color-text-muted);
+}
+
+.albert-skill-form__hint:empty {
+	display: none;
+}
+
+.albert-skill-form__error {
+	margin: var(--albert-space-100) 0 0;
+	font-size: var(--albert-font-size-sm);
+	font-weight: var(--albert-font-weight-semibold);
+	color: var(--albert-color-danger);
+}
+
+.albert-skill-form__notice {
+	margin: 0;
+}
+
+.albert-skill-form .albert-text-input,
+.albert-skill-form .albert-textarea {
+	inline-size: 100%;
+	max-inline-size: none;
+}
+
+.albert-skill-form .albert-textarea--body {
+	min-block-size: 16rem;
+	font-family: var(--albert-font-family-mono);
+	font-size: var(--albert-font-size-sm);
+	line-height: var(--albert-line-height-snug);
+}
+
+.albert-skill-form__option {
+	display: flex;
+	align-items: center;
+	gap: var(--albert-space-200);
+	min-block-size: 44px;
+	margin: 0;
+	font-size: var(--albert-font-size-base);
+}
+
+/* What the assistant's list of skills shows, updated as the owner types. */
+.albert-index-preview {
+	margin: var(--albert-space-200) 0 0;
+	padding: var(--albert-space-200) var(--albert-space-300);
+	border: 1px dashed var(--albert-color-border-input);
+	border-radius: var(--albert-radius-md);
+	background: var(--albert-color-surface-sunken);
+	font-size: var(--albert-font-size-sm);
+}
+
+.albert-index-preview__label {
+	display: block;
+	font-size: var(--albert-font-size-micro);
+	font-weight: var(--albert-font-weight-semibold);
+	letter-spacing: var(--albert-letter-spacing-micro);
+	text-transform: uppercase;
+	color: var(--albert-color-text-faint);
+}
+
+.albert-index-preview__line {
+	margin: 2px 0 0;
+	font-family: var(--albert-font-family-mono);
+	font-size: var(--albert-font-size-mono-sm);
+	overflow-wrap: anywhere;
+	color: var(--albert-color-text);
+}
+
+.albert-size {
+	margin: var(--albert-space-100) 0 0;
+	font-size: var(--albert-font-size-sm);
+	font-variant-numeric: tabular-nums;
+	color: var(--albert-color-text-muted);
+}
+
+.albert-size--over {
+	font-weight: var(--albert-font-weight-semibold);
+	color: var(--albert-color-danger);
+}
+
+/* Ability links: the chosen ones, a search, then the matches. */
+.albert-links__results {
+	max-block-size: 18rem;
+	margin-block: var(--albert-space-200);
+	border: 1px solid var(--albert-color-border);
+	border-radius: var(--albert-radius-md);
+}
+
+.albert-links__results .albert-picker__result {
+	margin: 0;
+	min-block-size: 44px;
+	padding-inline: var(--albert-space-300);
+}
+
+.albert-links__results .albert-picker__result + .albert-picker__result {
+	border-block-start: 1px solid var(--albert-color-border-subtle);
+}
+
+.albert-links__search {
+	margin-block-start: var(--albert-space-200);
+}
+
+.albert-links .albert-search__input {
+	min-block-size: 44px;
+}
+
+.albert-links__id {
+	display: block;
+	font-family: var(--albert-font-family-mono);
+	font-size: var(--albert-font-size-mono-sm);
+	color: var(--albert-color-text-faint);
+}
+
+.albert-links__readonly {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text);
+}
+
+.albert-links__readonly li + li {
+	margin-block-start: var(--albert-space-100);
+}
+
+/* The maker's text, read only, above the owner's lines. */
+.albert-skill-original summary {
+	display: flex;
+	align-items: center;
+	min-block-size: 44px;
+	font-size: var(--albert-font-size-base);
+	font-weight: var(--albert-font-weight-semibold);
+	cursor: pointer;
+}
+
+.albert-skill-original summary:focus-visible {
+	outline: var(--albert-focus-width) solid var(--albert-focus-color);
+	outline-offset: var(--albert-focus-offset);
+}
+
+.albert-skill-flyin__body:focus-visible,
+.albert-compare__text:focus-visible {
+	outline: var(--albert-focus-width) solid var(--albert-focus-color);
+	outline-offset: var(--albert-focus-offset);
+}
+
+.albert-skill-replace {
+	padding-block-start: var(--albert-space-300);
+	border-block-start: 1px solid var(--albert-color-border-subtle);
+}
+
+.albert-skill-flyin__footer-start {
+	display: flex;
+	align-items: center;
+}
+
+.albert-skill-flyin__confirm {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--albert-space-200);
+	font-size: var(--albert-font-size-sm);
+}
+
+/* The owner's saved versions. */
+.albert-skill-history {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	border: 1px solid var(--albert-color-border);
+	border-radius: var(--albert-radius-md);
+}
+
+.albert-skill-history__item {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--albert-space-200);
+	min-block-size: 44px;
+	padding: var(--albert-space-200) var(--albert-space-300);
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text-muted);
+}
+
+.albert-skill-history__item + .albert-skill-history__item {
+	border-block-start: 1px solid var(--albert-color-border-subtle);
+}
+
+.albert-skill-history__who {
+	color: var(--albert-color-text);
+}
+
+/* Dialogs open over the fly-in, which sits above core's modal layer. */
+.components-modal__screen-overlay:has(.albert-skills-modal) {
+	z-index: 100002;
+}
+
+/* Side by side: the maker's new text and the owner's. */
+.albert-compare__intro,
+.albert-upload__intro {
+	margin: 0 0 var(--albert-space-300);
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text-muted);
+}
+
+.albert-compare {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--albert-space-400);
+}
+
+.albert-compare__side {
+	margin: 0;
+	min-inline-size: 0;
+}
+
+.albert-compare__caption {
+	margin-block-end: var(--albert-space-200);
+	font-size: var(--albert-font-size-base);
+	font-weight: var(--albert-font-weight-semibold);
+}
+
+.albert-compare__text {
+	max-block-size: 50vh;
+	margin: 0;
+	padding: var(--albert-space-300);
+	overflow: auto;
+	border: 1px solid var(--albert-color-border);
+	border-radius: var(--albert-radius-md);
+	background: var(--albert-color-surface-sunken);
+	font-family: var(--albert-font-family-mono);
+	font-size: var(--albert-font-size-sm);
+	line-height: var(--albert-line-height-mono);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+/* Marked by the element (underline, strike-through), with a tint as a second cue. */
+ins.albert-compare__changed {
+	text-decoration: underline;
+	text-decoration-thickness: 2px;
+	background: var(--albert-color-success-surface);
+}
+
+del.albert-compare__changed {
+	text-decoration: line-through;
+	background: var(--albert-color-danger-surface);
+}
+
+.albert-compare__choices {
+	margin: var(--albert-space-500) 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.albert-compare__choice {
+	display: grid;
+	grid-template-columns: 15rem minmax(0, 1fr);
+	align-items: center;
+	gap: var(--albert-space-300);
+	padding-block: var(--albert-space-200);
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text-muted);
+}
+
+.albert-compare__choice + .albert-compare__choice {
+	border-block-start: 1px solid var(--albert-color-border-subtle);
+}
+
+/* Upload: the chosen file and what Albert read from it. */
+.albert-upload__picker {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--albert-space-300);
+	padding: var(--albert-space-400);
+	border: 1px dashed var(--albert-color-border-input);
+	border-radius: var(--albert-radius-md);
+	background: var(--albert-color-surface-sunken);
+}
+
+.albert-upload__file {
+	font-family: var(--albert-font-family-mono);
+	font-size: var(--albert-font-size-sm);
+	overflow-wrap: anywhere;
+}
+
+.albert-upload__read {
+	display: grid;
+	grid-template-columns: 8rem minmax(0, 1fr);
+	gap: var(--albert-space-200) var(--albert-space-300);
+	margin: var(--albert-space-400) 0;
+	font-size: var(--albert-font-size-sm);
+}
+
+.albert-upload__read dt {
+	color: var(--albert-color-text-muted);
+}
+
+.albert-upload__read dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+	color: var(--albert-color-text);
+}
+
+.albert-upload__actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--albert-space-200);
+	margin-block-start: var(--albert-space-400);
+}
+
+/* 44px targets at every width, in the fly-in and its dialogs. */
+.albert-skills .albert-flyin .components-button,
+.albert-skills-modal .components-button {
+	min-block-size: 44px;
+}
+
+@media screen and (max-width: 782px) {
+	.albert-skills .albert-flyin__footer,
+	.albert-upload__actions {
+		flex-wrap: wrap;
+	}
+
+	.albert-compare,
+	.albert-compare__choice,
+	.albert-upload__read {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.albert-upload__read {
+		gap: 0;
+	}
+
+	.albert-upload__read dd + dt {
+		margin-block-start: var(--albert-space-200);
+	}
+}

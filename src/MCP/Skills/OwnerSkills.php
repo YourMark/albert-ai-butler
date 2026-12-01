@@ -213,7 +213,7 @@ class OwnerSkills implements Hookable {
 	 *
 	 * Takes the whole record, not a partial update: omitted fields are cleared.
 	 * The text is checked against the size limit here, so every caller gets
-	 * the same refusal.
+	 * the same refusal. Fires `albert/skills/changed`.
 	 *
 	 * @param string               $kind One of {@see self::KINDS}.
 	 * @param string               $slug The owner skill's slug, or the target's.
@@ -223,28 +223,318 @@ class OwnerSkills implements Hookable {
 	 * @since 1.7.0
 	 */
 	public static function save( string $kind, string $slug, array $data ): int|WP_Error {
+		$existing = self::find( $kind, $slug );
+		$id       = self::write( $kind, $slug, $data, $existing );
+
+		if ( ! is_wp_error( $id ) ) {
+			$what = match ( $kind ) {
+				'owner'      => $existing === null ? 'created' : 'saved',
+				'customised' => $existing === null ? 'customised' : 'saved',
+				default      => 'saved',
+			};
+			self::changed( $slug, $what );
+		}
+
+		return $id;
+	}
+
+	/**
+	 * Replace a registered skill's text with the owner's.
+	 *
+	 * Reuses the additions post when there is one, so a skill keeps one post
+	 * and one history whichever way the owner goes.
+	 *
+	 * @param string $slug     The registered skill.
+	 * @param string $body     The owner's text.
+	 * @param string $original sha256 of the original it replaces ({@see self::digest()}).
+	 *
+	 * @return int|WP_Error The post id.
+	 * @since 1.7.0
+	 */
+	public static function replace( string $slug, string $body, string $original ): int|WP_Error {
+		$customised = self::find( 'customised', $slug );
+		$id         = self::write(
+			'customised',
+			$slug,
+			[
+				'body'     => $body,
+				'original' => $original,
+			],
+			$customised ?? self::find( 'additions', $slug )
+		);
+
+		if ( ! is_wp_error( $id ) ) {
+			self::changed( $slug, $customised === null ? 'customised' : 'saved' );
+		}
+
+		return $id;
+	}
+
+	/**
+	 * Go back to the original and keep the owner's replacement text as additions under it.
+	 *
+	 * "Use Albert's new version": updates arrive again, and nothing the owner
+	 * wrote is lost. Older additions, if any, follow the replacement text.
+	 *
+	 * @param string $slug The registered skill.
+	 *
+	 * @return int|WP_Error The post id.
+	 * @since 1.7.0
+	 */
+	public static function replacement_to_additions( string $slug ): int|WP_Error {
+		$customised = self::find( 'customised', $slug );
+		if ( $customised === null ) {
+			return new WP_Error( 'albert_skill_not_customised', __( 'This skill uses its original text.', 'albert-ai-butler' ), [ 'status' => 404 ] );
+		}
+
+		$additions = self::find( 'additions', $slug );
+		$body      = trim( $customised->post_content );
+		if ( $additions !== null && trim( $additions->post_content ) !== '' ) {
+			$body .= "\n\n" . trim( $additions->post_content );
+		}
+
+		$id = self::write( 'additions', $slug, [ 'body' => $body ], $customised );
+		if ( is_wp_error( $id ) ) {
+			return $id;
+		}
+
+		delete_post_meta( $id, self::META_ORIGINAL );
+		if ( $additions !== null ) {
+			wp_delete_post( $additions->ID, true );
+		}
+		SkillRegistry::reset_cache();
+		self::changed( $slug, 'saved' );
+
+		return $id;
+	}
+
+	/**
+	 * Record that the owner saw the original's update and keeps their text ("Keep mine").
+	 *
+	 * @param string $slug     The registered skill.
+	 * @param string $original sha256 of the current original.
+	 *
+	 * @return bool Whether there was a customised copy to mark.
+	 * @since 1.7.0
+	 */
+	public static function keep_replacement( string $slug, string $original ): bool {
+		$customised = self::find( 'customised', $slug );
+		if ( $customised === null ) {
+			return false;
+		}
+
+		update_post_meta( $customised->ID, self::META_ORIGINAL, $original );
+		SkillRegistry::reset_cache();
+
+		return true;
+	}
+
+	/**
+	 * Link an owner skill to an ability, or unlink it.
+	 *
+	 * @param string $slug    The owner skill.
+	 * @param string $ability The ability id.
+	 * @param bool   $linked  Whether it is linked.
+	 *
+	 * @return bool Whether the link was saved.
+	 * @since 1.7.0
+	 */
+	public static function link( string $slug, string $ability, bool $linked ): bool {
+		$post = self::find( 'owner', $slug );
+		if ( $post === null ) {
+			return false;
+		}
+
+		$abilities = array_diff( SkillFileParser::words( get_post_meta( $post->ID, self::META_ABILITIES, true ) ), [ $ability ] );
+		if ( $linked ) {
+			$abilities[] = $ability;
+		}
+
+		$wanted = implode( ' ', $abilities );
+		update_post_meta( $post->ID, self::META_ABILITIES, $wanted );
+		SkillRegistry::reset_cache();
+
+		// Refused over a connection ({@see \Albert\SafeMode\SkillGuard}): then nothing changed to report.
+		if ( (string) get_post_meta( $post->ID, self::META_ABILITIES, true ) !== $wanted ) {
+			return false;
+		}
+		self::changed( $slug, 'saved' );
+
+		return true;
+	}
+
+	/**
+	 * The saved versions of one post's text, newest first.
+	 *
+	 * Core's revisions screen cannot serve this type: it links to and restores
+	 * through the post editor, which refuses a type without `show_ui`. So the
+	 * Skills fly-in lists them itself.
+	 *
+	 * @param string $kind  One of {@see self::KINDS}.
+	 * @param string $slug  The owner skill's slug, or the target's.
+	 * @param int    $limit At most this many.
+	 *
+	 * @return list<array{id: int, date: string, author: string, current: bool, body: string}>
+	 * @since 1.7.0
+	 */
+	public static function history( string $kind, string $slug, int $limit = 10 ): array {
+		$post = self::find( $kind, $slug );
+		if ( $post === null ) {
+			return [];
+		}
+
+		$versions = [];
+		foreach ( array_slice( wp_get_post_revisions( $post->ID, [ 'order' => 'DESC' ] ), 0, $limit ) as $revision ) {
+			if ( ! $revision instanceof WP_Post ) {
+				continue;
+			}
+			$author     = get_userdata( (int) $revision->post_author );
+			$versions[] = [
+				'id'      => (int) $revision->ID,
+				'date'    => mysql_to_rfc3339( $revision->post_date_gmt ),
+				'author'  => $author instanceof \WP_User ? $author->display_name : '',
+				'current' => $versions === [] && $revision->post_content === $post->post_content,
+				'body'    => $revision->post_content,
+			];
+		}
+
+		return $versions;
+	}
+
+	/**
+	 * Empty the owner's additions or replacement, keeping the post and its revisions.
+	 *
+	 * The registered skill goes back to its original text; History still holds
+	 * everything the owner wrote. A cleared replacement becomes an empty
+	 * additions post, so a later "Add your own lines" continues that history.
+	 *
+	 * @param string $kind `additions` or `customised`.
+	 * @param string $slug The registered skill.
+	 *
+	 * @return bool Whether there was text to clear.
+	 * @since 1.7.0
+	 */
+	public static function clear( string $kind, string $slug ): bool {
+		$post = in_array( $kind, [ 'additions', 'customised' ], true ) ? self::find( $kind, $slug ) : null;
+		if ( $post === null || trim( $post->post_content ) === '' ) {
+			return false;
+		}
+
+		$becomes = $kind === 'customised' && self::find( 'additions', $slug ) === null ? 'additions' : $kind;
+		$id      = self::write( $becomes, $slug, [ 'body' => '' ], $post );
+		if ( is_wp_error( $id ) ) {
+			return false;
+		}
+
+		delete_post_meta( $id, self::META_ORIGINAL );
+		SkillRegistry::reset_cache();
+		self::changed( $slug, 'reset' );
+
+		return true;
+	}
+
+	/**
+	 * Delete an owner skill, additions or a customised copy, for good.
+	 *
+	 * Fires `albert/skills/changed`: `deleted` for an owner skill, `reset`
+	 * when a registered skill goes back to its original.
+	 *
+	 * @param string $kind One of {@see self::KINDS}.
+	 * @param string $slug The owner skill's slug, or the target's.
+	 *
+	 * @return bool Whether something was deleted.
+	 * @since 1.7.0
+	 */
+	public static function delete( string $kind, string $slug ): bool {
+		$post = self::find( $kind, $slug );
+		if ( $post === null ) {
+			return false;
+		}
+
+		$deleted = (bool) wp_delete_post( $post->ID, true );
+		SkillRegistry::reset_cache();
+
+		if ( $deleted ) {
+			// Only when nothing else answers to the name now: a skill the owner's had shadowed keeps its switch.
+			if ( $kind === 'owner' && SkillRegistry::get( $slug ) === null ) {
+				SkillSwitch::forget( $slug );
+			}
+			self::changed( $slug, $kind === 'owner' ? 'deleted' : 'reset' );
+		}
+
+		return $deleted;
+	}
+
+	/**
+	 * Whether the current user may change a skill's text, and if not, why.
+	 *
+	 * Never asked by the switch: switching a skill off is always possible.
+	 *
+	 * @param Skill $skill The skill.
+	 *
+	 * @return true|string True, or the reason shown to the owner.
+	 * @since 1.7.0
+	 */
+	public static function editable( Skill $skill ): bool|string {
+		$user_id = get_current_user_id();
+
+		/**
+		 * Filters whether a skill's text may be changed on the Skills screen.
+		 *
+		 * Return a string to refuse; it is shown as the reason. Covers the
+		 * owner's own skills, additions, replacing, uploads over a skill and
+		 * links. Never consulted by the on/off switch.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @param true|string $editable True, or a reason it is not editable.
+		 * @param Skill       $skill    The skill.
+		 * @param int         $user_id  The current user.
+		 */
+		$editable = apply_filters( 'albert/skills/editable', true, $skill, $user_id );
+
+		return is_string( $editable ) && $editable !== '' ? $editable : true;
+	}
+
+	/**
+	 * The fingerprint of an original's text, for the update notice.
+	 *
+	 * @param string $body The original body.
+	 *
+	 * @return string sha256.
+	 * @since 1.7.0
+	 */
+	public static function digest( string $body ): string {
+		return hash( 'sha256', trim( $body ) );
+	}
+
+	/**
+	 * Write one post: validate, size-check, insert or update, set its meta.
+	 *
+	 * @param string               $kind     One of {@see self::KINDS}.
+	 * @param string               $slug     The owner skill's slug, or the target's.
+	 * @param array<string, mixed> $data     As {@see self::save()}.
+	 * @param WP_Post|null         $existing The post to update, or null to create one.
+	 *
+	 * @return int|WP_Error The post id.
+	 * @since 1.7.0
+	 */
+	private static function write( string $kind, string $slug, array $data, ?WP_Post $existing ): int|WP_Error {
 		$body = is_string( $data['body'] ?? null ) ? $data['body'] : '';
 
-		$reserved = $kind === 'owner' && ( in_array( $slug, self::RESERVED, true ) || preg_match( '/^(additions|customised)-/', $slug ) === 1 );
-		if ( ! in_array( $kind, self::KINDS, true ) || preg_match( '/^[a-z0-9]+(-[a-z0-9]+)*$/', $slug ) !== 1 || strlen( $slug ) > 64 || $reserved ) {
+		if ( ! in_array( $kind, self::KINDS, true ) || ! self::is_valid_slug( $slug ) ) {
 			return new WP_Error( 'albert_skill_invalid', __( 'That is not a valid skill name.', 'albert-ai-butler' ), [ 'status' => 400 ] );
+		}
+		$refused = $kind === 'owner' ? self::name_error( $slug ) : null;
+		if ( $refused !== null ) {
+			return $refused;
 		}
 
 		if ( strlen( $body ) > self::MAX_BYTES ) {
-			return new WP_Error(
-				'albert_skill_too_large',
-				sprintf(
-					/* translators: 1: size of the text, 2: the limit, both in KB. */
-					__( 'This text is %1$s KB; a skill can be at most %2$s KB.', 'albert-ai-butler' ),
-					number_format_i18n( strlen( $body ) / 1024, 1 ),
-					number_format_i18n( self::MAX_BYTES / 1024 )
-				),
-				[ 'status' => 400 ]
-			);
+			return self::too_large( strlen( $body ) );
 		}
 
-		$existing = self::find( $kind, $slug );
-		$postarr  = [
+		$postarr = [
 			'ID'           => $existing->ID ?? 0,
 			'post_type'    => self::POST_TYPE,
 			'post_status'  => 'private',
@@ -254,7 +544,25 @@ class OwnerSkills implements Hookable {
 			'post_content' => $body,
 		];
 
-		$id = wp_insert_post( wp_slash( $postarr ), true );
+		// The text is only ever served as plain text, never rendered as HTML, so kses
+		// would only damage it: `<placeholder>` in a guide is an instruction, not a tag.
+		$kses = has_filter( 'content_save_pre', 'wp_filter_post_kses' ) !== false;
+		if ( $kses ) {
+			kses_remove_filters();
+		}
+		try {
+			$id = wp_insert_post( wp_slash( $postarr ), true );
+
+			// Core keeps a revision only from the first update on, which would leave the first version out of History.
+			if ( ! is_wp_error( $id ) && $existing === null ) {
+				wp_save_post_revision( $id );
+			}
+		} finally {
+			if ( $kses ) {
+				kses_init_filters();
+			}
+		}
+
 		if ( is_wp_error( $id ) ) {
 			return $id;
 		}
@@ -276,24 +584,96 @@ class OwnerSkills implements Hookable {
 	}
 
 	/**
-	 * Delete an owner skill, additions or a customised copy, for good.
+	 * Why a name cannot be an owner skill's, or null when it can.
 	 *
-	 * @param string $kind One of {@see self::KINDS}.
-	 * @param string $slug The owner skill's slug, or the target's.
+	 * The format's rule, then the names WordPress would rename and the
+	 * prefixes this class gives the other kinds' posts.
 	 *
-	 * @return bool Whether something was deleted.
+	 * @param string $slug The name.
+	 *
+	 * @return WP_Error|null
 	 * @since 1.7.0
 	 */
-	public static function delete( string $kind, string $slug ): bool {
-		$post = self::find( $kind, $slug );
-		if ( $post === null ) {
-			return false;
+	public static function name_error( string $slug ): ?WP_Error {
+		if ( ! self::is_valid_slug( $slug ) ) {
+			return new WP_Error(
+				'albert_skill_invalid',
+				sprintf(
+					/* translators: %s: the name. */
+					__( 'The name "%s" is not valid. Use small letters, numbers and single hyphens, at most 64 characters.', 'albert-ai-butler' ),
+					$slug
+				),
+				[ 'status' => 400 ]
+			);
+		}
+		if ( in_array( $slug, self::RESERVED, true ) || preg_match( '/^(additions|customised)-/', $slug ) === 1 ) {
+			return new WP_Error(
+				'albert_skill_invalid',
+				sprintf(
+					/* translators: %s: the name. */
+					__( 'The name "%s" is reserved. Choose another name.', 'albert-ai-butler' ),
+					$slug
+				),
+				[ 'status' => 400 ]
+			);
 		}
 
-		$deleted = wp_delete_post( $post->ID, true );
-		SkillRegistry::reset_cache();
+		return null;
+	}
 
-		return (bool) $deleted;
+	/**
+	 * Whether a slug is valid in the Agent Skills format: lowercase letters, digits, single hyphens, at most 64.
+	 *
+	 * @param string $slug The slug.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function is_valid_slug( string $slug ): bool {
+		return preg_match( '/^[a-z0-9]+(-[a-z0-9]+)*$/', $slug ) === 1 && strlen( $slug ) <= 64;
+	}
+
+	/**
+	 * The refusal for text over the limit, naming its size and the limit.
+	 *
+	 * @param int $bytes The text's size.
+	 *
+	 * @return WP_Error
+	 * @since 1.7.0
+	 */
+	public static function too_large( int $bytes ): WP_Error {
+		return new WP_Error(
+			'albert_skill_too_large',
+			sprintf(
+				/* translators: 1: size of the text, 2: the limit, both in KB. */
+				__( 'This text is %1$s KB; a skill can be at most %2$s KB.', 'albert-ai-butler' ),
+				number_format_i18n( $bytes / 1024, 1 ),
+				number_format_i18n( self::MAX_BYTES / 1024 )
+			),
+			[ 'status' => 400 ]
+		);
+	}
+
+	/**
+	 * Tell listeners what changed.
+	 *
+	 * @param string $slug The skill.
+	 * @param string $what `created`, `saved`, `customised`, `reset` or `deleted`.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	private static function changed( string $slug, string $what ): void {
+		/**
+		 * Fires after the owner changed a skill on this site.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @param string $slug    The skill.
+		 * @param string $what    `created`, `saved`, `customised`, `reset`, `switched_on`, `switched_off` or `deleted`.
+		 * @param int    $user_id Who changed it.
+		 */
+		do_action( 'albert/skills/changed', $slug, $what, get_current_user_id() );
 	}
 
 	/**

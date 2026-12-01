@@ -177,6 +177,10 @@ Website: https://yourmark.nl
 
 **Features**
 
+- Write your own skills in Albert > Skills: start blank or from a template (House style, Page recipes, Hands off), and choose the abilities each one is sent along with. Upload a skill as a single .md file in the Agent Skills format, or download any skill in the same format. A file never grants an assistant extra permissions.
+- Add your own lines under one of Albert's or an add-on's skills, and keep getting their updates. Or replace the whole text; when the maker then updates it, compare both side by side and use the new version (your text stays as your own lines) or keep yours.
+- Switch any skill on or off from the Skills list, and see a short reason when a skill cannot be used now. Each skill keeps a history of your saved versions.
+- The Abilities screen shows the skills sent along with each ability, and lets you link or unlink your own skills there.
 
 **Improvements**
 
@@ -189,6 +193,8 @@ Website: https://yourmark.nl
 - Deprecated: `albert/skills/files`. Its files now join the skills registry, so they are in the skills index as well as the prompts and follow their `requires`. It starts from an empty list instead of Albert's own files, so removing a bundled skill through it no longer works. Register skills through `albert/skills/registry` instead.
 - New filter `albert/skills/available` lets an add-on withhold a skill from a user or connection. It can only narrow what Albert offers.
 - Owner skills, additions and customised copies are stored in a private `albert_skill` post type with revisions, and switched-off skills in `albert_disabled_skills`. Neither can be written over an assistant connection; uninstall removes both.
+- New filters `albert/skills/templates` (add starting texts for new skills) and `albert/skills/editable` (refuse edits to a skill's text with a reason; never consulted by the on/off switch), and the action `albert/skills/changed` (slug, what changed, user) for every change the owner makes to a skill.
+- Abilities screen rows carry `skills`, the skills sent along with that ability; the payload carries `ownSkills`.
 
 ### 1.6.0
 Your assistant can now manage menus, comments and revisions, search your whole site and report Site Health. Requires WordPress 7.1 and PHP 8.2.
