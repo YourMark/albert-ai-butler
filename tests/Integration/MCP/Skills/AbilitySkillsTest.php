@@ -72,22 +72,59 @@ class AbilitySkillsTest extends TestCase {
 	}
 
 	/**
-	 * Past the budget only names are listed, and the order is the same on every call.
+	 * Priority first, then slug, and the same text on every call.
 	 *
 	 * @return void
 	 */
-	public function test_past_the_budget_only_names(): void {
+	public function test_order_is_priority_then_slug(): void {
 		$this->link( 'c-third', str_repeat( 'c', 1900 ) );
 		$this->link( 'b-second', str_repeat( 'b', 1900 ) );
 		$this->link( 'a-first', str_repeat( 'a', 1900 ), 1 );
 
 		$text = AbilitySkills::render( self::ABILITY );
 
-		$this->assertLessThan( strpos( $text, 'b-second' ), strpos( $text, 'a-first' ), 'Priority first, then slug.' );
+		$this->assertLessThan( strpos( $text, 'b-second' ), strpos( $text, 'a-first' ) );
+		$this->assertLessThan( strpos( $text, 'c-third' ), strpos( $text, 'b-second' ) );
 		$this->assertStringContainsString( '## Skill: b-second', $text );
-		$this->assertStringNotContainsString( '## Skill: c-third', $text );
 		$this->assertStringContainsString( 'Read the `c-third` skill', $text );
 		$this->assertSame( $text, AbilitySkills::render( self::ABILITY ) );
+	}
+
+	/**
+	 * With the budget spent on inline bodies, the rest are listed by name only.
+	 *
+	 * @return void
+	 */
+	public function test_past_the_budget_only_names(): void {
+		$half = intdiv( AbilitySkills::BUDGET, 2 ) - 10;
+		$this->link( 'a-inline', str_repeat( 'a', $half ) );
+		$this->link( 'b-inline', str_repeat( 'b', $half ) );
+		$this->link( 'c-named', 'Short, but over the budget.' );
+		$this->link( 'd-named', str_repeat( 'd', AbilitySkills::INLINE_MAX + 1 ) );
+
+		$text = AbilitySkills::render( self::ABILITY );
+
+		$this->assertStringContainsString( '## Skill: b-inline', $text );
+		$this->assertStringNotContainsString( 'Read the `', $text );
+		$this->assertStringEndsWith( 'More skills for this ability, read with albert/get-skill: c-named, d-named.', $text );
+	}
+
+	/**
+	 * At the same priority, Albert's skills come before an add-on's, whatever the slug.
+	 *
+	 * @return void
+	 */
+	public function test_albert_before_an_add_on(): void {
+		$this->link( 'z-albert', 'Albert.' );
+		$this->skills['a-addon'] = [
+			'body'      => 'Add-on.',
+			'abilities' => self::ABILITY,
+			'source'    => 'Some Add-on',
+		];
+
+		$slugs = array_map( static fn( $skill ): string => $skill->slug(), AbilitySkills::for_ability( self::ABILITY ) );
+
+		$this->assertSame( [ 'z-albert', 'a-addon' ], array_values( array_intersect( $slugs, [ 'z-albert', 'a-addon' ] ) ) );
 	}
 
 	/**
