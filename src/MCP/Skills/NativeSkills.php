@@ -379,7 +379,7 @@ class NativeSkills implements Hookable {
 	private function get_skill( array $params ): array {
 		$uri   = is_string( $params['uri'] ?? null ) ? $params['uri'] : '';
 		$skill = self::skill_at( $uri );
-		$entry = $skill !== null && str_ends_with( $uri, '/SKILL.md' ) ? self::entry( $skill ) : null;
+		$entry = $skill !== null ? self::entry( $skill ) : null;
 
 		if ( $entry === null ) {
 			return self::not_served( $uri );
@@ -411,7 +411,7 @@ class NativeSkills implements Hookable {
 			return self::not_served( $uri );
 		}
 
-		self::served( $skill );
+		self::served( $skill, $document );
 
 		return self::cacheable(
 			[
@@ -501,12 +501,13 @@ class NativeSkills implements Hookable {
 	/**
 	 * Tell listeners a skill reached an assistant natively.
 	 *
-	 * @param Skill $skill The skill.
+	 * @param Skill  $skill    The skill.
+	 * @param string $document The SKILL.md served, whose sha256 the manifest's `digest` also names.
 	 *
 	 * @return void
 	 * @since 1.7.0
 	 */
-	private static function served( Skill $skill ): void {
+	private static function served( Skill $skill, string $document ): void {
 		/**
 		 * Fires when a skill reaches an assistant.
 		 *
@@ -517,7 +518,7 @@ class NativeSkills implements Hookable {
 		 * @param string               $slug    The skill.
 		 * @param string               $route   How it reached the assistant; `native` here.
 		 * @param int                  $user_id The current user.
-		 * @param array<string, mixed> $context `client_id` and `client_name`; `digest`, the sha256 of the body.
+		 * @param array<string, mixed> $context `client_id` and `client_name`; `digest`, the sha256 of the text served.
 		 */
 		do_action(
 			'albert/skills/served',
@@ -527,7 +528,7 @@ class NativeSkills implements Hookable {
 			[
 				'client_id'   => ConnectionContext::client_id(),
 				'client_name' => ConnectionContext::client_name(),
-				'digest'      => hash( 'sha256', $skill->body() ),
+				'digest'      => hash( 'sha256', $document ),
 			]
 		);
 	}

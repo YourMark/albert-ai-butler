@@ -233,11 +233,11 @@ class NativeSkillsTest extends TestCase {
 		$served = [];
 		add_action(
 			'albert/skills/served',
-			static function ( string $slug, string $route ) use ( &$served ): void {
-				$served[] = [ $slug, $route ];
+			static function ( string $slug, string $route, int $user_id, array $context ) use ( &$served ): void {
+				$served[] = [ $slug, $route, $context['digest'] ];
 			},
 			10,
-			2
+			4
 		);
 
 		$response = $this->call( 'resources/read', [ 'uri' => self::URI ] );
@@ -251,7 +251,7 @@ class NativeSkillsTest extends TestCase {
 			"---\nname: native-fixture\ndescription: \"Use this: when testing \\\"native\\\" skills.\"\n---\n\n" . self::BODY . "\n",
 			$result['contents'][0]['text']
 		);
-		$this->assertSame( [ [ 'native-fixture', 'native' ] ], $served );
+		$this->assertSame( [ [ 'native-fixture', 'native', hash( 'sha256', $result['contents'][0]['text'] ) ] ], $served, 'The digest covers the whole file served.' );
 	}
 
 	/**
