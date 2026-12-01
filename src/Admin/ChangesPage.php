@@ -71,13 +71,14 @@ class ChangesPage extends AbstractReactPage {
 		}
 
 		/**
-		 * Fires on the Changes screen once `albert-changes-app` is enqueued.
-		 * Enqueue scripts that fill `albert.changes.*` with that handle and
-		 * `wp-hooks` as dependencies.
+		 * Fires on the Changes screen once `albert-changes-app` is enqueued, and
+		 * in the block editor once `albert-changes-editor` is. Enqueue scripts
+		 * that fill `albert.changes.*` with that handle and `wp-hooks` as
+		 * dependencies.
 		 *
 		 * @since 1.7.0
 		 *
-		 * @param string $surface `screen`.
+		 * @param string $surface `screen` or `editor`.
 		 */
 		do_action( 'albert/changes/enqueue_assets', 'screen' );
 	}
@@ -145,6 +146,17 @@ class ChangesPage extends AbstractReactPage {
 	 * {@inheritDoc}
 	 */
 	protected function script_data(): array {
+		return self::settings();
+	}
+
+	/**
+	 * What the Changes app reads from `window.albertChanges` besides its REST
+	 * base, on the screen and in the block editor.
+	 *
+	 * @return array<string, mixed>
+	 * @since 1.7.0
+	 */
+	public static function settings(): array {
 		return [
 			'seesAll'   => current_user_can( ChangesController::SEE_ALL_CAPABILITY ),
 			'adminUrl'  => admin_url(),

@@ -97,6 +97,7 @@ use Albert\Admin\Connections\ClaudeDesktopBundle;
 use Albert\Admin\Connections\ConnectCapability;
 use Albert\Admin\ConnectPage;
 use Albert\Admin\ChangesPage;
+use Albert\Admin\ChangesSidebar;
 use Albert\Admin\ContextPage;
 use Albert\Admin\Menu;
 use Albert\Admin\Dashboard;
@@ -349,6 +350,7 @@ class Plugin {
 
 			// What assistants changed, and Revert. After Approvals, at the same menu priority.
 			( new ChangesPage() )->register_hooks();
+			( new ChangesSidebar() )->register_hooks();
 
 			// Settings page (MCP endpoint, developer options, licenses).
 			( new Settings() )->register_hooks();

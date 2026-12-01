@@ -170,6 +170,29 @@ final class BlockPlanner {
 	}
 
 	/**
+	 * Where the first block a hunk left is in some content now, so the block
+	 * editor can point at it. Always one top-level index: hunks are top-level
+	 * blocks, so a change inside a Group points at the Group. Null for a hunk
+	 * that only removed blocks, or whose block is no longer there.
+	 *
+	 * @param string             $key  A hunk's key, as {@see self::diff()} gives it.
+	 * @param array<int, string> $live Top-level block hashes of the content now.
+	 *
+	 * @return array<int, int>|null
+	 * @since 1.7.0
+	 */
+	public static function path( string $key, array $live ): ?array {
+		$hash = explode( '#', $key, 2 )[1] ?? '';
+		if ( $hash === '' || str_starts_with( $hash, 'after-' ) ) {
+			return null;
+		}
+
+		$index = array_search( $hash, $live, true );
+
+		return $index === false ? null : [ (int) $index ];
+	}
+
+	/**
 	 * Top-level blocks of some content, without the whitespace between them.
 	 *
 	 * @param string $content The content.

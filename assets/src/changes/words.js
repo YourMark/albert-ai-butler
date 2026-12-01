@@ -301,3 +301,21 @@ export function lowerFirst( text ) {
 		''
 	);
 }
+
+/**
+ * What to say after a revert that all came back.
+ *
+ * @param {Object} result The revert result.
+ * @return {string} The notice.
+ */
+export function revertedMessage( result ) {
+	return ( result.trashed || [] ).length > 0
+		? __(
+				'Reverted. It is in the trash, so you can still bring it back. WordPress empties the trash after 30 days.',
+				'albert-ai-butler'
+		  )
+		: __(
+				'Reverted. Albert checked afterwards: it is back as it was.',
+				'albert-ai-butler'
+		  );
+}
