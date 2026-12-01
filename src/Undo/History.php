@@ -12,7 +12,7 @@ namespace Albert\Undo;
 defined( 'ABSPATH' ) || exit;
 
 use Albert\Database\Tables;
-use Albert\Undo\Retention\BoundedRetentionPolicy;
+use Albert\Undo\Retention\FreeRetentionPolicy;
 use Albert\Undo\Retention\Registrar;
 use Albert\Undo\Revert\Labels;
 use Albert\Undo\Revert\Reverter;
@@ -221,20 +221,20 @@ final class History {
 	}
 
 	/**
-	 * The retention in force, as the screen is told it.
+	 * The retention in force, as the screen is told it. `days` and
+	 * `per_item` are 0 for no limit; `since` is for an add-on to fill.
 	 *
-	 * @return array{days: int, bytes: int, since: string|null, extended: bool}
+	 * @return array{days: int, per_item: int, since: string|null, extended: bool}
 	 * @since 1.7.0
 	 */
 	public static function retention(): array {
 		$policy = Registrar::current();
-		$since  = $policy instanceof BoundedRetentionPolicy ? gmdate( 'Y-m-d\TH:i:s\Z', $policy->not_before() ) : null;
 
 		$retention = [
 			'days'     => $policy->max_age_days(),
-			'bytes'    => $policy->max_bytes(),
-			'since'    => $since,
-			'extended' => $policy->max_age_days() > Retention\FreeRetentionPolicy::MAX_AGE_DAYS,
+			'per_item' => $policy->sessions_per_item(),
+			'since'    => null,
+			'extended' => ! $policy instanceof FreeRetentionPolicy,
 		];
 
 		/**
@@ -242,7 +242,7 @@ final class History {
 		 *
 		 * @since 1.7.0
 		 *
-		 * @param array<string, mixed> $retention `days`, `bytes`, `since`, `extended`.
+		 * @param array<string, mixed> $retention `days`, `per_item`, `since`, `extended`.
 		 */
 		$filtered = apply_filters( 'albert/changes/retention', $retention );
 

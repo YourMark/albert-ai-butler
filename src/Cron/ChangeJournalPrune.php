@@ -20,9 +20,10 @@ use Albert\Undo\Storage\Repository;
 /**
  * Nightly WP-Cron job that holds the change journal to its retention policy.
  *
- * Prunes whole sessions by age, then by size, least recently active first.
- * A pruned item keeps its row, so the entry can still say what happened;
- * entries go {@see self::DELETE_AFTER_DAYS} later.
+ * Drops each session's records of the items newer sessions changed, beyond
+ * what the policy keeps per item. A policy with a time limit also prunes
+ * whole sessions by age: a pruned item keeps its row, so the entry can still
+ * say what happened, and entries go {@see self::DELETE_AFTER_DAYS} later.
  *
  * @since 1.7.0
  */
@@ -36,8 +37,8 @@ class ChangeJournalPrune implements Hookable {
 	const HOOK = 'albert_prune_change_journal';
 
 	/**
-	 * Days after which an entry, already pruned, is deleted. Short, so "nothing
-	 * older than the window is left" stays true of the rows too.
+	 * Days after which an entry, already pruned by age, is deleted. Short, so
+	 * "nothing older than the window is left" stays true of the rows too.
 	 *
 	 * @var int
 	 */
@@ -103,15 +104,37 @@ class ChangeJournalPrune implements Hookable {
 			$now    = time();
 
 			$this->repository->close_abandoned( gmdate( 'Y-m-d H:i:s', $now - self::ABANDONED_SECONDS ) );
+			$this->repository->drop_superseded( $policy->sessions_per_item() );
 			foreach ( Repository::cutoffs( $policy ) as $cutoff ) {
 				$this->repository->prune_older_than( $cutoff );
 			}
-			$this->repository->prune_to_bytes( $policy->max_bytes() );
 			foreach ( Repository::cutoffs( $policy, self::DELETE_AFTER_DAYS ) as $cutoff ) {
 				$this->repository->delete_older_than( $cutoff );
 			}
 		} catch ( \Throwable $e ) {
 			// Counted, so retention that stopped working can be reported rather than go unseen.
+			FailureCounter::record( 1 );
+		}
+	}
+
+	/**
+	 * Drop what a just-recorded entry superseded: older sessions' records of
+	 * the items it changed, beyond what the policy keeps per item.
+	 *
+	 * Right away rather than at the next prune, so the journal never holds,
+	 * even for an hour, records the policy has already let go.
+	 *
+	 * @param int $blog_id   The blog whose journal recorded.
+	 * @param int $change_id The entry.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	public static function superseded_by( int $blog_id, int $change_id ): void {
+		try {
+			( new Repository( $blog_id ) )->drop_superseded_by( $change_id, Registrar::current()->sessions_per_item() );
+		} catch ( \Throwable $e ) {
+			// The nightly prune retries; the call it follows must not fail for it.
 			FailureCounter::record( 1 );
 		}
 	}

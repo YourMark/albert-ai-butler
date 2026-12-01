@@ -129,6 +129,7 @@ final class Window {
 		try {
 			$entry_id = $recorder->finish( $status );
 			if ( $entry_id !== null ) {
+				ChangeJournalPrune::superseded_by( self::$blog_id, $entry_id );
 				ChangeJournalPrune::soon( self::$blog_id );
 				self::queue( $entry_id );
 			}

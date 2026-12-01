@@ -91,6 +91,7 @@ use Albert\Abilities\WooCommerce\ViewProduct;
 use Albert\Admin\AbilitiesPage;
 use Albert\Admin\AdapterNudge;
 use Albert\Admin\Assets;
+use Albert\Admin\ChangeJournalHealth;
 use Albert\Admin\Connections;
 use Albert\Admin\Connections\ClaudeDesktopBundle;
 use Albert\Admin\Connections\ConnectCapability;
@@ -324,6 +325,9 @@ class Plugin {
 
 			// Asks the owner to install the MCP Adapter plugin, wherever they look.
 			( new AdapterNudge() )->register_hooks();
+
+			// Site Health notice when the change history grows large, with a way to empty it.
+			( new ChangeJournalHealth() )->register_hooks();
 
 			// Unified abilities page (toggle abilities on/off).
 			( new AbilitiesPage() )->register_hooks();
