@@ -496,6 +496,24 @@ class ChangeJournalTest extends TestCase {
 	}
 
 	/**
+	 * An install or update inside the call is listed as files that cannot come back.
+	 *
+	 * @return void
+	 */
+	public function test_an_update_inside_the_call_is_listed_as_files(): void {
+		$this->work = static function (): void {
+			update_option( 'acme_banner', 'updated' );
+			require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+			do_action( 'upgrader_process_complete', new \WP_Upgrader(), [ 'type' => 'plugin' ] );
+		};
+
+		$this->call();
+
+		$lines = json_decode( (string) $this->only_entry()['coverage'], true )['not_recorded'];
+		$this->assertContains( Recorder::REASON_FILES, array_column( $lines, 'reason' ) );
+	}
+
+	/**
 	 * A raw insert into a table nothing captures makes the entry unrevertable, and names it.
 	 *
 	 * @return void

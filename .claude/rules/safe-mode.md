@@ -25,6 +25,10 @@ Holds destructive assistant calls until a person approves them in Albert > Appro
 2. `RiskPolicy`: Albert's high-risk abilities by name, and any call (third-party too) that grants an administrator-capability role or writes a high-risk option. The option lookup ignores bare `name` and `key`; they are ordinary words.
 3. An add-on, through `albert/safe_mode/should_hold`. It runs after both axes and is OR-ed with them, so it can add a hold but never release one, and it is not asked when safe mode is off or the ability is exempt.
 
+## Exempt abilities
+- `albert/safe_mode/exempt_abilities` lets an ability through ungated: neither axis nor `albert/safe_mode/should_hold` is asked for it.
+- `albert/revert-change` is exempt by default (`Gate::DEFAULT_EXEMPT`). It only takes out what the same connection put in, never forced past a person's edit, so holding it would make an owner approve undoing a mistake. A site removes it from the filter's list to hold it again.
+
 ## Option tiers
 | Tier | Options | Behaviour |
 |---|---|---|

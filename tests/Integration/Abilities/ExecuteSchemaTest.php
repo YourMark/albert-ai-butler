@@ -71,6 +71,8 @@ use Albert\Abilities\WordPress\Users\Delete as DeleteUser;
 use Albert\Abilities\WordPress\Users\FindUsers;
 use Albert\Abilities\WordPress\Users\Update as UpdateUser;
 use Albert\Abilities\WordPress\Users\ViewUser;
+use Albert\Abilities\WordPress\Changes\FindChanges;
+use Albert\Abilities\WordPress\Changes\RevertChange;
 use Albert\Abstracts\BaseAbility;
 use Albert\Tests\TestCase;
 use WP_Error;
@@ -760,6 +762,42 @@ class ExecuteSchemaTest extends TestCase {
 		$this->assert_execute_matches_schema( new FindRevisions(), [ 'post_id' => $post_id ], 'FindRevisions' );
 		$this->assert_execute_matches_schema( new ViewRevision(), [ 'revision_id' => $revision_id ], 'ViewRevision' );
 		$this->assert_execute_matches_schema( new RestoreRevision(), [ 'revision_id' => $revision_id ], 'RestoreRevision' );
+	}
+
+	/**
+	 * FindChanges and RevertChange return what their output schemas say,
+	 * a dry run and a real revert alike.
+	 *
+	 * @return void
+	 */
+	public function test_change_abilities_output_matches_schema(): void {
+		\Albert\Database\Installer::install();
+		$post_id = self::factory()->post->create( [ 'post_title' => 'Plans' ] );
+
+		\Albert\OAuth\Server\ConnectionContext::set( 'client-schema' );
+		try {
+			\Albert\Undo\Window::open( new \Albert\Undo\WindowContext( \Albert\Undo\WindowContext::SOURCE_MCP, 'albert/update-post', get_current_user_id(), 'client-schema', 'Schema' ) );
+			wp_update_post(
+				[
+					'ID'         => $post_id,
+					'post_title' => 'Pricing',
+				]
+			);
+			$change = (int) \Albert\Undo\Window::close();
+
+			$this->assert_execute_matches_schema( new FindChanges(), [], 'FindChanges' );
+			$this->assert_execute_matches_schema(
+				new RevertChange(),
+				[
+					'change_id' => $change,
+					'dry_run'   => true,
+				],
+				'RevertChange dry run'
+			);
+			$this->assert_execute_matches_schema( new RevertChange(), [ 'change_id' => $change ], 'RevertChange' );
+		} finally {
+			\Albert\OAuth\Server\ConnectionContext::reset();
+		}
 	}
 
 	/**
