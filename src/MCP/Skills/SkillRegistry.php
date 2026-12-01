@@ -164,10 +164,8 @@ class SkillRegistry {
 	/**
 	 * Look up one skill by slug.
 	 *
-	 * Returns registered-but-unavailable skills too. `get-skill` answering "not
-	 * found" for a skill that exists but does not apply here would send the
-	 * assistant looking for a spelling mistake; the caller decides what to do
-	 * with an unavailable one.
+	 * Returns registered-but-unavailable skills too, for the admin screens and
+	 * checks. Anything served to an assistant reads {@see self::available()}.
 	 *
 	 * @param string $slug The skill slug.
 	 *
