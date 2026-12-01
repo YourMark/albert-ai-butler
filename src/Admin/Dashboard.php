@@ -15,6 +15,7 @@ use Albert\Admin\Connections\ConnectDialog;
 use Albert\Admin\Connections\UserPickerModal;
 use Albert\Admin\Dashboard\AddonState;
 use Albert\Admin\Dashboard\Attention;
+use Albert\Admin\Dashboard\ChangesCard;
 use Albert\Admin\Dashboard\Recommendations;
 use Albert\Admin\Dashboard\Suggestions;
 use Albert\Contracts\Interfaces\Hookable;
@@ -341,6 +342,7 @@ class Dashboard implements Hookable {
 
 		<div class="albert-dashboard__split">
 			<div class="albert-dashboard__main">
+				<?php ( new ChangesCard() )->render(); ?>
 				<?php $this->render_activity_card(); ?>
 				<?php $this->render_suggestions_card(); ?>
 			</div>

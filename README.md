@@ -175,9 +175,18 @@ Website: https://yourmark.nl
 
 ### 1.7.0
 
+**Features**
+
+- Albert > Changes lists what assistants changed, one row per page, post, term or user, and keeps the last conversation that changed each one. Open one for its history with each change before and after, see a whole conversation, and revert a change or a conversation after a preview of the page. A Dashboard card shows the latest changes, and changes Albert could not record are flagged.
+- WordPress's personal data export and erase tools now include the changes made through a person's connections and the earlier versions of their account.
+
 **Fixes**
 
 - Another plugin's ability that declares its options in a common shorthand no longer stops Albert from working on the Balanced privacy setting.
+
+**Developer**
+
+- The Changes screen script is the public handle albert-changes-app, with the JS filters albert.changes.dot_actions, albert.changes.toolbar, albert.changes.footer and albert.changes.capabilities, and the action albert/changes/enqueue_assets.
 
 ### 1.6.0
 Your assistant can now manage menus, comments and revisions, search your whole site and report Site Health. Requires WordPress 7.1 and PHP 8.2.

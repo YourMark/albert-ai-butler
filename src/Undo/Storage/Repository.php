@@ -57,6 +57,13 @@ class Repository {
 	public const REVISION_GONE = 'revision_gone';
 
 	/**
+	 * What an item's `pruned` says when its personal data was erased.
+	 *
+	 * @var string
+	 */
+	public const ERASED = 'erased';
+
+	/**
 	 * Longest a revert may hold its claim on items.
 	 *
 	 * @var int
@@ -413,6 +420,108 @@ class Repository {
 	}
 
 	/**
+	 * Changes made through connections a user authorised, newest first.
+	 *
+	 * @param int $user_id The user.
+	 * @param int $limit   Most rows.
+	 * @param int $offset  Rows to skip.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 * @since 1.7.0
+	 */
+	public function user_entries( int $user_id, int $limit, int $offset = 0 ): array {
+		global $wpdb;
+
+		$rows = $wpdb->get_results(
+			$wpdb->prepare( "SELECT * FROM %i WHERE user_id = %d AND status <> 'recording' ORDER BY id DESC LIMIT %d OFFSET %d", Tables::changes( $this->blog_id ), $user_id, max( 1, $limit ), max( 0, $offset ) ),
+			ARRAY_A
+		);
+
+		return is_array( $rows ) ? $rows : [];
+	}
+
+	/**
+	 * Everything held about one thing, in one query: every item with its
+	 * before-image decoded (`before`) and its after preview decoded
+	 * (`preview`), retention not applied. For the privacy export, which
+	 * shows what is stored, the same rows the eraser clears.
+	 *
+	 * @param string $thing_key The thing (`user:12`).
+	 *
+	 * @return array<int, array<string, mixed>>
+	 * @since 1.7.0
+	 */
+	public function items_of_thing( string $thing_key ): array {
+		global $wpdb;
+
+		$thing = Thing::from_key( $thing_key );
+		if ( $thing === null ) {
+			return [];
+		}
+
+		$rows = $wpdb->get_results(
+			$wpdb->prepare( 'SELECT * FROM %i WHERE thing_hash = %s ORDER BY id', Tables::change_items( $this->blog_id ), $thing->hash() ),
+			ARRAY_A
+		);
+
+		return array_map(
+			static function ( array $row ): array {
+				$row['before']  = is_string( $row['before_image'] ) ? self::decode( $row['before_image'] ) : null;
+				$row['preview'] = is_string( $row['after_preview'] ) ? json_decode( $row['after_preview'], true ) : null;
+				return $row;
+			},
+			is_array( $rows ) ? $rows : []
+		);
+	}
+
+	/**
+	 * Erase what the journal keeps about one thing: its before-images and
+	 * previews. The rows stay, so the history still says something changed
+	 * and a revert says why it cannot.
+	 *
+	 * @param string $thing_key The thing (`user:12`).
+	 *
+	 * @return int Items erased.
+	 * @since 1.7.0
+	 */
+	public function erase_thing( string $thing_key ): int {
+		global $wpdb;
+
+		$thing = Thing::from_key( $thing_key );
+		if ( $thing === null ) {
+			return 0;
+		}
+
+		$erased = $wpdb->query(
+			$wpdb->prepare(
+				'UPDATE %i SET before_image = NULL, image_bytes = 0, after_preview = NULL, pruned = %s WHERE thing_hash = %s AND ( pruned IS NULL OR pruned <> %s OR after_preview IS NOT NULL )',
+				Tables::change_items( $this->blog_id ),
+				self::ERASED,
+				$thing->hash(),
+				self::ERASED
+			)
+		);
+
+		return is_int( $erased ) ? $erased : 0;
+	}
+
+	/**
+	 * Drop the assistant's notes from the changes a user's connections made.
+	 *
+	 * @param int $user_id The user.
+	 *
+	 * @return int Notes dropped.
+	 * @since 1.7.0
+	 */
+	public function forget_notes( int $user_id ): int {
+		global $wpdb;
+
+		$dropped = $wpdb->query( $wpdb->prepare( 'UPDATE %i SET note = NULL WHERE user_id = %d AND note IS NOT NULL', Tables::changes( $this->blog_id ), $user_id ) );
+
+		return is_int( $dropped ) ? $dropped : 0;
+	}
+
+	/**
 	 * Delete an entry that turned out to record nothing.
 	 *
 	 * @param int $change_id Entry id.
@@ -443,6 +552,34 @@ class Repository {
 		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', Tables::changes( $this->blog_id ), $change_id ), ARRAY_A );
 
 		return is_array( $row ) ? $row : null;
+	}
+
+	/**
+	 * Several entry rows in one query.
+	 *
+	 * @param array<int, int> $change_ids Entry ids.
+	 *
+	 * @return array<int, array<string, mixed>> Entry id => row; unknown ids are left out.
+	 * @since 1.7.0
+	 */
+	public function entries( array $change_ids ): array {
+		global $wpdb;
+
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', $change_ids ) ) ) );
+		if ( $ids === [] ) {
+			return [];
+		}
+
+		$in = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Placeholders built to match the list.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE id IN ($in)", Tables::changes( $this->blog_id ), ...$ids ), ARRAY_A );
+
+		$by = [];
+		foreach ( is_array( $rows ) ? $rows : [] as $row ) {
+			$by[ (int) $row['id'] ] = $row;
+		}
+
+		return $by;
 	}
 
 	/**
@@ -582,23 +719,37 @@ class Repository {
 	 * @param int|null $after_id   Only changes newer than this one.
 	 * @param int|null $before_id  Only changes older than this one.
 	 * @param int      $limit      Most ids.
+	 * @param int      $user_id    Only changes of connections this user authorised; 0 for everyone's.
 	 *
 	 * @return array<int, int>
 	 * @since 1.7.0
 	 */
-	public function thing_changes( string $thing_hash, ?int $after_id = null, ?int $before_id = null, int $limit = 200 ): array {
+	public function thing_changes( string $thing_hash, ?int $after_id = null, ?int $before_id = null, int $limit = 200, int $user_id = 0 ): array {
 		global $wpdb;
 
-		$ids = $wpdb->get_col(
-			$wpdb->prepare(
-				'SELECT DISTINCT change_id FROM %i WHERE thing_hash = %s AND change_id > %d AND change_id < %d ORDER BY change_id DESC LIMIT %d',
-				Tables::change_items( $this->blog_id ),
-				$thing_hash,
-				$after_id ?? 0,
-				$before_id ?? PHP_INT_MAX,
-				max( 1, $limit )
+		$ids = $user_id > 0
+			? $wpdb->get_col(
+				$wpdb->prepare(
+					'SELECT DISTINCT i.change_id FROM %i i INNER JOIN %i c ON c.id = i.change_id WHERE i.thing_hash = %s AND i.change_id > %d AND i.change_id < %d AND c.user_id = %d ORDER BY i.change_id DESC LIMIT %d',
+					Tables::change_items( $this->blog_id ),
+					Tables::changes( $this->blog_id ),
+					$thing_hash,
+					$after_id ?? 0,
+					$before_id ?? PHP_INT_MAX,
+					$user_id,
+					max( 1, $limit )
+				)
 			)
-		);
+			: $wpdb->get_col(
+				$wpdb->prepare(
+					'SELECT DISTINCT change_id FROM %i WHERE thing_hash = %s AND change_id > %d AND change_id < %d ORDER BY change_id DESC LIMIT %d',
+					Tables::change_items( $this->blog_id ),
+					$thing_hash,
+					$after_id ?? 0,
+					$before_id ?? PHP_INT_MAX,
+					max( 1, $limit )
+				)
+			);
 
 		return array_map( 'intval', is_array( $ids ) ? $ids : [] );
 	}

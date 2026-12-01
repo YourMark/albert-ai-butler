@@ -43,7 +43,9 @@ class Menu implements Hookable {
 	public const PARENT_SLUG = 'albert';
 
 	/**
-	 * `admin_menu` priority for each screen, in display order.
+	 * `admin_menu` priority for each screen, in display order. Changes shares
+	 * Approvals' priority and is registered after it, so it lists below it
+	 * without moving the add-on position.
 	 *
 	 * Add-ons registering their own page should use {@see self::POSITION_ADDONS}
 	 * or later, so a core screen added in a future release cannot be pushed
@@ -57,6 +59,7 @@ class Menu implements Hookable {
 	public const POSITION_CONTEXT     = 12;
 	public const POSITION_CONNECTIONS = 13;
 	public const POSITION_APPROVALS   = 14;
+	public const POSITION_CHANGES     = 14;
 	public const POSITION_ADDONS      = 15;
 	public const POSITION_SETTINGS    = 20;
 
