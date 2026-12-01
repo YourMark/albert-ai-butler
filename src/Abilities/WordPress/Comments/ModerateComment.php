@@ -19,9 +19,9 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Approves, holds or marks as spam one or more comments, through core's comments endpoint.
  *
- * Not destructive, since another call can set the status back; safe mode holds it by name
- * instead ({@see \Albert\SafeMode\RiskPolicy}), because approving publishes a visitor's
- * text on the site.
+ * Not destructive, since another call can set the status back. Safe mode holds approving by
+ * name ({@see \Albert\SafeMode\RiskPolicy}), because it publishes a visitor's text on the
+ * site; hold and spam pass while Revert covers them ({@see \Albert\SafeMode\Gate::revert_covers()}).
  *
  * @since 1.6.0
  */

@@ -243,6 +243,10 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * Albert > Changes lists what assistants changed, one row per page, post, term or user, and keeps the last conversation that changed each one. Open one for its history with each change before and after, see a whole conversation, and revert a change or a conversation after a preview of the page. A Dashboard card shows the latest changes, and changes Albert could not record are flagged.
 * WordPress's personal data export and erase tools now include the changes made through a person's connections and the earlier versions of their account.
 
+**Improvements**
+
+* Safe mode no longer asks you to approve restoring a revision, sending a comment back to moderation or marking it as spam, while Albert's change journal is on, so you can revert it from Albert > Changes. Approving a comment still waits for you, since it is public at once, and so does marking one as spam when Akismet is active.
+
 **Fixes**
 
 * Another plugin's ability that declares its options in a common shorthand no longer stops Albert from working on the Balanced privacy setting.
@@ -250,6 +254,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 **Developer**
 
 * The Changes screen script is the public handle albert-changes-app, with the JS filters albert.changes.dot_actions, albert.changes.toolbar, albert.changes.footer and albert.changes.capabilities, and the action albert/changes/enqueue_assets.
+* New: the `albert/safe_mode/revert_covers` filter. Return false to keep holding a call safe mode would let through because it can be reverted.
 
 = 1.6.0 =
 Your assistant can now manage menus, comments and revisions, search your whole site and report Site Health. Requires WordPress 7.1 and PHP 8.2.

@@ -79,6 +79,18 @@ class RiskPolicyTest extends TestCase {
 	}
 
 	/**
+	 * Without the name list, a call Revert covers is still held on its input.
+	 *
+	 * @return void
+	 */
+	public function test_input_rules_hold_without_the_name_list(): void {
+		$ability = $this->ability( 'albert/restore-revision' );
+
+		$this->assertFalse( $this->risk->must_hold( $ability, [ 'revision_id' => 5 ], false ) );
+		$this->assertTrue( $this->risk->must_hold( $ability, [ 'option' => 'siteurl' ], false ) );
+	}
+
+	/**
 	 * An ordinary write is not held by the risk policy.
 	 *
 	 * @return void
