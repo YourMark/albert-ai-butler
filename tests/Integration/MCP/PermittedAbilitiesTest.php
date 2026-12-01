@@ -9,7 +9,6 @@ namespace Albert\Tests\Integration\MCP;
 
 use Albert\Database\Installer;
 use Albert\Logging\Repository;
-use Albert\MCP\AdapterAbilities;
 use Albert\MCP\DiscoveryContext;
 use Albert\MCP\PermittedAbilities;
 use Albert\MCP\Server;
@@ -54,13 +53,6 @@ class PermittedAbilitiesTest extends TestCase {
 	 * @var PermittedAbilities
 	 */
 	private PermittedAbilities $gate;
-
-	/**
-	 * Whether set_up registered the meta-tools, so tear_down removes only those.
-	 *
-	 * @var bool
-	 */
-	private bool $registered_meta_tools = false;
 
 	/**
 	 * Register the abilities and a read-only role, and open a connection.
@@ -135,14 +127,6 @@ class PermittedAbilitiesTest extends TestCase {
 			}
 		);
 
-		// Another test may have unregistered them, as on a site with the default server off.
-		if ( ! wp_has_ability( 'mcp-adapter/execute-ability' ) ) {
-			$adapter = new AdapterAbilities();
-			$this->during( 'wp_abilities_api_categories_init', [ $adapter, 'register_category' ] );
-			$this->during( 'wp_abilities_api_init', [ $adapter, 'register_abilities' ] );
-			$this->registered_meta_tools = true;
-		}
-
 		ConnectionContext::set( 'client-1' );
 	}
 
@@ -154,12 +138,6 @@ class PermittedAbilitiesTest extends TestCase {
 	public function tear_down(): void {
 		foreach ( [ self::EDIT, self::PEOPLE, self::EDIT_ONE, self::NEEDS_ID ] as $id ) {
 			if ( wp_has_ability( $id ) ) {
-				wp_unregister_ability( $id );
-			}
-		}
-
-		if ( $this->registered_meta_tools ) {
-			foreach ( [ 'mcp-adapter/discover-abilities', 'mcp-adapter/get-ability-info', 'mcp-adapter/execute-ability' ] as $id ) {
 				wp_unregister_ability( $id );
 			}
 		}
