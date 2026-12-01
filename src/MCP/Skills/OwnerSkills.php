@@ -318,6 +318,9 @@ class OwnerSkills implements Hookable {
 	/**
 	 * Every post of one kind.
 	 *
+	 * Uncapped: a skill dropped past a page limit would vanish from every
+	 * index without a word, and an owner writes a handful, not thousands.
+	 *
 	 * @param string $kind One of {@see self::KINDS}.
 	 *
 	 * @return list<WP_Post>
@@ -332,7 +335,7 @@ class OwnerSkills implements Hookable {
 			[
 				'post_type'        => self::POST_TYPE,
 				'post_status'      => 'private',
-				'posts_per_page'   => 100,
+				'posts_per_page'   => -1, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page -- See the docblock.
 				'orderby'          => 'ID',
 				'order'            => 'ASC',
 				'suppress_filters' => true,

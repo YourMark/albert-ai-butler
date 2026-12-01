@@ -328,6 +328,20 @@ class OwnerSkillsTest extends TestCase {
 	}
 
 	/**
+	 * Every owner skill is read, past any page size.
+	 *
+	 * @return void
+	 */
+	public function test_every_owner_skill_is_read(): void {
+		for ( $i = 0; $i < 101; $i++ ) {
+			OwnerSkills::save( 'owner', "guide-{$i}", [ 'body' => 'Text.' ] );
+		}
+		$this->fresh();
+
+		$this->assertCount( 101, array_filter( array_keys( SkillRegistry::all() ), static fn( string $slug ): bool => str_starts_with( $slug, 'guide-' ) ) );
+	}
+
+	/**
 	 * Only an administrator can read or change a skill post.
 	 *
 	 * @return void
