@@ -274,6 +274,28 @@ class ChangeJournalPruneTest extends TestCase {
 	}
 
 	/**
+	 * A call Albert could not record keeps nothing to revert, so under Free it
+	 * is listed for a fixed number of days, then deleted.
+	 *
+	 * @return void
+	 */
+	public function test_an_unrecorded_call_goes_after_its_days(): void {
+		$context = new WindowContext( WindowContext::SOURCE_MCP, 'acme/work', 1, 'client-a' );
+		$old     = $this->journal->not_recorded( $context );
+		$recent  = $this->journal->not_recorded( $context );
+		$kept    = $this->record( 'client-b', Entity::option( 'a' ) );
+		$this->age( $old, ( ChangeJournalPrune::NOTHING_KEPT_DAYS + 1 ) * DAY_IN_SECONDS );
+		$this->age( $recent, ( ChangeJournalPrune::NOTHING_KEPT_DAYS - 1 ) * DAY_IN_SECONDS );
+		$this->age( $kept, 400 * DAY_IN_SECONDS );
+
+		( new ChangeJournalPrune( $this->journal, new FreeRetentionPolicy() ) )->run();
+
+		$this->assertNull( $this->journal->entry( (int) $old ) );
+		$this->assertNotNull( $this->journal->entry( (int) $recent ) );
+		$this->assertNotNull( $this->journal->entry( $kept ) );
+	}
+
+	/**
 	 * A prune whose query fails is counted, not mistaken for one with nothing to do.
 	 *
 	 * @return void
