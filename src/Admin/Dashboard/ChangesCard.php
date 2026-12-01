@@ -15,7 +15,6 @@ use Albert\Admin\ChangesPage;
 use Albert\Admin\Rest\ChangesController;
 use Albert\Undo\ChangeQuery;
 use Albert\Undo\History;
-use Albert\Undo\Retention\Registrar;
 use Albert\Undo\Storage\Repository;
 
 /**
@@ -52,7 +51,7 @@ class ChangesCard {
 
 			$things = ( new History() )->for_user( $scope )->things( $list )['things'];
 			$week   = ( new Repository() )->find( $week )['total'];
-			$days   = Registrar::current()->max_age_days();
+			$days   = History::retention()['days'];
 		} catch ( \Throwable $e ) {
 			return;
 		}
@@ -65,13 +64,17 @@ class ChangesCard {
 					<h2 class="albert-card__title" id="albert-changes-card-title"><?php esc_html_e( 'Assistant changes', 'albert-ai-butler' ); ?></h2>
 					<p class="albert-card__description">
 						<?php
-						echo esc_html(
-							$things === []
-								/* translators: %d: number of days changes are kept. */
-								? sprintf( _n( 'No assistant changes in the last %d day.', 'No assistant changes in the last %d days.', $days, 'albert-ai-butler' ), $days )
-								/* translators: %d: number of days changes are kept. */
-								: sprintf( _n( 'What assistants changed in the last %d day', 'What assistants changed in the last %d days', $days, 'albert-ai-butler' ), $days )
-						);
+						if ( $days === 0 ) {
+							echo esc_html( $things === [] ? __( 'No assistant changes to revert.', 'albert-ai-butler' ) : __( 'The latest changes assistants made', 'albert-ai-butler' ) );
+						} else {
+							echo esc_html(
+								$things === []
+									/* translators: %d: number of days changes are kept. */
+									? sprintf( _n( 'No assistant changes in the last %d day.', 'No assistant changes in the last %d days.', $days, 'albert-ai-butler' ), $days )
+									/* translators: %d: number of days changes are kept. */
+									: sprintf( _n( 'What assistants changed in the last %d day', 'What assistants changed in the last %d days', $days, 'albert-ai-butler' ), $days )
+							);
+						}
 						?>
 					</p>
 				</div>

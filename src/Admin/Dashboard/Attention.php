@@ -18,7 +18,6 @@ use Albert\MCP\Server as McpServer;
 use Albert\MCP\Skills\SkillRegistry;
 use Albert\OAuth\Endpoints\ClientRegistration;
 use Albert\Undo\History;
-use Albert\Undo\Retention\Registrar;
 
 /**
  * What on this site needs the owner to do something.
@@ -316,8 +315,8 @@ class Attention {
 	}
 
 	/**
-	 * Assistant changes in the retention window that Albert could not record,
-	 * so nobody can revert them. Standing state: it clears when they age out.
+	 * Recent assistant changes Albert could not record, so nobody can revert
+	 * them. Standing state: it clears when they age out.
 	 * The id carries the newest one, so a new failure is said again after a dismissal.
 	 *
 	 * @return array<int, array<string, mixed>>
@@ -326,7 +325,7 @@ class Attention {
 	private function changes_not_recorded(): array {
 		try {
 			$failed = ( new History() )->not_recorded( 0, 1 );
-			$days   = Registrar::current()->max_age_days();
+			$days   = $failed['days'];
 		} catch ( \Throwable $e ) {
 			return [];
 		}

@@ -11,6 +11,8 @@ use Albert\Database\Installer;
 use Albert\Database\Tables;
 use Albert\OAuth\Server\ConnectionContext;
 use Albert\Tests\TestCase;
+use Albert\Undo\Retention\Registrar;
+use Albert\Undo\Retention\RetentionPolicy;
 use Albert\Undo\Revert\PlanOptions;
 use Albert\Undo\Revert\Reverter;
 use Albert\Undo\Storage\Repository;
@@ -67,7 +69,37 @@ class ChangesScreenApiTest extends TestCase {
 		Window::close();
 		Window::announce();
 		remove_filter( 'albert/changes/view_capability', [ $this, 'edit_posts' ] );
+		remove_action( 'albert/undo/register_retention_policy', [ $this, 'keep_every_session' ] );
 		parent::tear_down();
+	}
+
+	/**
+	 * Register a policy that keeps every session, for the tests about
+	 * several sessions on one thing: Free keeps only the last.
+	 *
+	 * @param Registrar $registrar The registrar.
+	 *
+	 * @return void
+	 */
+	public function keep_every_session( Registrar $registrar ): void {
+		$registrar->register(
+			new class() implements RetentionPolicy {
+
+				/**
+				 * {@inheritDoc}
+				 */
+				public function max_age_days(): int {
+					return 0;
+				}
+
+				/**
+				 * {@inheritDoc}
+				 */
+				public function sessions_per_item(): int {
+					return 0;
+				}
+			}
+		);
 	}
 
 	/**
@@ -195,6 +227,7 @@ class ChangesScreenApiTest extends TestCase {
 	 * @return void
 	 */
 	public function test_another_users_later_change_blocks_an_editor(): void {
+		add_action( 'albert/undo/register_retention_policy', [ $this, 'keep_every_session' ] );
 		$post_id = self::factory()->post->create( [ 'post_title' => 'Team' ] );
 		$mine    = $this->record( $post_id, [ 'post_title' => 'Our team' ], $this->editor );
 		$this->record( $post_id, [ 'post_title' => 'Our whole team' ], $this->admin );
@@ -214,6 +247,46 @@ class ChangesScreenApiTest extends TestCase {
 		)->get_data();
 		$this->assertFalse( $preview['can']['revert'] );
 		$this->assertSame( 'others_change', $preview['can']['reason'] );
+	}
+
+	/**
+	 * Under Free a newer conversation on a post replaces the older one's
+	 * changes to it: only the newer dots are left, and the older user no
+	 * longer sees the post.
+	 *
+	 * @return void
+	 */
+	public function test_a_newer_conversation_replaces_the_older_one(): void {
+		$post_id = self::factory()->post->create( [ 'post_title' => 'Team' ] );
+		$mine    = $this->record( $post_id, [ 'post_title' => 'Our team' ], $this->editor );
+		$theirs  = $this->record( $post_id, [ 'post_title' => 'Our whole team' ], $this->admin );
+
+		$this->assertSame( [ "c:{$theirs}" ], array_column( array_filter( $this->dots( $post_id ), static fn( $dot ) => $dot['kind'] === 'assistant' ), 'id' ) );
+		$this->assertNull( ( new Repository() )->entry( $mine ) );
+
+		wp_set_current_user( $this->editor );
+		$this->assertSame( [], $this->get( '/albert/v1/changes' )->get_data()['things'] );
+	}
+
+	/**
+	 * Once the history is emptied (Site Health's action) there is nothing to
+	 * list or revert, and the screen gets what it needs for its empty state.
+	 *
+	 * @return void
+	 */
+	public function test_an_emptied_history_lists_nothing(): void {
+		$post_id = self::factory()->post->create( [ 'post_title' => 'Team' ] );
+		$this->record( $post_id, [ 'post_title' => 'Our team' ], $this->admin );
+
+		( new Repository() )->delete_all();
+
+		$list = $this->get( '/albert/v1/changes' )->get_data();
+		$this->assertSame( [], $list['things'] );
+		$this->assertSame( 0, $list['not_recorded']['count'] );
+		$this->assertSame( 14, $list['not_recorded']['days'] );
+		$this->assertSame( 0, $list['retention']['days'] );
+		$this->assertNull( $list['retention']['oldest_at'] );
+		$this->assertSame( 404, $this->get( '/albert/v1/changes/history', [ 'thing' => "post:{$post_id}" ] )->get_status() );
 	}
 
 	/**
@@ -245,6 +318,7 @@ class ChangesScreenApiTest extends TestCase {
 	 * @return void
 	 */
 	public function test_a_conversation_reverts_together(): void {
+		add_action( 'albert/undo/register_retention_policy', [ $this, 'keep_every_session' ] );
 		$one = self::factory()->post->create( [ 'post_title' => 'One' ] );
 		$two = self::factory()->post->create( [ 'post_title' => 'Two' ] );
 		$a   = $this->record( $one, [ 'post_title' => 'One changed' ], $this->admin, 'chat-1' );
@@ -467,6 +541,7 @@ class ChangesScreenApiTest extends TestCase {
 	 * @return void
 	 */
 	public function test_a_row_names_only_the_users_own_connections(): void {
+		add_action( 'albert/undo/register_retention_policy', [ $this, 'keep_every_session' ] );
 		$post_id = self::factory()->post->create();
 		$this->record( $post_id, [ 'post_title' => 'Mine' ], $this->editor, null, 'EditorBot' );
 		$this->record( $post_id, [ 'post_excerpt' => 'Theirs' ], $this->admin, null, 'AdminBot' );
@@ -483,6 +558,7 @@ class ChangesScreenApiTest extends TestCase {
 	 * @return void
 	 */
 	public function test_a_scoped_preview_hides_another_users_change(): void {
+		add_action( 'albert/undo/register_retention_policy', [ $this, 'keep_every_session' ] );
 		$post_id = self::factory()->post->create( [ 'post_title' => 'Team' ] );
 		$mine    = $this->record( $post_id, [ 'post_title' => 'Our team' ], $this->editor );
 		$theirs  = $this->record( $post_id, [ 'post_title' => 'Secret plan' ], $this->admin );
@@ -510,6 +586,7 @@ class ChangesScreenApiTest extends TestCase {
 	 * @return void
 	 */
 	public function test_the_history_pages(): void {
+		add_action( 'albert/undo/register_retention_policy', [ $this, 'keep_every_session' ] );
 		$post_id = self::factory()->post->create( [ 'post_title' => 'A' ] );
 		$first   = $this->record( $post_id, [ 'post_title' => 'B' ], $this->editor );
 		$this->record( $post_id, [ 'post_title' => 'C' ], $this->admin );

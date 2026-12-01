@@ -11,6 +11,7 @@ namespace Albert\Undo;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Cron\ChangeJournalPrune;
 use Albert\Database\Tables;
 use Albert\Undo\Retention\FreeRetentionPolicy;
 use Albert\Undo\Retention\Registrar;
@@ -262,20 +263,21 @@ final class History {
 	}
 
 	/**
-	 * Calls the journal could not record in the retention window: an entry
-	 * with nothing kept and the reason why, newest first.
+	 * Calls the journal could not record in the last {@see self::not_recorded_days()}:
+	 * an entry with nothing kept and the reason why, newest first.
 	 *
 	 * @param int $user_id Only calls of connections this user authorised; 0 for everyone's.
 	 * @param int $limit   Most rows.
 	 *
-	 * @return array{count: int, rows: array<int, array<string, mixed>>}
+	 * @return array{count: int, days: int, rows: array<int, array<string, mixed>>}
 	 * @since 1.7.0
 	 */
 	public function not_recorded( int $user_id = 0, int $limit = 20 ): array {
 		global $wpdb;
 
 		$table = Tables::changes( $this->repository->blog_id() );
-		$since = Repository::cutoff( Registrar::current()->max_age_days() );
+		$days  = self::not_recorded_days();
+		$since = Repository::cutoff( $days );
 
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Fixed fragments with placeholders.
 		$where = "status <> 'recording' AND item_count = 0 AND reason IS NOT NULL AND created_at >= %s" . ( $user_id > 0 ? ' AND user_id = %d' : '' );
@@ -307,8 +309,22 @@ final class History {
 
 		return [
 			'count' => $count,
+			'days'  => $days,
 			'rows'  => $lines,
 		];
+	}
+
+	/**
+	 * Days a call Albert could not record stays listed: the policy's window,
+	 * or {@see ChangeJournalPrune::NOTHING_KEPT_DAYS} when it has none.
+	 *
+	 * @return int
+	 * @since 1.7.0
+	 */
+	public static function not_recorded_days(): int {
+		$days = Registrar::current()->max_age_days();
+
+		return $days > 0 ? $days : ChangeJournalPrune::NOTHING_KEPT_DAYS;
 	}
 
 	/**
@@ -999,7 +1015,7 @@ final class History {
 
 		foreach ( $items as $item ) {
 			$reason = match ( $item['pruned'] ?? null ) {
-				'age', 'size'             => Reason::EXPIRED,
+				'age', Repository::SUPERSEDED => Reason::EXPIRED,
 				Repository::REVISION_GONE => Reason::REVISION_GONE,
 				Repository::ERASED        => Reason::ERASED,
 				default                   => null,
