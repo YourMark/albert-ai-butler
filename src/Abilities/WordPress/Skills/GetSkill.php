@@ -146,7 +146,10 @@ class GetSkill extends BaseAbility {
 			);
 		}
 
-		$skill = SkillRegistry::get( $slug );
+		// A skill hidden by its preconditions, its ability links or
+		// `albert/skills/available` reads as unknown: the index, the prompts and
+		// the error's own list of slugs never named it either.
+		$skill = SkillRegistry::available()[ $slug ] ?? null;
 
 		if ( ! $skill instanceof Skill ) {
 			return new WP_Error(
@@ -191,18 +194,15 @@ class GetSkill extends BaseAbility {
 	/**
 	 * The slugs an assistant could have asked for instead.
 	 *
-	 * Every registered skill, not only the ones whose preconditions hold: a slug
-	 * that exists but does not apply here is a different mistake from a slug that
-	 * does not exist, and the message should let the assistant tell them apart.
-	 *
-	 * @return string Comma-separated slugs, or a phrase saying none are registered.
+	 * @return string Comma-separated slugs, or a phrase saying none are available.
 	 * @since 1.4.0
+	 * @since 1.7.0 Only the available skills, as the index lists them.
 	 */
 	private function available_slugs(): string {
-		$slugs = array_keys( SkillRegistry::all() );
+		$slugs = array_keys( SkillRegistry::available() );
 
 		if ( $slugs === [] ) {
-			return __( 'none are registered on this site', 'albert-ai-butler' );
+			return __( 'none are available on this site', 'albert-ai-butler' );
 		}
 
 		return implode( ', ', $slugs );
