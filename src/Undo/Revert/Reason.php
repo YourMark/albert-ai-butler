@@ -53,7 +53,7 @@ final class Reason {
 			self::LATER_CHANGE            => __( 'An assistant changed this again later. Revert that change with it.', 'albert-ai-butler' ),
 			self::ALREADY_BACK            => __( 'Already back to how it was.', 'albert-ai-butler' ),
 			self::POINT_ITSELF            => __( 'This is the point you go back to, so it stays.', 'albert-ai-butler' ),
-			self::EXPIRED                 => __( 'Too old: Albert no longer keeps how it was.', 'albert-ai-butler' ),
+			self::EXPIRED                 => __( 'Albert no longer keeps how it was.', 'albert-ai-butler' ),
 			self::REVISION_GONE           => __( 'The revision that held the old content is gone.', 'albert-ai-butler' ),
 			self::BLOCKS_UNMATCHED        => __( 'The content was rearranged since, so Albert cannot tell which blocks are the assistant\'s.', 'albert-ai-butler' ),
 			self::NO_ANCHOR               => __( 'The blocks around a removed block are gone, so Albert cannot tell where it belongs.', 'albert-ai-butler' ),
