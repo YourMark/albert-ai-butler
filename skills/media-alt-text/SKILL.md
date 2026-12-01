@@ -2,7 +2,7 @@
 name: media-alt-text
 description: How to write alt text that fits each place an image is used, when an image should have none, and what to do when you have not seen it. Read this before setting alt text on any image.
 metadata:
-  abilities: "albert/find-media albert/view-media albert/update-media albert/view-post albert/view-page albert/edit-post-block albert/edit-page-block"
+  abilities: "albert/find-media albert/view-media albert/update-media albert/view-post albert/view-page albert/edit-post-block albert/edit-page-block albert/update-post albert/update-page"
 ---
 
 # Alt text through Albert
@@ -13,17 +13,27 @@ only label of a link in a menu. Write it per placement.
 
 ## Start with where the image is used
 
-`albert/view-media` returns `used_in`: every post, page or pattern that shows the file. For
-each placement it gives the block `path`, the alt text there, whether the image is a `link`,
-its `caption`, the text `before` and `after` it and the nearest `heading`.
+`albert/view-media` returns `used_in`: the places that show the file, at most 20. When
+`used_in_more` is true, not every placement is listed. Say so, and do not report the list as
+complete.
 
-- The alt text in a block is what visitors get. The media library's alt text
-  (`albert/update-media`) is only the default for new placements and for featured images.
-- Change one placement with `albert/edit-post-block` or `albert/edit-page-block`. Read the
-  post first, send the same block back at its `path` and change only `alt` (or
-  `isDecorative`). Leave the rest of the block as it was.
-- A placement in a template part or a theme cannot be edited from here. Tell the person
-  where it is.
+Each placement has a `kind`:
+
+- `block`: an image block, with its `path`, the `alt` there, `decorative`, whether it is a
+  `link`, its `caption`, the text `before` and `after` it and the nearest `heading`. Change
+  it with `albert/edit-post-block` or `albert/edit-page-block`: read the post first, send the
+  same block back at its `path` and change only `alt` (or `isDecorative`).
+- `classic`: an image in classic content, which has no block of its own. Change the `alt` of
+  its `<img>` (class `wp-image-<id>`) in the post content with `albert/update-post` or
+  `albert/update-page`, and leave the rest of the content as it was.
+- `featured_image`: themes show the media library alt text, so set that with
+  `albert/update-media`.
+
+A placement with `decorative: true` is already correct with an empty alt. Leave it.
+
+The alt text in a placement is what visitors get. The media library's alt text is only the
+default for new placements and for featured images. A placement in a template part or a
+theme cannot be edited from here: tell the person where it is.
 
 ## Decide what the image does in that place
 
