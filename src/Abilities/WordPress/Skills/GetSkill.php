@@ -16,6 +16,7 @@ use Albert\Abstracts\BaseAbility;
 use Albert\Core\Annotations;
 use Albert\MCP\Skills\Skill;
 use Albert\MCP\Skills\SkillRegistry;
+use Albert\MCP\Skills\SkillSwitch;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -142,6 +143,19 @@ class GetSkill extends BaseAbility {
 				'skill_slug_required',
 				__( 'A skill slug is required.', 'albert-ai-butler' ),
 				[ 'status' => 400 ]
+			);
+		}
+
+		// The owner switched it off: say so by name, it is not a typo.
+		if ( SkillRegistry::get( $slug ) instanceof Skill && ! SkillSwitch::is_on( $slug ) ) {
+			return new WP_Error(
+				'skill_switched_off',
+				sprintf(
+					/* translators: %s: skill slug */
+					__( 'The skill "%s" is switched off on this site. Carry on without it.', 'albert-ai-butler' ),
+					$slug
+				),
+				[ 'status' => 403 ]
 			);
 		}
 
