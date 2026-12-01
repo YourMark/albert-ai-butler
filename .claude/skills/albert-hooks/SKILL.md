@@ -218,5 +218,5 @@ Entries are `{ id, priority, ... }`, sorted by priority; a repeated id replaces 
 |---|---|---|
 | `albert.changes.dot_actions` | `Action[]`: `{ id, label, provider, priority, variant?, disabled?, disabledReason?, onClick?( ctx ), render?( ctx ) }` | `revert` (priority 10), shown on an assistant's change or a revert unless it is reverted or cannot be; disabled with its reason when it is held |
 | `albert.changes.toolbar` | `ToolbarItem[]`: `{ id, priority, render( ctx ) }`; the context adds `query` and `setQuery( partial )`, whose keys go to `GET /changes` as they are | none |
-| `albert.changes.footer` | `FooterNode[]`: `{ id, priority, render( ctx ) }` | `retention-note` (priority 10): "Changes older than 14 days are removed." Free shows no other upgrade line |
+| `albert.changes.footer` | `FooterNode[]`: `{ id, priority, render( ctx ) }` | `retention-note` (priority 10): "Albert keeps the last conversation that changed each item." (with a time limit from a registered policy: "Changes older than N days are removed.") Free shows no other upgrade line |
 | `albert.changes.capabilities` | `string[]` | `[ 'revert' ]`; `revert_to_point` counts only when the server's `capabilities` says so too |
