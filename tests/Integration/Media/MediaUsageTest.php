@@ -116,6 +116,74 @@ class MediaUsageTest extends TestCase {
 	}
 
 	/**
+	 * Posts using a longer id that starts with this one do not crowd out a real placement.
+	 *
+	 * @return void
+	 */
+	public function test_longer_ids_do_not_fill_the_search(): void {
+		$id    = $this->image;
+		$other = (int) ( $id . '7' );
+		$real  = self::factory()->post->create(
+			[
+				'post_date'    => '2020-01-01 00:00:00',
+				'post_content' => '<!-- wp:image {"id":' . $id . '} --><figure class="wp-block-image"><img src="x.jpg" alt="" class="wp-image-' . $id . '"/></figure><!-- /wp:image -->',
+			]
+		);
+		self::factory()->post->create_many( 100, [ 'post_content' => '<!-- wp:image {"id":' . $other . ',"sizeSlug":"large"} --><figure class="wp-block-image"><img src="y.jpg" alt="" class="wp-image-' . $other . ' size-large"/></figure><!-- /wp:image -->' ] );
+
+		$this->assertSame( [ $real ], array_column( MediaUsage::of( $id )['placements'], 'post_id' ) );
+	}
+
+	/**
+	 * An image in a gallery takes its context from beside the gallery.
+	 *
+	 * @return void
+	 */
+	public function test_context_comes_from_the_parent_when_siblings_have_none(): void {
+		$id = $this->image;
+		self::factory()->post->create(
+			[
+				'post_content' => '<!-- wp:paragraph --><p>The new showroom.</p><!-- /wp:paragraph -->'
+					. '<!-- wp:gallery --><figure class="wp-block-gallery"><!-- wp:image {"id":' . $id . '} --><figure class="wp-block-image"><img src="x.jpg" alt="" class="wp-image-' . $id . '"/></figure><!-- /wp:image --></figure><!-- /wp:gallery -->'
+					. '<!-- wp:paragraph --><p>Open on Saturdays.</p><!-- /wp:paragraph -->',
+			]
+		);
+
+		$placement = MediaUsage::of( $id )['placements'][0];
+
+		$this->assertSame( 'The new showroom.', $placement['before'] );
+		$this->assertSame( 'Open on Saturdays.', $placement['after'] );
+	}
+
+	/**
+	 * In classic content the caption is the one around this image, not the first in the post.
+	 *
+	 * @dataProvider classicCaptions
+	 *
+	 * @param string $content Classic content with this image (`%d`) after another captioned one.
+	 *
+	 * @return void
+	 */
+	public function test_a_classic_caption_belongs_to_its_own_image( string $content ): void {
+		self::factory()->post->create( [ 'post_content' => sprintf( $content, $this->image ) ] );
+
+		$this->assertSame( 'Ours', MediaUsage::of( $this->image )['placements'][0]['caption'] );
+	}
+
+	/**
+	 * Figures, caption shortcodes, and the shortcode's older attribute form.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function classicCaptions(): array {
+		return [
+			'figure'            => [ '<figure><img class="wp-image-99999" src="a.jpg" alt=""><figcaption>Other</figcaption></figure><p>Text</p><figure><img class="wp-image-%d" src="x.jpg" alt=""><figcaption>Ours</figcaption></figure>' ],
+			'shortcode'         => [ '[caption id="attachment_99999"]<img class="wp-image-99999" src="a.jpg" alt=""> Other[/caption] [caption id="attachment_%1$d"]<a href="/x"><img class="size-full wp-image-%1$d" src="x.jpg" alt=""></a> Ours[/caption]' ],
+			'shortcode caption' => [ '[caption caption="Other"]<img class="wp-image-99999" src="a.jpg" alt="">[/caption] [caption caption="Ours"]<img class="wp-image-%d" src="x.jpg" alt="">[/caption]' ],
+		];
+	}
+
+	/**
 	 * View-media reports the placements next to the file.
 	 *
 	 * @return void

@@ -25,8 +25,8 @@ use WP_Post;
  * file alone.
  *
  * Found by a text search for the ways blocks and the classic editor refer to
- * an attachment, then confirmed by parsing, so a match on `"id":12` never
- * counts for attachment 123. Only content the current user may read.
+ * an attachment, then confirmed by parsing. Only content the current user may
+ * read.
  *
  * @since 1.7.0
  */
@@ -81,7 +81,7 @@ class MediaUsage {
 		$reader = new BlockReader();
 		foreach ( self::candidates( $attachment_id ) as $post ) {
 			$tree = $reader->read( $post->post_content );
-			array_push( $placements, ...self::in_blocks( $tree, $attachment_id, $post, [] ) );
+			array_push( $placements, ...self::in_blocks( $tree, $attachment_id, $post, [], [] ) );
 		}
 
 		return [
@@ -93,15 +93,16 @@ class MediaUsage {
 	/**
 	 * Placements in one block list, depth first, each with its neighbours' text.
 	 *
-	 * @param array<int, array<string, mixed>> $blocks        Shaped blocks ({@see BlockReader}).
-	 * @param int                              $attachment_id The media file.
-	 * @param WP_Post                          $post          The post they belong to.
-	 * @param string[]                         $headings      Headings above this list, nearest last.
+	 * @param array<int, array<string, mixed>>                 $blocks        Shaped blocks ({@see BlockReader}).
+	 * @param int                                              $attachment_id The media file.
+	 * @param WP_Post                                          $post          The post they belong to.
+	 * @param string[]                                         $headings      Headings above this list, nearest last.
+	 * @param list<array{0: array<int, mixed>, 1: int|string}> $ancestors     Each enclosing list with the parent's position in it, nearest last.
 	 *
 	 * @return list<array<string, mixed>>
 	 * @since 1.7.0
 	 */
-	private static function in_blocks( array $blocks, int $attachment_id, WP_Post $post, array $headings ): array {
+	private static function in_blocks( array $blocks, int $attachment_id, WP_Post $post, array $headings, array $ancestors ): array {
 		$found = [];
 
 		foreach ( $blocks as $index => $block ) {
@@ -122,13 +123,13 @@ class MediaUsage {
 					'block'   => $name,
 					'path'    => $block['path'],
 					'heading' => $headings === [] ? '' : end( $headings ),
-					'before'  => self::text_near( $blocks, $index, -1 ),
-					'after'   => self::text_near( $blocks, $index, 1 ),
+					'before'  => self::context( [ ...$ancestors, [ $blocks, $index ] ], -1 ),
+					'after'   => self::context( [ ...$ancestors, [ $blocks, $index ] ], 1 ),
 				] + self::image_details( $html, $attachment_id, $block['attributes'] );
 			}
 
 			if ( $block['innerBlocks'] !== [] ) {
-				array_push( $found, ...self::in_blocks( $block['innerBlocks'], $attachment_id, $post, $headings ) );
+				array_push( $found, ...self::in_blocks( $block['innerBlocks'], $attachment_id, $post, $headings, [ ...$ancestors, [ $blocks, $index ] ] ) );
 			}
 		}
 
@@ -171,14 +172,86 @@ class MediaUsage {
 			$link = $attributes['href'];
 		}
 
-		$caption = preg_match( '#<figcaption[^>]*>(.*?)</figcaption>#s', $html, $match ) === 1 ? trim( wp_strip_all_tags( $match[1] ) ) : '';
-
 		return [
 			'alt'        => $alt,
 			'decorative' => ! empty( $attributes['isDecorative'] ),
 			'link'       => $link,
-			'caption'    => $caption,
+			'caption'    => $classic ? self::classic_caption( $html, $attachment_id ) : self::first_caption( $html ),
 		];
+	}
+
+	/**
+	 * The first `<figcaption>` in the markup: an image block has one figure.
+	 *
+	 * @param string $html The markup.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	private static function first_caption( string $html ): string {
+		return preg_match( '#<figcaption[^>]*>(.*?)</figcaption>#s', $html, $match ) === 1 ? trim( wp_strip_all_tags( $match[1] ) ) : '';
+	}
+
+	/**
+	 * The caption of the figure or `[caption]` shortcode around this file's image.
+	 *
+	 * Classic content can hold several captioned images; the first caption in
+	 * the markup may belong to another one.
+	 *
+	 * @param string $html          The classic markup.
+	 * @param int    $attachment_id The media file.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	private static function classic_caption( string $html, int $attachment_id ): string {
+		$image = '/\bwp-image-' . $attachment_id . '\b/';
+
+		preg_match_all( '#<figure\b[^>]*>.*?</figure>#s', $html, $figures );
+		foreach ( $figures[0] as $figure ) {
+			if ( preg_match( $image, $figure ) === 1 ) {
+				return self::first_caption( $figure );
+			}
+		}
+
+		// The caption is the attribute (older editors) or the text after the image.
+		preg_match_all( '#\[caption\b([^\]]*)\](.*?)\[/caption\]#s', $html, $shortcodes, PREG_SET_ORDER );
+		foreach ( $shortcodes as $shortcode ) {
+			if ( preg_match( $image, $shortcode[2] ) !== 1 ) {
+				continue;
+			}
+			$attributes = shortcode_parse_atts( $shortcode[1] );
+			if ( is_array( $attributes ) && trim( (string) ( $attributes['caption'] ?? '' ) ) !== '' ) {
+				return trim( wp_strip_all_tags( (string) $attributes['caption'] ) );
+			}
+
+			return trim( wp_strip_all_tags( $shortcode[2] ) );
+		}
+
+		return '';
+	}
+
+	/**
+	 * The nearest text on one side, from the siblings first, then the parent's.
+	 *
+	 * An image in a gallery, columns or group often has no text beside it; the
+	 * text that says what it shows is next to the container.
+	 *
+	 * @param list<array{0: array<int, mixed>, 1: int|string}> $levels    Each block list with a position in it, the image's own last.
+	 * @param int                                              $direction -1 for before, 1 for after.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	private static function context( array $levels, int $direction ): string {
+		foreach ( array_reverse( $levels ) as [ $blocks, $index ] ) {
+			$text = self::text_near( $blocks, (int) $index, $direction );
+			if ( $text !== '' ) {
+				return $text;
+			}
+		}
+
+		return '';
 	}
 
 	/**
@@ -222,6 +295,10 @@ class MediaUsage {
 	/**
 	 * Readable content whose text may refer to the attachment.
 	 *
+	 * Each pattern ends where the id ends, so attachment 12 does not pull in
+	 * posts that use 123. The newest 100 matches only; parsing still confirms
+	 * each placement.
+	 *
 	 * @param int $attachment_id The media file.
 	 *
 	 * @return list<WP_Post>
@@ -230,20 +307,22 @@ class MediaUsage {
 	private static function candidates( int $attachment_id ): array {
 		global $wpdb;
 
-		$like = [
-			'%' . $wpdb->esc_like( 'wp-image-' . $attachment_id ) . '%',
-			'%' . $wpdb->esc_like( '"id":' . $attachment_id ) . '%',
-			'%' . $wpdb->esc_like( '"mediaId":' . $attachment_id ) . '%',
-		];
+		$like = [];
+		foreach ( [ 'wp-image-%d"', 'wp-image-%d ', '"id":%d,', '"id":%d}', '"mediaId":%d,', '"mediaId":%d}' ] as $pattern ) {
+			$like[] = '%' . $wpdb->esc_like( sprintf( $pattern, $attachment_id ) ) . '%';
+		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A content search core has no API for; results are confirmed by parsing.
 		$ids = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT ID FROM %i WHERE post_type NOT IN ( 'revision', 'attachment', 'nav_menu_item', 'customize_changeset', 'oembed_cache', 'albert_skill' ) AND post_status NOT IN ( 'trash', 'auto-draft', 'inherit' ) AND ( post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s ) ORDER BY post_modified DESC LIMIT 100",
+				"SELECT ID FROM %i WHERE post_type NOT IN ( 'revision', 'attachment', 'nav_menu_item', 'customize_changeset', 'oembed_cache', 'albert_skill' ) AND post_status NOT IN ( 'trash', 'auto-draft', 'inherit' ) AND ( post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s ) ORDER BY post_modified DESC LIMIT 100",
 				$wpdb->posts,
 				$like[0],
 				$like[1],
-				$like[2]
+				$like[2],
+				$like[3],
+				$like[4],
+				$like[5]
 			)
 		);
 
