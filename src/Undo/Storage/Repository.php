@@ -897,6 +897,31 @@ class Repository {
 	}
 
 	/**
+	 * Delete finished entries with no items left, made before a cutoff.
+	 *
+	 * @param string $before UTC datetime.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	public function delete_itemless_older_than( string $before ): void {
+		global $wpdb;
+
+		do {
+			$deleted = $wpdb->query(
+				$wpdb->prepare(
+					"DELETE FROM %i WHERE status <> 'recording' AND created_at < %s AND NOT EXISTS ( SELECT 1 FROM %i i WHERE i.change_id = %i.id ) LIMIT 1000",
+					Tables::changes( $this->blog_id ),
+					$before,
+					Tables::change_items( $this->blog_id ),
+					Tables::changes( $this->blog_id )
+				)
+			);
+			self::check();
+		} while ( $deleted === 1000 );
+	}
+
+	/**
 	 * The UTC cutoff for a retention window in days.
 	 *
 	 * @param int $days Window.

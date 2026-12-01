@@ -45,6 +45,15 @@ class ChangeJournalPrune implements Hookable {
 	const DELETE_AFTER_DAYS = 1;
 
 	/**
+	 * Days an entry that kept nothing to revert (a call Albert could not
+	 * record) stays listed when the policy has no time limit. Long enough to
+	 * be seen and acted on; without it such rows would never go.
+	 *
+	 * @var int
+	 */
+	const NOTHING_KEPT_DAYS = 14;
+
+	/**
 	 * How long an entry may stay `recording` before it counts as abandoned, in seconds.
 	 *
 	 * @var int
@@ -110,6 +119,9 @@ class ChangeJournalPrune implements Hookable {
 			}
 			foreach ( Repository::cutoffs( $policy, self::DELETE_AFTER_DAYS ) as $cutoff ) {
 				$this->repository->delete_older_than( $cutoff );
+			}
+			if ( $policy->max_age_days() === 0 ) {
+				$this->repository->delete_itemless_older_than( Repository::cutoff( self::NOTHING_KEPT_DAYS ) );
 			}
 		} catch ( \Throwable $e ) {
 			// Counted, so retention that stopped working can be reported rather than go unseen.
