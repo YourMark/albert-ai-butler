@@ -16,6 +16,7 @@ on:
   pull_request:
     paths:
       - 'assets/src/**'
+      - 'tests/js/**'
       - 'package.json'
       - 'package-lock.json'
       - 'webpack.config.js'
@@ -26,6 +27,7 @@ on:
       - development
     paths:
       - 'assets/src/**'
+      - 'tests/js/**'
       - 'package.json'
       - 'package-lock.json'
       - 'webpack.config.js'
@@ -52,6 +54,9 @@ jobs:
       - name: Lint
         run: npm run lint:js
 
+      - name: Unit tests
+        run: npm run test:js
+
       # The real gate. A JSX change that does not compile produces no bundle,
       # and the screen falls back to its "run npm install && npm run build"
       # notice on a live site.
@@ -68,13 +73,13 @@ jobs:
           done
           echo "All admin bundles present."
 
-      # DataViews ships once, in the shared chunk. A screen bundle that carries
-      # its own copy means its entry is missing from dataviewsEntries.
-      - name: Confirm DataViews is not duplicated
+      # The data views ship once, in the shared chunk. A screen bundle that
+      # carries its own copy means its entry is missing from dataviewsEntries.
+      - name: Confirm the data views are not duplicated
         run: |
           for entry in abilities skills context; do
-            if grep -q 'dataviews-view-table' "assets/build/js/${entry}.js"; then
-              echo "::error::assets/build/js/${entry}.js bundles its own DataViews; add it to dataviewsEntries in webpack.config.js"
+            if grep -q 'albert-data-table' "assets/build/js/${entry}.js"; then
+              echo "::error::assets/build/js/${entry}.js bundles its own data views; add it to dataviewsEntries in webpack.config.js"
               exit 1
             fi
           done

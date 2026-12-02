@@ -36,7 +36,7 @@ Shared (submodule, `git@github.com:YourMark/albert-agent-rules`):
 Product-specific:
 - [Patterns](.claude/rules/patterns.md) - Albert class patterns, bounded contexts, testing stubs
 - [Abilities](.claude/rules/abilities.md) - creating an ability
-- [Abilities screen](.claude/rules/abilities-screen.md) - the DataViews screen, row augmentation, source labels
+- [Abilities screen](.claude/rules/abilities-screen.md) - the data views screen, row augmentation, source labels
 - [Agent context](.claude/rules/agent-context.md) - what `discover-abilities` tells an assistant, the skills registry
 - [Blocks](.claude/rules/blocks.md) - why block templates are hand-written, the editor validity check
 - [Safe mode](.claude/rules/safe-mode.md) - what is held for approval, and why

@@ -2,7 +2,7 @@
  * Albert → Skills screen.
  *
  * A read-only library of every skill in the doc-21 registry, on the same
- * DataViews table Abilities uses (search, filter, sort, density, a table/grid
+ * data views table Abilities uses (search, filter, sort, density, a table/grid
  * switch), so this screen matches the one it was scoped to mirror
  * (docs/features/23-skills.md's Claude Code prompt: "mirror Abilities screen
  * conventions"). Data loads once over REST and is filtered/sorted/paginated
@@ -10,7 +10,7 @@
  * opens the read-only detail fly-in; there is nothing to enable, disable, or
  * bulk-act on; 23a ships visibility only.
  */
-import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
+import { DataViews, filterSortAndPaginate } from '../shared/data-views';
 import { Spinner } from '@wordpress/components';
 import {
 	useCallback,
@@ -193,13 +193,13 @@ export default function SkillsApp() {
 			) }
 
 			{ /*
-			   * The list below can be complete and reach nobody: switching off
-			   * `albert/get-skill` suppresses the entire skills index, so no
-			   * assistant is ever told any of this exists. Said here because
-			   * this is the screen somebody looks at to find out whether their
-			   * skills are working — the Abilities screen shows the switch, but
-			   * not what it costs.
-			   */ }
+			 * The list below can be complete and reach nobody: switching off
+			 * `albert/get-skill` suppresses the entire skills index, so no
+			 * assistant is ever told any of this exists. Said here because
+			 * this is the screen somebody looks at to find out whether their
+			 * skills are working — the Abilities screen shows the switch, but
+			 * not what it costs.
+			 */ }
 			{ ! isLoading && ! isReachable && items.length > 0 && (
 				<p className="albert-hint albert-hint--warning">
 					{ __(

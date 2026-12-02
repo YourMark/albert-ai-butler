@@ -139,7 +139,7 @@
 	 *                                   label and its control
 	 *   wide     Dashboard, Connections multi-column content that has something
 	 *                                   to put in the extra room
-	 *   full     Abilities, Skills      DataViews tables, which take whatever
+	 *   full     Abilities, Skills      data tables, which take whatever
 	 *                                   the viewport gives them
 	 *
 	 * "full" has no token, because it is the absence of a cap rather than a
@@ -162,11 +162,11 @@
 	--albert-measure-field-label: 16.25rem; /* 260px — the label column of a field row */
 
 	/* Control height — 2rem (32px), the height @wordpress/components gives a
-	   compact control. Albert's own inputs and core's DataViews controls sit
+	   compact control. Albert's own inputs and the data views controls sit
 	   side by side across these screens, so they share one height. */
 	--albert-control-height: 2rem;
 
-	/* The DataViews toolbar: one width for every filter select, and a wider one
+	/* The data views toolbar: one width for every filter select, and a wider one
 	   for search so the row reads as "search, then filters" rather than as six
 	   identical boxes. A native <select> sizes to its widest option, so without
 	   a width declared the filters vary with whatever happens to be in their

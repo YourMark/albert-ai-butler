@@ -156,7 +156,7 @@ these published handles and constants. All are part of the public contract.
 | `albert-tokens` (`Admin\Assets::TOKENS_HANDLE`) | The design tokens. Colour, spacing, type, radius, motion. |
 | `albert-primitives` (`Admin\Assets::PRIMITIVES_HANDLE`) | The shared components. Depends on the tokens, so naming this one alone is enough. |
 | `albert-abilities-app`, `albert-skills-app`, `albert-context-app` | Each React screen's script. Depend on `albert-abilities-app` to run before the Abilities screen renders (the JS seams below). |
-| `albert-dataviews` (`Admin\Assets::DATAVIEWS_HANDLE`, 1.6.0+) | Script and stylesheet: the one shared @wordpress/dataviews build, loaded ahead of the Abilities and Skills scripts. The script is a chunk of Albert's webpack build that runs only under the `albert-runtime` script, so an add-on cannot import DataViews from it; depend on the screen script instead. The stylesheet handle predates 1.6.0. |
+| `albert-dataviews` (`Admin\Assets::DATAVIEWS_HANDLE`, 1.6.0+) | Script and stylesheet: Albert's shared data views (the table, grid and list behind Abilities and Skills), loaded ahead of those screens' scripts. Built on `wp-components`; it replaced the bundled @wordpress/dataviews and keeps its contract. The script is a chunk of Albert's webpack build that runs only under the `albert-runtime` script, so an add-on cannot import from it; depend on the screen script instead. The stylesheet handle predates 1.6.0. |
 | `Admin\Menu::POSITION_*` | `admin_menu` priorities that fix submenu order. Add-ons use `POSITION_ADDONS` or later so a future core screen cannot be pushed below third-party entries. |
 
 ```php
@@ -185,7 +185,7 @@ Full token and primitive reference: `docs/design-system.md`.
 
 Filters run on the structured array; the wire text and the Context screen's preview are both built from `Payload::segments()`. The rules are in `.claude/rules/agent-context.md`.
 
-JS (client-side) seams for the Abilities DataViews screen (`@wordpress/hooks` filters):
+JS (client-side) seams for the Abilities screen (`@wordpress/hooks` filters):
 `albert.abilities.permissions_section` replaces the fly-in's Permissions section (its `api` exposes
 `capabilityContent` to reuse and `registerCloseGuard` to confirm before close), and
 `albert.abilities.panel_sections` appends generic sections. Full contract for every Abilities-screen
