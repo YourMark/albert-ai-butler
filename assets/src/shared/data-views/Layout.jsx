@@ -1,0 +1,492 @@
+/**
+ * The three layouts: a table, a grid of cards and a stacked list. Which one
+ * renders is `view.type`.
+ */
+import { Icon, Spinner } from '@wordpress/components';
+import { useEffect, useRef } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
+import { arrowDown, arrowUp } from '@wordpress/icons';
+import { useDataViews } from './context';
+import {
+	getSelectableItems,
+	getSelectAllState,
+	nextSort,
+	toggleAll,
+	toggleId,
+} from './selection';
+
+// Clicks on these inside a row act on themselves, never on the row's selection.
+const INTERACTIVE =
+	'a, button, input, select, textarea, label, [role="button"], [role="switch"]';
+
+/**
+ * A field's cell content: its own render, else the matching element's label,
+ * else the raw value.
+ *
+ * @param {Object} props       Props.
+ * @param {Object} props.field Normalised field.
+ * @param {Object} props.item  Row.
+ * @return {Element} The value.
+ */
+function FieldValue( { field, item } ) {
+	if ( field.render ) {
+		const Render = field.render;
+		return <Render item={ item } field={ field } />;
+	}
+	const value = field.getValue( { item } );
+	const element = field.elements?.find( ( el ) => el.value === value );
+	return element ? element.label : value ?? '';
+}
+
+/**
+ * The title field, as a button when the row opens.
+ *
+ * @param {Object} props      Props.
+ * @param {Object} props.item Row.
+ * @return {Element|null} The title.
+ */
+function Title( { item } ) {
+	const { fields, view, onClickItem, isItemClickable } = useDataViews();
+	const field = fields.find( ( { id } ) => id === view.titleField );
+	if ( ! field ) {
+		return null;
+	}
+	if ( ! onClickItem || ! isItemClickable( item ) ) {
+		return <FieldValue field={ field } item={ item } />;
+	}
+	return (
+		<button
+			type="button"
+			className="albert-data-views__title-button"
+			onClick={ ( event ) => {
+				event.stopPropagation();
+				onClickItem( item );
+			} }
+		>
+			<FieldValue field={ field } item={ item } />
+		</button>
+	);
+}
+
+/**
+ * A row's selection checkbox, named after the row so a screen reader hears
+ * which item it selects.
+ *
+ * @param {Object}  props            Props.
+ * @param {Object}  props.item       Row.
+ * @param {boolean} props.selectable Whether any bulk action applies to it.
+ * @return {Element} The checkbox.
+ */
+function RowCheckbox( { item, selectable } ) {
+	const { fields, view, getItemId, selection, setSelection } = useDataViews();
+	const id = getItemId( item );
+	const titleField = fields.find( ( field ) => field.id === view.titleField );
+	const name = titleField ? titleField.getValue( { item } ) : id;
+	return (
+		<input
+			type="checkbox"
+			className="albert-data-views__checkbox"
+			checked={ selection.includes( id ) }
+			disabled={ ! selectable }
+			aria-label={ sprintf(
+				/* translators: %s: item name. */
+				__( 'Select %s', 'albert-ai-butler' ),
+				name
+			) }
+			onChange={ () => setSelection( toggleId( selection, id ) ) }
+		/>
+	);
+}
+
+/**
+ * "Select all" for the rows on this page, indeterminate when some are.
+ *
+ * @return {Element} The checkbox.
+ */
+export function SelectAllCheckbox() {
+	const { data, actions, getItemId, selection, setSelection, selectAllRef } =
+		useDataViews();
+	const ids = getSelectableItems( data, actions ).map( getItemId );
+	const state = getSelectAllState( selection, ids );
+	const ref = useRef( null );
+
+	useEffect( () => {
+		if ( ref.current ) {
+			ref.current.indeterminate = state === 'some';
+		}
+	}, [ state ] );
+
+	// Shared with the bulk bar, which hands focus here once it closes.
+	useEffect( () => {
+		selectAllRef.current = ref.current;
+		return () => {
+			selectAllRef.current = null;
+		};
+	}, [ selectAllRef ] );
+
+	return (
+		<input
+			ref={ ref }
+			type="checkbox"
+			className="albert-data-views__checkbox"
+			checked={ state === 'all' }
+			aria-label={
+				state === 'all'
+					? __( 'Deselect all', 'albert-ai-butler' )
+					: __( 'Select all', 'albert-ai-butler' )
+			}
+			onChange={ () => setSelection( toggleAll( selection, ids ) ) }
+		/>
+	);
+}
+
+/**
+ * The fields shown besides the title, in view order.
+ *
+ * @param {Array}  fields Normalised fields.
+ * @param {Object} view   The view.
+ * @return {Array} Visible fields.
+ */
+function visibleFields( fields, view ) {
+	return ( view.fields || [] )
+		.filter( ( id ) => id !== view.titleField )
+		.map( ( id ) => fields.find( ( field ) => field.id === id ) )
+		.filter( Boolean );
+}
+
+/**
+ * Column width hints from `view.layout.styles`, as DataViews applies them.
+ *
+ * @param {Object} view The view.
+ * @param {string} id   Field id.
+ * @return {Object} Inline style.
+ */
+function columnStyle( view, id ) {
+	const { width, minWidth, maxWidth } = view.layout?.styles?.[ id ] ?? {};
+	return { width, minWidth, maxWidth };
+}
+
+/**
+ * A column header: a sort button when the field sorts, plain text otherwise.
+ *
+ * @param {Object} props       Props.
+ * @param {Object} props.field Normalised field.
+ * @return {Element} The header cell.
+ */
+function ColumnHeader( { field } ) {
+	const { view, onChangeView } = useDataViews();
+	const sorted = view.sort?.field === field.id ? view.sort.direction : null;
+	let ariaSort;
+	if ( sorted ) {
+		ariaSort = sorted === 'asc' ? 'ascending' : 'descending';
+	}
+	return (
+		<th
+			scope="col"
+			style={ columnStyle( view, field.id ) }
+			aria-sort={ ariaSort }
+			className="albert-data-table__header"
+		>
+			{ field.enableSorting === false ? (
+				<span className="albert-data-table__header-label">
+					{ field.header }
+				</span>
+			) : (
+				<button
+					type="button"
+					className="albert-data-table__sort"
+					onClick={ () =>
+						onChangeView( {
+							...view,
+							sort: nextSort( view, field.id ),
+							page: 1,
+						} )
+					}
+				>
+					{ field.header }
+					{ sorted && (
+						<Icon
+							icon={ sorted === 'asc' ? arrowUp : arrowDown }
+							size={ 16 }
+						/>
+					) }
+				</button>
+			) }
+		</th>
+	);
+}
+
+/**
+ * The table layout.
+ *
+ * @return {Element} The table.
+ */
+function Table() {
+	const {
+		data,
+		fields,
+		view,
+		actions,
+		getItemId,
+		selection,
+		setSelection,
+		hasBulkActions,
+	} = useDataViews();
+	const titleField = fields.find( ( field ) => field.id === view.titleField );
+	const columns = visibleFields( fields, view );
+	const selectable = getSelectableItems( data, actions );
+	const density = view.layout?.density || 'balanced';
+
+	return (
+		<div className="albert-data-table__scroll">
+			<table
+				className={ `albert-data-table albert-data-table--${ density }` }
+			>
+				<thead>
+					<tr>
+						{ hasBulkActions && (
+							<th
+								scope="col"
+								className="albert-data-table__checkbox-cell"
+							>
+								<SelectAllCheckbox />
+							</th>
+						) }
+						{ titleField && <ColumnHeader field={ titleField } /> }
+						{ columns.map( ( field ) => (
+							<ColumnHeader key={ field.id } field={ field } />
+						) ) }
+					</tr>
+				</thead>
+				<tbody>
+					{ data.map( ( item ) => {
+						const id = getItemId( item );
+						const isSelected = selection.includes( id );
+						const canSelect = selectable.includes( item );
+						return (
+							<tr
+								key={ id }
+								className={
+									isSelected
+										? 'albert-data-table__row is-selected'
+										: 'albert-data-table__row'
+								}
+								// A pointer shortcut DataViews also has; the
+								// checkbox is the keyboard and screen reader route.
+								onClick={ ( event ) => {
+									if (
+										! hasBulkActions ||
+										! canSelect ||
+										event.target.closest( INTERACTIVE ) ||
+										window.getSelection()?.type === 'Range'
+									) {
+										return;
+									}
+									setSelection( toggleId( selection, id ) );
+								} }
+							>
+								{ hasBulkActions && (
+									<td className="albert-data-table__checkbox-cell">
+										<RowCheckbox
+											item={ item }
+											selectable={ canSelect }
+										/>
+									</td>
+								) }
+								{ titleField && (
+									<th
+										scope="row"
+										className="albert-data-table__title"
+										style={ columnStyle(
+											view,
+											titleField.id
+										) }
+									>
+										<Title item={ item } />
+									</th>
+								) }
+								{ columns.map( ( field ) => (
+									<td
+										key={ field.id }
+										style={ columnStyle( view, field.id ) }
+									>
+										<FieldValue
+											field={ field }
+											item={ item }
+										/>
+									</td>
+								) ) }
+							</tr>
+						);
+					} ) }
+				</tbody>
+			</table>
+		</div>
+	);
+}
+
+/**
+ * The grid layout: one card per row, badge fields under the title.
+ *
+ * @return {Element} The grid.
+ */
+function Grid() {
+	const {
+		data,
+		fields,
+		view,
+		actions,
+		getItemId,
+		selection,
+		hasBulkActions,
+	} = useDataViews();
+	const selectable = getSelectableItems( data, actions );
+	const badgeIds = view.layout?.badgeFields || [];
+	const shown = visibleFields( fields, view );
+	const badges = shown.filter( ( field ) => badgeIds.includes( field.id ) );
+	const regular = shown.filter(
+		( field ) => ! badgeIds.includes( field.id )
+	);
+
+	return (
+		// role="list" because `list-style: none` drops list semantics in Safari.
+		// eslint-disable-next-line jsx-a11y/no-redundant-roles
+		<ul className="albert-data-grid" role="list">
+			{ data.map( ( item ) => {
+				const id = getItemId( item );
+				return (
+					<li key={ id } className="albert-data-grid__item">
+						<article
+							className={
+								selection.includes( id )
+									? 'albert-data-grid__card is-selected'
+									: 'albert-data-grid__card'
+							}
+						>
+							<div className="albert-data-grid__head">
+								{ hasBulkActions && (
+									<RowCheckbox
+										item={ item }
+										selectable={ selectable.includes(
+											item
+										) }
+									/>
+								) }
+								<Title item={ item } />
+							</div>
+							{ badges.length > 0 && (
+								<div className="albert-data-grid__badges">
+									{ badges.map( ( field ) => (
+										<FieldValue
+											key={ field.id }
+											field={ field }
+											item={ item }
+										/>
+									) ) }
+								</div>
+							) }
+							{ regular.length > 0 && (
+								<dl className="albert-data-grid__fields">
+									{ regular.map( ( field ) => (
+										<div
+											key={ field.id }
+											className="albert-data-grid__field"
+										>
+											<dt>{ field.label }</dt>
+											<dd>
+												<FieldValue
+													field={ field }
+													item={ item }
+												/>
+											</dd>
+										</div>
+									) ) }
+								</dl>
+							) }
+						</article>
+					</li>
+				);
+			} ) }
+		</ul>
+	);
+}
+
+/**
+ * The list layout: title, then every other field on one meta line, labelled
+ * for screen readers only.
+ *
+ * @return {Element} The list.
+ */
+function List() {
+	const { data, fields, view, getItemId } = useDataViews();
+	const shown = visibleFields( fields, view );
+
+	return (
+		// eslint-disable-next-line jsx-a11y/no-redundant-roles
+		<ul className="albert-data-list" role="list">
+			{ data.map( ( item ) => (
+				<li
+					key={ getItemId( item ) }
+					className="albert-data-list__item"
+				>
+					<article className="albert-data-list__row">
+						<Title item={ item } />
+						{ shown.length > 0 && (
+							<dl className="albert-data-list__fields">
+								{ shown.map( ( field ) => (
+									<div
+										key={ field.id }
+										className="albert-data-list__field"
+									>
+										<dt className="screen-reader-text">
+											{ field.label }
+										</dt>
+										<dd>
+											<FieldValue
+												field={ field }
+												item={ item }
+											/>
+										</dd>
+									</div>
+								) ) }
+							</dl>
+						) }
+					</article>
+				</li>
+			) ) }
+		</ul>
+	);
+}
+
+const LAYOUTS = { table: Table, grid: Grid, list: List };
+
+/**
+ * The layout `view.type` names, or the empty / loading state.
+ *
+ * @return {Element} The layout.
+ */
+export default function Layout() {
+	const { data, view, empty, isLoading, layoutRef } = useDataViews();
+	const Current = LAYOUTS[ view.type ] || Table;
+
+	let content = <Current />;
+	if ( ! data.length ) {
+		content = isLoading ? (
+			<Spinner />
+		) : (
+			<div className="albert-data-views__empty">
+				{ empty ?? <p>{ __( 'No results', 'albert-ai-butler' ) }</p> }
+			</div>
+		);
+	}
+
+	return (
+		<div
+			ref={ layoutRef }
+			className={ `albert-data-views__layout albert-data-views__layout--${ view.type }` }
+			tabIndex={ -1 }
+		>
+			{ content }
+		</div>
+	);
+}
