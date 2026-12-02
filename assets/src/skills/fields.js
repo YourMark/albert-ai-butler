@@ -19,15 +19,16 @@ import { SINGLE_SELECT } from '../shared/ToolbarControls';
  * @return {Element} The cell.
  */
 function SkillCell( { item } ) {
+	// Spans only: the cell renders inside the row's open button.
 	return (
-		<div className="albert-skill-cell">
+		<span className="albert-skill-cell">
 			<span className="albert-skill-cell__slug">{ item.slug }</span>
 			{ item.summary && (
 				<span className="albert-skill-cell__desc">
 					{ item.summary }
 				</span>
 			) }
-		</div>
+		</span>
 	);
 }
 

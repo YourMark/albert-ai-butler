@@ -1,0 +1,160 @@
+/**
+ * The data-views root: holds the shared state and renders either the composed
+ * children or the default toolbar, layout and footer.
+ */
+import { useCallback, useMemo, useRef, useState } from '@wordpress/element';
+import { DataViewsContext } from './context';
+import { normalizeFields } from './filterSortAndPaginate';
+import { getSelectableItems } from './selection';
+import Layout from './Layout';
+import { Footer, BulkActionToolbar } from './Footer';
+import { ViewConfig, LayoutSwitcher } from './ViewConfig';
+import Search from './Search';
+
+const DEFAULT_LAYOUTS = { table: {} };
+const NO_ACTIONS = [];
+const NO_SELECTION = [];
+
+/**
+ * @param {Object}   props                   DataViews' props.
+ * @param {Array}    props.data              The rows on the current page.
+ * @param {Array}    props.fields            Field definitions.
+ * @param {Object}   props.view              The view.
+ * @param {Function} props.onChangeView      View setter.
+ * @param {Array}    props.actions           Actions; only bulk ones are rendered.
+ * @param {Object}   props.defaultLayouts    Offered layouts, keyed by type.
+ * @param {Object}   props.paginationInfo    `{ totalItems, totalPages }`.
+ * @param {Function} props.getItemId         Row to id.
+ * @param {Function} props.onClickItem       Opens a row.
+ * @param {Function} props.isItemClickable   Whether a row opens.
+ * @param {Array}    props.selection         Selected ids, when controlled.
+ * @param {Function} props.onChangeSelection Selection setter.
+ * @param {Element}  props.empty             Shown when there are no rows.
+ * @param {boolean}  props.isLoading         Whether rows are loading.
+ * @param {Element}  props.children          Custom composition.
+ * @return {Element} The data views.
+ */
+export default function DataViews( {
+	data,
+	fields,
+	view,
+	onChangeView,
+	actions = NO_ACTIONS,
+	defaultLayouts = DEFAULT_LAYOUTS,
+	paginationInfo,
+	getItemId = ( item ) => item.id,
+	onClickItem,
+	isItemClickable = () => true,
+	selection: controlledSelection,
+	onChangeSelection,
+	empty,
+	isLoading = false,
+	children,
+} ) {
+	const [ ownSelection, setOwnSelection ] = useState( NO_SELECTION );
+	const rawSelection = controlledSelection ?? ownSelection;
+
+	// Like DataViews, a selection only counts the rows actually on screen, so
+	// a filter or page change never leaves a hidden row selected.
+	const selection = useMemo(
+		() =>
+			rawSelection.filter( ( id ) =>
+				data.some( ( item ) => getItemId( item ) === id )
+			),
+		[ rawSelection, data, getItemId ]
+	);
+
+	const setSelection = useCallback(
+		( next ) => {
+			if ( controlledSelection === undefined ) {
+				setOwnSelection( next );
+			}
+			onChangeSelection?.( next );
+		},
+		[ controlledSelection, onChangeSelection ]
+	);
+
+	const normalizedFields = useMemo(
+		() => normalizeFields( fields ),
+		[ fields ]
+	);
+
+	const hasBulkActions = useMemo(
+		() => getSelectableItems( data, actions ).length > 0,
+		[ data, actions ]
+	);
+
+	// Where focus goes once a bulk action or Cancel removes the bulk bar it
+	// was on: the select-all checkbox if the layout has one, else the layout.
+	const selectAllRef = useRef( null );
+	const layoutRef = useRef( null );
+	const restoreFocus = useCallback( () => {
+		window.requestAnimationFrame( () => {
+			( selectAllRef.current || layoutRef.current )?.focus();
+		} );
+	}, [] );
+
+	const value = useMemo(
+		() => ( {
+			data,
+			fields: normalizedFields,
+			view,
+			onChangeView,
+			actions,
+			defaultLayouts,
+			paginationInfo,
+			getItemId,
+			onClickItem,
+			isItemClickable,
+			selection,
+			setSelection,
+			hasBulkActions,
+			empty,
+			isLoading,
+			selectAllRef,
+			layoutRef,
+			restoreFocus,
+		} ),
+		[
+			data,
+			normalizedFields,
+			view,
+			onChangeView,
+			actions,
+			defaultLayouts,
+			paginationInfo,
+			getItemId,
+			onClickItem,
+			isItemClickable,
+			selection,
+			setSelection,
+			hasBulkActions,
+			empty,
+			isLoading,
+			restoreFocus,
+		]
+	);
+
+	return (
+		<DataViewsContext.Provider value={ value }>
+			<div className="albert-data-views">
+				{ children ?? (
+					<>
+						<div className="albert-toolbar">
+							<div className="albert-toolbar__group">
+								<Search />
+							</div>
+							<div className="albert-toolbar__group albert-toolbar__group--end">
+								<ViewConfig />
+								<LayoutSwitcher />
+							</div>
+						</div>
+						<BulkActionToolbar />
+						<Layout />
+						<Footer />
+					</>
+				) }
+			</div>
+		</DataViewsContext.Provider>
+	);
+}

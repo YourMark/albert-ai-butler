@@ -62,15 +62,16 @@ export function Badges( { badges } ) {
  * @return {Element} The cell.
  */
 function AbilityCell( { item } ) {
+	// Spans only: the cell renders inside the row's open button.
 	return (
-		<div className="albert-ability-cell">
+		<span className="albert-ability-cell">
 			<span className="albert-ability-cell__label">{ item.label }</span>
 			<code className="albert-ability-cell__id">{ item.id }</code>
 			<span className="albert-ability-cell__desc">
 				{ item.description }
 			</span>
 			<Badges badges={ item.badges } />
-		</div>
+		</span>
 	);
 }
 

@@ -8,28 +8,21 @@
  * manifest (dependencies + version).
  *
  * @wordpress/* packages externalize to the `wp.*` globals via the bundled
- * dependency-extraction plugin, EXCEPT @wordpress/dataviews, which no supported
- * WordPress ships, so it is compiled in. The screens that use it share one copy:
- * the `dataviews` chunk holds every vendor module those screens bundle
- * (DataViews and its own dependencies), and `runtimeChunk: 'single'` gives all
- * entries one webpack runtime so the shared chunk is loaded once.
- * AbstractReactPage enqueues both ahead of the screen script. Core registers no
- * style handle for DataViews, so its stylesheet is file-copied (NOT imported
- * through JS) into assets/build/css/ by the CopyWebpackPlugin below.
+ * dependency-extraction plugin. The screens that render a data view share one
+ * copy of it: the `dataviews` chunk holds the shared modules and bundled
+ * vendor code those screens use (assets/src/shared/data-views/ among them),
+ * and `runtimeChunk: 'single'` gives all entries one webpack runtime so the
+ * shared chunk is loaded once. AbstractReactPage enqueues both ahead of the
+ * screen script.
  *
  * Output goes to assets/build/js/ (NOT the default root build/, which the
  * release workflow uses as its zip-staging dir). assets/ is copied wholesale
  * into the shipped zip, so output under it is shipped.
  */
 const path = require( 'path' );
-const CopyWebpackPlugin = require( 'copy-webpack-plugin' );
 const defaultConfig = require( '@wordpress/scripts/config/webpack.config' );
 
-const dataviewsDir = path.dirname(
-	require.resolve( '@wordpress/dataviews/package.json' )
-);
-
-// Entries that render DataViews. Keep in step with needs_dataviews_css() in PHP.
+// Entries that render a data view. Keep in step with needs_dataviews_css() in PHP.
 const dataviewsEntries = [ 'abilities', 'skills' ];
 
 module.exports = {
@@ -52,22 +45,11 @@ module.exports = {
 				...defaultConfig.optimization.splitChunks.cacheGroups,
 				dataviews: {
 					name: 'dataviews',
-					test: /[\\/]node_modules[\\/]/,
+					test: /[\\/](node_modules|assets[\\/]src[\\/]shared)[\\/]/,
 					chunks: ( chunk ) => dataviewsEntries.includes( chunk.name ),
 					enforce: true,
 				},
 			},
 		},
 	},
-	plugins: [
-		...defaultConfig.plugins,
-		new CopyWebpackPlugin( {
-			patterns: [
-				{
-					from: path.join( dataviewsDir, 'build-style', 'style.css' ),
-					to: path.resolve( __dirname, 'assets/build/css/dataviews.css' ),
-				},
-			],
-		} ),
-	],
 };
