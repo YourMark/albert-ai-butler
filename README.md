@@ -173,6 +173,16 @@ Website: https://yourmark.nl
 
 ## Changelog
 
+### 1.7.0
+
+**Improvements**
+
+- The Claude Desktop install file is much smaller, and so is Albert: it now carries Albert's own small connector instead of a general-purpose one. After this update Claude Desktop asks you to approve the connection once more; after that it stays connected across updates and restarts.
+
+**Developer**
+
+- Removed: the bundled mcp-remote build and its `tools/claude-desktop/` build project. The Claude Desktop bridge is now plain Node.js modules in `assets/claude-desktop/` with no dependencies, tested with `npm run test:bridge`. It keeps its sign-in in `~/.albert-ai-butler/claude-desktop/`.
+
 ### 1.6.0
 Your assistant can now manage menus, comments and revisions, search your whole site and report Site Health. Requires WordPress 7.1 and PHP 8.2.
 

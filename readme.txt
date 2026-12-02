@@ -200,7 +200,7 @@ Yes. Connections use OAuth 2.0, the same standard as Google and GitHub. Your ass
 
 = What is in the Claude Desktop install file? =
 
-Claude Desktop cannot reach a site that only runs on your computer through its usual connectors, so for a local site Albert offers a small install file instead. It holds your site's address and a copy of [mcp-remote](https://github.com/geelen/mcp-remote) (MIT licence), which Claude Desktop runs on its own built-in Node.js. There is no password or key inside: Claude still asks you to approve the connection in your browser. The bridge is built from `tools/claude-desktop/` in [Albert's source](https://github.com/YourMark/albert-ai-butler).
+Claude Desktop cannot reach a site that only runs on your computer through its usual connectors, so for a local site Albert offers a small install file instead. It holds your site's address and Albert's small connector, which Claude Desktop runs on its own built-in Node.js. There is no password or key inside: Claude still asks you to approve the connection in your browser, and remembers that approval on your computer. The connector is plain, readable code in `assets/claude-desktop/`.
 
 = Does it cost anything? =
 
@@ -235,6 +235,16 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 5. The Skills screen: the task guides Albert ships, so you can read the exact guidance a connected assistant follows
 
 == Changelog ==
+
+= 1.7.0 =
+
+**Improvements**
+
+* The Claude Desktop install file is much smaller, and so is Albert: it now carries Albert's own small connector instead of a general-purpose one. After this update Claude Desktop asks you to approve the connection once more; after that it stays connected across updates and restarts.
+
+**Developer**
+
+* Removed: the bundled mcp-remote build and its `tools/claude-desktop/` build project. The Claude Desktop bridge is now plain Node.js modules in `assets/claude-desktop/` with no dependencies, tested with `npm run test:bridge`. It keeps its sign-in in `~/.albert-ai-butler/claude-desktop/`.
 
 = 1.6.0 =
 Your assistant can now manage menus, comments and revisions, search your whole site and report Site Health. Requires WordPress 7.1 and PHP 8.2.
@@ -393,7 +403,7 @@ Albert has no service of its own. It makes these requests, and only these:
 
 == Source code ==
 
-The admin screens' JavaScript is compiled from `assets/src/` with `npm run build`, and the Claude Desktop bridge from `tools/claude-desktop/`. Both are in [Albert's source](https://github.com/YourMark/albert-ai-butler).
+The admin screens' JavaScript is compiled from `assets/src/` with `npm run build`; the source is in [Albert's repository](https://github.com/YourMark/albert-ai-butler). The Claude Desktop connector in `assets/claude-desktop/` is not compiled: it ships as written.
 
 == Credits ==
 

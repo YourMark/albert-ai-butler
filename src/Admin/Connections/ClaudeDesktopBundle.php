@@ -20,14 +20,14 @@ use Albert\MCP\Server as McpServer;
  *
  * Claude Desktop's connectors run on Anthropic's servers and cannot reach a
  * site on the user's computer. An install file runs on the computer instead:
- * Claude Desktop starts the bundled bridge (a pinned build of mcp-remote) on
- * its own Node, and the bridge signs in with OAuth like any other app. So
- * nothing is installed by hand, and the file holds the site's address and no
- * secret: a leaked file connects nobody who cannot also sign in.
+ * Claude Desktop starts Albert's bridge (`assets/claude-desktop/`) on its own
+ * Node, and the bridge signs in with OAuth like any other app. So nothing is
+ * installed by hand, and the file holds the site's address and no secret: a
+ * leaked file connects nobody who cannot also sign in.
  *
- * The bridge is built from `tools/claude-desktop/` into
- * `assets/claude-desktop/bridge.mjs`; the zip is assembled per download
- * because the address, certificate and http flag are this site's.
+ * The bridge is plain modules on Node's built-ins, shipped as written. The
+ * zip is assembled per download because the address and certificate are
+ * this site's.
  *
  * @since 1.5.0
  */
@@ -42,12 +42,12 @@ class ClaudeDesktopBundle implements Hookable {
 	public const ACTION = 'albert_claude_desktop_bundle';
 
 	/**
-	 * The mcp-remote version inside the bridge. Bump with `tools/claude-desktop`.
+	 * The bridge's modules in `assets/claude-desktop/`, all copied to `server/`.
 	 *
-	 * @since 1.5.0
-	 * @var string
+	 * @since 1.7.0
+	 * @var array<int, string>
 	 */
-	public const BRIDGE_VERSION = '0.15.1';
+	public const BRIDGE_FILES = [ 'bridge.mjs', 'proxy.mjs', 'oauth.mjs', 'store.mjs', 'browser.mjs' ];
 
 	/**
 	 * Register hooks.
@@ -80,20 +80,15 @@ class ClaudeDesktopBundle implements Hookable {
 	}
 
 	/**
-	 * Where the bridge sends the browser once the sign-in has finished.
+	 * Where the bridge sends the browser once the sign-in has finished: a
+	 * page in the site's own language and style.
 	 *
-	 * Without it the bridge shows its own page, written for its command line
-	 * ("return to the CLI"), which reads as an error to somebody who never
-	 * opened one. The bridge accepts only an address without a query string,
-	 * so a site on plain permalinks keeps the bridge's page.
-	 *
-	 * @return string The address, or '' when the bridge would refuse it.
+	 * @return string The address.
 	 * @since 1.5.0
+	 * @since 1.7.0 Also on plain permalinks; never ''.
 	 */
 	public static function done_url(): string {
-		$url = rest_url( Plugin::rest_namespace() . '/connect/done' );
-
-		return str_contains( $url, '?' ) ? '' : $url;
+		return rest_url( Plugin::rest_namespace() . '/connect/done' );
 	}
 
 	/**
@@ -158,7 +153,17 @@ class ClaudeDesktopBundle implements Hookable {
 	 * @since 1.5.0
 	 */
 	public static function is_available(): bool {
-		return class_exists( '\ZipArchive' ) && is_readable( self::bridge_path() );
+		if ( ! class_exists( '\ZipArchive' ) ) {
+			return false;
+		}
+
+		foreach ( self::BRIDGE_FILES as $file ) {
+			if ( ! is_readable( self::bridge_path( $file ) ) ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**
@@ -214,13 +219,10 @@ class ClaudeDesktopBundle implements Hookable {
 
 		$manifest = wp_json_encode( self::manifest(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
 
-		$ok = is_string( $manifest )
-			&& $zip->addFromString( 'manifest.json', $manifest )
-			&& $zip->addFile( self::bridge_path(), 'server/bridge.mjs' );
+		$ok = is_string( $manifest ) && $zip->addFromString( 'manifest.json', $manifest );
 
-		$licenses = self::bridge_path() . '.LEGAL.txt';
-		if ( $ok && is_readable( $licenses ) ) {
-			$ok = $zip->addFile( $licenses, 'server/LICENSES.txt' );
+		foreach ( self::BRIDGE_FILES as $file ) {
+			$ok = $ok && $zip->addFile( self::bridge_path( $file ), 'server/' . $file );
 		}
 
 		return $zip->close() && $ok;
@@ -238,16 +240,14 @@ class ClaudeDesktopBundle implements Hookable {
 		$host     = (string) wp_parse_url( $endpoint, PHP_URL_HOST );
 
 		$env = [
-			'ALBERT_MCP_URL'     => $endpoint,
-			'ALBERT_USER_AGENT'  => 'Albert-ClaudeDesktop/' . ALBERT_VERSION . ' (mcp-remote ' . self::BRIDGE_VERSION . ')',
+			'ALBERT_MCP_URL'          => $endpoint,
+			// The bridge ships with the plugin, so the plugin version is its version.
+			'ALBERT_USER_AGENT'       => 'Albert-ClaudeDesktop/' . ALBERT_VERSION,
+			'ALBERT_AUTH_SUCCESS_URL' => self::done_url(),
 			// Node ignores the system's trust store by default, and a local
 			// tool's certificate is usually only in there.
-			'NODE_USE_SYSTEM_CA' => '1',
+			'NODE_USE_SYSTEM_CA'      => '1',
 		];
-
-		if ( self::done_url() !== '' ) {
-			$env['ALBERT_AUTH_SUCCESS_URL'] = self::done_url();
-		}
 
 		// Only a local site's certificate needs it, and a public site's file
 		// should never carry a path from the server's own disk.
@@ -294,12 +294,15 @@ class ClaudeDesktopBundle implements Hookable {
 	}
 
 	/**
-	 * Where the built bridge lives in the plugin.
+	 * Where a bridge module lives in the plugin.
+	 *
+	 * @param string $file One of BRIDGE_FILES.
 	 *
 	 * @return string
 	 * @since 1.5.0
+	 * @since 1.7.0 Takes the module's file name.
 	 */
-	private static function bridge_path(): string {
-		return ALBERT_PLUGIN_DIR . 'assets/claude-desktop/bridge.mjs';
+	private static function bridge_path( string $file ): string {
+		return ALBERT_PLUGIN_DIR . 'assets/claude-desktop/' . $file;
 	}
 }

@@ -7,7 +7,7 @@ paths:
   - "assets/js/admin-connect.js"
   - "assets/js/admin-connections.js"
   - "assets/claude-desktop/**"
-  - "tools/claude-desktop/**"
+  - "tests/ClaudeDesktop/**"
   - "src/OAuth/AllowedUsers.php"
   - "src/OAuth/Server/DomainGuard.php"
   - "src/Cron/AllowedUserExpiry.php"
@@ -22,7 +22,9 @@ paths:
 - Only an administrator saves where the site runs (`albert_site_location`). It is the site's answer, shown to everyone who connects.
 - Setup content is data in `ClientSetupGuides`, rendered only by `GuidePanel`, so the Connections screen and the dialog cannot drift.
 - Never offer a file that holds a credential. Tokens are scoped, expiring and revocable; a file is none of those.
-- The Claude Desktop `.mcpb` holds no secret; the bridge signs in with OAuth. The MCP SDK in `mcp-remote` refuses plain http to anything but localhost, so on such sites the guide withholds the download and asks for https. Never patch that check out of the bundle. Rebuild the bridge from `tools/claude-desktop/` (`npm run build`).
+- The Claude Desktop `.mcpb` holds no secret; the bridge signs in with OAuth. The bridge (`assets/claude-desktop/`) is Albert's own: plain modules on Node's built-ins, no dependencies, no build step, so wordpress.org reviewers read what runs. Every module is listed in `ClaudeDesktopBundle::BRIDGE_FILES`. Test it with `npm run test:bridge`; never open a real browser from a test (inject `openBrowser`).
+- The bridge refuses plain http to anything but this computer, so on such sites the guide withholds the download and asks for https. Never remove that check.
+- The bridge registers a new client for every browser approval: a saved one may have been removed on the site, which would strand the user on an "unknown application" page. Refreshes reuse the saved client, under a lock file, because Albert rotates refresh tokens and two Claude Desktop instances refreshing at once would revoke each other.
 - The dialog never ticks off its numbered steps (they happen in other apps). The approval page posts on `BroadcastChannel('albert-connect')` so the dialog checks at once instead of at its next poll. The Dashboard's connect step is per user.
 - The dialog says "connected" only when `ClientRepository::firstConnectionSince()` finds a code this user approved since the dialog opened, redeemed for a live token. A refresh issues no code, so an older connection never counts, and nobody else's is ever reported.
 

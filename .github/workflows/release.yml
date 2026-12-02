@@ -115,6 +115,7 @@ jobs:
             vendor \
             lib/mcp-adapter/vendor/composer/jetpack_autoload_classmap.php \
             assets/build/js \
+            assets/claude-desktop/bridge.mjs \
             skills/block-editor.md
           do
             if [ ! -e "build/albert-ai-butler/$required" ]; then
