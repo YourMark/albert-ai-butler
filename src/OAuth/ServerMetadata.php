@@ -24,8 +24,7 @@ use Albert\MCP\Server as McpServer;
  *
  * - `/.well-known/oauth-authorization-server`, handled by
  *   {@see \Albert\OAuth\Endpoints\OAuthDiscovery}. This is the path RFC 8414
- *   specifies, and the one `mcp-remote` — and so Claude Desktop — actually
- *   fetches.
+ *   specifies, and the one `mcp-remote` actually fetches.
  * - `/wp-json/albert/v1/oauth/metadata`, handled by
  *   {@see \Albert\OAuth\Endpoints\OAuthController}. A non-standard convenience
  *   route kept for clients that were pointed at it directly.

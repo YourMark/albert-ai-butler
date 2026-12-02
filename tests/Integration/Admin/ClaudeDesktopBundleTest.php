@@ -30,6 +30,8 @@ class ClaudeDesktopBundleTest extends TestCase {
 		$this->assertSame( 'server/bridge.mjs', $manifest['server']['entry_point'] );
 		$this->assertSame( rest_url( 'albert/v1/mcp' ), $env['ALBERT_MCP_URL'] );
 		$this->assertSame( '1', $env['NODE_USE_SYSTEM_CA'] );
+		$this->assertSame( 'Albert-ClaudeDesktop/' . ALBERT_VERSION, $env['ALBERT_USER_AGENT'] );
+		$this->assertSame( ClaudeDesktopBundle::done_url(), $env['ALBERT_AUTH_SUCCESS_URL'] );
 
 		foreach ( array_keys( $env ) as $key ) {
 			$this->assertDoesNotMatchRegularExpression( '/token|secret|password|key/i', $key );
@@ -37,13 +39,14 @@ class ClaudeDesktopBundleTest extends TestCase {
 	}
 
 	/**
-	 * The zip holds the manifest and the bridge where the manifest says.
+	 * The zip holds the manifest and every bridge module under `server/`,
+	 * byte for byte, and nothing else.
 	 *
 	 * @return void
 	 */
 	public function test_build_writes_a_zip_with_manifest_and_bridge(): void {
 		if ( ! ClaudeDesktopBundle::is_available() ) {
-			$this->markTestSkipped( 'Needs ZipArchive and the built bridge.' );
+			$this->markTestSkipped( 'Needs ZipArchive.' );
 		}
 
 		$file = wp_tempnam( 'albert-test.mcpb' );
@@ -51,10 +54,25 @@ class ClaudeDesktopBundleTest extends TestCase {
 
 		$zip = new \ZipArchive();
 		$this->assertTrue( $zip->open( $file ) );
-		$this->assertNotFalse( $zip->locateName( 'manifest.json' ) );
-		$this->assertNotFalse( $zip->locateName( 'server/bridge.mjs' ) );
 		$this->assertSame( ClaudeDesktopBundle::manifest(), json_decode( (string) $zip->getFromName( 'manifest.json' ), true ) );
+
+		$expected = [ 'manifest.json' ];
+		foreach ( ClaudeDesktopBundle::BRIDGE_FILES as $module ) {
+			$expected[] = 'server/' . $module;
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reading a plugin file in a test.
+			$this->assertSame( file_get_contents( ALBERT_PLUGIN_DIR . 'assets/claude-desktop/' . $module ), $zip->getFromName( 'server/' . $module ) );
+		}
+
+		$names = [];
+		$count = $zip->count();
+		for ( $i = 0; $i < $count; $i++ ) {
+			$names[] = $zip->getNameIndex( $i );
+		}
 		$zip->close();
+
+		sort( $expected );
+		sort( $names );
+		$this->assertSame( $expected, $names );
 
 		wp_delete_file( $file );
 	}
@@ -85,17 +103,33 @@ class ClaudeDesktopBundleTest extends TestCase {
 	}
 
 	/**
-	 * With plain permalinks the bridge keeps its own page: it refuses an
-	 * address with a query string.
+	 * Every module the entry point imports ships in the zip, so a new module
+	 * cannot be left out of BRIDGE_FILES.
 	 *
 	 * @return void
 	 */
-	public function test_done_url_is_empty_on_plain_permalinks(): void {
+	public function test_every_imported_module_is_bundled(): void {
+		foreach ( ClaudeDesktopBundle::BRIDGE_FILES as $module ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reading a plugin file in a test.
+			preg_match_all( "/from '\\.\\/([^']+)'/", (string) file_get_contents( ALBERT_PLUGIN_DIR . 'assets/claude-desktop/' . $module ), $imports );
+
+			foreach ( $imports[1] as $import ) {
+				$this->assertContains( $import, ClaudeDesktopBundle::BRIDGE_FILES, "$module imports $import" );
+			}
+		}
+	}
+
+	/**
+	 * The page after sign-in works on plain permalinks too.
+	 *
+	 * @return void
+	 */
+	public function test_done_url_is_set_on_plain_permalinks(): void {
 		$this->set_permalink_structure( '' );
 		$plain = ClaudeDesktopBundle::done_url();
 		$this->set_permalink_structure( '/%postname%/' );
 
-		$this->assertSame( '', $plain );
+		$this->assertStringContainsString( 'connect/done', $plain );
 		$this->assertStringEndsWith( '/connect/done', ClaudeDesktopBundle::done_url() );
 	}
 }
