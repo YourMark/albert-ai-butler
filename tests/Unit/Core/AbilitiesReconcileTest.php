@@ -3,8 +3,9 @@
  * Unit tests for AbilitiesManager::reconcile_new_abilities().
  *
  * Covers the upgrade default-state reconciliation: every ability added after a
- * site has saved its toggles is disabled by default (the admin opts in), without
- * ever retroactively changing toggles the admin already set.
+ * site has saved its toggles is disabled by default and put on the review list
+ * (the admin opts in), without ever retroactively changing toggles the admin
+ * already set. Also covers the notice that links to that list.
  *
  * @package Albert
  */
@@ -14,6 +15,7 @@ namespace Albert\Tests\Unit\Core;
 require_once dirname( __DIR__ ) . '/stubs/wordpress.php';
 
 use Albert\Core\AbilitiesManager;
+use Albert\Core\AbilityReview;
 use Albert\Admin\AbilitiesPage;
 use PHPUnit\Framework\TestCase;
 
@@ -75,6 +77,7 @@ class ReconcileAbilityDouble {
  * AbilitiesManager reconciliation tests.
  *
  * @covers \Albert\Core\AbilitiesManager::reconcile_new_abilities
+ * @covers \Albert\Core\AbilitiesManager::render_new_abilities_notice
  */
 class AbilitiesReconcileTest extends TestCase {
 
@@ -90,6 +93,21 @@ class AbilitiesReconcileTest extends TestCase {
 		$GLOBALS['albert_test_transients'] = [];
 		$GLOBALS['albert_test_abilities']  = [];
 		$GLOBALS['albert_test_hooks']      = [];
+		$GLOBALS['albert_test_screen']     = (object) [ 'id' => 'dashboard' ];
+		unset( $GLOBALS['albert_test_caps'] );
+	}
+
+	/**
+	 * Leave no registered abilities or screen behind for later test classes.
+	 *
+	 * @return void
+	 */
+	protected function tearDown(): void {
+		$GLOBALS['albert_test_abilities'] = [];
+		$GLOBALS['albert_test_options']   = [];
+		unset( $GLOBALS['albert_test_screen'], $GLOBALS['albert_test_caps'] );
+
+		parent::tearDown();
 	}
 
 	/**
@@ -140,7 +158,7 @@ class AbilitiesReconcileTest extends TestCase {
 
 		$this->assertArrayNotHasKey( 'albert_known_abilities', $GLOBALS['albert_test_options'] );
 		$this->assertArrayNotHasKey( AbilitiesPage::DISABLED_ABILITIES_OPTION, $GLOBALS['albert_test_options'] );
-		$this->assertSame( [], $GLOBALS['albert_test_transients'] );
+		$this->assertArrayNotHasKey( AbilityReview::OPTION, $GLOBALS['albert_test_options'] );
 	}
 
 	// ─── Baseline (already configured, known unset) ─────────────────
@@ -167,14 +185,14 @@ class AbilitiesReconcileTest extends TestCase {
 		);
 		// Disabled list unchanged — the write ability is NOT retroactively disabled.
 		$this->assertSame( [], $GLOBALS['albert_test_options'][ AbilitiesPage::DISABLED_ABILITIES_OPTION ] );
-		$this->assertSame( [], $GLOBALS['albert_test_transients'] );
+		$this->assertArrayNotHasKey( AbilityReview::OPTION, $GLOBALS['albert_test_options'] );
 	}
 
 	// ─── New write ability appears ──────────────────────────────────
 
 	/**
 	 * A new write ability added by an upgrade is disabled by default: added to
-	 * the disabled option, folded into known, and flagged in the transient.
+	 * the disabled option, folded into known, and put on the review list.
 	 *
 	 * @return void
 	 */
@@ -197,10 +215,7 @@ class AbilitiesReconcileTest extends TestCase {
 			[ 'albert/create-post', 'albert/move-page-block' ],
 			$GLOBALS['albert_test_options'][ AbilitiesPage::DISABLED_ABILITIES_OPTION ]
 		);
-		$this->assertSame(
-			[ 'albert/move-page-block' ],
-			$GLOBALS['albert_test_transients']['albert_new_abilities_disabled']
-		);
+		$this->assertSame( [ 'albert/move-page-block' ], array_keys( AbilityReview::pending() ) );
 		$this->assertContains( 'albert/move-page-block', $GLOBALS['albert_test_options']['albert_known_abilities'] );
 	}
 
@@ -228,15 +243,15 @@ class AbilitiesReconcileTest extends TestCase {
 		( new AbilitiesManager() )->reconcile_new_abilities();
 
 		$this->assertSame( [ 'albert/find-customers' ], $GLOBALS['albert_test_options'][ AbilitiesPage::DISABLED_ABILITIES_OPTION ] );
-		$this->assertSame( [ 'albert/find-customers' ], $GLOBALS['albert_test_transients']['albert_new_abilities_disabled'] );
+		$this->assertSame( [ 'albert/find-customers' ], array_keys( AbilityReview::pending() ) );
 		$this->assertContains( 'albert/find-customers', $GLOBALS['albert_test_options']['albert_known_abilities'] );
 	}
 
 	// ─── Steady state ───────────────────────────────────────────────
 
 	/**
-	 * When the registered set equals the known set, no option or transient
-	 * writes occur — the steady-state path is idempotent.
+	 * When the registered set equals the known set, no option writes occur —
+	 * the steady-state path is idempotent.
 	 *
 	 * @return void
 	 */
@@ -252,7 +267,6 @@ class AbilitiesReconcileTest extends TestCase {
 		( new AbilitiesManager() )->reconcile_new_abilities();
 
 		$this->assertSame( $before, $GLOBALS['albert_test_options'] );
-		$this->assertSame( [], $GLOBALS['albert_test_transients'] );
 	}
 
 	// ─── Transport meta-tools are never auto-disabled ───────────────
@@ -261,7 +275,7 @@ class AbilitiesReconcileTest extends TestCase {
 	 * The MCP transport meta-tools must never be auto-disabled, even when they are
 	 * newly seen. A genuinely new ability alongside them is still disabled by
 	 * default, but none of the `mcp-adapter/*` meta-tools ever land in the disabled
-	 * option (nor in the transient).
+	 * option (nor on the review list).
 	 *
 	 * @return void
 	 */
@@ -291,45 +305,122 @@ class AbilitiesReconcileTest extends TestCase {
 		$this->assertNotContains( 'mcp-adapter/get-ability-info', $disabled );
 		$this->assertNotContains( 'mcp-adapter/execute-ability', $disabled );
 
-		$this->assertSame( [ 'albert/create-post' ], $GLOBALS['albert_test_transients']['albert_new_abilities_disabled'] );
+		$this->assertSame( [ 'albert/create-post' ], array_keys( AbilityReview::pending() ) );
+	}
+
+	/**
+	 * An ability already awaiting review keeps its first-seen time when another
+	 * new ability arrives.
+	 *
+	 * @return void
+	 */
+	public function test_later_arrival_keeps_earlier_first_seen(): void {
+		$GLOBALS['albert_test_options']['albert_abilities_saved']                   = true;
+		$GLOBALS['albert_test_options']['albert_known_abilities']                   = [ 'albert/find-posts', 'albert/create-post' ];
+		$GLOBALS['albert_test_options'][ AbilitiesPage::DISABLED_ABILITIES_OPTION ] = [ 'albert/create-post' ];
+		$GLOBALS['albert_test_options'][ AbilityReview::OPTION ]                    = [ 'albert/create-post' => 1000 ];
+
+		$this->set_registered(
+			[
+				$this->read( 'albert/find-posts' ),
+				$this->write( 'albert/create-post' ),
+				$this->write( 'albert/delete-post' ),
+			]
+		);
+
+		( new AbilitiesManager() )->reconcile_new_abilities();
+
+		$pending = AbilityReview::pending();
+		$this->assertSame( 1000, $pending['albert/create-post'] );
+		$this->assertArrayHasKey( 'albert/delete-post', $pending );
 	}
 
 	// ─── Admin notice ───────────────────────────────────────────────
 
 	/**
-	 * An admin sees the notice once and the transient is cleared after render.
+	 * Render the notice and return its HTML.
 	 *
-	 * @return void
+	 * @return string
 	 */
-	public function test_notice_renders_for_admin_and_clears_transient(): void {
-		// Caps unset → the stub treats the user as capable (admin).
-		$GLOBALS['albert_test_transients']['albert_new_abilities_disabled'] = [ 'albert/move-page-block' ];
-
+	private function render_notice(): string {
 		ob_start();
 		( new AbilitiesManager() )->render_new_abilities_notice();
-		$html = ob_get_clean();
 
-		$this->assertStringContainsString( 'notice notice-info', $html );
-		$this->assertStringContainsString( 'switched it off for assistants', $html );
-		// Shown only once: the transient is consumed.
-		$this->assertArrayNotHasKey( 'albert_new_abilities_disabled', $GLOBALS['albert_test_transients'] );
+		return (string) ob_get_clean();
 	}
 
 	/**
-	 * A non-admin sees nothing and the transient is preserved for an admin.
+	 * Flag one registered ability for review.
+	 *
+	 * @return void
+	 */
+	private function one_pending(): void {
+		$this->set_registered( [ $this->write( 'albert/move-page-block' ) ] );
+		$GLOBALS['albert_test_options'][ AbilityReview::OPTION ] = [ 'albert/move-page-block' => 1000 ];
+	}
+
+	/**
+	 * The notice links to the Abilities screen filtered to the new abilities, and
+	 * keeps showing until they are reviewed.
+	 *
+	 * @return void
+	 */
+	public function test_notice_links_to_the_new_abilities_until_reviewed(): void {
+		$this->one_pending();
+
+		$html = $this->render_notice();
+
+		$this->assertStringContainsString( 'notice notice-info', $html );
+		$this->assertStringContainsString( 'until you review it', $html );
+		$this->assertStringContainsString( 'page=albert-abilities&review=new', $html );
+		$this->assertSame( $html, $this->render_notice() );
+
+		AbilityReview::mark_reviewed( [ 'albert/move-page-block' ] );
+
+		$this->assertSame( '', $this->render_notice() );
+	}
+
+	/**
+	 * An ability whose plugin is inactive is not counted, but stays on the list.
+	 *
+	 * @return void
+	 */
+	public function test_notice_ignores_abilities_no_longer_registered(): void {
+		$this->set_registered( [] );
+		$GLOBALS['albert_test_options'][ AbilityReview::OPTION ] = [ 'albert/move-page-block' => 1000 ];
+
+		$this->assertSame( '', $this->render_notice() );
+		$this->assertTrue( AbilityReview::is_pending( 'albert/move-page-block' ) );
+	}
+
+	/**
+	 * Not on the Abilities screen itself, nor on unrelated screens.
+	 *
+	 * @return void
+	 */
+	public function test_notice_only_on_review_screens(): void {
+		$this->one_pending();
+
+		foreach ( [ 'albert_page_albert-abilities', 'edit-post', 'upload' ] as $screen ) {
+			$GLOBALS['albert_test_screen'] = (object) [ 'id' => $screen ];
+			$this->assertSame( '', $this->render_notice(), $screen );
+		}
+
+		foreach ( [ 'dashboard', 'plugins', 'update-core', 'toplevel_page_albert', 'albert_page_albert-skills' ] as $screen ) {
+			$GLOBALS['albert_test_screen'] = (object) [ 'id' => $screen ];
+			$this->assertNotSame( '', $this->render_notice(), $screen );
+		}
+	}
+
+	/**
+	 * A non-admin sees nothing.
 	 *
 	 * @return void
 	 */
 	public function test_notice_hidden_from_non_admins(): void {
-		$GLOBALS['albert_test_caps']                                        = []; // No capabilities.
-		$GLOBALS['albert_test_transients']['albert_new_abilities_disabled'] = [ 'albert/move-page-block' ];
+		$GLOBALS['albert_test_caps'] = [];
+		$this->one_pending();
 
-		ob_start();
-		( new AbilitiesManager() )->render_new_abilities_notice();
-		$html = ob_get_clean();
-
-		$this->assertSame( '', $html );
-		// Not consumed — an admin can still see it later.
-		$this->assertArrayHasKey( 'albert_new_abilities_disabled', $GLOBALS['albert_test_transients'] );
+		$this->assertSame( '', $this->render_notice() );
 	}
 }

@@ -137,13 +137,15 @@ class AbilitiesState {
 	 * Enable or disable a single ability.
 	 *
 	 * Mutates only the requested ability so two concurrent toggles can't clobber
-	 * each other, and records that toggles have been saved.
+	 * each other, and records that toggles have been saved. Choosing a state is
+	 * reviewing it, so the ability leaves the review list.
 	 *
 	 * @param string $ability_id Ability ID.
 	 * @param bool   $enabled    Desired enabled state.
 	 *
 	 * @return void
 	 * @since 1.3.0
+	 * @since 1.7.0 Marks the ability as reviewed.
 	 */
 	public static function set_enabled( string $ability_id, bool $enabled ): void {
 		$disabled = self::disabled();
@@ -156,16 +158,19 @@ class AbilitiesState {
 
 		update_option( self::OPTION, $disabled );
 		update_option( self::SAVED_OPTION, true );
+		AbilityReview::mark_reviewed( [ $ability_id ] );
 	}
 
 	/**
-	 * Enable or disable many abilities at once with a single option write.
+	 * Enable or disable many abilities at once with a single option write, and
+	 * mark them as reviewed.
 	 *
 	 * @param array<int, string> $ability_ids Ability IDs to change.
 	 * @param bool               $enabled     Desired enabled state for all of them.
 	 *
 	 * @return void
 	 * @since 1.3.0
+	 * @since 1.7.0 Marks the abilities as reviewed.
 	 */
 	public static function set_enabled_bulk( array $ability_ids, bool $enabled ): void {
 		if ( empty( $ability_ids ) ) {
@@ -184,5 +189,6 @@ class AbilitiesState {
 
 		update_option( self::OPTION, array_values( array_map( 'strval', array_keys( $disabled ) ) ) );
 		update_option( self::SAVED_OPTION, true );
+		AbilityReview::mark_reviewed( $ability_ids );
 	}
 }

@@ -975,3 +975,14 @@ if ( ! class_exists( 'WP_Rewrite' ) ) {
 		}
 	}
 }
+
+if ( ! function_exists( 'get_current_screen' ) ) {
+	/**
+	 * Stub get_current_screen reading $GLOBALS['albert_test_screen'].
+	 *
+	 * @return object|null
+	 */
+	function get_current_screen(): ?object {
+		return $GLOBALS['albert_test_screen'] ?? null;
+	}
+}
