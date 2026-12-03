@@ -50,6 +50,20 @@ export function markAbilitiesReviewed( ids ) {
 }
 
 /**
+ * Undo a review: put abilities back on the review list.
+ *
+ * @param {Object<string, number>} abilities Ability id => Unix time first seen.
+ * @return {Promise<Object>} { restored }.
+ */
+export function restoreUnreviewed( abilities ) {
+	return apiFetch( {
+		path: `${ BASE }/unreviewed`,
+		method: 'POST',
+		data: { abilities },
+	} );
+}
+
+/**
  * Hide the "new abilities" notice for this user until another ability arrives.
  *
  * @return {Promise<Object>} { dismissed }.

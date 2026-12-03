@@ -51,7 +51,7 @@ const SORT_OPTIONS = [
  * @param {Array}    props.sources       Source filter elements.
  * @param {Array}    props.badges        Badge filter elements.
  * @param {boolean}  props.hasUndeclared Whether any ability is "Not declared".
- * @param {boolean}  props.hasNew        Whether any ability was new on load.
+ * @param {boolean}  props.hasNew        Whether any ability awaits review.
  * @return {Element} The toolbar.
  */
 export default function Toolbar( {

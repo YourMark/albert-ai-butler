@@ -5,7 +5,13 @@
  * the ability's annotations. Category, Operation, Source, Status and Review are
  * filterable (single-select); Ability/ID/Description feed global search only.
  */
-import { FormToggle } from '@wordpress/components';
+import {
+	DropdownMenu,
+	FormToggle,
+	MenuItem,
+	VisuallyHidden,
+} from '@wordpress/components';
+import { moreVertical } from '@wordpress/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { OPERATION_LABELS, operationTitle } from './constants';
 import { SINGLE_SELECT } from '../shared/ToolbarControls';
@@ -223,6 +229,48 @@ function EnabledToggle( { item, onToggle } ) {
 	);
 }
 
+/**
+ * The row's kebab, after the toggle. Only a new ability has one: the table
+ * hides DataViews' own row actions, which would repeat the toggle.
+ *
+ * @param {Object}   props                Render props.
+ * @param {Object}   props.item           The ability row.
+ * @param {Function} props.onMarkReviewed Marks the row as reviewed.
+ * @return {Element} The menu.
+ */
+function ReviewMenu( { item, onMarkReviewed } ) {
+	return (
+		// The row opens the detail panel on click.
+		// eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+		<span
+			className="albert-row-actions"
+			onClick={ ( event ) => event.stopPropagation() }
+		>
+			<DropdownMenu
+				icon={ moreVertical }
+				label={ sprintf(
+					// translators: %s: ability label.
+					__( 'Actions for %s', 'albert-ai-butler' ),
+					item.label
+				) }
+				toggleProps={ { size: 'compact' } }
+				popoverProps={ { placement: 'bottom-end' } }
+			>
+				{ ( { onClose } ) => (
+					<MenuItem
+						onClick={ () => {
+							onMarkReviewed( item );
+							onClose();
+						} }
+					>
+						{ __( 'Mark as reviewed', 'albert-ai-butler' ) }
+					</MenuItem>
+				) }
+			</DropdownMenu>
+		</span>
+	);
+}
+
 // A badge id can appear on many rows, so the badge filter matches membership in
 // the row's badge-id array. DataViews' `isAny` operator is the one that checks
 // `fieldValue.includes( … )` when getValue returns an array (scalar `is` would
@@ -233,20 +281,20 @@ const BADGE_FILTER = { operators: [ 'isAny' ], isPrimary: true };
 /**
  * Build the DataViews fields array.
  *
- * @param {Object}   options            Options.
- * @param {Array}    options.categories Category filter elements ({ value, label }).
- * @param {Array}    options.sources    Source filter elements ({ value, label }).
- * @param {Array}    options.badges     Badge filter elements ({ value, label }).
- * @param {Set}      options.listedNew  Ids that were new when the screen loaded.
- * @param {Function} options.onToggle   Toggle handler (item, nextEnabled).
+ * @param {Object}   options                Options.
+ * @param {Array}    options.categories     Category filter elements ({ value, label }).
+ * @param {Array}    options.sources        Source filter elements ({ value, label }).
+ * @param {Array}    options.badges         Badge filter elements ({ value, label }).
+ * @param {Function} options.onToggle       Toggle handler (item, nextEnabled).
+ * @param {Function} options.onMarkReviewed Marks one new ability as reviewed.
  * @return {Array} DataViews fields.
  */
 export function getFields( {
 	categories,
 	sources,
 	badges,
-	listedNew,
 	onToggle,
+	onMarkReviewed,
 } ) {
 	return [
 		{
@@ -320,8 +368,8 @@ export function getFields( {
 					? item.badges.map( ( badge ) => badge.id )
 					: [],
 		},
-		// Filters on the state at load, not the live `isNew`, so reviewing a row
-		// keeps it in the "New" list instead of making it vanish mid-review.
+		// Live state: a reviewed row leaves the "New" list, and the snackbar
+		// offers to take it back.
 		{
 			id: 'review',
 			label: __( 'Review', 'albert-ai-butler' ),
@@ -329,8 +377,7 @@ export function getFields( {
 			enableSorting: false,
 			elements: REVIEW_ELEMENTS,
 			filterBy: SINGLE_SELECT,
-			getValue: ( { item } ) =>
-				listedNew.has( item.id ) ? 'new' : 'reviewed',
+			getValue: ( { item } ) => ( item.isNew ? 'new' : 'reviewed' ),
 		},
 		{
 			id: 'lastUsed',
@@ -350,6 +397,26 @@ export function getFields( {
 			render: ( { item } ) => (
 				<EnabledToggle item={ item } onToggle={ onToggle } />
 			),
+		},
+		// Its own last column, so every kebab lines up whatever the toggle does.
+		{
+			id: 'rowActions',
+			label: __( 'Actions', 'albert-ai-butler' ),
+			header: (
+				<VisuallyHidden>
+					{ __( 'Actions', 'albert-ai-butler' ) }
+				</VisuallyHidden>
+			),
+			enableHiding: false,
+			enableSorting: false,
+			filterBy: false,
+			render: ( { item } ) =>
+				item.isNew ? (
+					<ReviewMenu
+						item={ item }
+						onMarkReviewed={ onMarkReviewed }
+					/>
+				) : null,
 		},
 	];
 }

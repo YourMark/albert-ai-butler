@@ -113,6 +113,23 @@ class AbilitiesController implements Hookable {
 
 		register_rest_route(
 			$namespace,
+			'/abilities/unreviewed',
+			[
+				'methods'             => WP_REST_Server::EDITABLE,
+				'callback'            => [ $this, 'restore_unreviewed' ],
+				'permission_callback' => [ $this, 'check_permission' ],
+				'args'                => [
+					'abilities' => [
+						'type'                 => 'object',
+						'required'             => true,
+						'additionalProperties' => [ 'type' => 'integer' ],
+					],
+				],
+			]
+		);
+
+		register_rest_route(
+			$namespace,
 			'/abilities/dismiss-review-notice',
 			[
 				'methods'             => WP_REST_Server::CREATABLE,
@@ -242,6 +259,21 @@ class AbilitiesController implements Hookable {
 	public function mark_reviewed( WP_REST_Request $request ): WP_REST_Response {
 		return rest_ensure_response(
 			[ 'reviewed' => AbilityReview::mark_reviewed( array_map( 'strval', (array) $request['ids'] ) ) ]
+		);
+	}
+
+	/**
+	 * POST /abilities/unreviewed — undo a review: put abilities back on the
+	 * review list with the first-seen time they had.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 *
+	 * @return WP_REST_Response
+	 * @since 1.7.0
+	 */
+	public function restore_unreviewed( WP_REST_Request $request ): WP_REST_Response {
+		return rest_ensure_response(
+			[ 'restored' => AbilityReview::restore( (array) $request['abilities'] ) ]
 		);
 	}
 

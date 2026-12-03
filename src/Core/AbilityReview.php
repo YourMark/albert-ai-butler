@@ -149,6 +149,37 @@ class AbilityReview {
 	}
 
 	/**
+	 * Put reviewed abilities back on the list with their original first-seen
+	 * time, to undo a review. Only registered abilities, and never a time in the future.
+	 *
+	 * @param array<string, int> $entries Ability ID => Unix time first seen.
+	 *
+	 * @return int How many went back on the list.
+	 * @since 1.7.0
+	 */
+	public static function restore( array $entries ): int {
+		$pending  = self::pending();
+		$known    = AbilitiesRegistry::get_all_raw();
+		$now      = time();
+		$restored = 0;
+
+		foreach ( $entries as $id => $seen ) {
+			$id   = (string) $id;
+			$seen = (int) $seen;
+			if ( isset( $known[ $id ] ) && ! isset( $pending[ $id ] ) && $seen > 0 && $seen <= $now ) {
+				$pending[ $id ] = $seen;
+				++$restored;
+			}
+		}
+
+		if ( $restored > 0 ) {
+			update_option( self::OPTION, $pending, false );
+		}
+
+		return $restored;
+	}
+
+	/**
 	 * Take abilities off the review list. Writes only when one was on it.
 	 *
 	 * @param array<int, string> $ability_ids Ability IDs.

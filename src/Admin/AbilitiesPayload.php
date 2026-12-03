@@ -194,6 +194,8 @@ class AbilitiesPayload {
 			'enabled'         => ! in_array( $id, $disabled, true ),
 			// Added since the toggles were saved and not reviewed yet.
 			'isNew'           => isset( $pending[ $id ] ),
+			// When it was first seen, so the screen can undo a review exactly.
+			'newSince'        => $pending[ $id ] ?? null,
 			// Deprecated since 1.6.0, always empty: a permission check is code, so no
 			// capability can be read from it. Kept for add-ons that read the row.
 			'capability'      => '',

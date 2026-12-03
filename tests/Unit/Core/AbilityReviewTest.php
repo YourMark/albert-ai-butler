@@ -14,6 +14,28 @@ use Albert\Core\AbilityReview;
 use PHPUnit\Framework\TestCase;
 
 /**
+ * Registry double: AbilityReview only reads the name.
+ */
+class ReviewAbilityDouble {
+
+	/**
+	 * Constructor.
+	 *
+	 * @param string $name Ability id.
+	 */
+	public function __construct( private string $name ) {}
+
+	/**
+	 * Ability id.
+	 *
+	 * @return string
+	 */
+	public function get_name(): string {
+		return $this->name;
+	}
+}
+
+/**
  * AbilityReview tests.
  *
  * @covers \Albert\Core\AbilityReview
@@ -81,6 +103,38 @@ class AbilityReviewTest extends TestCase {
 		AbilitiesState::set_enabled_bulk( [ 'albert/create-post', 'albert/delete-post' ], false );
 
 		$this->assertSame( [], AbilityReview::pending() );
+	}
+
+	/**
+	 * Undo puts a reviewed ability back with its original time, and only one
+	 * that is registered, not already listed, and not first seen in the future.
+	 *
+	 * @return void
+	 */
+	public function test_restore_puts_back_only_valid_entries(): void {
+		$GLOBALS['albert_test_abilities'] = [
+			new ReviewAbilityDouble( 'albert/create-post' ),
+			new ReviewAbilityDouble( 'albert/find-posts' ),
+			new ReviewAbilityDouble( 'albert/delete-post' ),
+		];
+		AbilityReview::mark_reviewed( [ 'albert/create-post' ] );
+
+		$restored = AbilityReview::restore(
+			[
+				'albert/create-post' => 1000,
+				'albert/delete-post' => 5,
+				'albert/find-posts'  => time() + DAY_IN_SECONDS,
+				'albert/unknown'     => 1000,
+			]
+		);
+
+		$this->assertSame( 1, $restored );
+		$this->assertSame( 1000, AbilityReview::pending()['albert/create-post'] );
+		$this->assertSame( 2000, AbilityReview::pending()['albert/delete-post'], 'An entry already listed keeps its time.' );
+		$this->assertFalse( AbilityReview::is_pending( 'albert/find-posts' ) );
+		$this->assertFalse( AbilityReview::is_pending( 'albert/unknown' ) );
+
+		$GLOBALS['albert_test_abilities'] = [];
 	}
 
 	/**
