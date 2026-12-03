@@ -54,6 +54,7 @@ use Albert\Abilities\WordPress\Blocks\CreatePattern;
 use Albert\Abilities\WordPress\Blocks\UpdatePattern;
 use Albert\Abilities\WordPress\Blocks\DeletePattern;
 use Albert\Abilities\WordPress\Skills\GetSkill;
+use Albert\Abilities\WordPress\Abilities\FindNewAbilities;
 use Albert\Abilities\WordPress\Menus\FindMenus;
 use Albert\Abilities\WordPress\Menus\ViewMenu;
 use Albert\Abilities\WordPress\Menus\CreateMenu;
@@ -528,6 +529,9 @@ class Plugin {
 
 		// Returns the full text of one task guide, by slug.
 		$this->abilities_manager->add_ability( new GetSkill() );
+
+		// The abilities waiting for the owner's review.
+		$this->abilities_manager->add_ability( new FindNewAbilities() );
 
 		// WooCommerce abilities (only when WooCommerce is active).
 		if ( class_exists( 'WooCommerce' ) ) {
