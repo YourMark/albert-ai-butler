@@ -2,8 +2,8 @@
  * DataViews field definitions for the Abilities screen.
  *
  * Operation is the read/write/destructive/undeclared value derived server-side from
- * the ability's annotations. Category, Operation, Source and Status are filterable
- * (single-select); Ability/ID/Description feed global search only.
+ * the ability's annotations. Category, Operation, Source, Status and Review are
+ * filterable (single-select); Ability/ID/Description feed global search only.
  */
 import { FormToggle } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
@@ -16,6 +16,26 @@ const OPERATION_ELEMENTS = [
 	{ value: 'destructive', label: OPERATION_LABELS.destructive },
 	{ value: 'undeclared', label: OPERATION_LABELS.undeclared },
 ];
+
+const REVIEW_ELEMENTS = [
+	{ value: 'new', label: __( 'New', 'albert-ai-butler' ) },
+];
+
+/**
+ * The "New" pill on an ability awaiting review. Shaped like an add-on badge so
+ * it renders alongside them.
+ *
+ * @type {Object}
+ */
+const NEW_BADGE = {
+	id: 'albert-new',
+	label: __( 'New', 'albert-ai-butler' ),
+	tone: 'info',
+	title: __(
+		'Added since you last saved your abilities. Switched off until you switch it on or mark it as reviewed.',
+		'albert-ai-butler'
+	),
+};
 
 const STATUS_ELEMENTS = [
 	{ value: 'enabled', label: __( 'Enabled', 'albert-ai-butler' ) },
@@ -69,7 +89,13 @@ function AbilityCell( { item } ) {
 			<span className="albert-ability-cell__desc">
 				{ item.description }
 			</span>
-			<Badges badges={ item.badges } />
+			<Badges
+				badges={
+					item.isNew
+						? [ NEW_BADGE, ...( item.badges || [] ) ]
+						: item.badges
+				}
+			/>
 		</div>
 	);
 }
@@ -211,10 +237,17 @@ const BADGE_FILTER = { operators: [ 'isAny' ], isPrimary: true };
  * @param {Array}    options.categories Category filter elements ({ value, label }).
  * @param {Array}    options.sources    Source filter elements ({ value, label }).
  * @param {Array}    options.badges     Badge filter elements ({ value, label }).
+ * @param {Set}      options.listedNew  Ids that were new when the screen loaded.
  * @param {Function} options.onToggle   Toggle handler (item, nextEnabled).
  * @return {Array} DataViews fields.
  */
-export function getFields( { categories, sources, badges, onToggle } ) {
+export function getFields( {
+	categories,
+	sources,
+	badges,
+	listedNew,
+	onToggle,
+} ) {
 	return [
 		{
 			id: 'label',
@@ -286,6 +319,18 @@ export function getFields( { categories, sources, badges, onToggle } ) {
 				Array.isArray( item.badges )
 					? item.badges.map( ( badge ) => badge.id )
 					: [],
+		},
+		// Filters on the state at load, not the live `isNew`, so reviewing a row
+		// keeps it in the "New" list instead of making it vanish mid-review.
+		{
+			id: 'review',
+			label: __( 'Review', 'albert-ai-butler' ),
+			enableHiding: false,
+			enableSorting: false,
+			elements: REVIEW_ELEMENTS,
+			filterBy: SINGLE_SELECT,
+			getValue: ( { item } ) =>
+				listedNew.has( item.id ) ? 'new' : 'reviewed',
 		},
 		{
 			id: 'lastUsed',

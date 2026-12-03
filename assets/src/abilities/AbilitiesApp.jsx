@@ -28,6 +28,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { speak } from '@wordpress/a11y';
 import {
 	fetchAbilities,
+	markAbilitiesReviewed,
 	setAbilityEnabled,
 	setAbilitiesEnabledBulk,
 } from './api';
@@ -73,13 +74,15 @@ const DEFAULT_LAYOUTS = {
 	list: {},
 };
 
-
 export default function AbilitiesApp() {
 	const [ items, setItems ] = useState( [] );
 	const [ categories, setCategories ] = useState( [] );
 	const [ sources, setSources ] = useState( [] );
 	const [ roles, setRoles ] = useState( [] );
 	const [ policy, setPolicy ] = useState( null );
+	// Ids that awaited review on load. The "New" filter reads this, not the
+	// live flag, so a row stays listed after it is reviewed.
+	const [ listedNew, setListedNew ] = useState( () => new Set() );
 	// Initialise from the URL so a shared/bookmarked link opens pre-filtered.
 	const [ view, setView ] = useState( () => viewFromUrl( DEFAULT_VIEW ) );
 
@@ -117,6 +120,13 @@ export default function AbilitiesApp() {
 					return;
 				}
 				setItems( payload.abilities );
+				setListedNew(
+					new Set(
+						payload.abilities
+							.filter( ( item ) => item.isNew )
+							.map( ( item ) => item.id )
+					)
+				);
 				setCategories( payload.categories );
 				setSources( payload.sources );
 				setRoles( payload.roles || [] );
@@ -135,7 +145,7 @@ export default function AbilitiesApp() {
 		setError( null );
 		setItems( ( prev ) =>
 			prev.map( ( row ) =>
-				row.id === item.id ? { ...row, enabled } : row
+				row.id === item.id ? { ...row, enabled, isNew: false } : row
 			)
 		);
 		setAbilityEnabled( item.id, enabled )
@@ -151,7 +161,11 @@ export default function AbilitiesApp() {
 				setItems( ( prev ) =>
 					prev.map( ( row ) =>
 						row.id === item.id
-							? { ...row, enabled: item.enabled }
+							? {
+									...row,
+									enabled: item.enabled,
+									isNew: item.isNew,
+							  }
 							: row
 					)
 				);
@@ -169,10 +183,38 @@ export default function AbilitiesApp() {
 		// repair the optimistic state — the happy path already matches the server.
 		setItems( ( prev ) =>
 			prev.map( ( row ) =>
-				ids.includes( row.id ) ? { ...row, enabled } : row
+				ids.includes( row.id ) ? { ...row, enabled, isNew: false } : row
 			)
 		);
 		setAbilitiesEnabledBulk( ids, enabled ).catch( () => {
+			setError(
+				__(
+					'Could not save your changes. Please try again.',
+					'albert-ai-butler'
+				)
+			);
+			fetchAbilities()
+				.then( ( payload ) => setItems( payload.abilities ) )
+				.catch( () => {} );
+		} );
+		setSelection( [] );
+	}, [] );
+
+	// Keeps the abilities switched off: reviewing is choosing, and off is a choice.
+	const markReviewed = useCallback( ( selectedItems ) => {
+		setError( null );
+		const ids = selectedItems
+			.filter( ( item ) => item.isNew )
+			.map( ( item ) => item.id );
+		if ( ids.length === 0 ) {
+			return;
+		}
+		setItems( ( prev ) =>
+			prev.map( ( row ) =>
+				ids.includes( row.id ) ? { ...row, isNew: false } : row
+			)
+		);
+		markAbilitiesReviewed( ids ).catch( () => {
 			setError(
 				__(
 					'Could not save your changes. Please try again.',
@@ -219,8 +261,18 @@ export default function AbilitiesApp() {
 					onActionPerformed?.( selectedItems );
 				},
 			},
+			{
+				id: 'mark-reviewed',
+				label: __( 'Mark as reviewed', 'albert-ai-butler' ),
+				supportsBulk: true,
+				isEligible: ( item ) => item.isNew,
+				callback: ( selectedItems, { onActionPerformed } = {} ) => {
+					markReviewed( selectedItems );
+					onActionPerformed?.( selectedItems );
+				},
+			},
 		],
-		[ bulkToggle ]
+		[ bulkToggle, markReviewed ]
 	);
 
 	// Badges are contributed per-row by add-ons (via the PHP
@@ -245,8 +297,8 @@ export default function AbilitiesApp() {
 	}, [ items ] );
 
 	const fields = useMemo(
-		() => getFields( { categories, sources, badges, onToggle } ),
-		[ categories, sources, badges, onToggle ]
+		() => getFields( { categories, sources, badges, listedNew, onToggle } ),
+		[ categories, sources, badges, listedNew, onToggle ]
 	);
 
 	const { data, paginationInfo } = useMemo(
@@ -284,7 +336,11 @@ export default function AbilitiesApp() {
 	const getItemId = useCallback( ( item ) => item.id, [] );
 
 	useEffect( () => {
-		if ( ! isLoading && openId && ! items.some( ( item ) => item.id === openId ) ) {
+		if (
+			! isLoading &&
+			openId &&
+			! items.some( ( item ) => item.id === openId )
+		) {
 			setOpenId( null );
 		}
 	}, [ isLoading, items, openId ] );
@@ -300,6 +356,11 @@ export default function AbilitiesApp() {
 
 	const enabledCount = useMemo(
 		() => items.filter( ( item ) => item.enabled ).length,
+		[ items ]
+	);
+
+	const newCount = useMemo(
+		() => items.filter( ( item ) => item.isNew ).length,
 		[ items ]
 	);
 
@@ -400,6 +461,18 @@ export default function AbilitiesApp() {
 							<strong>{ enabledCount }</strong>{ ' ' }
 							{ __( 'enabled', 'albert-ai-butler' ) }
 						</span>
+						{ newCount > 0 && (
+							<>
+								<span aria-hidden="true">·</span>
+								<span>
+									<strong>{ newCount }</strong>{ ' ' }
+									{ __(
+										'new, to review',
+										'albert-ai-butler'
+									) }
+								</span>
+							</>
+						) }
 					</p>
 					<div className="albert-abilities__bulk-all">
 						<Button
@@ -463,6 +536,7 @@ export default function AbilitiesApp() {
 							sources={ sources }
 							badges={ badges }
 							hasUndeclared={ hasUndeclared }
+							hasNew={ listedNew.size > 0 }
 						/>
 						{ selection.length > 0 && (
 							<div className="albert-abilities__bulkbar">

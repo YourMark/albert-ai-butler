@@ -36,6 +36,20 @@ export function setAbilityEnabled( id, enabled ) {
 }
 
 /**
+ * Take abilities off the review list, leaving them switched off.
+ *
+ * @param {string[]} ids Ability ids.
+ * @return {Promise<Object>} { reviewed }.
+ */
+export function markAbilitiesReviewed( ids ) {
+	return apiFetch( {
+		path: `${ BASE }/reviewed`,
+		method: 'POST',
+		data: { ids },
+	} );
+}
+
+/**
  * Enable or disable many abilities in one request.
  *
  * @param {string[]} ids     Ability ids.
