@@ -370,6 +370,24 @@
 	color: var(--albert-color-text-muted);
 }
 
+/* Under a new ability's toggle: why it is off, and how to keep it off. */
+.albert-flyin__review {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--albert-space-200);
+	margin-block-start: var(--albert-space-300);
+	padding-block-start: var(--albert-space-300);
+	border-block-start: 1px solid var(--albert-color-border);
+}
+
+.albert-flyin__review-text {
+	flex: 1 1 16rem;
+	margin: 0;
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text-muted);
+}
+
 .albert-flyin__description,
 .albert-flyin__returns {
 	margin: 0;

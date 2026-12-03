@@ -25,6 +25,7 @@ import {
 	useState,
 } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
+import { check } from '@wordpress/icons';
 import { speak } from '@wordpress/a11y';
 import {
 	dismissReviewNotice,
@@ -282,6 +283,10 @@ export default function AbilitiesApp() {
 			{
 				id: 'mark-reviewed',
 				label: __( 'Mark as reviewed', 'albert-ai-butler' ),
+				// In the row itself, not the menu, so a list can be worked
+				// through one ability at a time.
+				isPrimary: true,
+				icon: check,
 				supportsBulk: true,
 				isEligible: ( item ) => item.isNew,
 				callback: ( selectedItems, { onActionPerformed } = {} ) => {
@@ -592,6 +597,9 @@ export default function AbilitiesApp() {
 					roles={ roles }
 					onClose={ onCloseFlyIn }
 					onToggle={ onToggle }
+					onMarkReviewed={ ( ability ) =>
+						markReviewed( [ ability ] )
+					}
 				/>
 			) }
 
