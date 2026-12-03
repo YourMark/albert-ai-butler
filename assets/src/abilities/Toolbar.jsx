@@ -29,6 +29,11 @@ const OPERATION_OPTIONS = [
 	{ value: 'undeclared', label: __( 'Not declared', 'albert-ai-butler' ) },
 ];
 
+const REVIEW_OPTIONS = [
+	{ value: '', label: __( 'New and reviewed', 'albert-ai-butler' ) },
+	{ value: 'new', label: __( 'New, to review', 'albert-ai-butler' ) },
+];
+
 const SORT_OPTIONS = [
 	{ value: 'label', label: __( 'Sort: Name', 'albert-ai-butler' ) },
 	{ value: 'category', label: __( 'Sort: Category', 'albert-ai-butler' ) },
@@ -46,6 +51,7 @@ const SORT_OPTIONS = [
  * @param {Array}    props.sources       Source filter elements.
  * @param {Array}    props.badges        Badge filter elements.
  * @param {boolean}  props.hasUndeclared Whether any ability is "Not declared".
+ * @param {boolean}  props.hasNew        Whether any ability awaits review.
  * @return {Element} The toolbar.
  */
 export default function Toolbar( {
@@ -55,13 +61,16 @@ export default function Toolbar( {
 	sources,
 	badges,
 	hasUndeclared,
+	hasNew,
 } ) {
 	// "Not declared" only when a row has it, or when it is the active filter
 	// (from the URL), so the select never loses its selected value.
 	const operationOptions =
 		hasUndeclared || filterValue( view, 'operation' ) === 'undeclared'
 			? OPERATION_OPTIONS
-			: OPERATION_OPTIONS.filter( ( option ) => option.value !== 'undeclared' );
+			: OPERATION_OPTIONS.filter(
+					( option ) => option.value !== 'undeclared'
+			  );
 
 	// Badges live in an array on each row, so they use DataViews' `isAny`
 	// operator (array filter value), unlike the single-value ("is") filters
@@ -79,7 +88,14 @@ export default function Toolbar( {
 		const filters =
 			value === ''
 				? others
-				: [ ...others, { field: 'badges', operator: 'isAny', value: [ value ] } ];
+				: [
+						...others,
+						{
+							field: 'badges',
+							operator: 'isAny',
+							value: [ value ],
+						},
+				  ];
 		onChangeView( { ...view, filters, page: 1 } );
 	};
 
@@ -111,6 +127,15 @@ export default function Toolbar( {
 					field="status"
 					options={ STATUS_OPTIONS }
 				/>
+				{ ( hasNew || filterValue( view, 'review' ) !== '' ) && (
+					<FilterSelect
+						view={ view }
+						onChangeView={ onChangeView }
+						label={ __( 'Filter by review', 'albert-ai-butler' ) }
+						field="review"
+						options={ REVIEW_OPTIONS }
+					/>
+				) }
 				<FilterSelect
 					view={ view }
 					onChangeView={ onChangeView }
@@ -142,7 +167,9 @@ export default function Toolbar( {
 					label={ __( 'Sort abilities', 'albert-ai-butler' ) }
 					value={ view.sort?.field || 'label' }
 					options={ SORT_OPTIONS }
-					onChange={ ( field ) => setSort( view, onChangeView, field ) }
+					onChange={ ( field ) =>
+						setSort( view, onChangeView, field )
+					}
 				/>
 				<DataViews.ViewConfig />
 				<DataViews.LayoutSwitcher />
