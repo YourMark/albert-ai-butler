@@ -50,6 +50,18 @@ export function markAbilitiesReviewed( ids ) {
 }
 
 /**
+ * Hide the "new abilities" notice for this user until another ability arrives.
+ *
+ * @return {Promise<Object>} { dismissed }.
+ */
+export function dismissReviewNotice() {
+	return apiFetch( {
+		path: `${ BASE }/dismiss-review-notice`,
+		method: 'POST',
+	} );
+}
+
+/**
  * Enable or disable many abilities in one request.
  *
  * @param {string[]} ids     Ability ids.

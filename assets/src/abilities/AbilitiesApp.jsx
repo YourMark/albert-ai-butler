@@ -27,6 +27,7 @@ import {
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { speak } from '@wordpress/a11y';
 import {
+	dismissReviewNotice,
 	fetchAbilities,
 	markAbilitiesReviewed,
 	setAbilityEnabled,
@@ -38,6 +39,8 @@ import Toolbar from './Toolbar';
 import useNarrowLayout from '../shared/useNarrowLayout';
 import FlyInPanel from './FlyInPanel';
 import PolicyNotice from './PolicyNotice';
+import ReviewNotice from './ReviewNotice';
+import { filterValue, setFilter } from '../shared/ToolbarControls';
 import InfoPopover from '../shared/InfoPopover';
 
 const DEFAULT_VIEW = {
@@ -83,6 +86,8 @@ export default function AbilitiesApp() {
 	// Ids that awaited review on load. The "New" filter reads this, not the
 	// live flag, so a row stays listed after it is reviewed.
 	const [ listedNew, setListedNew ] = useState( () => new Set() );
+	const [ reviewNoticeDismissed, setReviewNoticeDismissed ] =
+		useState( false );
 	// Initialise from the URL so a shared/bookmarked link opens pre-filtered.
 	const [ view, setView ] = useState( () => viewFromUrl( DEFAULT_VIEW ) );
 
@@ -127,6 +132,7 @@ export default function AbilitiesApp() {
 							.map( ( item ) => item.id )
 					)
 				);
+				setReviewNoticeDismissed( !! payload.reviewNoticeDismissed );
 				setCategories( payload.categories );
 				setSources( payload.sources );
 				setRoles( payload.roles || [] );
@@ -226,6 +232,18 @@ export default function AbilitiesApp() {
 				.catch( () => {} );
 		} );
 		setSelection( [] );
+	}, [] );
+
+	const showNew = useCallback(
+		() => setFilter( view, onChangeView, 'review', 'new' ),
+		[ view, onChangeView ]
+	);
+
+	// The notice's button is gone once it is dismissed, so say what happened.
+	const onDismissReviewNotice = useCallback( () => {
+		setReviewNoticeDismissed( true );
+		speak( __( 'Notice dismissed.', 'albert-ai-butler' ) );
+		dismissReviewNotice().catch( () => {} );
 	}, [] );
 
 	// Both "all" actions confirm via a styled dialog — enabling can expose
@@ -444,6 +462,25 @@ export default function AbilitiesApp() {
 			 * own measure.
 			 */ }
 			<PolicyNotice policy={ policy } hidden={ !! openItem } />
+
+			{ ! isLoading && ! reviewNoticeDismissed && (
+				<ReviewNotice
+					count={ newCount }
+					isFiltered={ filterValue( view, 'review' ) === 'new' }
+					onShow={ showNew }
+					onReviewAll={ () => {
+						markReviewed( items );
+						speak(
+							__(
+								'All new abilities marked as reviewed.',
+								'albert-ai-butler'
+							)
+						);
+					} }
+					onDismiss={ onDismissReviewNotice }
+					hidden={ !! openItem }
+				/>
+			) }
 
 			{ ! isLoading && (
 				<div

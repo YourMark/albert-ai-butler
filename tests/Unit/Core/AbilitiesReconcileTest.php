@@ -5,7 +5,7 @@
  * Covers the upgrade default-state reconciliation: every ability added after a
  * site has saved its toggles is disabled by default and put on the review list
  * (the admin opts in), without ever retroactively changing toggles the admin
- * already set. Also covers the notice that links to that list.
+ * already set.
  *
  * @package Albert
  */
@@ -77,7 +77,6 @@ class ReconcileAbilityDouble {
  * AbilitiesManager reconciliation tests.
  *
  * @covers \Albert\Core\AbilitiesManager::reconcile_new_abilities
- * @covers \Albert\Core\AbilitiesManager::render_new_abilities_notice
  */
 class AbilitiesReconcileTest extends TestCase {
 
@@ -93,8 +92,6 @@ class AbilitiesReconcileTest extends TestCase {
 		$GLOBALS['albert_test_transients'] = [];
 		$GLOBALS['albert_test_abilities']  = [];
 		$GLOBALS['albert_test_hooks']      = [];
-		$GLOBALS['albert_test_screen']     = (object) [ 'id' => 'dashboard' ];
-		unset( $GLOBALS['albert_test_caps'] );
 	}
 
 	/**
@@ -105,7 +102,6 @@ class AbilitiesReconcileTest extends TestCase {
 	protected function tearDown(): void {
 		$GLOBALS['albert_test_abilities'] = [];
 		$GLOBALS['albert_test_options']   = [];
-		unset( $GLOBALS['albert_test_screen'], $GLOBALS['albert_test_caps'] );
 
 		parent::tearDown();
 	}
@@ -333,94 +329,5 @@ class AbilitiesReconcileTest extends TestCase {
 		$pending = AbilityReview::pending();
 		$this->assertSame( 1000, $pending['albert/create-post'] );
 		$this->assertArrayHasKey( 'albert/delete-post', $pending );
-	}
-
-	// ─── Admin notice ───────────────────────────────────────────────
-
-	/**
-	 * Render the notice and return its HTML.
-	 *
-	 * @return string
-	 */
-	private function render_notice(): string {
-		ob_start();
-		( new AbilitiesManager() )->render_new_abilities_notice();
-
-		return (string) ob_get_clean();
-	}
-
-	/**
-	 * Flag one registered ability for review.
-	 *
-	 * @return void
-	 */
-	private function one_pending(): void {
-		$this->set_registered( [ $this->write( 'albert/move-page-block' ) ] );
-		$GLOBALS['albert_test_options'][ AbilityReview::OPTION ] = [ 'albert/move-page-block' => 1000 ];
-	}
-
-	/**
-	 * The notice links to the Abilities screen filtered to the new abilities, and
-	 * keeps showing until they are reviewed.
-	 *
-	 * @return void
-	 */
-	public function test_notice_links_to_the_new_abilities_until_reviewed(): void {
-		$this->one_pending();
-
-		$html = $this->render_notice();
-
-		$this->assertStringContainsString( 'notice notice-info', $html );
-		$this->assertStringContainsString( 'until you review it', $html );
-		$this->assertStringContainsString( 'page=albert-abilities&review=new', $html );
-		$this->assertSame( $html, $this->render_notice() );
-
-		AbilityReview::mark_reviewed( [ 'albert/move-page-block' ] );
-
-		$this->assertSame( '', $this->render_notice() );
-	}
-
-	/**
-	 * An ability whose plugin is inactive is not counted, but stays on the list.
-	 *
-	 * @return void
-	 */
-	public function test_notice_ignores_abilities_no_longer_registered(): void {
-		$this->set_registered( [] );
-		$GLOBALS['albert_test_options'][ AbilityReview::OPTION ] = [ 'albert/move-page-block' => 1000 ];
-
-		$this->assertSame( '', $this->render_notice() );
-		$this->assertTrue( AbilityReview::is_pending( 'albert/move-page-block' ) );
-	}
-
-	/**
-	 * Not on the Abilities screen itself, nor on unrelated screens.
-	 *
-	 * @return void
-	 */
-	public function test_notice_only_on_review_screens(): void {
-		$this->one_pending();
-
-		foreach ( [ 'albert_page_albert-abilities', 'edit-post', 'upload' ] as $screen ) {
-			$GLOBALS['albert_test_screen'] = (object) [ 'id' => $screen ];
-			$this->assertSame( '', $this->render_notice(), $screen );
-		}
-
-		foreach ( [ 'dashboard', 'plugins', 'update-core', 'toplevel_page_albert', 'albert_page_albert-skills' ] as $screen ) {
-			$GLOBALS['albert_test_screen'] = (object) [ 'id' => $screen ];
-			$this->assertNotSame( '', $this->render_notice(), $screen );
-		}
-	}
-
-	/**
-	 * A non-admin sees nothing.
-	 *
-	 * @return void
-	 */
-	public function test_notice_hidden_from_non_admins(): void {
-		$GLOBALS['albert_test_caps'] = [];
-		$this->one_pending();
-
-		$this->assertSame( '', $this->render_notice() );
 	}
 }

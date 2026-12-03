@@ -59,8 +59,15 @@
 }
 
 .albert-abilities__error,
-.albert-abilities__policy {
+.albert-abilities__policy,
+.albert-abilities__review {
 	margin: 0 0 12px;
+}
+
+.albert-abilities__review-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--albert-space-200);
 }
 
 .albert-abilities__loading {

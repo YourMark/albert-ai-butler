@@ -18,8 +18,9 @@ use Albert\Admin\AbilitiesPage;
  * has not reviewed yet.
  *
  * {@see AbilitiesManager::reconcile_new_abilities()} switches such an ability
- * off and adds it here. It leaves the list when the owner switches it on or off,
- * or marks it as reviewed to keep it off. Kept apart from `albert_known_abilities`,
+ * off and adds it here. It leaves the list only when it is reviewed: switched on
+ * or off, or marked as reviewed to keep it off. Dismissing a notice about the
+ * list hides the notice, never the list. Kept apart from `albert_known_abilities`,
  * which only says an ability was seen, never whether anyone looked at it.
  *
  * @since 1.7.0
@@ -90,6 +91,23 @@ class AbilityReview {
 		}
 
 		return array_intersect_key( $pending, AbilitiesRegistry::get_all_raw() );
+	}
+
+	/**
+	 * A key for "these abilities, as of the latest arrival", for dismissing a notice about them.
+	 *
+	 * Changes only when another ability arrives, so a dismissed notice comes back
+	 * for a new arrival but not while the owner works through the list.
+	 *
+	 * @param string $place Where the notice is, so each place is dismissed on its own.
+	 *
+	 * @return string Empty when nothing awaits review.
+	 * @since 1.7.0
+	 */
+	public static function notice_id( string $place ): string {
+		$pending = self::registered();
+
+		return $pending === [] ? '' : 'abilities-to-review-' . $place . ':' . max( $pending );
 	}
 
 	/**

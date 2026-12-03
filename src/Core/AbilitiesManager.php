@@ -78,9 +78,6 @@ class AbilitiesManager implements Hookable {
 		// Before safe mode, so a switched-off ability is refused rather than held.
 		add_filter( 'wp_pre_execute_ability', [ $this, 'refuse_disabled_execution' ], 1, 2 );
 
-		// Tell the admin when an upgrade disabled newly-added abilities by default.
-		add_action( 'admin_notices', [ $this, 'render_new_abilities_notice' ] );
-
 		// Add abilities to settings page filters.
 		add_filter( 'albert/abilities/wordpress', [ $this, 'add_wordpress_abilities_to_settings' ] );
 
@@ -422,74 +419,6 @@ class AbilitiesManager implements Hookable {
 		AbilityReview::add( $new );
 
 		update_option( 'albert_known_abilities', array_values( array_unique( array_merge( $known, $new ) ) ), false );
-	}
-
-	/**
-	 * Tell the admin how many new abilities await review, linking to just those.
-	 *
-	 * Shown until they are reviewed, but only where an admin looks after the
-	 * site (the Dashboard, Plugins, Updates and Albert's own screens), so it
-	 * does not follow them through every screen. Not on the Abilities screen,
-	 * which shows the same thing itself.
-	 *
-	 * @return void
-	 * @since 1.2.0
-	 * @since 1.7.0 Stays until the abilities are reviewed and links to them.
-	 */
-	public function render_new_abilities_notice(): void {
-		if ( ! current_user_can( 'manage_options' ) || ! $this->is_review_notice_screen() ) {
-			return;
-		}
-
-		$count = count( AbilityReview::registered() );
-
-		if ( $count === 0 ) {
-			return;
-		}
-
-		$message = sprintf(
-			/* translators: %s: number of new abilities. */
-			_n(
-				'Albert found %s new ability. It stays switched off for assistants until you review it.',
-				'Albert found %s new abilities. They stay switched off for assistants until you review them.',
-				$count,
-				'albert-ai-butler'
-			),
-			number_format_i18n( $count )
-		);
-
-		$link = _n( 'Review the new ability', 'Review the new abilities', $count, 'albert-ai-butler' );
-
-		?>
-		<div class="notice notice-info">
-			<p>
-				<?php echo esc_html( $message ); ?>
-				<a href="<?php echo esc_url( AbilityReview::url() ); ?>"><?php echo esc_html( $link ); ?></a>
-			</p>
-		</div>
-		<?php
-	}
-
-	/**
-	 * Whether the current admin screen shows the new-abilities notice.
-	 *
-	 * @return bool
-	 * @since 1.7.0
-	 */
-	private function is_review_notice_screen(): bool {
-		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-
-		if ( $screen === null ) {
-			return false;
-		}
-
-		$id = (string) $screen->id;
-
-		if ( str_ends_with( $id, AbilitiesPage::PAGE_SLUG ) ) {
-			return false;
-		}
-
-		return in_array( $id, [ 'dashboard', 'plugins', 'update-core' ], true ) || str_contains( $id, 'albert' );
 	}
 
 	/**
