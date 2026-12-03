@@ -57,6 +57,8 @@ use Albert\Abilities\WordPress\Posts\Update as UpdatePost;
 use Albert\Abilities\WordPress\Posts\ViewPost;
 use Albert\Abilities\WordPress\Search\SearchContent;
 use Albert\Abilities\WordPress\SiteHealth\ViewSiteHealth;
+use Albert\Abilities\WordPress\Abilities\FindNewAbilities;
+use Albert\Core\AbilityReview;
 use Albert\Abilities\WordPress\Revisions\FindRevisions;
 use Albert\Abilities\WordPress\Revisions\ViewRevision;
 use Albert\Abilities\WordPress\Revisions\RestoreRevision;
@@ -740,6 +742,21 @@ class ExecuteSchemaTest extends TestCase {
 		$this->assert_execute_matches_schema( new ViewSiteHealth(), [], 'ViewSiteHealth' );
 
 		remove_filter( 'site_status_tests', $only_timezone, 999 );
+	}
+
+	/**
+	 * FindNewAbilities returns abilities awaiting review matching the output schema.
+	 *
+	 * One registered ability is on the list, so the item schema is validated too.
+	 *
+	 * @return void
+	 */
+	public function test_find_new_abilities_output_matches_schema(): void {
+		update_option( AbilityReview::OPTION, [ 'albert/view-site-health' => 1000 ] );
+
+		$result = $this->assert_execute_matches_schema( new FindNewAbilities(), [], 'FindNewAbilities' );
+
+		$this->assertSame( 1, $result['total'] );
 	}
 
 	/**
