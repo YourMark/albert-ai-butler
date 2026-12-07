@@ -268,6 +268,7 @@ class OwnerSkillsTest extends TestCase {
 			)
 		);
 		$this->assertFalse( (bool) wp_restore_post_revision( array_key_last( $revisions ) ) );
+		$this->assertFalse( (bool) wp_delete_post_revision( array_key_last( $revisions ) ) );
 		$this->assertFalse( (bool) wp_untrash_post( $id ) );
 
 		ConnectionContext::reset();

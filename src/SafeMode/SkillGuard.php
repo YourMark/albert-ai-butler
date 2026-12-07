@@ -126,7 +126,7 @@ class SkillGuard implements Hookable {
 	}
 
 	/**
-	 * Refuse deleting, trashing or restoring a skill post.
+	 * Refuse deleting, trashing or restoring a skill post or one of its revisions.
 	 *
 	 * @param mixed $check Null to let it proceed.
 	 * @param mixed $post  The post.
@@ -135,7 +135,7 @@ class SkillGuard implements Hookable {
 	 * @since 1.7.0
 	 */
 	public function refuse_post( $check, $post ) {
-		if ( self::connected() && $post instanceof \WP_Post && $post->post_type === OwnerSkills::POST_TYPE ) {
+		if ( self::connected() && $post instanceof \WP_Post && self::is_skill( $post->ID ) ) {
 			self::note( 'delete' );
 			return false;
 		}
@@ -214,7 +214,9 @@ class SkillGuard implements Hookable {
 	}
 
 	/**
-	 * Whether a post id is a skill post.
+	 * Whether a post id is a skill post, or a revision of one.
+	 *
+	 * Revisions count: they are the history an owner restores from.
 	 *
 	 * @param int $post_id The post.
 	 *
@@ -222,7 +224,12 @@ class SkillGuard implements Hookable {
 	 * @since 1.7.0
 	 */
 	private static function is_skill( int $post_id ): bool {
-		return $post_id > 0 && get_post_type( $post_id ) === OwnerSkills::POST_TYPE;
+		$post = $post_id > 0 ? get_post( $post_id ) : null;
+		if ( $post instanceof \WP_Post && $post->post_type === 'revision' ) {
+			$post = get_post( $post->post_parent );
+		}
+
+		return $post instanceof \WP_Post && $post->post_type === OwnerSkills::POST_TYPE;
 	}
 
 	/**
