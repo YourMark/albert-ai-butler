@@ -261,7 +261,8 @@ class ExecutionObserverTest extends TestCase {
 
 		$rows = $this->rows();
 		$this->assertCount( 1, $rows );
-		$this->assertSame( 'ability_invalid_output', $rows[0]->error_code );
+		// WordPress 7.3 renamed the code core gives a schema mismatch.
+		$this->assertContains( $rows[0]->error_code, [ 'ability_invalid_output', 'ability_output_schema_mismatch' ] );
 	}
 
 	/**
