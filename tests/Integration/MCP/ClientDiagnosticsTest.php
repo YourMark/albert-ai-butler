@@ -7,6 +7,7 @@
 
 namespace Albert\Tests\Integration\MCP;
 
+use Albert\Database\Tables;
 use Albert\MCP\ClientDiagnostics;
 use Albert\OAuth\Server\ConnectionContext;
 use Albert\Tests\TestCase;
@@ -152,6 +153,23 @@ class ClientDiagnosticsTest extends TestCase {
 	}
 
 	/**
+	 * A deleted connection is no longer listed.
+	 *
+	 * @return void
+	 */
+	public function test_a_deleted_connection_is_not_listed(): void {
+		global $wpdb;
+
+		$this->send( 'client-g', [ 'method' => 'tools/list' ], '2025-11-25' );
+		$this->assertArrayHasKey( 'client-g', ClientDiagnostics::all() );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Test fixture.
+		$wpdb->delete( Tables::oauth()['clients'], [ 'client_id' => 'client-g' ] );
+
+		$this->assertArrayNotHasKey( 'client-g', ClientDiagnostics::all() );
+	}
+
+	/**
 	 * Without a connection, or on another route, nothing is recorded.
 	 *
 	 * @return void
@@ -215,6 +233,7 @@ class ClientDiagnosticsTest extends TestCase {
 	 * @return void
 	 */
 	private function send( string $client_id, array $message, string $header = '' ): void {
+		$this->connect( $client_id );
 		ConnectionContext::set( $client_id );
 
 		$request = new WP_REST_Request( 'POST', '/albert/v1/mcp' );
@@ -225,5 +244,19 @@ class ClientDiagnosticsTest extends TestCase {
 
 		( new ClientDiagnostics() )->observe( null, null, $request );
 		ConnectionContext::reset();
+	}
+
+	/**
+	 * Register a connection, once.
+	 *
+	 * @param string $client_id The connection.
+	 *
+	 * @return void
+	 */
+	private function connect( string $client_id ): void {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Test fixture.
+		$wpdb->query( $wpdb->prepare( 'INSERT IGNORE INTO %i ( client_id, name, redirect_uri, is_confidential ) VALUES ( %s, %s, %s, 0 )', Tables::oauth()['clients'], $client_id, 'Client ' . $client_id, 'http://localhost:5000/callback' ) );
 	}
 }

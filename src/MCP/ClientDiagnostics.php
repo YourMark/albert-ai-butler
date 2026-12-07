@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\Core\Plugin;
+use Albert\Database\Tables;
 use Albert\OAuth\Server\ConnectionContext;
 use WP_REST_Request;
 
@@ -163,16 +164,30 @@ class ClientDiagnostics implements Hookable {
 	}
 
 	/**
-	 * The records, most recently seen first.
+	 * The records of connections that still exist, most recently seen first.
+	 *
+	 * A deleted connection's record is only pushed out by newer ones, so it
+	 * is filtered here rather than on every way a client row can go.
 	 *
 	 * @return array<string, array<string, mixed>>
 	 * @since 1.7.0
 	 */
 	public static function all(): array {
+		global $wpdb;
+
 		$records = get_option( self::OPTION, [] );
-		if ( ! is_array( $records ) ) {
+		if ( ! is_array( $records ) || $records === [] ) {
 			return [];
 		}
+
+		$ids = array_map( 'strval', array_keys( $records ) );
+		$in  = implode( ', ', array_fill( 0, count( $ids ), '%s' ) );
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+		$existing = $wpdb->get_col( $wpdb->prepare( "SELECT client_id FROM %i WHERE client_id IN ( {$in} )", Tables::oauth()['clients'], ...$ids ) );
+		// phpcs:enable
+
+		$records = array_intersect_key( $records, array_flip( $existing ) );
 
 		uasort( $records, static fn( $a, $b ): int => (int) ( $b['seen_at'] ?? 0 ) <=> (int) ( $a['seen_at'] ?? 0 ) );
 
