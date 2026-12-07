@@ -193,6 +193,23 @@ class MediaUsageTest extends TestCase {
 	}
 
 	/**
+	 * A heading inside a container is still the nearest heading for an image after it.
+	 *
+	 * @return void
+	 */
+	public function test_a_heading_in_a_container_counts_after_it(): void {
+		$id = $this->image;
+		self::factory()->post->create(
+			[
+				'post_content' => '<!-- wp:group --><div class="wp-block-group"><!-- wp:heading --><h2 class="wp-block-heading">New drums</h2><!-- /wp:heading --></div><!-- /wp:group -->'
+					. '<!-- wp:image {"id":' . $id . '} --><figure class="wp-block-image"><img src="x.jpg" alt="" class="wp-image-' . $id . '"/></figure><!-- /wp:image -->',
+			]
+		);
+
+		$this->assertSame( 'New drums', MediaUsage::of( $id )['placements'][0]['heading'] );
+	}
+
+	/**
 	 * In classic content the caption is the one around this image, not the first in the post.
 	 *
 	 * @dataProvider classicCaptions

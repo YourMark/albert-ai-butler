@@ -80,8 +80,9 @@ class MediaUsage {
 
 		$reader = new BlockReader();
 		foreach ( self::candidates( $attachment_id ) as $post ) {
-			$tree = $reader->read( $post->post_content );
-			array_push( $placements, ...self::in_blocks( $tree, $attachment_id, $post, [], [] ) );
+			$tree    = $reader->read( $post->post_content );
+			$heading = '';
+			array_push( $placements, ...self::in_blocks( $tree, $attachment_id, $post, $heading, [] ) );
 		}
 
 		return [
@@ -96,20 +97,20 @@ class MediaUsage {
 	 * @param array<int, array<string, mixed>>                 $blocks        Shaped blocks ({@see BlockReader}).
 	 * @param int                                              $attachment_id The media file.
 	 * @param WP_Post                                          $post          The post they belong to.
-	 * @param string[]                                         $headings      Headings above this list, nearest last.
+	 * @param string                                           $heading       The last heading so far in document order, updated in place.
 	 * @param list<array{0: array<int, mixed>, 1: int|string}> $ancestors     Each enclosing list with the parent's position in it, nearest last.
 	 *
 	 * @return list<array<string, mixed>>
 	 * @since 1.7.0
 	 */
-	private static function in_blocks( array $blocks, int $attachment_id, WP_Post $post, array $headings, array $ancestors ): array {
+	private static function in_blocks( array $blocks, int $attachment_id, WP_Post $post, string &$heading, array $ancestors ): array {
 		$found = [];
 
 		foreach ( $blocks as $index => $block ) {
 			$name = $block['name'];
 
 			if ( $name === 'core/heading' && trim( (string) $block['plaintext'] ) !== '' ) {
-				$headings[] = trim( (string) $block['plaintext'] );
+				$heading = trim( (string) $block['plaintext'] );
 			}
 
 			$html = (string) ( $block['html'] ?? '' );
@@ -122,14 +123,14 @@ class MediaUsage {
 					'kind'    => $name === null ? 'classic' : 'block',
 					'block'   => $name,
 					'path'    => $block['path'],
-					'heading' => $headings === [] ? '' : end( $headings ),
+					'heading' => $heading,
 					'before'  => self::context( [ ...$ancestors, [ $blocks, $index ] ], -1 ),
 					'after'   => self::context( [ ...$ancestors, [ $blocks, $index ] ], 1 ),
 				] + self::image_details( $html, $attachment_id, $block['attributes'] );
 			}
 
 			if ( $block['innerBlocks'] !== [] ) {
-				array_push( $found, ...self::in_blocks( $block['innerBlocks'], $attachment_id, $post, $headings, [ ...$ancestors, [ $blocks, $index ] ] ) );
+				array_push( $found, ...self::in_blocks( $block['innerBlocks'], $attachment_id, $post, $heading, [ ...$ancestors, [ $blocks, $index ] ] ) );
 			}
 		}
 
