@@ -756,7 +756,10 @@
 .albert-nav__link {
 	display: flex;
 	align-items: center;
-	padding: 14px var(--albert-space-300) 12px;
+	/* Tall enough that the notification bell's badge, which overhangs the
+	   bell's top corner by 9px, stays inside the bar: above it, WordPress's
+	   admin bar would cover it. */
+	padding: 20px var(--albert-space-300) 18px;
 	font-size: var(--albert-font-size-body);
 	line-height: 1;
 	color: var(--albert-color-text-muted);

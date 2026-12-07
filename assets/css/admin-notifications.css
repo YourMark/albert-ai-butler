@@ -375,38 +375,56 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	inline-size: 32px;
-	block-size: 32px;
+	inline-size: 34px;
+	block-size: 34px;
 	padding: 0;
-	border: 0;
+
+	/* Albert's border token is 1.3:1 on the white tab bar; a control's edge
+	   needs 3:1 (WCAG 1.4.11). The muted text colour is 5.5:1. */
+	border: 1px solid var(--albert-color-text-muted);
 	border-radius: var(--albert-radius-md);
-	background: none;
+	background: var(--albert-color-surface);
 	color: var(--albert-color-text);
 	cursor: pointer;
 }
 
 .albert-bell.button-link:hover,
 .albert-bell.button-link[aria-expanded="true"] {
-	background: var(--albert-color-surface-hover);
+	background: var(--albert-color-surface-sunken);
 	color: var(--albert-color-text);
 }
 
-/* White on danger is 6.3:1, on warning 5.4:1. The white ring parts the badge
-   from the bell. */
+/* Core's `.wp-core-ui .button-link:focus` would turn the icon blue, draw a
+   1.5px ring flush with the edge, square the corners to 2px and hide the
+   outline. The bell keeps its look and gets Albert's focus outline instead. */
+.wp-core-ui .albert-bell.button-link:focus {
+	border-radius: var(--albert-radius-md);
+	box-shadow: none;
+	color: var(--albert-color-text);
+}
+
+.wp-core-ui .albert-bell.button-link:focus-visible {
+	outline: var(--albert-focus-width) solid var(--albert-focus-color);
+	outline-offset: 2px;
+}
+
+/* On the button's top end corner. The ring is the tab bar's own colour, so
+   the badge reads as attached to the button. White on danger is 6.3:1, on
+   warning 5.4:1. */
 .albert-bell__badge {
 	position: absolute;
-	inset-block-start: -7px;
-	inset-inline-end: -9px;
-	box-sizing: content-box;
-	min-inline-size: 8px;
-	block-size: 18px;
-	padding-inline: 5px;
-	border: 2px solid var(--albert-color-surface);
-	border-radius: 11px;
+	inset-block-start: -9px;
+	inset-inline-end: -10px;
+	box-sizing: border-box;
+	min-inline-size: 16px;
+	block-size: 16px;
+	padding-inline: 4px;
+	border-radius: 8px;
+	box-shadow: 0 0 0 2px var(--albert-color-surface);
 	color: var(--albert-color-danger-contrast);
 	font-size: 11px;
 	font-weight: var(--albert-font-weight-semibold);
-	line-height: 18px;
+	line-height: 16px;
 	text-align: center;
 }
 
