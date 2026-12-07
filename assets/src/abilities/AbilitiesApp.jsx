@@ -38,6 +38,7 @@ import {
 import { getFields } from './fields';
 import { viewFromUrl, syncViewToUrl, openIdFromUrl } from './url';
 import Toolbar from './Toolbar';
+import { withRowTransition } from './rowTransition';
 import useNarrowLayout from '../shared/useNarrowLayout';
 import FlyInPanel from './FlyInPanel';
 import PolicyNotice from './PolicyNotice';
@@ -362,9 +363,13 @@ export default function AbilitiesApp() {
 				return;
 			}
 			const ids = reviewed.map( ( item ) => item.id );
-			setItems( ( prev ) =>
-				prev.map( ( row ) =>
-					ids.includes( row.id ) ? { ...row, isNew: false } : row
+			// Reviewed is done, so the row leaves the review list, animated;
+			// a switch flipped by mistake stays put instead (see keepInView).
+			withRowTransition( () =>
+				setItems( ( prev ) =>
+					prev.map( ( row ) =>
+						ids.includes( row.id ) ? { ...row, isNew: false } : row
+					)
 				)
 			);
 			offerUndo(
