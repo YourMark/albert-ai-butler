@@ -17,7 +17,8 @@ defined( 'ABSPATH' ) || exit;
  * Parses a skill Markdown file into its YAML-ish frontmatter fields and body.
  * Intentionally small and dependency-free so it can be unit-tested without
  * WordPress. It understands the leading `---` fenced block at the top of a
- * file, top-level `key: value` pairs, and the Agent Skills `metadata` map one
+ * file, top-level `key: value` pairs (also folded `>`, literal `|` and
+ * continued multi-line values), and the Agent Skills `metadata` map one
  * level down, whose values may be strings or `- item` lists. Anything after
  * the closing fence is returned verbatim as the body.
  *
@@ -51,8 +52,9 @@ class SkillFileParser {
 			'body'        => $contents,
 		];
 
-		// Normalise line endings so the fence regex is reliable.
+		// Normalise line endings and drop a byte order mark so the fence regex is reliable.
 		$normalised = str_replace( [ "\r\n", "\r" ], "\n", $contents );
+		$normalised = str_starts_with( $normalised, "\xEF\xBB\xBF" ) ? substr( $normalised, 3 ) : $normalised;
 
 		// Require the frontmatter fence at the very start of the file. The
 		// opening fence tolerates trailing horizontal whitespace (e.g. "--- \n")
@@ -92,7 +94,12 @@ class SkillFileParser {
 		$key      = null;
 		$sub      = null;
 
-		foreach ( explode( "\n", $frontmatter ) as $line ) {
+		$lines = explode( "\n", $frontmatter );
+		$count = count( $lines );
+
+		for ( $i = 0; $i < $count; $i++ ) {
+			$line = $lines[ $i ];
+
 			// Skip blank lines and YAML comments.
 			if ( trim( $line ) === '' || str_starts_with( ltrim( $line ), '#' ) ) {
 				continue;
@@ -102,9 +109,20 @@ class SkillFileParser {
 			$line = (string) preg_replace( '/\s+#(?=(?:[^"\']|"[^"]*"|\'[^\']*\')*$).*$/', '', $line );
 
 			if ( preg_match( '/^([A-Za-z0-9_-]+)\s*:\s*(.*)$/', $line, $pair ) ) {
-				$key         = strtolower( $pair[1] );
-				$sub         = null;
-				$top[ $key ] = $this->unquote( trim( $pair[2] ) );
+				$key = strtolower( $pair[1] );
+				$sub = null;
+				$raw = trim( $pair[2] );
+
+				// The indented lines below a `>` or `|`, or below a plain value, belong to it.
+				$more = [];
+				while ( $i + 1 < $count && ( trim( $lines[ $i + 1 ] ) === '' || preg_match( '/^\s/', $lines[ $i + 1 ] ) ) && ( $raw !== '' || ! preg_match( '/^\s*(-\s|[A-Za-z0-9_.-]+\s*:)/', $lines[ $i + 1 ] ) ) ) {
+					$more[] = $lines[ ++$i ];
+				}
+				while ( $more !== [] && trim( (string) end( $more ) ) === '' ) {
+					array_pop( $more );
+				}
+
+				$top[ $key ] = $more === [] && ! preg_match( '/^[>|]/', $raw ) ? $this->unquote( $raw ) : $this->multiline( $raw, $more );
 				continue;
 			}
 
@@ -197,20 +215,80 @@ class SkillFileParser {
 	}
 
 	/**
+	 * Join a value that spans several lines.
+	 *
+	 * A `|` block keeps its line breaks; a `>` block and a plain or quoted
+	 * value fold lines into spaces and a blank line into a line break.
+	 * Trailing line breaks are always dropped, so chomping makes no difference.
+	 *
+	 * @param string       $first The text after the colon: `>`, `|-` or the first line.
+	 * @param list<string> $lines The indented lines below it.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	private function multiline( string $first, array $lines ): string {
+		if ( preg_match( '/^([>|])[+-]?\d?$/', $first, $block ) ) {
+			$indent = PHP_INT_MAX;
+			foreach ( $lines as $line ) {
+				if ( trim( $line ) !== '' ) {
+					$indent = min( $indent, strlen( $line ) - strlen( ltrim( $line ) ) );
+				}
+			}
+			$lines = array_map( static fn( string $line ): string => rtrim( substr( $line, min( $indent, strlen( $line ) ) ) ), $lines );
+
+			return trim( $block[1] === '|' ? implode( "\n", $lines ) : self::fold( $lines ) );
+		}
+
+		return $this->unquote( trim( self::fold( array_merge( [ $first ], array_map( 'trim', $lines ) ) ) ) );
+	}
+
+	/**
+	 * Fold lines as YAML does: a line break becomes a space, a blank line a line break.
+	 *
+	 * @param list<string> $lines The lines.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	private static function fold( array $lines ): string {
+		$paragraphs = explode( "\n\n", (string) preg_replace( '/\n[^\S\n]*\n\s*/', "\n\n", implode( "\n", $lines ) ) );
+
+		return implode( "\n", array_map( static fn( string $text ): string => (string) preg_replace( '/\s*\n\s*/', ' ', trim( $text ) ), $paragraphs ) );
+	}
+
+	/**
 	 * Strip a single pair of matching surrounding quotes from a value.
+	 *
+	 * Inside double quotes `\"` and `\\` (and `\n`, `\t`) are read as YAML
+	 * escapes; inside single quotes `''` is one quote.
 	 *
 	 * @param string $value The raw value.
 	 *
 	 * @return string
 	 * @since 1.2.0
+	 * @since 1.7.0 Reads escapes inside the quotes.
 	 */
 	private function unquote( string $value ): string {
-		if ( strlen( $value ) >= 2 ) {
-			$first = $value[0];
-			$last  = $value[ strlen( $value ) - 1 ];
-			if ( ( $first === '"' && $last === '"' ) || ( $first === "'" && $last === "'" ) ) {
-				return substr( $value, 1, -1 );
-			}
+		if ( strlen( $value ) < 2 || $value[0] !== $value[ strlen( $value ) - 1 ] ) {
+			return $value;
+		}
+
+		$inner = substr( $value, 1, -1 );
+
+		if ( $value[0] === "'" ) {
+			return str_replace( "''", "'", $inner );
+		}
+
+		if ( $value[0] === '"' ) {
+			return (string) preg_replace_callback(
+				'/\\\\(.)/s',
+				static fn( array $escape ): string => [
+					'n' => "\n",
+					't' => "\t",
+				][ $escape[1] ] ?? $escape[1],
+				$inner
+			);
 		}
 
 		return $value;
