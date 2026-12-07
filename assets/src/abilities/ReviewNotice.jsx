@@ -1,5 +1,5 @@
 /**
- * Says how many abilities await review, with a way to list just those.
+ * Says how many abilities await review, on the review page (`review=new`).
  *
  * Dismissing hides the notice for this user until another ability arrives; the
  * abilities stay on the review list, and the count above the list keeps showing.
@@ -14,8 +14,6 @@ import { __, _n, sprintf } from '@wordpress/i18n';
  *
  * @param {Object}   props
  * @param {number}   props.count       Abilities awaiting review.
- * @param {boolean}  props.isFiltered  Whether the list already shows only those.
- * @param {Function} props.onShow      Filters the list to the new abilities.
  * @param {Function} props.onReviewAll Marks them all as reviewed, leaving them off.
  * @param {Function} props.onDismiss   Hides the notice.
  * @param {boolean}  props.hidden      Hidden while the fly-in is open.
@@ -23,8 +21,6 @@ import { __, _n, sprintf } from '@wordpress/i18n';
  */
 export default function ReviewNotice( {
 	count,
-	isFiltered,
-	onShow,
 	onReviewAll,
 	onDismiss,
 	hidden,
@@ -58,20 +54,6 @@ export default function ReviewNotice( {
 				) }
 			</p>
 			<p className="albert-abilities__review-actions">
-				{ ! isFiltered && (
-					<Button
-						variant="secondary"
-						size="compact"
-						onClick={ onShow }
-					>
-						{ _n(
-							'Show the new ability',
-							'Show the new abilities',
-							count,
-							'albert-ai-butler'
-						) }
-					</Button>
-				) }
 				<Button
 					variant="tertiary"
 					size="compact"

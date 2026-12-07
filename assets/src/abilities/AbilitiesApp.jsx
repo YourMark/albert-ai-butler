@@ -42,7 +42,7 @@ import useNarrowLayout from '../shared/useNarrowLayout';
 import FlyInPanel from './FlyInPanel';
 import PolicyNotice from './PolicyNotice';
 import ReviewNotice from './ReviewNotice';
-import { filterValue, setFilter } from '../shared/ToolbarControls';
+import { filterValue } from '../shared/ToolbarControls';
 import InfoPopover from '../shared/InfoPopover';
 
 const DEFAULT_VIEW = {
@@ -369,11 +369,6 @@ export default function AbilitiesApp() {
 		[ offerUndo, failed ]
 	);
 
-	const showNew = useCallback(
-		() => setFilter( view, onChangeView, 'review', 'new' ),
-		[ view, onChangeView ]
-	);
-
 	// The notice's button is gone once it is dismissed, so say what happened.
 	const onDismissReviewNotice = useCallback( () => {
 		setReviewNoticeDismissed( true );
@@ -605,16 +600,17 @@ export default function AbilitiesApp() {
 			 */ }
 			<PolicyNotice policy={ policy } hidden={ !! openItem } />
 
-			{ ! isLoading && ! reviewNoticeDismissed && (
-				<ReviewNotice
-					count={ newCount }
-					isFiltered={ filterValue( view, 'review' ) === 'new' }
-					onShow={ showNew }
-					onReviewAll={ () => markReviewed( items ) }
-					onDismiss={ onDismissReviewNotice }
-					hidden={ !! openItem }
-				/>
-			) }
+			{ /* The notice belongs to the review page (`review=new`), where the work is. */ }
+			{ ! isLoading &&
+				! reviewNoticeDismissed &&
+				filterValue( view, 'review' ) === 'new' && (
+					<ReviewNotice
+						count={ newCount }
+						onReviewAll={ () => markReviewed( items ) }
+						onDismiss={ onDismissReviewNotice }
+						hidden={ !! openItem }
+					/>
+				) }
 
 			{ ! isLoading && (
 				<div
@@ -635,13 +631,30 @@ export default function AbilitiesApp() {
 						{ newCount > 0 && (
 							<>
 								<span aria-hidden="true">·</span>
-								<span>
-									<strong>{ newCount }</strong>{ ' ' }
-									{ __(
-										'new, to review',
-										'albert-ai-butler'
-									) }
-								</span>
+								{ /*
+								 * The way into the review page, which the Dashboard
+								 * links to as well. Plain text once on it.
+								 */ }
+								{ filterValue( view, 'review' ) === 'new' ? (
+									<span>
+										<strong>{ newCount }</strong>{ ' ' }
+										{ __(
+											'new, to review',
+											'albert-ai-butler'
+										) }
+									</span>
+								) : (
+									<a
+										className="albert-abilities__review-link"
+										href="admin.php?page=albert-abilities&review=new"
+									>
+										<strong>{ newCount }</strong>{ ' ' }
+										{ __(
+											'new, to review',
+											'albert-ai-butler'
+										) }
+									</a>
+								) }
 							</>
 						) }
 					</p>
