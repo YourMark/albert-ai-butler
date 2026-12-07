@@ -153,6 +153,31 @@ class MediaUsageTest extends TestCase {
 	}
 
 	/**
+	 * The content search covers only post types with an editor.
+	 *
+	 * @return void
+	 */
+	public function test_post_types_without_an_editor_are_not_searched(): void {
+		register_post_type(
+			'albert_rows',
+			[
+				'public'   => true,
+				'supports' => [ 'title' ],
+			]
+		);
+		self::factory()->post->create(
+			[
+				'post_type'    => 'albert_rows',
+				'post_content' => '<!-- wp:image {"id":' . $this->image . '} --><figure class="wp-block-image"><img src="x.jpg" alt="" class="wp-image-' . $this->image . '"/></figure><!-- /wp:image -->',
+			]
+		);
+
+		$this->assertSame( [], MediaUsage::of( $this->image )['placements'] );
+
+		unregister_post_type( 'albert_rows' );
+	}
+
+	/**
 	 * Posts using a longer id that starts with this one do not crowd out a real placement.
 	 *
 	 * @return void

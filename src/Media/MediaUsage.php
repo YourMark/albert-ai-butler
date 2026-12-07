@@ -298,7 +298,9 @@ class MediaUsage {
 	 *
 	 * Each pattern ends where the id ends, so attachment 12 does not pull in
 	 * posts that use 123. The newest 100 matches only; parsing still confirms
-	 * each placement.
+	 * each placement. The LIKE search cannot use an index, so it covers only
+	 * post types with an editor: that leaves out orders, logs and other data
+	 * rows that never hold an image.
 	 *
 	 * @param int $attachment_id The media file.
 	 *
@@ -308,24 +310,29 @@ class MediaUsage {
 	private static function candidates( int $attachment_id ): array {
 		global $wpdb;
 
+		$types = array_values( array_diff( get_post_types_by_support( 'editor' ), [ 'attachment', 'revision', 'albert_skill' ] ) );
+		if ( $types === [] ) {
+			return [];
+		}
+
 		$like = [];
 		foreach ( [ 'wp-image-%d"', 'wp-image-%d ', '"id":%d,', '"id":%d}', '"mediaId":%d,', '"mediaId":%d}' ] as $pattern ) {
 			$like[] = '%' . $wpdb->esc_like( sprintf( $pattern, $attachment_id ) ) . '%';
 		}
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A content search core has no API for; results are confirmed by parsing.
+		$in = implode( ', ', array_fill( 0, count( $types ), '%s' ) );
+
+		// A content search core has no API for; results are confirmed by parsing.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 		$ids = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT ID FROM %i WHERE post_type NOT IN ( 'revision', 'attachment', 'nav_menu_item', 'customize_changeset', 'oembed_cache', 'albert_skill' ) AND post_status NOT IN ( 'trash', 'auto-draft', 'inherit' ) AND ( post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s ) ORDER BY post_modified DESC LIMIT 100",
+				"SELECT ID FROM %i WHERE post_type IN ( {$in} ) AND post_status NOT IN ( 'trash', 'auto-draft', 'inherit' ) AND ( post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s ) ORDER BY post_modified DESC LIMIT 100",
 				$wpdb->posts,
-				$like[0],
-				$like[1],
-				$like[2],
-				$like[3],
-				$like[4],
-				$like[5]
+				...$types,
+				...$like
 			)
 		);
+		// phpcs:enable
 
 		return self::readable( $ids );
 	}
