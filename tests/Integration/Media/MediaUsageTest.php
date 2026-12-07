@@ -116,6 +116,29 @@ class MediaUsageTest extends TestCase {
 	}
 
 	/**
+	 * A password-protected post is left out for a user who cannot edit it, as view-post would.
+	 *
+	 * @return void
+	 */
+	public function test_a_password_protected_post_needs_edit_rights(): void {
+		$id   = $this->image;
+		$post = self::factory()->post->create(
+			[
+				'post_password' => 'secret',
+				'post_author'   => self::factory()->user->create( [ 'role' => 'editor' ] ),
+				'post_content'  => '<!-- wp:image {"id":' . $id . '} --><figure class="wp-block-image"><img src="x.jpg" alt="" class="wp-image-' . $id . '"/></figure><!-- /wp:image -->',
+			]
+		);
+		update_post_meta( $post, '_thumbnail_id', $id );
+
+		$this->assertCount( 2, MediaUsage::of( $id )['placements'], 'An editor may edit it.' );
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'author' ] ) );
+
+		$this->assertSame( [], MediaUsage::of( $id )['placements'] );
+	}
+
+	/**
 	 * Posts using a longer id that starts with this one do not crowd out a real placement.
 	 *
 	 * @return void

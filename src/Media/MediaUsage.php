@@ -352,7 +352,7 @@ class MediaUsage {
 	}
 
 	/**
-	 * The posts the current user may read.
+	 * The posts the current user may read, skipping password-protected ones they cannot edit.
 	 *
 	 * @param array<int, mixed> $ids Post ids.
 	 *
@@ -363,9 +363,14 @@ class MediaUsage {
 		$posts = [];
 		foreach ( $ids as $id ) {
 			$post = get_post( (int) $id );
-			if ( $post instanceof WP_Post && current_user_can( 'read_post', $post->ID ) ) {
-				$posts[] = $post;
+			if ( ! $post instanceof WP_Post || ! current_user_can( 'read_post', $post->ID ) ) {
+				continue;
 			}
+			// read_post allows a password-protected post without the password.
+			if ( $post->post_password !== '' && ! current_user_can( 'edit_post', $post->ID ) ) {
+				continue;
+			}
+			$posts[] = $post;
 		}
 
 		return $posts;
