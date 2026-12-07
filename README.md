@@ -148,6 +148,8 @@ composer phpcbf
 composer test
 ```
 
+The add-ons' suites run against this checkout with `bin/test-addon.sh <add-on folder> [unit|integration|all]`. CI does the same for every pull request (`.github/workflows/cross-plugin.yml`).
+
 Block markup is checked in the real editor with `WP_CLI="herd php ~/bin/wp-cli.phar" npm run test:editor` (`WP_CLI` defaults to `wp`): it serializes `tests/Editor/cases.php` on the local site and requires `wp.blocks.parse()` to find every block valid.
 
 ## Architecture
