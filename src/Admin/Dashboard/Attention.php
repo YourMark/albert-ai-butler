@@ -295,31 +295,92 @@ class Attention {
 	/**
 	 * An endpoint override that was rejected.
 	 *
-	 * The filter returned something `wp_http_validate_url()` refused, so the
-	 * endpoint quietly fell back to this site's own address. Quietly is the
-	 * problem: the address an owner copies is then not the one they configured,
-	 * and nothing else on any screen says so.
+	 * The filter returned an address `wp_http_validate_url()` refused, so the
+	 * endpoint quietly fell back to this site's own address. Assistants still
+	 * connect through that address, so this is a warning and not a problem;
+	 * but a setup that relies on the override (a tunnel, a proxy) breaks, and
+	 * the address the owner copies is not the one they configured. The item
+	 * names the value and the reason, because the only fix is in code.
+	 *
+	 * Dismissible, and the id carries the value, so changing the filter to
+	 * another unusable address brings the item back.
 	 *
 	 * @since 1.4.0
+	 * @since 1.7.0 A dismissible warning that names the value, the reason and where to look.
 	 *
 	 * @return array<int, array<string, mixed>>
 	 */
 	private function broken_endpoint_override(): array {
-		if ( McpServer::get_external_url_state()['state'] !== 'invalid' ) {
+		$state = McpServer::get_external_url_state();
+
+		if ( $state['state'] !== 'invalid' ) {
 			return [];
 		}
 
 		return [
 			[
-				'id'          => 'endpoint-override-invalid',
-				'tone'        => 'danger',
+				'id'          => 'endpoint-override-invalid:' . md5( $state['value'] ),
+				'tone'        => 'warning',
 				'tone_label'  => __( 'Ignored', 'albert-ai-butler' ),
-				'title'       => __( 'The endpoint address set in code was rejected', 'albert-ai-butler' ),
-				'detail'      => __( 'An albert/mcp/external_url filter returned an address Albert could not use, so assistants are being given this site\'s own address instead.', 'albert-ai-butler' ),
-				'action'      => null,
-				'dismissible' => false,
+				'title'       => __( 'Assistants get this site\'s own address, not the one set in code', 'albert-ai-butler' ),
+				'detail'      => sprintf(
+					/* translators: 1: the address the filter returned, 2: why Albert can't use it, e.g. "it uses port 3000". */
+					__( 'The albert/mcp/external_url filter returns %1$s, which Albert can\'t use: %2$s. Albert needs a public http or https address on port 80, 443 or 8080. Until the filter is fixed, assistants that can only reach that address, through a tunnel for example, can\'t connect.', 'albert-ai-butler' ),
+					$state['value'],
+					self::external_url_problem( $state['value'] )
+				),
+				'action'      => [
+					'label' => __( 'See the address on Connections', 'albert-ai-butler' ),
+					'url'   => admin_url( 'admin.php?page=albert-connections' ),
+				],
+				'dismissible' => true,
 			],
 		];
+	}
+
+	/**
+	 * Why `wp_http_validate_url()` refuses an address, in words an owner can act on.
+	 *
+	 * Mirrors that function's checks in its order; it says only whether, never why.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @param string $url The rejected address.
+	 *
+	 * @return string
+	 */
+	public static function external_url_problem( string $url ): string {
+		// The scheme from the text itself: an address PHP cannot parse, such as
+		// `https://` with nothing after it, has a scheme all the same.
+		$parts = wp_parse_url( $url );
+		$host  = is_array( $parts ) ? (string) ( $parts['host'] ?? '' ) : '';
+
+		if ( ! preg_match( '#^https?://#i', $url ) ) {
+			return __( 'it doesn\'t start with http:// or https://', 'albert-ai-butler' );
+		}
+
+		if ( $host === '' ) {
+			return __( 'it has no host name', 'albert-ai-butler' );
+		}
+
+		if ( isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
+			return __( 'it contains a user name or password', 'albert-ai-butler' );
+		}
+
+		$port = (int) ( $parts['port'] ?? 0 );
+
+		if ( $port !== 0 && ! in_array( $port, [ 80, 443, 8080 ], true ) ) {
+			/* translators: %d: the port number in the address. */
+			return sprintf( __( 'it uses port %d', 'albert-ai-butler' ), $port );
+		}
+
+		$ip = filter_var( $host, FILTER_VALIDATE_IP ) ? $host : gethostbyname( $host );
+
+		if ( $ip === $host && ! filter_var( $host, FILTER_VALIDATE_IP ) ) {
+			return __( 'this server can\'t look up its host name', 'albert-ai-butler' );
+		}
+
+		return __( 'its host name points to a private or local network address', 'albert-ai-butler' );
 	}
 
 	/**
