@@ -59,10 +59,15 @@ class ViewMedia extends BaseAbility {
 		return [
 			'type'       => 'object',
 			'properties' => [
-				'id' => [
+				'id'            => [
 					'type'        => 'integer',
 					'description' => 'The media ID to retrieve.',
 					'minimum'     => 1,
+				],
+				'include_usage' => [
+					'type'        => 'boolean',
+					'description' => 'Also list where the file is used (used_in). Set false when only the file itself is needed: finding the placements searches all content.',
+					'default'     => true,
 				],
 			],
 			'required'   => [ 'id' ],
@@ -85,7 +90,7 @@ class ViewMedia extends BaseAbility {
 				],
 				'used_in'      => [
 					'type'        => 'array',
-					'description' => 'Each place the file appears. kind is block, classic or featured_image. For a block, path addresses it for the block-edit abilities; alt is the alt text in that block (empty when unset or decorative); link is set when the image is a link; before and after are the nearest text around it; heading is the nearest heading above.',
+					'description' => 'Left out when include_usage is false. Each place the file appears. kind is block, classic or featured_image. For a block, path addresses it for the block-edit abilities; alt is the alt text in that block (empty when unset or decorative); link is set when the image is a link; before and after are the nearest text around it; heading is the nearest heading above.',
 					'items'       => [ 'type' => 'object' ],
 				],
 				'used_in_more' => [
@@ -131,12 +136,18 @@ class ViewMedia extends BaseAbility {
 		}
 
 		$metadata = wp_get_attachment_metadata( $media_id );
-		$usage    = MediaUsage::of( $media_id );
+		$result   = [];
 
-		return [
-			'used_in'      => $usage['placements'],
-			'used_in_more' => $usage['more'],
-			'media'        => [
+		if ( ( $args['include_usage'] ?? true ) !== false ) {
+			$usage  = MediaUsage::of( $media_id );
+			$result = [
+				'used_in'      => $usage['placements'],
+				'used_in_more' => $usage['more'],
+			];
+		}
+
+		return $result + [
+			'media' => [
 				'id'          => $media->ID,
 				'title'       => $media->post_title,
 				'description' => $media->post_content,

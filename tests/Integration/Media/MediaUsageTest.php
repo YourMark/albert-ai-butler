@@ -278,4 +278,22 @@ class MediaUsageTest extends TestCase {
 		$this->assertSame( 'Here', $result['used_in'][0]['alt'] );
 		$this->assertFalse( $result['used_in_more'] );
 	}
+
+	/**
+	 * With include_usage false, view-media returns the file without searching for placements.
+	 *
+	 * @return void
+	 */
+	public function test_view_media_can_skip_the_placements(): void {
+		$result = wp_get_ability( 'albert/view-media' )->execute(
+			[
+				'id'            => $this->image,
+				'include_usage' => false,
+			]
+		);
+
+		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
+		$this->assertArrayNotHasKey( 'used_in', $result );
+		$this->assertSame( $this->image, $result['media']['id'] );
+	}
 }
