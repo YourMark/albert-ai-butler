@@ -47,6 +47,22 @@ class ClientDiagnostics implements Hookable {
 	public const MAX_CLIENTS = 50;
 
 	/**
+	 * Capability names kept per connection.
+	 *
+	 * @since 1.7.0
+	 * @var int
+	 */
+	private const MAX_CAPABILITIES = 50;
+
+	/**
+	 * Characters kept of a capability name, a protocol version or the app name.
+	 *
+	 * @since 1.7.0
+	 * @var int
+	 */
+	private const MAX_LENGTH = 100;
+
+	/**
 	 * How often an unchanged record has its last-seen time refreshed, in seconds.
 	 *
 	 * @since 1.7.0
@@ -127,19 +143,20 @@ class ClientDiagnostics implements Hookable {
 
 		$protocol = $meta[ self::META_KEYS['protocol'] ] ?? ( ( $message['method'] ?? '' ) === 'initialize' ? ( $params['protocolVersion'] ?? null ) : null ) ?? ( $header !== '' ? $header : null );
 		if ( is_string( $protocol ) && $protocol !== '' ) {
-			$seen['protocol'] = sanitize_text_field( $protocol );
+			$seen['protocol'] = mb_substr( sanitize_text_field( $protocol ), 0, self::MAX_LENGTH );
 		}
 
 		$capabilities = $meta[ self::META_KEYS['capabilities'] ] ?? ( ( $message['method'] ?? '' ) === 'initialize' ? ( $params['capabilities'] ?? null ) : null );
 		if ( is_array( $capabilities ) ) {
-			$names                = self::capability_names( $capabilities );
-			$seen['capabilities'] = $names;
+			$names = self::capability_names( $capabilities );
+			// Skills support is read from the full list; only the stored copy is cut.
 			$seen['skills']       = in_array( 'extensions.io.modelcontextprotocol/skills', $names, true ) || in_array( 'io.modelcontextprotocol/skills', $names, true );
+			$seen['capabilities'] = array_map( static fn( string $name ): string => mb_substr( $name, 0, self::MAX_LENGTH ), array_slice( $names, 0, self::MAX_CAPABILITIES ) );
 		}
 
 		$client = $meta[ self::META_KEYS['client'] ] ?? ( ( $message['method'] ?? '' ) === 'initialize' ? ( $params['clientInfo'] ?? null ) : null );
 		if ( is_array( $client ) && is_string( $client['name'] ?? null ) ) {
-			$seen['client'] = sanitize_text_field( trim( $client['name'] . ' ' . ( is_string( $client['version'] ?? null ) ? $client['version'] : '' ) ) );
+			$seen['client'] = mb_substr( sanitize_text_field( trim( $client['name'] . ' ' . ( is_string( $client['version'] ?? null ) ? $client['version'] : '' ) ) ), 0, self::MAX_LENGTH );
 		}
 
 		return $seen;

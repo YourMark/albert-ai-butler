@@ -101,6 +101,36 @@ class ClientDiagnosticsTest extends TestCase {
 	}
 
 	/**
+	 * A client cannot make the stored record grow: names, count and app name are capped.
+	 *
+	 * @return void
+	 */
+	public function test_what_a_client_sends_is_capped(): void {
+		$capabilities = [ 'extensions' => [ 'io.modelcontextprotocol/skills' => [] ] ];
+		for ( $i = 0; $i < 200; $i++ ) {
+			$capabilities[ 'cap' . $i . str_repeat( 'x', 300 ) ] = [];
+		}
+
+		$this->send(
+			'client-f',
+			[
+				'method' => 'initialize',
+				'params' => [
+					'protocolVersion' => '2025-11-25',
+					'capabilities'    => $capabilities,
+					'clientInfo'      => [ 'name' => str_repeat( 'a', 500 ) ],
+				],
+			]
+		);
+
+		$record = ClientDiagnostics::all()['client-f'];
+		$this->assertCount( 50, $record['capabilities'] );
+		$this->assertSame( 100, max( array_map( 'strlen', $record['capabilities'] ) ) );
+		$this->assertSame( 100, strlen( $record['client'] ) );
+		$this->assertTrue( $record['skills'], 'Skills support is read before the list is cut.' );
+	}
+
+	/**
 	 * A later request without capabilities keeps what `initialize` declared.
 	 *
 	 * @return void
