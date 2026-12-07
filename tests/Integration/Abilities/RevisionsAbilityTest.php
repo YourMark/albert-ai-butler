@@ -13,6 +13,7 @@ use Albert\Abilities\WordPress\Revisions\FindRevisions;
 use Albert\Abilities\WordPress\Revisions\RestoreRevision;
 use Albert\Abilities\WordPress\Revisions\RevisionDiff;
 use Albert\Abilities\WordPress\Revisions\ViewRevision;
+use Albert\MCP\Skills\OwnerSkills;
 use Albert\SafeMode\Gate;
 use Albert\SafeMode\RiskPolicy;
 use Albert\Tests\TestCase;
@@ -537,6 +538,33 @@ class RevisionsAbilityTest extends TestCase {
 		$find_revision = ( new FindRevisions() )->execute( [ 'post_id' => $this->first_revision ] );
 		$this->assertInstanceOf( WP_Error::class, $find_revision );
 		$this->assertSame( 'post_not_found', $find_revision->get_error_code() );
+	}
+
+	/**
+	 * A skill post and its history are out of reach, even for an administrator.
+	 *
+	 * @return void
+	 */
+	public function test_skill_posts_read_as_not_found(): void {
+		OwnerSkills::register_post_type();
+		$skill = OwnerSkills::save( 'owner', 'house-style', [ 'body' => 'First.' ] );
+		$this->assertIsInt( $skill );
+		wp_update_post(
+			[
+				'ID'           => $skill,
+				'post_content' => 'Second.',
+			]
+		);
+		$revision = (int) array_key_first( wp_get_post_revisions( $skill ) );
+		$this->assertGreaterThan( 0, $revision );
+
+		$find = ( new FindRevisions() )->execute( [ 'post_id' => $skill ] );
+		$this->assertInstanceOf( WP_Error::class, $find );
+		$this->assertSame( 'post_not_found', $find->get_error_code() );
+
+		$view = ( new ViewRevision() )->execute( [ 'revision_id' => $revision ] );
+		$this->assertInstanceOf( WP_Error::class, $view );
+		$this->assertSame( 'post_not_found', $view->get_error_code() );
 	}
 
 	/**
