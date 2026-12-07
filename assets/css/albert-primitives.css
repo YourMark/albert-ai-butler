@@ -721,6 +721,11 @@
 	align-items: stretch;
 	gap: var(--albert-space-400);
 	flex-wrap: wrap;
+
+	/* As wide as the page below it, so the bell at the end lines up with the
+	   content's end edge instead of the window's. */
+	box-sizing: content-box;
+	max-inline-size: var(--albert-page-width);
 	padding-inline-end: var(--albert-space-500);
 }
 

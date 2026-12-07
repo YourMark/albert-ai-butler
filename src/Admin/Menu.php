@@ -198,6 +198,7 @@ class Menu implements Hookable {
 						</li>
 					<?php endforeach; ?>
 				</ul>
+				<?php ( new NotificationCenter() )->render(); ?>
 			</div>
 		</nav>
 		<?php

@@ -96,6 +96,7 @@ use Albert\Admin\ConnectPage;
 use Albert\Admin\ContextPage;
 use Albert\Admin\Menu;
 use Albert\Admin\Dashboard;
+use Albert\Admin\NotificationCenter;
 use Albert\Admin\Settings;
 use Albert\Settings\Overrides as SettingsOverrides;
 use Albert\Settings\Storage as SettingsStorage;
@@ -306,6 +307,9 @@ class Plugin {
 
 			// Dashboard page (creates top-level menu and first submenu).
 			( new Dashboard( $logging_repository ) )->register_hooks();
+
+			// Bell, notification panel and the dismiss endpoints they share with the Dashboard.
+			( new NotificationCenter() )->register_hooks();
 
 			// Asks the owner to install the MCP Adapter plugin, wherever they look.
 			( new AdapterNudge() )->register_hooks();
