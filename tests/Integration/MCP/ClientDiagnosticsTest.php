@@ -153,6 +153,32 @@ class ClientDiagnosticsTest extends TestCase {
 	}
 
 	/**
+	 * Two apps alternating on one connection rewrite the record at most once a minute.
+	 *
+	 * @return void
+	 */
+	public function test_a_change_is_written_at_most_once_a_minute(): void {
+		$initialize = static fn( string $app ): array => [
+			'method' => 'initialize',
+			'params' => [
+				'protocolVersion' => '2025-11-25',
+				'clientInfo'      => [ 'name' => $app ],
+			],
+		];
+
+		$this->send( 'client-h', $initialize( 'app-one' ) );
+		$this->send( 'client-h', $initialize( 'app-two' ) );
+		$this->assertSame( 'app-one', ClientDiagnostics::all()['client-h']['client'] );
+
+		$records                         = get_option( ClientDiagnostics::OPTION );
+		$records['client-h']['seen_at'] -= 61;
+		update_option( ClientDiagnostics::OPTION, $records, false );
+
+		$this->send( 'client-h', $initialize( 'app-two' ) );
+		$this->assertSame( 'app-two', ClientDiagnostics::all()['client-h']['client'] );
+	}
+
+	/**
 	 * A deleted connection is no longer listed.
 	 *
 	 * @return void

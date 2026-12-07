@@ -64,6 +64,17 @@ class ClientDiagnostics implements Hookable {
 	private const MAX_LENGTH = 100;
 
 	/**
+	 * Least seconds between two writes of a changed record.
+	 *
+	 * Two app versions sharing one connection alternate what they report;
+	 * without this, each of their requests would rewrite the option.
+	 *
+	 * @since 1.7.0
+	 * @var int
+	 */
+	private const CHANGE_INTERVAL = 60;
+
+	/**
 	 * How often an unchanged record has its last-seen time refreshed, in seconds.
 	 *
 	 * @since 1.7.0
@@ -233,7 +244,7 @@ class ClientDiagnostics implements Hookable {
 	}
 
 	/**
-	 * Store what was seen, writing only when it changed or the record is old.
+	 * Store what was seen: a new record at once, a changed one at most once a minute, an unchanged one hourly.
 	 *
 	 * A capability set is only replaced by another one: most requests carry
 	 * none, and must not erase what `initialize` declared.
@@ -256,7 +267,8 @@ class ClientDiagnostics implements Hookable {
 		$record['seen_at'] = $old['seen_at'] ?? $now;
 
 		$changed = array_diff_key( $old, [ 'seen_at' => 0 ] ) !== array_diff_key( $record, [ 'seen_at' => 0 ] );
-		if ( ! $changed && $now - (int) $record['seen_at'] < self::TOUCH_INTERVAL ) {
+		$age     = $now - (int) $record['seen_at'];
+		if ( $old !== [] && $age < ( $changed ? self::CHANGE_INTERVAL : self::TOUCH_INTERVAL ) ) {
 			return;
 		}
 
