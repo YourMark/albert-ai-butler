@@ -139,6 +139,20 @@ class MediaUsageTest extends TestCase {
 	}
 
 	/**
+	 * Content of a post type that is no longer registered is skipped without a notice.
+	 *
+	 * @return void
+	 */
+	public function test_an_unregistered_post_type_is_skipped(): void {
+		register_post_type( 'albert_gone' );
+		$post = self::factory()->post->create( [ 'post_type' => 'albert_gone' ] );
+		update_post_meta( $post, '_thumbnail_id', $this->image );
+		unregister_post_type( 'albert_gone' );
+
+		$this->assertSame( [], MediaUsage::of( $this->image )['placements'] );
+	}
+
+	/**
 	 * Posts using a longer id that starts with this one do not crowd out a real placement.
 	 *
 	 * @return void

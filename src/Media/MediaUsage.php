@@ -363,7 +363,7 @@ class MediaUsage {
 		$posts = [];
 		foreach ( $ids as $id ) {
 			$post = get_post( (int) $id );
-			if ( ! $post instanceof WP_Post || ! current_user_can( 'read_post', $post->ID ) ) {
+			if ( ! $post instanceof WP_Post || ! post_type_exists( $post->post_type ) || ! current_user_can( 'read_post', $post->ID ) ) {
 				continue;
 			}
 			// read_post allows a password-protected post without the password.
