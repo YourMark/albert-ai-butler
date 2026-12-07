@@ -186,6 +186,21 @@ class OwnerSkillsTest extends TestCase {
 		$missing = new WP_REST_Request( 'POST', '/albert/v1/skills/no-such-skill' );
 		$missing->set_param( 'enabled', false );
 		$this->assertSame( 404, rest_get_server()->dispatch( $missing )->get_status() );
+
+		add_filter(
+			'albert/skills/registry',
+			static fn( array $skills ): array => $skills + [
+				'Woo_Orders' => [
+					'summary' => 'From a plugin.',
+					'body'    => 'Plugin text.',
+				],
+			]
+		);
+		$this->fresh();
+		$legacy = new WP_REST_Request( 'POST', '/albert/v1/skills/Woo_Orders' );
+		$legacy->set_param( 'enabled', false );
+		$this->assertSame( 200, rest_get_server()->dispatch( $legacy )->get_status() );
+		$this->assertFalse( SkillSwitch::is_on( 'Woo_Orders' ) );
 	}
 
 	/**

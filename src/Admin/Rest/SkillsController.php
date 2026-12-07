@@ -67,7 +67,8 @@ class SkillsController implements Hookable {
 
 		register_rest_route(
 			Plugin::rest_namespace(),
-			'/skills/(?P<slug>[a-z0-9-]+)',
+			// Any registered slug: an add-on or a legacy file may use `woo_orders` or capitals.
+			'/skills/(?P<slug>[^/]+)',
 			[
 				'methods'             => WP_REST_Server::EDITABLE,
 				'callback'            => [ $this, 'update_skill' ],
