@@ -201,7 +201,7 @@ class Attention {
 				),
 				'detail'      => __( 'Fetching a skill needs the Get skill ability, which is switched off.', 'albert-ai-butler' ),
 				'action'      => [
-					'label' => __( 'Switch it on', 'albert-ai-butler' ),
+					'label' => __( 'Switch on Get skill', 'albert-ai-butler' ),
 					// Straight to the ability, not the list. The screen reads an
 					// `ability` query arg and opens that detail panel.
 					'url'   => add_query_arg(
