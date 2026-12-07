@@ -1,0 +1,225 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Albert Dashboard</title><style>
+:root{--wp-admin-theme-color:#3858e9;--albert-canvas:#f0f0f1;--albert-surface:#fff;--albert-surface-sunken:oklch(0.988 0.0013 286.4);--albert-border:oklch(0.907 0 0);--albert-border-subtle:oklch(0.955 0.0013 286.4);--albert-text:oklch(0.235 0 0);--albert-text-muted:oklch(0.519 0.0126 256.7);--albert-text-faint:oklch(0.546 0.0111 252.9);--albert-warning:oklch(0.531 0.119 65.1);--albert-danger:oklch(0.509 0.1708 25.4);--albert-font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}body{position:relative;min-height:100vh;margin:0;background:#f0f0f1;color:var(--albert-text);font:13px/20px var(--albert-font)}
+p,h1,h2,h3,ul{margin:0;padding:0}ul{list-style:none}button{font:inherit}
+.screen-reader-text{border:0;clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px}
+/* wp-admin chrome */
+.wpbar{position:fixed;inset:0 0 auto 0;height:32px;background:#1d2327;color:#f0f0f1;display:flex;align-items:center;gap:18px;padding:0 12px;z-index:9;font-size:13px}
+.wpbar span:last-child{margin-left:auto}
+.wpmenu{position:absolute;top:32px;bottom:0;left:0;width:160px;background:#1d2327;color:#f0f0f1;padding-top:10px;font-size:14px}
+.wpmenu li{padding:7px 12px;display:flex;gap:9px;align-items:center}
+.wpmenu li i{width:16px;height:16px;border-radius:3px;background:#a7aaad;opacity:.6;flex:none}
+.wpmenu .sep{height:10px;padding:0}
+.wpmenu .cur{background:var(--wp-admin-theme-color);color:#fff}.wpmenu .cur i{background:#fff;opacity:1}
+.wpmenu .sub{background:#2c3338;padding:6px 0}.wpmenu .sub li{padding:5px 12px;font-size:13px;color:#c3c4c7}.wpmenu .sub li.on{color:#fff;font-weight:600}
+.wpmenu .pill{margin-left:-2px;background:var(--wp-admin-theme-color);border-radius:9px;font-size:10px;padding:0 6px;line-height:16px}
+.main{margin:0 0 0 160px;padding-top:32px}
+.anav{background:#fff;border-bottom:1px solid var(--albert-border);height:42px}
+.anav__in{position:relative;display:flex;align-items:center;gap:22px;max-width:1186px;height:100%;padding:0 20px}
+.anav__brand{font-size:11px;letter-spacing:.08em;color:var(--albert-text-muted);font-weight:600}
+.anav__tab{height:100%;display:flex;align-items:center;color:var(--albert-text-muted)}
+.anav__tab.on{color:var(--albert-text);font-weight:600;box-shadow:inset 0 -2px 0 var(--wp-admin-theme-color)}
+.anav .albert-bell{height:30px;width:30px}
+.anav .albert-notifications{top:46px;inset-inline-end:20px}
+.stat ul{margin-top:6px}.stat li{display:flex;gap:16px;padding:4px 0}.stat li a{margin-inline-start:auto}
+@media (max-width:782px){.wpbar,.wpmenu{display:none}.main{margin:0;padding-top:0}.anav__tab:not(.on){display:none}.tiles,.cols{grid-template-columns:1fr}.head .btn{display:none}.stat{flex-wrap:wrap}.stat__action{margin-inline-start:46px}.anav .albert-notifications{inset-inline-end:12px;max-width:calc(100% - 24px)}}
+.wrap{position:relative;max-width:1186px;padding:16px 20px 40px}
+.head{display:flex;align-items:flex-start;margin-bottom:14px}.head h1{font-size:23px;line-height:30px;font-weight:400}.head p{color:var(--albert-text-muted)}
+.btn{display:inline-block;padding:0 12px;line-height:28px;border:1px solid var(--wp-admin-theme-color);border-radius:3px;color:var(--wp-admin-theme-color);background:#f6f7f7;white-space:nowrap}
+.btn--primary{background:var(--wp-admin-theme-color);color:#fff;line-height:34px;padding:0 14px}
+.head .btn{margin-left:auto}
+.box{background:#fff;border:1px solid var(--albert-border);border-radius:4px;box-shadow:0 1px 2px oklch(0 0 0/.05)}
+.stat{display:flex;gap:14px;align-items:center;padding:16px 18px;margin-bottom:14px}
+.stat__ic{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:oklch(0.96 0.03 155);color:oklch(0.5 0.13 155);flex:none}
+.stat--bad .stat__ic{background:oklch(0.96 0.02 25);color:var(--albert-danger)}
+.stat__action{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-weight:500;color:var(--wp-admin-theme-color);text-decoration:none;white-space:nowrap}
+.stat b{display:block;font-weight:600;font-size:14px}.stat span{color:var(--albert-text-muted)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px}
+.tile{padding:16px 18px}.tile small{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--albert-text-muted);font-weight:600}
+.tile b{display:block;font-size:26px;line-height:34px;font-weight:600}.tile a{color:var(--wp-admin-theme-color);font-size:12px}.tile span{color:var(--albert-text-muted);font-size:12px}
+.tile .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#c77a0a;margin-right:8px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 388px;gap:14px;align-items:start;margin-top:14px}
+.box h3{font-size:14px;font-weight:600}.box__h{padding:14px 18px}.box__h p{color:var(--albert-text-muted)}
+table{width:100%;border-collapse:collapse}th{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--albert-text-muted);text-align:left;padding:8px 18px;background:var(--albert-surface-sunken);border-block:1px solid var(--albert-border-subtle)}
+td{padding:10px 18px;border-top:1px solid var(--albert-border-subtle);vertical-align:middle}td code{display:block;font:11px/16px var(--mono);color:var(--albert-text-muted)}
+.ok::before,.fail::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#1a8a4a;margin-right:6px}.ok,.fail{font-weight:600}.fail{color:var(--albert-danger)}.fail::before{background:var(--albert-danger)}
+.prem{padding:18px;background:var(--albert-surface-sunken);border-top:1px solid var(--albert-border-subtle)}.prem p{color:var(--albert-text-muted);margin:6px 0 10px}
+.ep{padding:16px 18px;border-top:1px solid var(--albert-border-subtle)}.ep div{display:flex;gap:8px;margin-bottom:10px}.ep code{flex:1;font:12px/28px var(--mono);border:1px solid var(--albert-border);border-radius:3px;padding:0 8px;background:#f6f7f7;overflow:hidden;white-space:nowrap}
+.ask li{display:flex;align-items:center;padding:12px 18px;border-top:1px solid var(--albert-border-subtle)}.ask .btn{margin-left:auto;line-height:24px;font-size:12px}
+.note{position:absolute;z-index:8;background:#fff8c5;border:1px solid #d4a72c;border-radius:3px;padding:4px 8px;font-size:12px;line-height:16px;max-width:200px;box-shadow:0 1px 3px oklch(0 0 0/.1)}
+
+/* ==========================================================================
+   Albert notifications: one item anatomy for the Dashboard card and the panel.
+   icon | title ............................ x
+        | one sentence
+        | [one action button] ........... date
+   Everything is 13px/20px. Hierarchy comes from weight and colour.
+   ========================================================================== */
+.albert-attention, .albert-notifications { color: var(--albert-text); font: 13px/20px var(--albert-font); }
+.albert-attention *, .albert-notifications * { box-sizing: border-box; }
+.albert-attention :focus-visible, .albert-notifications :focus-visible, .albert-bell:focus-visible, .albert-attention__button:focus-visible {
+	outline: 2px solid var(--wp-admin-theme-color); outline-offset: 2px; border-radius: 3px;
+}
+
+/* --- Card ----------------------------------------------------------------- */
+.albert-attention { background: var(--albert-surface); border: 1px solid var(--albert-border); border-radius: 4px; box-shadow: 0 1px 2px oklch(0 0 0 / 0.05); overflow: hidden; }
+.albert-attention__header { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 10px 16px; border-bottom: 1px solid var(--albert-border-subtle); }
+.albert-attention__title { font-size: 14px; font-weight: 600; line-height: 20px; }
+.albert-attention__title:focus { outline: none; }
+.albert-attention__count { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: var(--albert-surface-sunken); border: 1px solid var(--albert-border-subtle); color: var(--albert-text-muted); font-size: 12px; font-weight: 500; line-height: 20px; text-align: center; }
+
+/* --- Item ----------------------------------------------------------------- */
+.albert-attention__item { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 12px; padding: 14px 16px; border-top: 1px solid var(--albert-border-subtle); }
+.albert-attention__item:first-child { border-top: 0; }
+.albert-attention__icon { display: flex; width: 20px; height: 20px; }
+.albert-attention__item--urgent .albert-attention__icon { color: var(--albert-danger); }
+.albert-attention__item--attention .albert-attention__icon { color: var(--albert-warning); }
+.albert-attention__item--ignored .albert-attention__icon { color: var(--albert-text-faint); }
+
+.albert-attention__top { display: flex; align-items: flex-start; gap: 12px; }
+.albert-attention__heading { flex: 1; min-width: 0; font-weight: 600; text-wrap: pretty; }
+.albert-attention__date { margin-inline-start: auto; color: var(--albert-text-faint); white-space: nowrap; }
+/* The only cross in the card and the panel: dismiss this item. */
+.albert-attention__item--dismissible .albert-attention__heading { padding-inline-end: 32px; }
+.albert-attention__dismiss { position: absolute; top: 10px; inset-inline-end: 8px; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: 3px; background: none; color: var(--albert-text-faint); cursor: pointer; }
+.albert-attention__dismiss:hover { background: oklch(0 0 0 / 0.05); color: var(--albert-text); }
+.albert-attention__detail { max-width: 72ch; margin-top: 2px; color: var(--albert-text-muted); text-wrap: pretty; }
+
+.albert-attention__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+
+/* The one action per item. In the plugin this is WordPress's .button.button-small. */
+.albert-attention__button { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border: 1px solid var(--wp-admin-theme-color); border-radius: 3px; background: var(--albert-surface); color: var(--wp-admin-theme-color); font: 500 13px/20px var(--albert-font); text-decoration: none; text-align: start; max-width: 100%; padding-block: 3px; cursor: pointer; }
+.albert-attention__button:hover { background: color-mix(in oklch, var(--wp-admin-theme-color) 7%, white); }
+
+/* Quiet text buttons: Undo and Close. */
+.albert-attention__quiet { min-height: 28px; padding: 0 8px; border: 0; border-radius: 3px; background: none; color: var(--albert-text-muted); font: inherit; white-space: nowrap; cursor: pointer; }
+.albert-attention__quiet:hover { background: oklch(0 0 0 / 0.05); color: var(--albert-text); }
+
+/* After dismissing: the row says what happened and offers Undo. */
+.albert-attention__item--ignored { align-items: center; padding-block: 10px; background: var(--albert-surface-sunken); }
+.albert-attention__ignored { display: flex; align-items: center; gap: 12px; color: var(--albert-text-muted); }
+.albert-attention__ignored p { flex: 1; min-width: 0; margin: 0; }
+.albert-attention__undo { margin-inline-end: -8px; color: var(--wp-admin-theme-color); font-weight: 500; }
+
+/* Empty card */
+.albert-attention__empty { display: flex; gap: 12px; align-items: center; padding: 16px; }
+.albert-attention__empty-icon { width: 28px; height: 28px; border-radius: 50%; background: var(--albert-surface-sunken); border: 1px solid var(--albert-border-subtle); display: flex; align-items: center; justify-content: center; color: var(--albert-text-muted); flex: none; }
+.albert-attention__empty-text { color: var(--albert-text-muted); }
+
+/* --- Bell ----------------------------------------------------------------- */
+.albert-bell { position: relative; width: 32px; height: 32px; border: 0; border-radius: 4px; background: none; display: flex; align-items: center; justify-content: center; color: var(--albert-text); cursor: pointer; }
+.albert-bell:hover, .albert-bell[aria-expanded="true"] { background: oklch(0 0 0 / 0.06); }
+.albert-bell__badge { position: absolute; top: -7px; inset-inline-end: -9px; min-width: 18px; height: 18px; padding: 0 5px; border: 2px solid #fff; border-radius: 9px; box-sizing: content-box; color: #fff; font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; min-width: 8px; }
+.albert-bell__badge--problem { background: var(--albert-danger); }
+.albert-bell__badge--warning { background: var(--albert-warning); }
+
+/* --- Panel ---------------------------------------------------------------- */
+.albert-notifications { position: absolute; z-index: 5; width: 420px; max-width: calc(100% - 24px); max-height: calc(100vh - 110px); display: flex; flex-direction: column; background: var(--albert-surface); border: 1px solid var(--albert-border); border-radius: 4px; box-shadow: 0 12px 28px oklch(0 0 0 / 0.14), 0 1px 3px oklch(0 0 0 / 0.1); overflow: hidden; }
+.albert-notifications[hidden] { display: none; }
+.albert-notifications__header { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 10px 8px 10px 16px; border-bottom: 1px solid var(--albert-border); }
+.albert-notifications__title { font-size: 14px; font-weight: 600; line-height: 20px; }
+.albert-notifications__title:focus { outline: none; }
+.albert-notifications__close { margin-inline-start: auto; }
+.albert-notifications__body { overflow-y: auto; }
+.albert-notifications__none { padding: 28px 16px; color: var(--albert-text-muted); text-align: center; }
+
+@media (prefers-reduced-motion: no-preference) {
+	.albert-attention__button, .albert-attention__quiet, .albert-bell { transition: background-color 120ms ease, color 120ms ease; }
+}
+.stat .albert-attention__button { margin-inline-start: auto; }
+</style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true">
+	<symbol id="i-urgent" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="M10 5.5v5.25" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="14.25" r="1.25" fill="#fff"/></symbol>
+	<symbol id="i-attention" viewBox="0 0 20 20"><path d="M8.7 3.3a1.5 1.5 0 0 1 2.6 0l6.4 11.2a1.5 1.5 0 0 1-1.3 2.25H3.6a1.5 1.5 0 0 1-1.3-2.25Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 7.75v3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="13.9" r=".9" fill="currentColor"/></symbol>
+	<symbol id="i-notification" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 9v5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="6.4" r=".9" fill="currentColor"/></symbol>
+	<symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h9.5M9 4.5 12.5 8 9 11.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+	<symbol id="i-x" viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+	<symbol id="i-chev" viewBox="0 0 16 16"><path d="M4.5 6.5 8 10l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+	<symbol id="i-bell" viewBox="0 0 20 20"><path d="M10 3.75a4.25 4.25 0 0 0-4.25 4.25v2.6L4.5 13.25h11L14.25 10.6V8A4.25 4.25 0 0 0 10 3.75Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8.4 15.5a1.7 1.7 0 0 0 3.2 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+	<symbol id="i-check" viewBox="0 0 16 16"><path d="M3.5 8.5 6.5 11.5 12.5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+<div class="wpbar"><span>Ⓦ</span><span>albert-dev</span><span>↻ 18</span><span>⌘K</span><span>＋ New</span><span>Howdy, Mark Jansen</span></div>
+<ul class="wpmenu">
+<li><i></i>Dashboard</li><li class="sep"></li><li><i></i>Posts</li><li><i></i>Media</li><li><i></i>Pages</li><li><i></i>Comments</li><li class="sep"></li>
+<li><i></i>Appearance</li><li><i></i>Plugins <span class="pill">17</span></li><li><i></i>Users</li><li><i></i>Tools</li><li><i></i>Settings</li>
+<li class="cur"><i></i>Albert</li>
+<ul class="sub"><li class="on">Dashboard</li><li>Abilities</li><li>Skills</li><li>Context</li><li>Connections</li><li>Approvals</li><li>Settings</li></ul>
+</ul>
+<div class="main">
+ <div class="anav"><div class="anav__in"><span class="anav__brand">ALBERT</span><span class="anav__tab on">Dashboard</span><span class="anav__tab">Abilities</span><span class="anav__tab">Skills</span><span class="anav__tab">Context</span><span class="anav__tab">Connections</span><span class="anav__tab">Approvals</span><span class="anav__tab">Settings</span><span id="bell" style="margin-inline-start:auto"></span></div></div>
+ <div class="wrap">
+  <div class="head"><div><h1>Albert</h1><p>Connect your WordPress site to AI assistants like Claude and ChatGPT.</p></div><span class="btn">Connect an assistant</span></div>
+  <div id="status"></div>
+  <div class="tiles"><div class="box tile"><small>Enabled abilities</small><b>41 / 71</b><a>Review the 30 you switched off</a></div><div class="box tile"><small>Connections</small><b>1</b><span>Mark Macbook</span></div><div class="box tile"><small>Privacy</small><b style="font-size:14px"><span class="dot"></span>Balanced</b><span>Emails and names are masked</span></div></div>
+  <div id="card"></div>
+  <div class="cols">
+   <div style="display:grid;gap:14px">
+   <div class="box"><div class="box__h"><h3>Recent activity</h3></div>
+    <table><tr><th>Status</th><th>Event</th><th>By</th><th>When</th></tr>
+    <tr><td><span class="ok">Success</span></td><td>View User<code>albert/view-user</code></td><td>Mark Jansen</td><td>2 weeks ago</td></tr>
+    <tr><td><span class="ok">Success</span></td><td>Get Site Information<code>core/get-site-info</code></td><td>Mark Jansen</td><td>2 weeks ago</td></tr>
+    <tr><td><span class="fail">Failed</span></td><td>Update Post<code>albert/update-post</code></td><td>Mark Jansen</td><td>4 weeks ago</td></tr></table>
+    <div class="prem"><h3>Premium is installed but switched off</h3><p>Nothing is being kept while it is off. Albert holds only the most recent runs of each ability, so this history is being lost as it happens.</p><span class="btn btn--primary">Switch it on</span></div></div>
+   <div class="box ask"><div class="box__h"><h3>Try asking your assistant</h3><p>Each one works here today, because the abilities it needs are switched on.</p></div><ul><li>Which posts have not been touched in over a year?<span class="btn">Copy</span></li><li>Give me an overview of the pages on this site and how they are organised.<span class="btn">Copy</span></li></ul></div>
+   </div>
+   <div class="box"><div class="box__h"><h3>MCP endpoint</h3><p>Add this URL to your AI assistant as an MCP connector.</p></div><div class="ep"><div><code>https://dev.albertwp.com/wp-json/albert/mcp</code><span class="btn">Copy</span></div><a style="color:var(--wp-admin-theme-color)">Manage connections</a></div></div>
+  </div>
+ </div>
+</div>
+<script>
+/* Reference behaviour. ?state=busy | open | ignored | calm | calm-open */
+const state=new URLSearchParams(location.search).get('state')||'busy';
+const D={
+limit:{level:'urgent',title:"New assistants can't connect: the connection limit is reached",detail:'This site allows 25 connected apps, and every place is in use.',action:'Open Connections'},
+abilities:{level:'attention',title:'5 new abilities are switched off until you review them',detail:"An update or another plugin added them after you saved your abilities, so assistants can't use them yet.",date:['2026-12-01T10:42+01:00','1 December 2026, 10:42','since 1 Dec'],action:'Review the new abilities',ignore:1},
+address:{level:'attention',title:"Assistants get this site's own address, not the one set in code",detail:'The address set in code was rejected, so Albert uses the default one.',action:'See the address on Connections',ignore:1},
+skills:{level:'attention',title:'3 skills apply to this site but no assistant can read them',detail:'Fetching a skill needs the Get skill ability, which is switched off.',date:['2026-12-02T16:05+01:00','2 December 2026, 16:05','since 2 Dec'],action:'Switch on Get skill',ignore:1}};
+const calm=state.startsWith('calm');
+let conn=calm?[]:['limit'], att=calm?[]:['abilities','address','skills'];
+let ignored=state==='ignored'?{skills:1}:{}, open=state==='open'||state==='calm-open';
+const sr={urgent:'Problem: ',attention:'Warning: '};
+const svg=(id,s=20)=>`<svg width="${s}" height="${s}" aria-hidden="true" focusable="false"><use href="#i-${id}"/></svg>`;
+const $=(q,r=document)=>r.querySelector(q);
+const active=()=>att.filter(k=>!ignored[k]);
+
+/* ---- one item, used by the card and the panel ---- */
+const item=k=>{const d=D[k];
+ if(ignored[k]) return `<li class="albert-attention__item albert-attention__item--ignored" data-key="${k}"><span class="albert-attention__icon">${svg('check',16)}</span><div class="albert-attention__ignored"><p>Dismissed. I'll bring it up again only if something changes.</p><button type="button" class="albert-attention__quiet albert-attention__undo" aria-label="Undo: ${d.title}">Undo</button></div></li>`;
+ return `<li class="albert-attention__item albert-attention__item--${d.level}${d.ignore?' albert-attention__item--dismissible':''}" data-key="${k}">
+ <span class="albert-attention__icon">${svg(d.level)}</span>
+ <div class="albert-attention__body">
+  <div class="albert-attention__top"><p class="albert-attention__heading"><span class="screen-reader-text">${sr[d.level]}</span>${d.title}</p></div>
+  ${d.detail?`<p class="albert-attention__detail">${d.detail}</p>`:''}
+  ${d.action||d.date?`<div class="albert-attention__actions">${d.action?`<a class="albert-attention__button" href="#">${d.action}</a>`:''}${d.date?`<time class="albert-attention__date"${d.date[0]?` datetime="${d.date[0]}" title="${d.date[1]}"`:''}>${d.date[2]}</time>`:''}</div>`:''}
+ </div>${d.ignore?`<button type="button" class="albert-attention__dismiss" aria-label="Dismiss: ${d.title}" title="Dismiss">${svg('x',16)}</button>`:''}</li>`};
+
+function render(){
+ const n=active().length, total=conn.length+n;
+ $('#status').innerHTML=conn.length
+  ?`<div class="box stat stat--bad"><span class="stat__ic">${svg('urgent')}</span><div><b>${D[conn[0]].title}</b><span>${D[conn[0]].detail}</span></div><a class="albert-attention__button" href="#">${D[conn[0]].action}</a></div>`
+  :`<div class="box stat"><span class="stat__ic">${svg('check',16)}</span><div><b>Albert is connected and ready</b><span>Setup complete. 1 assistant connected, 41 of 71 abilities enabled.</span></div></div>`;
+ $('#card').innerHTML=att.length
+  ?`<section class="albert-attention" aria-labelledby="albert-attention-title"><div class="albert-attention__header"><h2 class="albert-attention__title" id="albert-attention-title" tabindex="-1">Needs your attention</h2>${n?`<span class="albert-attention__count" aria-label="${n} ${n===1?'item':'items'}">${n}</span>`:''}</div><ul>${att.map(item).join('')}</ul></section>`
+  :`<section class="albert-attention" aria-labelledby="albert-attention-title"><div class="albert-attention__empty"><span class="albert-attention__empty-icon">${svg('check',16)}</span><div><h2 class="albert-attention__title" id="albert-attention-title" tabindex="-1">Nothing needs your attention</h2><p class="albert-attention__empty-text">Everything is in order, and I'll mention it here when something comes up.</p></div></div></section>`;
+ const badge=total?`<span class="albert-bell__badge albert-bell__badge--${conn.length?'problem':'warning'}" aria-hidden="true">${total}</span>`:'';
+ const name='Notifications'+(conn.length?`, ${conn.length} problem`:'')+(n?`, ${n} ${n===1?'warning':'warnings'}`:'');
+ const list=[...conn,...att];
+ $('#bell').innerHTML=`<button type="button" class="albert-bell" aria-expanded="${open}" aria-controls="albert-notifications" aria-label="${name}">${svg('bell')}${badge}</button>
+ <aside class="albert-notifications" id="albert-notifications" aria-labelledby="albert-notifications-title"${open?'':' hidden'}>
+  <div class="albert-notifications__header"><h2 class="albert-notifications__title" id="albert-notifications-title" tabindex="-1">Notifications</h2>${total?`<span class="albert-attention__count" aria-label="${total} ${total===1?'item':'items'}">${total}</span>`:''}<button type="button" class="albert-attention__quiet albert-notifications__close">Close</button></div>
+  <div class="albert-notifications__body">${list.length?`<ul>${list.map(item).join('')}</ul>`:`<p class="albert-notifications__none">Nothing needs your attention.</p>`}</div></aside>`;
+}
+function setOpen(v){open=v;render();(v?$('#albert-notifications-title'):$('.albert-bell')).focus()}
+render();
+const live=document.body.appendChild(Object.assign(document.createElement('div'),{className:'screen-reader-text'}));live.setAttribute('aria-live','polite'); /* stands in for wp.a11y.speak() */
+document.addEventListener('click',e=>{const t=e.target;
+ if(t.closest('.albert-bell')) return setOpen(!open);
+ if(t.closest('.albert-notifications__close')) return setOpen(false);
+ const ig=t.closest('.albert-attention__dismiss, .albert-attention__undo');
+ if(ig){const li=ig.closest('.albert-attention__item'),k=li.dataset.key,inPanel=!!li.closest('.albert-notifications'),undo=ig.classList.contains('albert-attention__undo');
+  if(undo) delete ignored[k]; else ignored[k]=1; render(); live.textContent=undo?'Restored.':"Dismissed. I'll bring it up again only if something changes.";
+  const row=$((inPanel?'#albert-notifications':'#card')+` [data-key="${k}"]`);
+  row.querySelector(undo?'.albert-attention__dismiss':'.albert-attention__undo').focus();return}
+ if(open&&!t.closest('.albert-notifications')) setOpen(false);
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&open) setOpen(false)});
+</script></body></html>
