@@ -37,7 +37,9 @@ export function withRowTransition( update ) {
 		.filter( ( [ row ] ) => row );
 
 	rows.forEach( ( [ row, id ] ) => {
-		row.style.viewTransitionName = `albert-ability-${ CSS.escape( id ) }`;
+		row.style.viewTransitionName = `albert-ability-${ window.CSS.escape(
+			id
+		) }`;
 	} );
 
 	const transition = document.startViewTransition( () =>
