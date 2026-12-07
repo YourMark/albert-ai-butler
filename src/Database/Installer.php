@@ -81,6 +81,8 @@ class Installer {
 		'albert_context',
 		// Where the site runs, chosen in the connect guide.
 		'albert_site_location',
+		// Warnings dismissed in the notification center, for the whole site.
+		'albert_ignored_attention',
 		// Legacy options retired in earlier releases, cleared here for completeness.
 		'albert_logging_db_version',
 		'albert_oauth_db_version',
@@ -97,11 +99,11 @@ class Installer {
 	const USER_META = [
 
 		/*
-		 * Per-user dismissals of "Needs your attention" items, the literal
-		 * value of Attention::DISMISSED_META. Spelled out rather than
-		 * imported: uninstall runs without the admin bootstrapped, so this
-		 * class must not depend on one loading.
+		 * Spelled out rather than imported: uninstall runs without the admin
+		 * bootstrapped, so this class must not depend on one loading.
 		 *
+		 * `albert_dismissed_attention` held per-user dismissals before 1.7.0
+		 * and is discarded on upgrade; listed for a site that skipped that.
 		 * `albert_dismissed_domain_host` used to be listed here and is gone.
 		 * Nothing in the plugin ever read or wrote it.
 		 */
@@ -200,6 +202,11 @@ class Installer {
 		// one-day transient; whatever is still in it goes on the review list.
 		if ( version_compare( $stored, '1.7.0', '<' ) ) {
 			self::migrate_new_abilities_transient();
+
+			// Per-user, 90-day dismissals gave way to dismissing a warning for
+			// the whole site. Discarded, not migrated: one administrator hiding
+			// something for themselves is not the site deciding to ignore it.
+			delete_metadata( 'user', 0, 'albert_dismissed_attention', '', true );
 		}
 
 		self::stamp_version();

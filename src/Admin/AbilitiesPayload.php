@@ -11,7 +11,7 @@
 
 namespace Albert\Admin;
 
-use Albert\Admin\Dashboard\Attention;
+use Albert\Admin\Dashboard\Dismissed;
 use Albert\Core\AbilitiesRegistry;
 use Albert\Core\AbilitiesState;
 use Albert\Core\AbilityReview;
@@ -121,8 +121,8 @@ class AbilitiesPayload {
 				'new'     => $new_count,
 			],
 			'policy'                => EnvironmentPolicy::is_active() ? EnvironmentPolicy::current() : null,
-			// Whether this user hid the "new abilities" notice since the latest arrival.
-			'reviewNoticeDismissed' => $new_count > 0 && Attention::is_dismissed( AbilityReview::notice_id( 'screen' ), get_current_user_id() ),
+			// Whether the site ignored the "new abilities" notice since the latest arrival.
+			'reviewNoticeDismissed' => $new_count > 0 && Dismissed::is_dismissed( AbilityReview::screen_notice() ),
 		];
 	}
 
