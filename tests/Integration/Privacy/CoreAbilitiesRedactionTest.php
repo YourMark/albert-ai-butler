@@ -195,6 +195,26 @@ class CoreAbilitiesRedactionTest extends TestCase {
 	}
 
 	/**
+	 * Core's user info masks the connected user's own profile as `find-users` would.
+	 *
+	 * @return void
+	 */
+	public function test_get_user_info_masks_the_connected_user(): void {
+		$this->set_mode( 'strict' );
+		wp_set_current_user( $this->user_id );
+
+		$result = wp_get_ability( 'core/get-user-info' )->execute( [] );
+
+		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
+		$this->assertSame( $this->user_id, $result['id'] );
+		$this->assertSame( [ 'author' ], $result['roles'] );
+		$this->assertNotSame( 'jane_login', $result['user_login'] );
+		$this->assertStringNotContainsString( 'Jane', $result['display_name'] . $result['first_name'] . $result['last_name'] . $result['nickname'] );
+		$this->assertStringNotContainsString( 'jane', $result['user_nicename'] . $result['user_url'] );
+		$this->assertStringNotContainsString( 'Utrecht', (string) ( $result['description'] ?? '' ) );
+	}
+
+	/**
 	 * A post's author is masked, the post itself is not.
 	 *
 	 * @return void
@@ -315,6 +335,28 @@ class CoreAbilitiesRedactionTest extends TestCase {
 		$this->during(
 			'wp_abilities_api_init',
 			function () use ( $core ): void {
+				// Core registers it with the rest of its abilities, which the test suite unhooks.
+				if ( ! wp_has_ability( 'core/get-user-info' ) ) {
+					wp_register_ability(
+						'core/get-user-info',
+						[
+							'label'               => 'core/get-user-info',
+							'description'         => 'Stand-in for core.',
+							'category'            => $core ? 'user' : self::TEST_CATEGORY,
+							'execute_callback'    => [ $this, 'fake_get_user_info' ],
+							'permission_callback' => 'is_user_logged_in',
+							'meta'                => [
+								'annotations' => [
+									'readonly'    => true,
+									'destructive' => false,
+								],
+								'mcp'         => [ 'public' => true ],
+							],
+						]
+					);
+					$this->stand_ins[] = 'core/get-user-info';
+				}
+
 				if ( $core ) {
 					$classes = [
 						'core/users-query'   => 'WP_Abilities_Users',
@@ -432,6 +474,29 @@ class CoreAbilitiesRedactionTest extends TestCase {
 				'total'       => 1,
 				'total_pages' => 1,
 			],
+		];
+	}
+
+	/**
+	 * Core's user info for the current user, in core's shape.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function fake_get_user_info(): array {
+		$user = wp_get_current_user();
+
+		return [
+			'id'            => $user->ID,
+			'display_name'  => $user->display_name,
+			'user_nicename' => $user->user_nicename,
+			'user_login'    => $user->user_login,
+			'roles'         => array_values( $user->roles ),
+			'locale'        => get_user_locale( $user ),
+			'first_name'    => $user->first_name,
+			'last_name'     => $user->last_name,
+			'nickname'      => $user->nickname,
+			'description'   => $user->description,
+			'user_url'      => $user->user_url,
 		];
 	}
 

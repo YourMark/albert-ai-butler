@@ -48,9 +48,9 @@ class ConnectedResultRedactor implements Hookable {
 	/**
 	 * Core abilities whose results hold people, mapped to where they are.
 	 *
-	 * WordPress 7.2's queries. Their people are masked as Albert's own
-	 * `find-users` masks users, rather than with the short list kept for
-	 * unknown shapes. `''` means every record in the result is a person, so a
+	 * WordPress 7.2's queries, and `get-user-info` (6.9), which returns the
+	 * connected user. Their people are masked as Albert's own `find-users`
+	 * masks users, rather than with the short list kept for unknown shapes. `''` means every record in the result is a person, so a
 	 * bare `{ id, name }` public author is masked too; a key names the nested
 	 * record that is, and the rest of the result gets the short list.
 	 *
@@ -58,6 +58,7 @@ class ConnectedResultRedactor implements Hookable {
 	 * @var array<string, string>
 	 */
 	private const PERSON_RESULTS = [
+		'core/get-user-info' => '',
 		'core/users-query'   => '',
 		'core/content-query' => 'author',
 	];
@@ -221,9 +222,10 @@ class ConnectedResultRedactor implements Hookable {
 			return $result;
 		}
 
-		$args     = [ self::REVEAL_INPUT => $this->reveal ];
-		$redacted = self::redact_people( $result, $ability_name, $args );
-		if ( ( self::PERSON_RESULTS[ $ability_name ] ?? null ) !== '' ) {
+		$args       = [ self::REVEAL_INPUT => $this->reveal ];
+		$redacted   = self::redact_people( $result, $ability_name, $args );
+		$all_people = ( self::PERSON_RESULTS[ $ability_name ] ?? null ) === '';
+		if ( ! $all_people ) {
 			$redacted = PiiPolicy::redact_value( $redacted, $args, self::anonymizer_options( $ability_name ) );
 		}
 
@@ -353,12 +355,13 @@ class ConnectedResultRedactor implements Hookable {
 		 * Filters the keys masked in one ability's result on a connected call.
 		 *
 		 * Grouped by rule, as `albert/privacy/pii_fields`. Albert's own abilities
-		 * and the people in core's user and content queries start from that
-		 * full list; anything else only from email, phone, IP address,
+		 * and the people in core's user and content queries and user info start
+		 * from that full list; anything else only from email, phone, IP address,
 		 * password hash and token keys.
 		 *
 		 * @since 1.6.0
-		 * @since 1.7.0 The people in core's user and content queries start from the full list.
+		 * @since 1.7.0 The people in core's user and content queries, and core's
+		 *              user info, start from the full list.
 		 *
 		 * @param array<string, array<int, string>> $keys         Key names per rule.
 		 * @param string                            $ability_name The ability whose result is masked.
