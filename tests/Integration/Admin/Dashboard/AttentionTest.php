@@ -15,6 +15,10 @@
 namespace Albert\Tests\Integration\Admin\Dashboard;
 
 use Albert\Admin\Dashboard\Attention;
+use Albert\Admin\Dashboard\Dismissed;
+use Albert\Admin\Dashboard\Placement;
+use Albert\Admin\NotificationCenter;
+use Albert\Core\AbilityReview;
 use Albert\Tests\TestCase;
 
 /**
@@ -25,31 +29,22 @@ use Albert\Tests\TestCase;
 class AttentionTest extends TestCase {
 
 	/**
-	 * Dismissal is per user and per finding, and a consequential item cannot
-	 * be dismissed at all.
+	 * Dismissing is per finding: dismissing one never hides another.
 	 *
 	 * @return void
 	 */
-	public function test_dismissal_is_scoped_to_the_finding(): void {
-		$this->assertTrue( Attention::is_dismissible( [ 'dismissible' => true ] ) );
-		$this->assertFalse( Attention::is_dismissible( [ 'dismissible' => false ] ) );
-		$this->assertFalse( Attention::is_dismissible( [] ), 'Anything that does not say so is not dismissible.' );
-
-		// A contributed item, since the card no longer sources anything from
-		// the log: dismissal scoping is about ids, not about where they came
-		// from.
+	public function test_dismissing_is_scoped_to_the_finding(): void {
 		$this->add_item( 'scoped-thing' );
+		$this->add_item( 'some-other-finding' );
 
+		Dismissed::dismiss( $this->item( 'some-other-finding' ) );
 		$this->assertContains( 'scoped-thing', $this->item_ids() );
+		$this->assertNotContains( 'some-other-finding', $this->item_ids() );
 
-		// Dismissing a different finding must not hide this one.
-		Attention::dismiss( 'some-other-finding', 1 );
-		$this->assertContains( 'scoped-thing', $this->item_ids() );
+		Dismissed::restore( 'some-other-finding' );
+		$this->assertContains( 'some-other-finding', $this->item_ids() );
 
-		Attention::dismiss( 'scoped-thing', 1 );
-		$this->assertNotContains( 'scoped-thing', $this->item_ids() );
-
-		delete_user_meta( 1, Attention::DISMISSED_META );
+		delete_option( Dismissed::OPTION );
 		remove_all_filters( 'albert/dashboard/attention' );
 	}
 
@@ -65,7 +60,8 @@ class AttentionTest extends TestCase {
 		$items = array_column( ( new Attention() )->items( 1 ), null, 'id' );
 
 		$this->assertArrayHasKey( 'permalinks-plain', $items );
-		$this->assertFalse( Attention::is_dismissible( $items['permalinks-plain'] ) );
+		$this->assertFalse( Placement::is_dismissible( $items['permalinks-plain'] ) );
+		$this->assertSame( Placement::STATUS, Placement::of( $items['permalinks-plain'] ), 'Shown in the status card, nowhere else.' );
 
 		update_option( 'permalink_structure', '/index.php/%postname%/' );
 		$this->assertNotContains( 'permalinks-plain', $this->item_ids() );
@@ -74,102 +70,114 @@ class AttentionTest extends TestCase {
 	}
 
 	/**
-	 * Add-ons can contribute, and the filter runs before dismissal is applied
-	 * so their items can be dismissed too.
+	 * Dismissing the new-abilities notice hides the notice only: the abilities
+	 * stay on the review list, and another arrival brings the notice back.
+	 *
+	 * @return void
+	 */
+	public function test_dismissing_abilities_to_review_keeps_them_on_the_list(): void {
+		update_option( AbilityReview::OPTION, [ 'albert/view-site-health' => 1000 ] );
+
+		$items = array_column( ( new Attention() )->items( 1 ), null, 'id' );
+		$item  = $items['abilities-to-review'] ?? null;
+
+		$this->assertIsArray( $item );
+		$this->assertTrue( Placement::is_dismissible( $item ) );
+		$this->assertStringContainsString( 'review=new', $item['action']['url'] );
+		$this->assertSame( 1000, $item['date'], 'Dated from the oldest arrival.' );
+
+		Dismissed::dismiss( $item );
+
+		$this->assertNotContains( 'abilities-to-review', $this->item_ids() );
+		$this->assertTrue( AbilityReview::is_pending( 'albert/view-site-health' ), 'Still on the review list.' );
+
+		update_option(
+			AbilityReview::OPTION,
+			[
+				'albert/view-site-health' => 1000,
+				'albert/get-skill'        => 2000,
+			]
+		);
+		$this->assertContains( 'abilities-to-review', $this->item_ids(), 'Another arrival brings it back.' );
+
+		delete_option( Dismissed::OPTION );
+		delete_option( AbilityReview::OPTION );
+	}
+
+	/**
+	 * The Abilities screen's notice is dismissed for the site until another ability arrives.
+	 *
+	 * @return void
+	 */
+	public function test_the_screen_notice_returns_for_a_new_arrival(): void {
+		update_option( AbilityReview::OPTION, [ 'albert/view-site-health' => 1000 ] );
+
+		Dismissed::dismiss( AbilityReview::screen_notice() );
+		$this->assertTrue( Dismissed::is_dismissed( AbilityReview::screen_notice() ) );
+		$this->assertTrue( AbilityReview::is_pending( 'albert/view-site-health' ), 'Dismissing the notice does not review.' );
+
+		update_option(
+			AbilityReview::OPTION,
+			[
+				'albert/view-site-health' => 1000,
+				'albert/get-skill'        => 2000,
+			]
+		);
+		$this->assertFalse( Dismissed::is_dismissed( AbilityReview::screen_notice() ) );
+
+		delete_option( Dismissed::OPTION );
+		delete_option( AbilityReview::OPTION );
+	}
+
+	/**
+	 * Add-ons can contribute, and the filter runs before dismissals are applied,
+	 * so their warnings can be dismissed too.
 	 *
 	 * @return void
 	 */
 	public function test_addons_can_contribute_items(): void {
+		$this->add_item( 'addon-thing' );
+
+		$this->assertContains( 'addon-thing', $this->item_ids() );
+
+		Dismissed::dismiss( $this->item( 'addon-thing' ) );
+		$this->assertNotContains( 'addon-thing', $this->item_ids() );
+
+		delete_option( Dismissed::OPTION );
+		remove_all_filters( 'albert/dashboard/attention' );
+	}
+
+	/**
+	 * A dismissal has no time limit: only a change of state brings the item back.
+	 *
+	 * @return void
+	 */
+	public function test_a_dismissal_does_not_lapse(): void {
+		$this->add_item( 'lasting-thing' );
+
+		Dismissed::dismiss( $this->item( 'lasting-thing' ) );
+
+		$this->assertSame( [ 'lasting-thing' ], array_keys( Dismissed::all() ), 'Only a fingerprint is stored, no time.' );
+		$this->assertNotContains( 'lasting-thing', $this->item_ids() );
+
+		delete_option( Dismissed::OPTION );
+		remove_all_filters( 'albert/dashboard/attention' );
+	}
+
+	/**
+	 * Problems first; an item with info, another or no tone is listed as a warning, as 1.6.0 listed it.
+	 *
+	 * @return void
+	 */
+	public function test_other_tones_are_listed_as_warnings(): void {
 		add_filter(
 			'albert/dashboard/attention',
 			static function ( array $items ): array {
 				$items[] = [
-					'id'          => 'addon-thing',
-					'tone'        => 'warning',
-					'title'       => 'An add-on noticed something',
-					'dismissible' => true,
+					'id'    => 'a-warning',
+					'tone'  => 'warning',
+					'title' => 'Something to decide',
 				];
-
-				return $items;
-			}
-		);
-
-		$ids = array_column( ( new Attention() )->items( 1 ), 'id' );
-		$this->assertContains( 'addon-thing', $ids );
-
-		Attention::dismiss( 'addon-thing', 1 );
-
-		$ids = array_column( ( new Attention() )->items( 1 ), 'id' );
-		$this->assertNotContains( 'addon-thing', $ids );
-
-		delete_user_meta( 1, Attention::DISMISSED_META );
-		remove_all_filters( 'albert/dashboard/attention' );
-	}
-
-	/**
-	 * A dismissal lapses, so a condition still true months later is said again.
-	 *
-	 * The card's contract is that an item is a condition that is *still true*.
-	 * A dismissal that never expired turned one click into a permanent blind
-	 * spot: the same finding, arising again a year later, stayed silent.
-	 *
-	 * @return void
-	 */
-	public function test_a_dismissal_lapses(): void {
-		$this->add_item( 'lapsing-thing' );
-
-		Attention::dismiss( 'lapsing-thing', 1 );
-		$this->assertNotContains( 'lapsing-thing', $this->item_ids() );
-
-		// Age the record past the window rather than waiting out a season.
-		update_user_meta( 1, Attention::DISMISSED_META, [ 'lapsing-thing' => time() - ( 400 * DAY_IN_SECONDS ) ] );
-
-		$this->assertContains( 'lapsing-thing', $this->item_ids() );
-
-		delete_user_meta( 1, Attention::DISMISSED_META );
-		remove_all_filters( 'albert/dashboard/attention' );
-	}
-
-	/**
-	 * Dismissing prunes what has already lapsed, so the meta cannot grow
-	 * without bound on a busy site.
-	 *
-	 * @return void
-	 */
-	public function test_dismissing_prunes_lapsed_records(): void {
-		update_user_meta(
-			1,
-			Attention::DISMISSED_META,
-			[
-				'ancient' => time() - ( 400 * DAY_IN_SECONDS ),
-				'recent'  => time(),
-			]
-		);
-
-		Attention::dismiss( 'new-one', 1 );
-
-		$stored = get_user_meta( 1, Attention::DISMISSED_META, true );
-
-		$this->assertArrayNotHasKey( 'ancient', $stored );
-		$this->assertArrayHasKey( 'recent', $stored );
-		$this->assertArrayHasKey( 'new-one', $stored );
-
-		delete_user_meta( 1, Attention::DISMISSED_META );
-	}
-
-	/**
-	 * An item with a tone this class does not know sorts last, not first.
-	 *
-	 * `array_search()` returns false on a miss and `(int) false` is 0, which is
-	 * `danger`'s own rank, so a typo'd tone jumped the queue while the renderer
-	 * drew it as `info`. The rank and the rendering have to agree.
-	 *
-	 * @return void
-	 */
-	public function test_an_unknown_tone_sorts_last(): void {
-		add_filter(
-			'albert/dashboard/attention',
-			static function ( array $items ): array {
 				$items[] = [
 					'id'    => 'mystery-tone',
 					'tone'  => 'bananas',
@@ -180,6 +188,15 @@ class AttentionTest extends TestCase {
 					'tone'  => 'info',
 					'title' => 'Ordinary information',
 				];
+				$items[] = [
+					'id'    => 'no-tone',
+					'title' => 'An item from before tones were required',
+				];
+				$items[] = [
+					'id'    => 'a-problem',
+					'tone'  => 'danger',
+					'title' => 'Something broken',
+				];
 
 				return $items;
 			}
@@ -187,17 +204,64 @@ class AttentionTest extends TestCase {
 
 		$ids = $this->item_ids();
 
-		$this->assertGreaterThan(
-			array_search( 'plain-info', $ids, true ),
-			array_search( 'mystery-tone', $ids, true ),
-			'An unrecognised tone must not outrank a real one.'
-		);
+		$this->assertSame( [ 'a-problem', 'a-warning', 'mystery-tone', 'plain-info', 'no-tone' ], array_values( array_intersect( $ids, [ 'a-problem', 'a-warning', 'mystery-tone', 'plain-info', 'no-tone' ] ) ), 'Problems first, the rest in arrival order.' );
 
 		remove_all_filters( 'albert/dashboard/attention' );
 	}
 
 	/**
-	 * Register one add-on item, dismissible, so a test has something to act on.
+	 * The 1.6.0 dismissal API still works, deprecated, through the site-wide store.
+	 *
+	 * @return void
+	 */
+	public function test_the_deprecated_dismissal_api_still_works(): void {
+		$this->setExpectedDeprecated( Attention::class . '::is_dismissible' );
+		$this->setExpectedDeprecated( Attention::class . '::dismiss' );
+
+		$this->add_item( 'old-api-thing' );
+
+		$this->assertSame( NotificationCenter::DISMISS_ACTION, Attention::DISMISS_ACTION );
+		$this->assertSame( 'albert_dismissed_attention', Attention::DISMISSED_META );
+		$this->assertTrue( Attention::is_dismissible( $this->item( 'old-api-thing' ) ) );
+
+		Attention::dismiss( 'old-api-thing', 1 );
+		$this->assertNotContains( 'old-api-thing', $this->item_ids() );
+		$this->assertArrayHasKey( 'old-api-thing', Dismissed::all() );
+
+		delete_option( Dismissed::OPTION );
+		remove_all_filters( 'albert/dashboard/attention' );
+	}
+
+	/**
+	 * A dismissal carried over from 1.6.0 hides its item until the state
+	 * changes; one that has lapsed since does not.
+	 *
+	 * @return void
+	 */
+	public function test_a_dismissal_from_before_the_upgrade_still_holds(): void {
+		update_option(
+			Dismissed::LEGACY_OPTION,
+			[
+				'legacy-thing' => time() - DAY_IN_SECONDS,
+				'lapsed-thing' => time() - 91 * DAY_IN_SECONDS,
+			]
+		);
+		$this->add_item( 'legacy-thing' );
+		$this->add_item( 'lapsed-thing' );
+
+		$ids = $this->item_ids();
+
+		$this->assertNotContains( 'legacy-thing', $ids );
+		$this->assertContains( 'lapsed-thing', $ids );
+		$this->assertSame( Dismissed::fingerprint( $this->item( 'legacy-thing' ) ), Dismissed::all()['legacy-thing'] ?? null );
+		$this->assertFalse( get_option( Dismissed::LEGACY_OPTION ), 'Nothing left to adopt.' );
+
+		delete_option( Dismissed::OPTION );
+		remove_all_filters( 'albert/dashboard/attention' );
+	}
+
+	/**
+	 * Register one add-on warning that may be dismissed.
 	 *
 	 * @param string $id Item id.
 	 *
@@ -206,17 +270,24 @@ class AttentionTest extends TestCase {
 	private function add_item( string $id ): void {
 		add_filter(
 			'albert/dashboard/attention',
-			static function ( array $items ) use ( $id ): array {
-				$items[] = [
-					'id'          => $id,
-					'tone'        => 'info',
-					'title'       => 'Something to dismiss',
-					'dismissible' => true,
-				];
-
-				return $items;
-			}
+			fn( array $items ): array => array_merge( $items, [ $this->item( $id ) ] )
 		);
+	}
+
+	/**
+	 * An add-on warning that may be dismissed.
+	 *
+	 * @param string $id Item id.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function item( string $id ): array {
+		return [
+			'id'          => $id,
+			'tone'        => 'warning',
+			'title'       => 'Something to decide',
+			'dismissible' => true,
+		];
 	}
 
 	/**

@@ -11,6 +11,7 @@
 
 namespace Albert\Tests\Integration\Database;
 
+use Albert\Core\AbilityReview;
 use Albert\Database\Installer;
 use Albert\Database\Tables;
 use Albert\OAuth\AllowedUsers;
@@ -309,6 +310,83 @@ class InstallerTest extends TestCase {
 			// Exempt for good via expires_at alone, still allowed regardless.
 			$this->assertTrue( AllowedUsers::is_allowed( $user_id ) );
 		}
+	}
+
+	/**
+	 * Upgrading from before 1.7.0 moves the abilities the old transient still
+	 * names onto the review list, except one switched on since, and drops the
+	 * transient. Without the transient nothing is flagged. Seeded at 1.5.0:
+	 * below both the running version and the 1.7.0 gate.
+	 *
+	 * @return void
+	 */
+	public function test_maybe_upgrade_moves_the_new_abilities_transient_to_the_review_list(): void {
+		delete_option( AbilityReview::OPTION );
+		update_option( 'albert_disabled_abilities', [ 'albert/delete-comment', 'albert/find-menus' ] );
+		set_transient( 'albert_new_abilities_disabled', [ 'albert/delete-comment', 'albert/view-site-health' ], DAY_IN_SECONDS );
+		update_option( Installer::VERSION_OPTION, '1.5.0' );
+
+		Installer::maybe_upgrade();
+
+		$this->assertSame( [ 'albert/delete-comment' ], array_keys( AbilityReview::pending() ) );
+		$this->assertFalse( get_transient( 'albert_new_abilities_disabled' ) );
+
+		delete_option( AbilityReview::OPTION );
+		update_option( Installer::VERSION_OPTION, '1.5.0' );
+
+		Installer::maybe_upgrade();
+
+		$this->assertSame( [], AbilityReview::pending(), 'No transient, nothing guessed.' );
+
+		delete_option( 'albert_disabled_abilities' );
+	}
+
+	/**
+	 * Upgrading from before 1.7.0 keeps every unlapsed per-user dismissal,
+	 * the latest per id, for the site-wide store, and drops the user meta.
+	 *
+	 * @return void
+	 */
+	public function test_maybe_upgrade_keeps_unlapsed_attention_dismissals(): void {
+		$now   = time();
+		$one   = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		$two   = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		$three = self::factory()->user->create( [ 'role' => 'administrator' ] );
+
+		update_user_meta(
+			$one,
+			'albert_dismissed_attention',
+			[
+				'skills-unreachable' => $now - 10 * DAY_IN_SECONDS,
+				'long-ago'           => $now - 100 * DAY_IN_SECONDS,
+			]
+		);
+		update_user_meta(
+			$two,
+			'albert_dismissed_attention',
+			[
+				'skills-unreachable' => $now - 5 * DAY_IN_SECONDS,
+				'add-on-thing'       => $now - DAY_IN_SECONDS,
+			]
+		);
+		update_user_meta( $three, 'albert_dismissed_attention', [ 'from-before-timestamps' ] );
+		update_option( Installer::VERSION_OPTION, '1.5.0' );
+
+		Installer::maybe_upgrade();
+
+		$this->assertSame(
+			[
+				'skills-unreachable' => $now - 5 * DAY_IN_SECONDS,
+				'add-on-thing'       => $now - DAY_IN_SECONDS,
+			],
+			get_option( 'albert_ignored_attention_legacy' )
+		);
+
+		foreach ( [ $one, $two, $three ] as $user_id ) {
+			$this->assertSame( '', get_user_meta( $user_id, 'albert_dismissed_attention', true ) );
+		}
+
+		delete_option( 'albert_ignored_attention_legacy' );
 	}
 
 	/**

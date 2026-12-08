@@ -11,8 +11,10 @@ namespace Albert\Admin\Dashboard;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Admin\NotificationCenter;
 use Albert\Context\SkillIndex;
 use Albert\Core\AbilitiesState;
+use Albert\Core\AbilityReview;
 use Albert\MCP\Server as McpServer;
 use Albert\MCP\Skills\SkillRegistry;
 use Albert\OAuth\Endpoints\ClientRegistration;
@@ -36,11 +38,8 @@ use Albert\OAuth\Endpoints\ClientRegistration;
  *   switched off is a choice, not a fault, and a dashboard that nags about
  *   choices teaches people to stop reading it.
  *
- * Dismissal is per item and only where dismissing is safe, see
- * {@see self::is_dismissible()}. It also **lapses**, and an item's id carries
- * the instance it is about rather than only its subject, so neither one can
- * turn a single click into a permanent blind spot. See
- * {@see self::is_dismissed()}.
+ * A warning may be dismissed, for the whole site and only in the state it is
+ * in now: see {@see Dismissed}. When that state changes, it comes back.
  *
  * Every check is cheap: options that are already autoloaded, one bulk log query
  * shared across every ability, and the connection list the screen loads anyway.
@@ -50,46 +49,29 @@ use Albert\OAuth\Endpoints\ClientRegistration;
 class Attention {
 
 	/**
-	 * Where per-user dismissals are stored.
+	 * The per-user meta that held dismissals before 1.7.0.
 	 *
 	 * @since 1.4.0
+	 * @deprecated 1.7.0 Dismissals are stored for the site, see {@see Dismissed::OPTION}.
 	 * @var string
 	 */
 	public const DISMISSED_META = 'albert_dismissed_attention';
 
 	/**
-	 * The ajax action, which doubles as the nonce name.
+	 * The ajax action that dismisses a warning, which doubles as its nonce name.
 	 *
 	 * @since 1.4.0
+	 * @deprecated 1.7.0 Use {@see NotificationCenter::DISMISS_ACTION}.
 	 * @var string
 	 */
-	public const DISMISS_ACTION = 'albert_dismiss_attention';
-
-	/**
-	 * How long a dismissal holds before the finding is offered again.
-	 *
-	 * Long enough that clicking Dismiss is not pointless, short enough that a
-	 * condition still true a season later gets said once more.
-	 *
-	 * @since 1.4.0
-	 * @var int
-	 */
-	private const DISMISSAL_DAYS = 90;
-
-	/**
-	 * Tones, most urgent first. Also the sort order of the rendered list.
-	 *
-	 * @since 1.4.0
-	 * @var array<int, string>
-	 */
-	private const TONE_ORDER = [ 'danger', 'warning', 'info' ];
+	public const DISMISS_ACTION = NotificationCenter::DISMISS_ACTION;
 
 	/**
 	 * Everything that needs the owner's attention, most urgent first.
 	 *
 	 * @since 1.4.0
 	 *
-	 * @param int $user_id User whose dismissals apply. 0 for the current user.
+	 * @param int $user_id User the items are for, passed to the filter. 0 for the current user.
 	 *
 	 * @return array<int, array<string, mixed>>
 	 */
@@ -98,6 +80,7 @@ class Attention {
 
 		$items = array_merge(
 			$this->plain_permalinks(),
+			$this->abilities_to_review(),
 			$this->unreachable_skills(),
 			$this->broken_endpoint_override(),
 			$this->client_limit_reached()
@@ -111,12 +94,30 @@ class Attention {
 		 * never a restatement of something in the activity log, and never a
 		 * setting the owner chose on purpose.
 		 *
-		 * Each item is `[ id, tone, tone_label, title, detail, action, dismissible ]`
+		 * Each item is `[ id, tone, title, detail, action, dismissible, date, blocks_connections, fingerprint ]`
 		 * where `tone` is danger|warning|info and `action` is
 		 * `[ 'label' => string, 'url' => string ]` or null. An action may add
 		 * `'attributes' => [ 'data-…' => string ]` for a script to hook (1.5.0).
 		 *
+		 * The tone decides the kind and where it shows (1.7.0, {@see Placement}).
+		 * There are two kinds, shown in the "Needs your attention" card and the
+		 * notification center. Any tone but `danger`, `info` and none included,
+		 * is a warning.
+		 *
+		 * - `danger` is a problem, with no cross: it goes when it is fixed. Set
+		 *   `blocks_connections` on one that means assistants can't connect,
+		 *   and it shows in the status card instead of the card.
+		 * - `warning` needs a decision. With `dismissible` true it has a cross.
+		 *   Dismissing is for the whole site and holds until the item's state
+		 *   changes: pass `fingerprint` (a string) to say what that state is,
+		 *   else a hash of title and detail is used.
+		 *
+		 * `date` is an optional Unix timestamp: when the condition began (1.7.0).
+		 * `tone_label` is still accepted but no longer shown (1.7.0).
+		 *
 		 * @since 1.4.0
+		 * @since 1.7.0 Optional `date`, `blocks_connections` and `fingerprint`
+		 *              keys; an `info` item is shown as a warning.
 		 *
 		 * @param array<int, array<string, mixed>> $items   The items so far.
 		 * @param int                              $user_id User the card is rendered for.
@@ -130,28 +131,23 @@ class Attention {
 		$items = array_values(
 			array_filter(
 				$items,
-				fn( $item ): bool => is_array( $item )
-					&& isset( $item['id'], $item['title'] )
-					&& ! $this->is_dismissed( (string) $item['id'], $user_id )
+				static fn( $item ): bool => is_array( $item ) && isset( $item['id'], $item['title'] )
 			)
 		);
 
-		// A tone this class does not know sorts last, not first. `array_search()`
-		// returns false for a miss and (int) false is 0, which is `danger`'s own
-		// rank, so an add-on item with a typo'd tone jumped the queue while
-		// render_attention_item() drew it as `info`. The rank and the rendering
-		// have to agree, and both now fall back to the least urgent reading.
+		Dismissed::adopt_legacy( array_filter( $items, [ Placement::class, 'is_dismissible' ] ) );
+
+		$items = array_values(
+			array_filter(
+				$items,
+				static fn( array $item ): bool => ! ( Placement::is_dismissible( $item ) && Dismissed::is_dismissed( $item ) )
+			)
+		);
+
+		// Problems first, warnings after, each in arrival order (usort is stable).
 		usort(
 			$items,
-			static function ( array $a, array $b ): int {
-				$rank = static function ( array $item ): int {
-					$position = array_search( $item['tone'] ?? 'info', self::TONE_ORDER, true );
-
-					return $position === false ? count( self::TONE_ORDER ) : (int) $position;
-				};
-
-				return $rank( $a ) <=> $rank( $b );
-			}
+			static fn( array $a, array $b ): int => ( ( $a['tone'] ?? '' ) === 'danger' ? 0 : 1 ) <=> ( ( $b['tone'] ?? '' ) === 'danger' ? 0 : 1 )
 		);
 
 		return $items;
@@ -168,7 +164,7 @@ class Attention {
 	 *
 	 * Said here as well as on the Skills screen on purpose. Skills is where
 	 * somebody goes to ask whether their skills are working; the Dashboard is
-	 * where they find out without having gone looking. Dismissible, because
+	 * where they find out without having gone looking. Can be dismissed, because
 	 * switching it off can be deliberate.
 	 *
 	 * @since 1.4.0
@@ -185,8 +181,9 @@ class Attention {
 		return [
 			[
 				'id'          => 'skills-unreachable',
-				'tone'        => 'info',
-				'tone_label'  => __( 'Unreachable', 'albert-ai-butler' ),
+				// Which skills are stuck: a dismissed item comes back when that set changes.
+				'fingerprint' => md5( implode( ',', array_keys( $available ) ) ),
+				'tone'        => 'warning',
 				'title'       => sprintf(
 					/* translators: %d: how many skills apply to this site */
 					_n(
@@ -199,7 +196,7 @@ class Attention {
 				),
 				'detail'      => __( 'Fetching a skill needs the Get skill ability, which is switched off.', 'albert-ai-butler' ),
 				'action'      => [
-					'label' => __( 'Switch it on', 'albert-ai-butler' ),
+					'label' => __( 'Switch on Get skill', 'albert-ai-butler' ),
 					// Straight to the ability, not the list. The screen reads an
 					// `ability` query arg and opens that detail panel.
 					'url'   => add_query_arg(
@@ -214,12 +211,63 @@ class Attention {
 	}
 
 	/**
+	 * Abilities added since the toggles were saved that nobody has reviewed.
+	 *
+	 * A standing condition: they stay switched off until the owner decides, and
+	 * the item goes when the last one is reviewed. Dismissing it hides only the
+	 * notice: the abilities stay on the review list, so the Abilities screen
+	 * still offers them. The fingerprint is the latest arrival, so another
+	 * arrival brings the notice back.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function abilities_to_review(): array {
+		$pending = AbilityReview::registered();
+		$count   = count( $pending );
+
+		if ( $count === 0 ) {
+			return [];
+		}
+
+		// Since the oldest arrival: that one has waited longest. A 0 is an
+		// entry with no recorded time, which says nothing about when.
+		$since = min( $pending );
+
+		return [
+			[
+				'id'          => 'abilities-to-review',
+				'tone'        => 'warning',
+				'title'       => sprintf(
+					/* translators: %s: number of new abilities */
+					_n(
+						'%s new ability is switched off until you review it',
+						'%s new abilities are switched off until you review them',
+						$count,
+						'albert-ai-butler'
+					),
+					number_format_i18n( $count )
+				),
+				'detail'      => __( 'An update or another plugin added them after you saved your abilities, so assistants can\'t use them yet. Switch each one on or off, or mark it as reviewed to keep it off.', 'albert-ai-butler' ),
+				'action'      => [
+					'label' => _n( 'Review the new ability', 'Review the new abilities', $count, 'albert-ai-butler' ),
+					'url'   => AbilityReview::url(),
+				],
+				'dismissible' => true,
+				'fingerprint' => (string) max( $pending ),
+				'date'        => $since > 0 ? $since : null,
+			],
+		];
+	}
+
+	/**
 	 * Plain permalinks, which no assistant can connect through.
 	 *
 	 * An exception to "a deliberate setting is not an item": the owner chose
 	 * Plain, but not the consequence. With no rewrite rules only query strings
 	 * reach WordPress, and the OAuth issuer must be a path (RFC 8414 forbids a
-	 * query), so every connection fails. Not dismissible for the same reason.
+	 * query), so every connection fails. No cross, as for every problem.
 	 *
 	 * @since 1.4.2
 	 *
@@ -232,16 +280,16 @@ class Attention {
 
 		return [
 			[
-				'id'          => 'permalinks-plain',
-				'tone'        => 'danger',
-				'tone_label'  => __( 'Can\'t connect', 'albert-ai-butler' ),
-				'title'       => __( 'Assistants can\'t connect while permalinks are set to Plain', 'albert-ai-butler' ),
-				'detail'      => __( 'Albert\'s sign-in addresses need a permalink structure. Choose any other setting, such as Post name.', 'albert-ai-butler' ),
-				'action'      => [
+				'id'                 => 'permalinks-plain',
+				'tone'               => 'danger',
+				'title'              => __( 'Assistants can\'t connect while permalinks are set to Plain', 'albert-ai-butler' ),
+				'detail'             => __( 'Albert\'s sign-in addresses need a permalink structure. Choose any other setting, such as Post name.', 'albert-ai-butler' ),
+				'action'             => [
 					'label' => __( 'Change permalinks', 'albert-ai-butler' ),
 					'url'   => admin_url( 'options-permalink.php' ),
 				],
-				'dismissible' => false,
+				'dismissible'        => false,
+				'blocks_connections' => true,
 			],
 		];
 	}
@@ -249,31 +297,103 @@ class Attention {
 	/**
 	 * An endpoint override that was rejected.
 	 *
-	 * The filter returned something `wp_http_validate_url()` refused, so the
-	 * endpoint quietly fell back to this site's own address. Quietly is the
-	 * problem: the address an owner copies is then not the one they configured,
-	 * and nothing else on any screen says so.
+	 * The filter returned an address `wp_http_validate_url()` refused, so the
+	 * endpoint quietly fell back to this site's own address. Assistants still
+	 * connect through that address, so this is not urgent; but a setup that
+	 * relies on the override (a tunnel, a proxy) breaks, and the address the
+	 * owner copies is not the one they configured. The item names the value
+	 * and the reason, because the only fix is in code.
+	 *
+	 * Can be dismissed, and the fingerprint is the value, so changing the filter
+	 * to another unusable address brings the item back.
 	 *
 	 * @since 1.4.0
+	 * @since 1.7.0 A warning that names the value and the reason.
 	 *
 	 * @return array<int, array<string, mixed>>
 	 */
 	private function broken_endpoint_override(): array {
-		if ( McpServer::get_external_url_state()['state'] !== 'invalid' ) {
+		$state = McpServer::get_external_url_state();
+
+		if ( $state['state'] !== 'invalid' ) {
 			return [];
 		}
 
 		return [
 			[
 				'id'          => 'endpoint-override-invalid',
-				'tone'        => 'danger',
-				'tone_label'  => __( 'Ignored', 'albert-ai-butler' ),
-				'title'       => __( 'The endpoint address set in code was rejected', 'albert-ai-butler' ),
-				'detail'      => __( 'An albert/mcp/external_url filter returned an address Albert could not use, so assistants are being given this site\'s own address instead.', 'albert-ai-butler' ),
-				'action'      => null,
-				'dismissible' => false,
+				'fingerprint' => md5( $state['value'] ),
+				'tone'        => 'warning',
+				'title'       => __( 'Assistants get this site\'s own address, not the one set in code', 'albert-ai-butler' ),
+				'detail'      => sprintf(
+					/* translators: 1: the address the filter returned, 2: why Albert can't use it, e.g. "it uses port 3000". */
+					__( 'The albert/mcp/external_url filter returns %1$s, which Albert can\'t use: %2$s. Albert needs a public http or https address on port 80, 443 or 8080. Until the filter is fixed, assistants that can only reach that address, through a tunnel for example, can\'t connect.', 'albert-ai-butler' ),
+					$state['value'],
+					self::external_url_problem( $state['value'] )
+				),
+				'action'      => [
+					'label' => __( 'See the address on Connections', 'albert-ai-butler' ),
+					'url'   => admin_url( 'admin.php?page=albert-connections' ),
+				],
+				'dismissible' => true,
 			],
 		];
+	}
+
+	/**
+	 * Why `wp_http_validate_url()` refuses an address, in words an owner can act on.
+	 *
+	 * Runs the same checks as that function, which says only whether, never why.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @param string $url The rejected address.
+	 *
+	 * @return string
+	 */
+	public static function external_url_problem( string $url ): string {
+		// The scheme from the text itself: an address PHP cannot parse, such as
+		// `https://` with nothing after it, has a scheme all the same.
+		$parts = wp_parse_url( $url );
+		$host  = is_array( $parts ) ? (string) ( $parts['host'] ?? '' ) : '';
+
+		if ( ! preg_match( '#^https?://#i', $url ) ) {
+			return __( 'it doesn\'t start with http:// or https://', 'albert-ai-butler' );
+		}
+
+		if ( $host === '' ) {
+			return __( 'it has no host name', 'albert-ai-butler' );
+		}
+
+		if ( isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
+			return __( 'it contains a user name or password', 'albert-ai-butler' );
+		}
+
+		if ( str_starts_with( $host, '[' ) ) {
+			return __( 'it is an IPv6 address', 'albert-ai-butler' );
+		}
+
+		if ( strpbrk( $host, ':#?[]' ) !== false ) {
+			return __( 'its host name contains a character a host name can\'t have', 'albert-ai-butler' );
+		}
+
+		$port = (int) ( $parts['port'] ?? 0 );
+
+		/** This filter is documented in wp-includes/http.php */
+		$allowed_ports = (array) apply_filters( 'http_allowed_safe_ports', [ 80, 443, 8080 ], $host, $url );
+
+		if ( $port !== 0 && ! in_array( $port, $allowed_ports, true ) ) {
+			/* translators: %d: the port number in the address. */
+			return sprintf( __( 'it uses port %d', 'albert-ai-butler' ), $port );
+		}
+
+		$ip = filter_var( $host, FILTER_VALIDATE_IP ) ? $host : gethostbyname( $host );
+
+		if ( $ip === $host && ! filter_var( $host, FILTER_VALIDATE_IP ) ) {
+			return __( 'this server can\'t look up its host name', 'albert-ai-butler' );
+		}
+
+		return __( 'its host name points to a private or local network address', 'albert-ai-butler' );
 	}
 
 	/**
@@ -293,20 +413,20 @@ class Attention {
 
 		return [
 			[
-				'id'          => 'client-limit-reached',
-				'tone'        => 'danger',
-				'tone_label'  => __( 'Can\'t connect', 'albert-ai-butler' ),
-				'title'       => __( 'New assistants can\'t connect: the connection limit is reached', 'albert-ai-butler' ),
-				'detail'      => sprintf(
+				'id'                 => 'client-limit-reached',
+				'tone'               => 'danger',
+				'title'              => __( 'New assistants can\'t connect: the connection limit is reached', 'albert-ai-butler' ),
+				'detail'             => sprintf(
 					/* translators: %d: the maximum number of registered apps. */
 					__( 'This site allows %d connected apps, and every place is in use. Disconnect assistants you no longer use.', 'albert-ai-butler' ),
 					ClientRegistration::max_clients()
 				),
-				'action'      => [
+				'action'             => [
 					'label' => __( 'Open Connections', 'albert-ai-butler' ),
 					'url'   => admin_url( 'admin.php?page=albert-connections' ),
 				],
-				'dismissible' => false,
+				'dismissible'        => false,
+				'blocks_connections' => true,
 			],
 		];
 	}
@@ -314,103 +434,27 @@ class Attention {
 	/**
 	 * Whether an item may be dismissed.
 	 *
-	 * Advisory items may. Anything carrying a consequence may not, because
-	 * dismissing a countdown hides the countdown and not the deletion: the
-	 * connection still goes, and the owner who dismissed the warning is exactly
-	 * the person who will not know why.
-	 *
 	 * @since 1.4.0
+	 * @deprecated 1.7.0 Use {@see Placement::is_dismissible()}.
 	 *
 	 * @param array<string, mixed> $item Attention item.
 	 *
 	 * @return bool
 	 */
 	public static function is_dismissible( array $item ): bool {
-		return ! empty( $item['dismissible'] );
+		_deprecated_function( __METHOD__, '1.7.0', Placement::class . '::is_dismissible' );
+
+		return Placement::is_dismissible( $item );
 	}
 
 	/**
-	 * Whether this user has dismissed this exact finding, recently enough for
-	 * it to still count.
+	 * Dismiss the current item with this id.
 	 *
-	 * Keyed on the item id, which carries the subject with it
-	 * (`ability-failed:albert/upload-media`), so dismissing one ability's
-	 * failure never hides another's. Per user, because one administrator
-	 * deciding they do not care must not blind the rest.
-	 *
-	 * **A dismissal expires.** "I have seen this" is a statement about today,
-	 * not a permanent instruction, and this card's whole contract is that an
-	 * item is a condition that is *still true*. A dismissal that never lapsed
-	 * turned the one advisory item somebody clicked away into a permanent
-	 * blind spot: switch `albert/get-skill` back on and off again a year later
-	 * and the card stays silent about it.
+	 * Since 1.7.0 a dismissal is for the whole site and only for a warning, in
+	 * the state it is in now, so `$user_id` only picks whose items to look in.
 	 *
 	 * @since 1.4.0
-	 *
-	 * @param string $id      Item id.
-	 * @param int    $user_id User id.
-	 *
-	 * @return bool
-	 */
-	private function is_dismissed( string $id, int $user_id ): bool {
-		if ( $user_id <= 0 ) {
-			return false;
-		}
-
-		$dismissed = self::dismissals( $user_id );
-
-		if ( ! isset( $dismissed[ $id ] ) ) {
-			return false;
-		}
-
-		return $dismissed[ $id ] > time() - ( self::DISMISSAL_DAYS * DAY_IN_SECONDS );
-	}
-
-	/**
-	 * This user's dismissals, as `id => unix timestamp`.
-	 *
-	 * @since 1.4.0
-	 *
-	 * @param int $user_id User id.
-	 *
-	 * @return array<string, int>
-	 */
-	private static function dismissals( int $user_id ): array {
-		$raw = get_user_meta( $user_id, self::DISMISSED_META, true );
-
-		if ( ! is_array( $raw ) ) {
-			return [];
-		}
-
-		$dismissals = [];
-
-		foreach ( $raw as $id => $when ) {
-			// A flat list of ids, with no timestamp, is the shape this used
-			// before dismissals expired. Read it as long-lapsed rather than
-			// guessing a date: the item comes back once, and is written in the
-			// current shape the next time it is dismissed.
-			if ( is_int( $id ) && is_string( $when ) ) {
-				$dismissals[ $when ] = 0;
-				continue;
-			}
-
-			if ( is_string( $id ) && is_numeric( $when ) ) {
-				$dismissals[ $id ] = (int) $when;
-			}
-		}
-
-		return $dismissals;
-	}
-
-	/**
-	 * Record a dismissal.
-	 *
-	 * Lapsed entries are dropped on the way past. Nothing else ever prunes this
-	 * meta, and an id carries its subject (every invitation, every ability),
-	 * so an append-only list on a busy site grows without bound and is read on
-	 * every Dashboard render.
-	 *
-	 * @since 1.4.0
+	 * @deprecated 1.7.0 Use {@see Dismissed::dismiss()}.
 	 *
 	 * @param string $id      Item id.
 	 * @param int    $user_id User id.
@@ -418,19 +462,19 @@ class Attention {
 	 * @return void
 	 */
 	public static function dismiss( string $id, int $user_id ): void {
+		_deprecated_function( __METHOD__, '1.7.0', Dismissed::class . '::dismiss' );
+
 		if ( $id === '' || $user_id <= 0 ) {
 			return;
 		}
 
-		$now     = time();
-		$cutoff  = $now - ( self::DISMISSAL_DAYS * DAY_IN_SECONDS );
-		$current = array_filter(
-			self::dismissals( $user_id ),
-			static fn( int $when ): bool => $when > $cutoff
-		);
+		foreach ( ( new self() )->items( $user_id ) as $item ) {
+			if ( (string) $item['id'] === $id && Placement::is_dismissible( $item ) ) {
+				Dismissed::dismiss( $item );
+				NotificationCenter::flush();
 
-		$current[ $id ] = $now;
-
-		update_user_meta( $user_id, self::DISMISSED_META, $current );
+				return;
+			}
+		}
 	}
 }

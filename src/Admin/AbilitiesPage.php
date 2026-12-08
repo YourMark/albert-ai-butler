@@ -2,8 +2,8 @@
 /**
  * Abilities Admin Page
  *
- * Mounts the Albert → Abilities screen: a React app built on @wordpress/dataviews
- * that lists every registered ability in a flat, filterable list with per-row
+ * Mounts the Albert → Abilities screen: a React app built on Albert's data views
+ * (assets/src/shared/data-views/) that lists every registered ability in a flat, filterable list with per-row
  * enable/disable, bulk actions, and a detail fly-in. The PHP side only renders
  * the mount point and enqueues the compiled bundle; all data flows over REST
  * (see Admin\Rest\AbilitiesController).
@@ -22,7 +22,7 @@ use Albert\Core\AbilitiesState;
 /**
  * AbilitiesPage class
  *
- * Registers the Albert → Abilities admin page and enqueues the DataViews app
+ * Registers the Albert → Abilities admin page and enqueues the React app
  * bundle for it. The page is entirely client-rendered; persistence happens
  * through the REST controller, not the Settings API.
  *

@@ -247,6 +247,16 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * Updating a user, term or pattern without changing anything no longer reports a success: the result says nothing changed. For these and for posts and pages, your assistant is told up front which fields count as a change.
 * On WordPress 7.2, your assistant gets one tool per job. The assistant is pointed to WordPress's own user lookup instead of Albert's View User, which keeps working for anything that calls it by name. WordPress's lookup takes over whether you had View User on, unless you already set it yourself. WordPress's new posts search starts off for connections, because Albert's post and page abilities also search, sort and read blocks. Both tell the assistant which tool to use.
 * Privacy mode covers the user and content searches WordPress 7.2 adds: people's names, usernames, email addresses and websites are masked just as in Albert's own user search, and a post's author is masked too. WordPress's own "Get User Information" ability now masks the connected user's profile in the same way.
+* The plugin download is about 370 KB smaller, and the Abilities and Skills screens load about 2 MB less code. They look and work as before.
+* New abilities stay on a review list until you switch them on or off, or mark them as reviewed to keep them off. The Abilities screen can list just those, with a count and Undo, and Needs your attention links there. The notice about new abilities on every admin screen is gone.
+* At the start of a conversation, an administrator's assistant is told how many abilities await review and where to review them.
+* When the endpoint address set in your site's code can't be used, Needs your attention names the address, says why (for example "it uses port 3000") and what Albert needs, and links to Connections, which gives the same reason. Assistants still connect through the site's own address, so it is now a warning you can dismiss.
+* The item about skills your assistant can't reach says which ability it switches on.
+* Problems and warnings now have one home: a bell at the end of Albert's tab bar opens a list of them on every Albert screen, problems first. The Dashboard's status card says when assistants can't connect, and Needs your attention lists the rest.
+* Dismissing a warning now hides it for the whole site until its state changes, for example when another ability arrives, instead of for one person for 90 days. A dismissal made before this update carries over to the whole site.
+* The notice about new abilities shows on the review page only. Elsewhere on the Abilities screen, the count of new abilities links there.
+* An ability you switch on or off on the review page stays in the list, showing its new state, until the page reloads, so a slip can be seen and undone.
+* A row marked as reviewed slides out of the review list and the rows below close the gap, so you can see which one went. With reduced motion switched on, it just goes.
 
 **Fixes**
 
@@ -255,6 +265,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * Searching users by the administrator role no longer waits for approval in safe mode. A search only finds people; it gives nobody a role.
 * When the server cannot create the keys that sign sign-ins at all, administrators see why on Albert's screens and the Plugins screen, and the sign-in window says so instead of showing a library error.
 * Safe mode is ready for the settings writer WordPress is planning: when it arrives, a change to your site's settings through it waits for your approval.
+* After the first admin page you opened, nothing said which new abilities still needed a decision. Albert now keeps track until each one is reviewed.
 
 **Developer**
 
@@ -265,6 +276,10 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
 * On WordPress 7.2 single sites, `albert/view-user` stays registered with the same input, output and permissions, and its description points to `core/users-query` when that is registered. Return false from `albert/core_overlap/prefer_core` to keep Albert's as the one to use. Albert's stays the one to use, whatever the filter says, while Albert Premium is active without carrying its role and user rules over to `core/users-query` (before 1.2.0), or while Premium rules are stored for View User and nothing carries them over. `core/content-query` is off for connections by default. See `Albert\Core\CoreAbilityOverlap`.
 * `albert/privacy/personal_keys` starts from the full key list for `core/users-query`, `core/content-query` and `core/get-user-info`, as for Albert's own abilities.
+* The Abilities and Skills screens use Albert's own data table, built on `wp-components`, instead of a bundled copy of `@wordpress/dataviews`. It takes the same `fields` and `view` objects. The `albert-dataviews` handles stay; the stylesheet is now `assets/css/admin-data-views.css`.
+* Abilities screen rows carry `isNew` and `newSince`. New REST routes `abilities/reviewed`, `abilities/unreviewed` and `abilities/dismiss-review-notice`. The review list is the `albert_abilities_to_review` option, which a connection cannot write. `AbilitiesManager::render_new_abilities_notice()` is deprecated and does nothing.
+* `albert/dashboard/attention` takes the optional keys `blocks_connections`, `fingerprint` and `date`. An item with a tone other than `danger`, such as `info` or none, shows as a warning. `tone_label` is still accepted but not shown.
+* Deprecated: `Attention::dismiss()`, `Attention::is_dismissible()`, `Attention::DISMISSED_META`, `Attention::DISMISS_ACTION` (now `NotificationCenter::DISMISS_ACTION`) and `Dashboard::handle_dismiss_attention()`. They still work. Dismissals are stored for the site in `albert_ignored_attention`, which a connection cannot write, instead of in the per-user `albert_dismissed_attention` meta, which the upgrade moves there.
 
 **Credits**
 

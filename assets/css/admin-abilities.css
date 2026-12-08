@@ -1,10 +1,11 @@
 /**
- * Albert — Abilities (DataViews) admin screen styles.
+ * Albert — Abilities admin screen styles.
  *
- * Authored plain CSS (no preprocessor), loaded after the DataViews vendor
- * stylesheet so these rules can override it. DataViews + wp-components supply
- * the table/grid/toolbar chrome, themed to the site's WordPress admin color
- * scheme via --wp-admin-theme-color (set by WordPress; we do not override it).
+ * Authored plain CSS (no preprocessor), loaded after the data views stylesheet
+ * (admin-data-views.css) so these rules can override it. That sheet and
+ * wp-components supply the table/grid/toolbar chrome, themed to the site's
+ * WordPress admin color scheme via --wp-admin-theme-color (set by WordPress;
+ * we do not override it).
  * This file adds the page chrome (header, summary, card), the custom cell +
  * operation badge, the "last used" cell, and the detail fly-in drawer.
  */
@@ -42,6 +43,7 @@
 
 .albert-abilities__summary {
 	display: flex;
+	align-items: baseline;
 	gap: 18px;
 	margin: 0;
 	font-size: var(--albert-font-size-sm);
@@ -53,14 +55,32 @@
 	color: var(--albert-color-text);
 }
 
+/* The way into the review page: the summary's own size and line, the link
+   colour throughout, its number included. */
+.albert-abilities__review-link {
+	color: var(--albert-color-accent);
+	text-underline-offset: 2px;
+}
+
+.albert-abilities__summary .albert-abilities__review-link strong {
+	color: inherit;
+}
+
 .albert-abilities__bulk-all {
 	display: flex;
 	gap: 8px;
 }
 
 .albert-abilities__error,
-.albert-abilities__policy {
+.albert-abilities__policy,
+.albert-abilities__review {
 	margin: 0 0 12px;
+}
+
+.albert-abilities__review-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--albert-space-200);
 }
 
 .albert-abilities__loading {
@@ -69,7 +89,7 @@
 	padding: 64px 0;
 }
 
-/* White card framing the DataViews component. */
+/* White card framing the data views. */
 .albert-abilities__card {
 	background: var(--albert-color-surface);
 	border: 1px solid var(--albert-color-border);
@@ -78,7 +98,7 @@
 }
 
 /* .albert-toolbar, .albert-toolbar__group[--end] moved to albert-primitives.css:
-   Skills' DataViews toolbar is the same shape. */
+   Skills' toolbar is the same shape. */
 
 /* The "Ability" cell: label, monospace id, wrapping description. */
 .albert-ability-cell {
@@ -86,6 +106,36 @@
 	flex-direction: column;
 	gap: 1px;
 	min-width: 0;
+}
+
+/* The review kebab, against the row's end like a table's own actions. */
+.albert-row-actions {
+	display: flex;
+	justify-content: flex-end;
+}
+
+/* The kebab column: last before DataViews' own (hidden) actions column, and
+   last in Albert's own table. Both give every cell a 15ch minimum, which made
+   this column as wide as the rest; without it the view's 1% width holds. */
+.albert-abilities__card .dataviews-view-table tr > :nth-last-child(2)
+.dataviews-view-table__cell-content-wrapper,
+.albert-abilities__card .albert-data-table td:last-child {
+	min-inline-size: 0;
+}
+
+/* Bottom centre, above the admin footer, like core's own snackbars. */
+.albert-abilities__snackbar {
+	position: fixed;
+	inset-block-end: var(--albert-space-300);
+	inset-inline: 0;
+	z-index: 100000;
+	display: flex;
+	justify-content: center;
+	pointer-events: none;
+}
+
+.albert-abilities__snackbar .components-snackbar {
+	pointer-events: auto;
 }
 
 /* Label is the clickable title — the cue that a row opens. Uses the site's
@@ -96,7 +146,7 @@
 	color: var(--albert-color-accent);
 }
 
-.albert-ability-cell:hover .albert-ability-cell__label {
+.albert-data-views__title-button:hover .albert-ability-cell__label {
 	text-decoration: underline;
 }
 
@@ -127,7 +177,7 @@
 }
 
 /* The grid has more room per card, so it clamps at three. */
-.dataviews-view-grid .albert-ability-cell__desc {
+.albert-data-grid .albert-ability-cell__desc {
 	-webkit-line-clamp: 3;
 	line-clamp: 3;
 }
@@ -363,6 +413,24 @@
 	color: var(--albert-color-text-muted);
 }
 
+/* Under a new ability's toggle: why it is off, and how to keep it off. */
+.albert-flyin__review {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--albert-space-200);
+	margin-block-start: var(--albert-space-300);
+	padding-block-start: var(--albert-space-300);
+	border-block-start: 1px solid var(--albert-color-border);
+}
+
+.albert-flyin__review-text {
+	flex: 1 1 16rem;
+	margin: 0;
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text-muted);
+}
+
 .albert-flyin__description,
 .albert-flyin__returns {
 	margin: 0;
@@ -530,64 +598,12 @@ code.albert-flyin__card-value {
 	font-weight: 600;
 }
 
-/* Bulk selection is exposed via the checkbox column + the selection toolbar.
-   The per-row actions (Enable/Disable) would just duplicate the row toggle, so
-   hide them in every layout: the actions column (table), the per-card actions
-   (grid) and the per-row kebab (list). The checkbox column and the selection
-   toolbar are separate and stay. */
-.dataviews-view-table__actions-column {
-	display: none;
-}
-
-.dataviews-view-table__col-actions {
-	width: 0;
-}
-
-.dataviews-view-grid__media-actions {
-	display: none;
-}
-
-/* DataViews sets this to `flex` from
-   `.dataviews-view-list div[role="row"] .dataviews-view-list__item-actions`,
-   so a bare class selector loses on specificity. Scoping to the screen's own
-   card beats it without reaching for !important. */
-.albert-abilities__card
-	.dataviews-view-list
-	div[role="row"]
-	.dataviews-view-list__item-actions,
-.albert-abilities__card
-	.dataviews-view-list
-	div[role="article"]
-	.dataviews-view-list__item-actions {
-	display: none;
-}
-
 /* Selection bulk bar, moved to the top (below the toolbar). Only styled when it
    actually has content, so there's no empty bar when nothing is selected. */
 .albert-abilities__bulkbar {
 	background: var(--albert-color-accent-surface);
 	border-bottom: 1px solid var(--albert-color-border);
 	padding: 6px 12px;
-}
-
-/**
- * One select-all control, not two.
- *
- * This screen composes DataViews by hand, and renders `BulkActionToolbar`
- * above `Layout`. Both ship a select-all checkbox: the toolbar's, and the
- * table header's. Once anything is selected they stack 47px apart, and both
- * carry the *identical* accessible name, "Deselect all" — so a screen reader
- * announces the same control twice in a row with nothing to tell them apart,
- * and on screen it reads as a stray extra checkbox.
- *
- * The table header's is the one that stays: it is the control the pointer is
- * already on (it is what created the selection), and it is the only one
- * present before there is a selection to clear. What is left in the bar is
- * what a bulk bar is for — the count, the actions, and its own labelled
- * Cancel, which clears the selection.
- */
-.albert-abilities__bulkbar .dataviews-view-table-selection-checkbox {
-	display: none;
 }
 
 /* Permissions section — Free default. Mirrors Premium's Capability/Custom
@@ -798,38 +814,69 @@ code.albert-flyin__card-value {
 
 /* ---------------------------------------------------------------------------
    List layout, Abilities-only parts. The generic shape lives in
-   albert-primitives.css, because Skills renders the same layout.
+   admin-data-views.css, because Skills renders the same layout.
    --------------------------------------------------------------------------- */
 
 /* Enabled is a control, not a value. It goes to the far end, away from the
-   metadata, and loses the separator that would read it as one more data point.
+   metadata.
 
    Scoped to this screen on purpose. Skills' last field is Source, an ordinary
    value that belongs beside the others, so this cannot sit in the primitives
    with the rest of the list styling. */
-.albert-abilities__card
-	.dataviews-view-list__fields
-	.dataviews-view-list__field:last-child {
+.albert-abilities__card .albert-data-list__field:last-child {
 	margin-inline-start: auto;
-}
-
-.albert-abilities__card
-	.dataviews-view-list__fields
-	.dataviews-view-list__field:last-child::before {
-	content: none;
 }
 
 /* "Last used" stacks in the table, where it has a column to itself. Here it is
    one item in a single horizontal line, and a two-line cell would set the
    height of every row. */
-.dataviews-view-list .albert-lastused {
+.albert-data-list .albert-lastused {
 	flex-direction: row;
 	align-items: center;
 	gap: 6px;
 }
 
 /* The description has the full row width here, so it can afford a third line. */
-.dataviews-view-list .albert-ability-cell__desc {
+.albert-data-list .albert-ability-cell__desc {
 	-webkit-line-clamp: 3;
 	line-clamp: 3;
+}
+
+/*
+ * A row marked as reviewed leaves the review list with a View Transition (see
+ * rowTransition.js), in two steps so nothing slides through it: first the row
+ * slips out to the side and fades, then the rows below close the gap. Rows
+ * that only move are not cross-faded, and the page itself does not animate.
+ * The script skips the transition under reduced motion; this query is the
+ * second guard.
+ */
+@media (prefers-reduced-motion: no-preference) {
+
+	::view-transition-group(root),
+	::view-transition-old(root),
+	::view-transition-new(root),
+	::view-transition-old(*),
+	::view-transition-new(*) {
+		animation: none;
+	}
+
+	/* The rows below wait until the leaving row is nearly gone. */
+	::view-transition-group(*) {
+		animation-delay: 140ms;
+		animation-duration: 260ms;
+		animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+		animation-fill-mode: both;
+	}
+
+	::view-transition-old(*):only-child {
+		animation: albert-row-leave 180ms cubic-bezier(0.4, 0, 1, 1) both;
+	}
+
+	@keyframes albert-row-leave {
+
+		to {
+			opacity: 0;
+			transform: translateX(-24px);
+		}
+	}
 }

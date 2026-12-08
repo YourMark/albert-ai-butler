@@ -1,6 +1,6 @@
 # Extending the Abilities screen
 
-The `Albert → Abilities` screen (the `@wordpress/dataviews` admin app) exposes extension points so
+The `Albert → Abilities` screen (a React admin app) exposes extension points so
 add-ons — notably **Albert Premium Service** — can add UI to the detail fly-in and surface row
 indicators, without Core depending on the add-on.
 
@@ -156,7 +156,10 @@ add_filter(
 ```
 
 - **`$row`** — `{ id, label, description, category, categoryLabel, source, sourceLabel,
-  operation, enabled, capability, capabilityRoles, lastUsed, badges, inputs, output, annotations }`.
+  operation, enabled, isNew, newSince, capability, capabilityRoles, lastUsed, badges, inputs, output, annotations }`.
+  `isNew` (since 1.7.0) is true for an ability added after the toggles were saved that the owner
+  has not reviewed yet; the screen offers it in its review filter and row menu, not as a pill.
+  `newSince` is the Unix time it was first seen, or `null`.
   `capability` and `capabilityRoles` are always `''` and `[]` since 1.6.0: a permission check is
   code, so no capability can be read from it. Both keys are deprecated and will be removed.
   `operation` is `read`, `write` or `destructive` (`delete` before 1.6.0).
