@@ -52,7 +52,6 @@ export default function ResultDialog( {
 			titleId="albert-result-title"
 			descId="albert-result-desc"
 			className="albert-dialog--wide"
-			status
 			title={ title }
 			description={
 				back === 0

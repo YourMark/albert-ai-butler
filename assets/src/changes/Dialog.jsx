@@ -18,7 +18,6 @@ import { __ } from '@wordpress/i18n';
  * @param {Element}  props.children      Body.
  * @param {Element}  props.footer        Footer buttons.
  * @param {string}   [props.className]   Extra class, e.g. `albert-dialog--wide`.
- * @param {boolean}  [props.status]      Announce the heading as a status (a result).
  * @param {string}   [props.returnFocus] Id to focus on close when the opener is gone.
  * @return {Element} The dialog.
  */
@@ -31,7 +30,6 @@ export default function Dialog( {
 	children,
 	footer,
 	className = '',
-	status = false,
 	returnFocus,
 } ) {
 	const ref = useRef( null );
@@ -64,10 +62,7 @@ export default function Dialog( {
 			} }
 		>
 			<header className="albert-dialog__header">
-				<div
-					className="albert-dialog__heading"
-					role={ status ? 'status' : undefined }
-				>
+				<div className="albert-dialog__heading">
 					<h2 className="albert-dialog__title" id={ titleId }>
 						{ title }
 					</h2>

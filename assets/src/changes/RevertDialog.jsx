@@ -288,7 +288,9 @@ export default function RevertDialog( {
 								) }
 								sandbox=""
 								referrerPolicy="no-referrer"
-								srcDoc={ `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data:; style-src 'unsafe-inline'"><style>body{font:16px/1.5 system-ui,sans-serif;margin:16px;color:#1e1e1e}img{max-width:100%;height:auto}</style><h1>${ escapeHtml(
+								srcDoc={ `<!doctype html><html lang="${ escapeHtml(
+									document.documentElement.lang || 'en'
+								) }"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data:; style-src 'unsafe-inline'"><style>body{font:16px/1.5 system-ui,sans-serif;margin:16px;color:#1e1e1e}img{max-width:100%;height:auto}</style><h1>${ escapeHtml(
 									rendered[ side ].title
 								) }</h1>${ rendered[ side ].html }` }
 							/>
@@ -328,7 +330,7 @@ export default function RevertDialog( {
 }
 
 /**
- * Escape text for the preview frame's heading.
+ * Escape text for the preview frame.
  *
  * @param {string} text Text.
  * @return {string} Escaped.
