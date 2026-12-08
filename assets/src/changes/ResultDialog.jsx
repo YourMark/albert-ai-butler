@@ -61,11 +61,11 @@ export default function ResultDialog( {
 							'albert-ai-butler'
 					  )
 					: sprintf(
-							/* translators: 1: parts back, 2: all parts. */
+							/* translators: 1: parts back, 2: all parts. The number agrees with the first. */
 							_n(
-								'%1$d of %2$d part is back as it was. Here is what stayed.',
+								'%1$d of %2$d parts is back as it was. Here is what stayed.',
 								'%1$d of %2$d parts are back as they were. Here is what stayed.',
-								total,
+								back,
 								'albert-ai-butler'
 							),
 							back,
