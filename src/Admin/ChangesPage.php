@@ -158,12 +158,14 @@ class ChangesPage extends AbstractReactPage {
 	 */
 	public static function settings(): array {
 		return [
-			'seesAll'   => current_user_can( ChangesController::SEE_ALL_CAPABILITY ),
-			'adminUrl'  => admin_url(),
-			'timezone'  => wp_timezone_string(),
-			'locale'    => str_replace( '_', '-', get_user_locale() ),
-			'types'     => self::types(),
-			'typeIcons' => self::TYPE_ICONS,
+			'seesAll'      => current_user_can( ChangesController::SEE_ALL_CAPABILITY ),
+			'adminUrl'     => admin_url(),
+			'timezone'     => wp_timezone_string(),
+			'locale'       => str_replace( '_', '-', get_user_locale() ),
+			// The preview frame shows site content, in the site's language.
+			'siteLanguage' => str_replace( '_', '-', get_locale() ),
+			'types'        => self::types(),
+			'typeIcons'    => self::TYPE_ICONS,
 		];
 	}
 
