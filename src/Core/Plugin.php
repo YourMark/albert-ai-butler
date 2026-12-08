@@ -89,6 +89,7 @@ use Albert\Abilities\WooCommerce\ViewProduct;
 use Albert\Admin\AbilitiesPage;
 use Albert\Admin\AdapterNudge;
 use Albert\Admin\Assets;
+use Albert\Admin\ChangeHistoryPrivacy;
 use Albert\Admin\ChangeJournalHealth;
 use Albert\Admin\Connections;
 use Albert\Admin\Connections\ClaudeDesktopBundle;
@@ -323,6 +324,9 @@ class Plugin {
 
 			// Site Health notice when the change history grows large, with a way to empty it.
 			( new ChangeJournalHealth() )->register_hooks();
+
+			// Suggested privacy policy text for the change history.
+			( new ChangeHistoryPrivacy() )->register_hooks();
 
 			// Unified abilities page (toggle abilities on/off).
 			( new AbilitiesPage() )->register_hooks();
