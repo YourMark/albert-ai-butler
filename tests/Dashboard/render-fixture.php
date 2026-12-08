@@ -62,7 +62,7 @@ $items = [
 		'title'              => 'Assistants can\'t connect while permalinks are set to Plain',
 		'detail'             => 'Albert\'s sign-in addresses need a permalink structure. Choose any other setting, such as Post name.',
 		'action'             => [
-			'label' => 'Change the permalinks',
+			'label' => 'Change permalinks',
 			'url'   => '#permalinks',
 		],
 		'blocks_connections' => true,
@@ -73,7 +73,7 @@ $items = [
 		'title'              => 'New assistants can\'t connect: the connection limit is reached',
 		'detail'             => 'This site allows 25 connected apps, and every place is in use.',
 		'action'             => [
-			'label' => 'Open the Connections screen',
+			'label' => 'Open Connections screen',
 			'url'   => '#connections',
 		],
 		'blocks_connections' => true,
@@ -84,7 +84,7 @@ $items = [
 		'title'       => 'Assistants get this site\'s own address, not the one set in code',
 		'detail'      => 'The albert/mcp/external_url filter returns http://tunnel.test:3000, which Albert can\'t use: it uses port 3000.',
 		'action'      => [
-			'label' => 'See the address on Connections',
+			'label' => 'See address on Connections',
 			'url'   => '#connections',
 		],
 		'dismissible' => true,
@@ -100,7 +100,7 @@ $items = [
 		'title'       => '5 new abilities are switched off until you review them',
 		'detail'      => 'An update or another plugin added them after you saved your abilities, so assistants can\'t use them yet. Switch each one on or off, or mark it as reviewed to keep it off.',
 		'action'      => [
-			'label' => 'Review the new abilities',
+			'label' => 'Review new abilities',
 			'url'   => '#abilities',
 		],
 		'dismissible' => true,
@@ -112,7 +112,7 @@ $items = [
 		'title'       => '3 skills apply to this site but no assistant can read them',
 		'detail'      => 'Fetching a skill needs the Get skill ability, which is switched off.',
 		'action'      => [
-			'label' => 'Switch on the Get skill ability',
+			'label' => 'Switch on Get skill ability',
 			'url'   => '#skills',
 		],
 		'dismissible' => true,
