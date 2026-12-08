@@ -185,6 +185,7 @@ Website: https://yourmark.nl
 - Switch any skill on or off from the Skills list, and see a short reason when a skill cannot be used now. Each skill keeps a history of your saved versions.
 - The Abilities screen shows the skills sent along with each ability, and lets you link or unlink your own skills there.
 - Skills reach your assistant right before it uses the abilities they are about: a short guide comes in full, a longer one, such as the menus and block editor guides, as a pointer to read it first.
+- **Native skills.** Assistants that support MCP skills, such as Claude Code, now list and load Albert's skills as their own. Every other assistant gets the same skills as before.
 
 **Improvements**
 
@@ -215,6 +216,7 @@ Website: https://yourmark.nl
 - New filters `albert/skills/templates` (add starting texts for new skills) and `albert/skills/editable` (refuse edits to a skill's text with a reason; never consulted by the on/off switch), and the action `albert/skills/changed` (slug, what changed, user) for every change the owner makes to a skill.
 - Abilities screen rows carry `skills`, the skills sent along with that ability; the payload carries `ownSkills`.
 - New filter `albert/skills/ability_links` and action `albert/skills/served`.
+- New filter `albert/skills/native` turns native MCP skills (the `io.modelcontextprotocol/skills` extension, for clients on protocol 2026-07-28 that declare it) off. They stand down by themselves when the MCP adapter serves the extension.
 
 **Credits**
 
