@@ -21,6 +21,7 @@ use WP_Error;
  * makes while its callback runs, and adds optional output afterwards, to the
  * result or to each of its items. A property core (or another plugin) already
  * declares is left to them. Several extensions may extend one ability.
+ * {@see BaseCoreAbilityExtension} does nothing by default.
  *
  * @internal Albert's own; not an API for other plugins.
  *
@@ -96,35 +97,23 @@ interface CoreAbilityExtension {
 	 * Add the extra output to core's result.
 	 *
 	 * @param array<string, mixed> $extra  The extra input.
+	 * @param array<string, mixed> $input  Core's own input.
 	 * @param array<string, mixed> $result Core's result, already masked by privacy mode.
 	 *
 	 * @return array<string, mixed>
 	 * @since 1.7.0
 	 */
-	public function apply( array $extra, array $result ): array;
+	public function apply( array $extra, array $input, array $result ): array;
 
 	/**
 	 * The extra output for core's items, by their index in `items`.
 	 *
 	 * @param array<string, mixed>             $extra The extra input.
+	 * @param array<string, mixed>             $input Core's own input.
 	 * @param array<int, array<string, mixed>> $items Core's items, already masked by privacy mode.
 	 *
 	 * @return array<int, array<string, mixed>>
 	 * @since 1.7.0
 	 */
-	public function apply_items( array $extra, array $items ): array;
-
-	/**
-	 * A result in place of the error core's callback returned, when the extra input asks for one.
-	 *
-	 * Runs inside core's execution, so core validates the result and every
-	 * observer, Albert's log included, sees a success.
-	 *
-	 * @param array<string, mixed> $extra The extra input.
-	 * @param WP_Error             $error Core's error.
-	 *
-	 * @return array<string, mixed>|null Null keeps core's error.
-	 * @since 1.7.0
-	 */
-	public function recover( array $extra, WP_Error $error ): ?array;
+	public function apply_items( array $extra, array $input, array $items ): array;
 }

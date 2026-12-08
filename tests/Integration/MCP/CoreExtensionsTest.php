@@ -276,6 +276,31 @@ class CoreExtensionsTest extends TestCase {
 	}
 
 	/**
+	 * A call refused for its extra input is logged, its search term masked.
+	 *
+	 * @return void
+	 */
+	public function test_a_refused_extension_call_is_logged_masked(): void {
+		$seen = [];
+		add_action(
+			'albert/abilities/after_execute',
+			static function ( $ability, $args, $result ) use ( &$seen ): void {
+				$seen[] = [ $ability, wp_json_encode( $args ), is_wp_error( $result ) ];
+			},
+			10,
+			3
+		);
+
+		$refused = $this->call( 'core/users-query', [ 'where' => [ 'search' => '***jane@person.test' . str_repeat( 'x', 300 ) ] ], Server::SERVER_ID );
+
+		$this->assertWPError( $refused );
+		$this->assertCount( 1, $seen );
+		$this->assertSame( 'core/users-query', $seen[0][0] );
+		$this->assertTrue( $seen[0][2] );
+		$this->assertStringNotContainsString( 'jane@person.test', $seen[0][1] );
+	}
+
+	/**
 	 * Under Strict a term with an `@` finds nobody through core's query either, and says why.
 	 *
 	 * @return void

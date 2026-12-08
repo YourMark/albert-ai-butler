@@ -33,7 +33,7 @@ use WP_Post;
  *
  * @since 1.7.0
  */
-final class ContentQueryFields implements CoreAbilityExtension {
+final class ContentQueryFields extends BaseCoreAbilityExtension {
 
 	/**
 	 * The `include` values that are a representation of the content, mapped to {@see ContentFormatter}'s.
@@ -75,14 +75,6 @@ final class ContentQueryFields implements CoreAbilityExtension {
 	 * @var int
 	 */
 	public const MAX_REPRESENTATIONS = 2;
-
-	/**
-	 * The post type queried on the call in progress.
-	 *
-	 * @since 1.7.0
-	 * @var string
-	 */
-	private string $type = '';
 
 	/**
 	 * {@inheritDoc}
@@ -130,15 +122,6 @@ final class ContentQueryFields implements CoreAbilityExtension {
 				],
 			],
 		];
-	}
-
-	/**
-	 * {@inheritDoc}
-	 *
-	 * @since 1.7.0
-	 */
-	public function output_properties(): array {
-		return [];
 	}
 
 	/**
@@ -265,43 +248,15 @@ final class ContentQueryFields implements CoreAbilityExtension {
 	/**
 	 * {@inheritDoc}
 	 *
-	 * Shapes nothing: the extra output is read once core returned its items.
-	 *
-	 * @param array<string, mixed> $extra The extra input.
-	 * @param array<string, mixed> $input Core's own input.
-	 *
-	 * @since 1.7.0
-	 */
-	public function start( array $extra, array $input ): Closure {
-		$this->type = isset( $extra['include'] ) ? (string) ( $input['where']['type'] ?? '' ) : '';
-
-		return static function (): void {};
-	}
-
-	/**
-	 * {@inheritDoc}
-	 *
-	 * @param array<string, mixed> $extra  The extra input.
-	 * @param array<string, mixed> $result Core's result.
-	 *
-	 * @since 1.7.0
-	 */
-	public function apply( array $extra, array $result ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- Interface signature.
-		return $result;
-	}
-
-	/**
-	 * {@inheritDoc}
-	 *
 	 * @param array<string, mixed>             $extra The extra input.
+	 * @param array<string, mixed>             $input Core's own input.
 	 * @param array<int, array<string, mixed>> $items Core's items.
 	 *
 	 * @since 1.7.0
 	 */
-	public function apply_items( array $extra, array $items ): array {
-		$type       = $this->type;
-		$this->type = '';
-		$include    = array_values( array_intersect( self::INCLUDE, (array) ( $extra['include'] ?? [] ) ) );
+	public function apply_items( array $extra, array $input, array $items ): array {
+		$type    = is_array( $input['where'] ?? null ) ? (string) ( $input['where']['type'] ?? '' ) : '';
+		$include = array_values( array_intersect( self::INCLUDE, (array) ( $extra['include'] ?? [] ) ) );
 		if ( $type === '' || $include === [] ) {
 			return [];
 		}
@@ -332,20 +287,6 @@ final class ContentQueryFields implements CoreAbilityExtension {
 		}
 
 		return $fields;
-	}
-
-	/**
-	 * {@inheritDoc}
-	 *
-	 * @param array<string, mixed> $extra The extra input.
-	 * @param WP_Error             $error Core's error.
-	 *
-	 * @since 1.7.0
-	 */
-	public function recover( array $extra, WP_Error $error ): ?array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Interface signature.
-		$this->type = '';
-
-		return null;
 	}
 
 	/**

@@ -21,7 +21,6 @@ use Albert\Tests\TestCase;
  * Runs core's real abilities, so it needs WordPress 7.2.
  *
  * @covers \Albert\MCP\CoreExtensions\Extensions
- * @covers \Albert\MCP\CoreExtensions\UsersQueryPaging
  * @covers \Albert\MCP\CoreExtensions\ContentQueryFields
  * @covers \Albert\Privacy\ConnectedResultRedactor::redact_added
  */
@@ -81,104 +80,11 @@ class CoreExtensionsOutputTest extends TestCase {
 		$this->assertStringContainsString( '`include`', $content['description'] );
 
 		$users = $this->info( 'core/users-query', Server::SERVER_ID );
-		$this->assertArrayHasKey( 'empty_past_end', $users['input_schema']['properties']['pagination']['properties'] );
+		$this->assertArrayNotHasKey( 'empty_past_end', $users['input_schema']['properties']['pagination']['properties'], 'Past the last page stays core\'s error.' );
 
 		$other = $this->info( 'core/content-query', 'woocommerce-mcp' );
 		$this->assertArrayNotHasKey( 'include', $other['input_schema']['properties'] );
 		$this->assertArrayNotHasKey( 'blocks', $other['output_schema']['properties']['items']['items']['properties'] );
-	}
-
-	/**
-	 * A page past the last is an empty page with the totals when asked, as in Find Users; an error otherwise.
-	 *
-	 * @return void
-	 */
-	public function test_users_past_the_last_page(): void {
-		self::factory()->user->create_many( 3 );
-		$total = count( get_users( [ 'fields' => 'ID' ] ) );
-
-		$past = $this->call(
-			'core/users-query',
-			[
-				'pagination' => [
-					'page'           => 50,
-					'per_page'       => 2,
-					'empty_past_end' => true,
-				],
-			],
-			Server::SERVER_ID
-		);
-		$this->assertTrue( $past['success'] );
-		$this->assertSame( [], $past['data']['items'] );
-		$this->assertSame( $total, $past['data']['pagination']['total'] );
-		$this->assertSame( (int) ceil( $total / 2 ), $past['data']['pagination']['total_pages'] );
-
-		$this->assertFalse( $this->call( 'core/users-query', [ 'pagination' => [ 'page' => 50 ] ], Server::SERVER_ID )['success'], 'Without asking, core\'s error stays.' );
-
-		$first  = $this->call(
-			'core/users-query',
-			[
-				'pagination' => [
-					'per_page'       => 2,
-					'empty_past_end' => true,
-				],
-			],
-			Server::SERVER_ID
-		);
-		$direct = wp_get_ability( 'core/users-query' )->execute( [ 'pagination' => [ 'per_page' => 2 ] ] );
-		$this->assertSame( wp_json_encode( $direct ), wp_json_encode( $first['data'] ), 'A page that exists is core\'s.' );
-		$this->assertFalse( $this->has_closure( 'pre_get_users' ) );
-	}
-
-	/**
-	 * The empty page replaces core's error inside core's execution: core validates it and every observer sees a success.
-	 *
-	 * @return void
-	 */
-	public function test_an_empty_page_past_the_end_runs_as_a_success(): void {
-		$finished = [];
-		$failed   = 0;
-		add_action(
-			'wp_after_execute_ability',
-			static function ( string $name, $input, $result ) use ( &$finished ): void {
-				$finished[ $name ] = $result;
-			},
-			10,
-			3
-		);
-		add_action(
-			'albert/logging/ability_failed',
-			static function () use ( &$failed ): void {
-				++$failed;
-			}
-		);
-
-		$this->call(
-			'core/users-query',
-			[
-				'pagination' => [
-					'page'           => 50,
-					'empty_past_end' => true,
-				],
-			],
-			Server::SERVER_ID
-		);
-
-		$this->assertSame( [], $finished['core/users-query']['items'] ?? null, 'Core finished with the empty page.' );
-		$this->assertSame( 0, $failed );
-	}
-
-	/**
-	 * Only core's past-the-end error is replaced.
-	 *
-	 * @return void
-	 */
-	public function test_other_errors_are_kept(): void {
-		$paging = new \Albert\MCP\CoreExtensions\UsersQueryPaging();
-		$paging->start( [ 'empty_past_end' => true ], [] );
-		new \WP_User_Query( [ 'paged' => 50 ] );
-
-		$this->assertNull( $paging->recover( [ 'empty_past_end' => true ], new \WP_Error( 'users_cannot_filter_by_role', 'No.' ) ) );
 	}
 
 	/**
@@ -235,7 +141,7 @@ class CoreExtensionsOutputTest extends TestCase {
 	}
 
 	/**
-	 * Find Users' fields come from core with `fields`; past the end it matches Find Users too.
+	 * Find Users' fields come from core with `fields`.
 	 *
 	 * @return void
 	 */

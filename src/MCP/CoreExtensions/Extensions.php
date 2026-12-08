@@ -12,6 +12,7 @@ namespace Albert\MCP\CoreExtensions;
 defined( 'ABSPATH' ) || exit;
 
 use Albert\Contracts\Interfaces\Hookable;
+use Albert\Logging\UnloggedInput;
 use Albert\Privacy\ConnectedResultRedactor;
 use Closure;
 use WP_Error;
@@ -86,7 +87,7 @@ class Extensions implements Hookable {
 	 * @since 1.7.0
 	 */
 	public static function create(): self {
-		return new self( new ExtendedCallScope(), [ new UsersQuerySearch(), new UsersQueryPaging(), new ContentQueryFilters(), new ContentQueryFields() ] );
+		return new self( new ExtendedCallScope(), [ new UsersQuerySearch(), new ContentQueryFilters(), new ContentQueryFields() ] );
 	}
 
 	/**
@@ -102,9 +103,8 @@ class Extensions implements Hookable {
 		add_filter( 'mcp_adapter_tool_call_result', [ $this, 'describe' ], 5, 5 );
 		// Last, so a call another filter refuses never leaves an extension waiting.
 		add_filter( 'mcp_adapter_pre_tool_call', [ $this, 'take_extra_input' ], PHP_INT_MAX, 4 );
-		add_action( 'wp_before_execute_ability', [ $this, 'start' ], 10, 1 );
-		// Before the privacy redaction and the log, which then treat it as core's result.
-		add_filter( 'wp_ability_execute_result', [ $this, 'recover' ], 10, 2 );
+		// Last, so a hook before it that runs a query of its own never meets the shaping.
+		add_action( 'wp_before_execute_ability', [ $this, 'start' ], PHP_INT_MAX, 1 );
 		add_filter( 'mcp_adapter_tool_call_result', [ $this, 'finish' ], 5, 5 );
 	}
 
@@ -236,7 +236,7 @@ class Extensions implements Hookable {
 
 					$valid = rest_validate_value_from_schema( $holder[ $name ], $schema, $name );
 					if ( is_wp_error( $valid ) ) {
-						return $valid;
+						return self::refused( $ability, $args['parameters'], $valid );
 					}
 					$extra[ $name ] = rest_sanitize_value_from_schema( $holder[ $name ], $schema, $name );
 
@@ -268,7 +268,7 @@ class Extensions implements Hookable {
 		foreach ( $parts as $part ) {
 			$refusal = $part['extension']->check( $part['extra'], $input );
 			if ( $refusal !== null ) {
-				return $refusal;
+				return self::refused( $ability, $args['parameters'], $refusal );
 			}
 		}
 
@@ -282,6 +282,26 @@ class Extensions implements Hookable {
 		$args['parameters'] = $input;
 
 		return $args;
+	}
+
+	/**
+	 * Log a call refused for its extra input, which ends it before the ability is invoked.
+	 *
+	 * As {@see \Albert\MCP\DisabledAbilities} logs its refusals: the input
+	 * masked, so a search term never reaches the log.
+	 *
+	 * @param string               $ability    The ability called.
+	 * @param array<string, mixed> $parameters The input as sent.
+	 * @param WP_Error             $error      The refusal.
+	 *
+	 * @return WP_Error
+	 * @since 1.7.0
+	 */
+	private static function refused( string $ability, array $parameters, WP_Error $error ): WP_Error {
+		/** This action is documented in src/Abstracts/BaseAbility.php */
+		do_action( 'albert/abilities/after_execute', $ability, UnloggedInput::mask( $ability, $parameters ), $error, get_current_user_id() );
+
+		return $error;
 	}
 
 	/**
@@ -341,7 +361,7 @@ class Extensions implements Hookable {
 		foreach ( $call['parts'] as $part ) {
 			$extension = $part['extension'];
 			$offered   = $this->offered_output( $extension );
-			foreach ( array_diff_key( $extension->apply( $part['extra'], $result['data'] ), $result['data'] ) as $key => $value ) {
+			foreach ( array_diff_key( $extension->apply( $part['extra'], $call['input'], $result['data'] ), $result['data'] ) as $key => $value ) {
 				if ( isset( $offered[ $key ] ) ) {
 					$added[ $key ] = $value;
 				}
@@ -351,7 +371,7 @@ class Extensions implements Hookable {
 			if ( $per_item === [] || ! is_array( $result['data']['items'] ?? null ) ) {
 				continue;
 			}
-			foreach ( $extension->apply_items( $part['extra'], $result['data']['items'] ) as $index => $fields ) {
+			foreach ( $extension->apply_items( $part['extra'], $call['input'], $result['data']['items'] ) as $index => $fields ) {
 				if ( is_array( $result['data']['items'][ $index ] ?? null ) ) {
 					$items[ $index ] = array_merge( $items[ $index ] ?? [], array_intersect_key( array_diff_key( $fields, $result['data']['items'][ $index ] ), $per_item ) );
 				}
@@ -371,30 +391,6 @@ class Extensions implements Hookable {
 		foreach ( is_array( $masked['items'] ?? null ) ? $masked['items'] : [] as $index => $fields ) {
 			if ( is_array( $fields ) ) {
 				$result['data']['items'][ $index ] = array_merge( $result['data']['items'][ $index ], $fields );
-			}
-		}
-
-		return $result;
-	}
-
-	/**
-	 * Put a result in place of core's error, where the call's extra input asked for that.
-	 *
-	 * @param mixed  $result       The callback's result, or a WP_Error.
-	 * @param string $ability_name The ability that ran.
-	 *
-	 * @return mixed
-	 * @since 1.7.0
-	 */
-	public function recover( mixed $result, string $ability_name ): mixed {
-		if ( ! $result instanceof WP_Error || $this->call === null || $this->call['stops'] === null || $this->call['ability'] !== $ability_name ) {
-			return $result;
-		}
-
-		foreach ( $this->call['parts'] as $part ) {
-			$data = $part['extension']->recover( $part['extra'], $result );
-			if ( $data !== null ) {
-				return $data;
 			}
 		}
 

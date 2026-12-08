@@ -32,7 +32,7 @@ use WP_Query;
  *
  * @since 1.7.0
  */
-final class ContentQueryFilters implements CoreAbilityExtension {
+final class ContentQueryFilters extends BaseCoreAbilityExtension {
 
 	/**
 	 * The `orderby` values, mapped to WP_Query's.
@@ -101,24 +101,6 @@ final class ContentQueryFilters implements CoreAbilityExtension {
 				],
 			],
 		];
-	}
-
-	/**
-	 * {@inheritDoc}
-	 *
-	 * @since 1.7.0
-	 */
-	public function output_properties(): array {
-		return [];
-	}
-
-	/**
-	 * {@inheritDoc}
-	 *
-	 * @since 1.7.0
-	 */
-	public function item_properties(): array {
-		return [];
 	}
 
 	/**
@@ -311,41 +293,5 @@ final class ContentQueryFilters implements CoreAbilityExtension {
 
 		// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The placeholders are built for the statuses.
 		return $wpdb->prepare( " AND ( {$wpdb->posts}.post_status IN ( {$placeholders} ) OR {$wpdb->posts}.post_author = %d )", ...array_merge( $statuses, [ get_current_user_id() ] ) );
-	}
-
-	/**
-	 * {@inheritDoc}
-	 *
-	 * @param array<string, mixed> $extra  The extra input.
-	 * @param array<string, mixed> $result Core's result.
-	 *
-	 * @since 1.7.0
-	 */
-	public function apply( array $extra, array $result ): array {
-		return $result;
-	}
-
-	/**
-	 * {@inheritDoc}
-	 *
-	 * @param array<string, mixed>             $extra The extra input.
-	 * @param array<int, array<string, mixed>> $items Core's items.
-	 *
-	 * @since 1.7.0
-	 */
-	public function apply_items( array $extra, array $items ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Interface signature.
-		return [];
-	}
-
-	/**
-	 * {@inheritDoc}
-	 *
-	 * @param array<string, mixed> $extra The extra input.
-	 * @param WP_Error             $error Core's error.
-	 *
-	 * @since 1.7.0
-	 */
-	public function recover( array $extra, WP_Error $error ): ?array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Interface signature.
-		return null;
 	}
 }
