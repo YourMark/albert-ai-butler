@@ -18,9 +18,11 @@ defined( 'ABSPATH' ) || exit;
  * - Where core's does everything Albert's does, Albert's is deprecated in
  *   favour of core's ({@see Deprecations}) but stays registered and callable
  *   by name, and core's inherits whether Albert's was on for connections.
- * - Where Albert's does more, both stay. Core's content query is off for
- *   connections by default; Albert's MCP layer extends both queries for its
- *   own connections ({@see \Albert\MCP\CoreExtensions\Extensions}).
+ * - Where core's does it only as Albert's MCP layer extends it for its own
+ *   connections ({@see \Albert\MCP\CoreExtensions\Extensions}), Albert's is
+ *   phased out too, where the extended call returns what Albert's does.
+ *   Core's content query stays off for connections by default: the owner
+ *   switches it on.
  *
  * Decided by whether core's ability is registered, never by version: core
  * registers `core/content-query` only when a post type opts in, and a host can
@@ -41,10 +43,40 @@ class CoreAbilityOverlap {
 	];
 
 	/**
+	 * Albert's abilities that a core ability does the job of as Albert's MCP layer extends it.
+	 *
+	 * Unlike {@see self::SUPERSEDED}, core's does not take over the switch or
+	 * Albert Premium's rules: the owner switches core's on.
+	 *
+	 * @since 1.7.0
+	 * @var array<string, string>
+	 */
+	public const PHASED_OUT = [
+		'albert/find-users' => 'core/users-query',
+		'albert/find-posts' => 'core/content-query',
+		'albert/find-pages' => 'core/content-query',
+		'albert/view-post'  => 'core/content-query',
+		'albert/view-page'  => 'core/content-query',
+	];
+
+	/**
+	 * The post type each phased-out content ability reads, which core's query must expose.
+	 *
+	 * @since 1.7.0
+	 * @var array<string, string>
+	 */
+	private const PHASED_OUT_TYPES = [
+		'albert/find-posts' => 'post',
+		'albert/find-pages' => 'page',
+		'albert/view-post'  => 'post',
+		'albert/view-page'  => 'page',
+	];
+
+	/**
 	 * Core abilities off for connections unless the owner switches them on.
 	 *
-	 * Albert's posts and pages abilities search, sort, read terms and blocks,
-	 * which core's cannot; two tools for one job make an assistant guess.
+	 * A new tool that reads every exposed post type is the owner's to hand out;
+	 * the phase-out of Albert's posts and pages abilities asks them to.
 	 *
 	 * @since 1.7.0
 	 * @var list<string>
@@ -150,6 +182,92 @@ class CoreAbilityOverlap {
 		 * @param string $albert_id   Albert's ability id, e.g. `albert/view-user`.
 		 * @param string $core_id     Core's ability id, e.g. `core/users-query`.
 		 */
+		return (bool) apply_filters( 'albert/core_overlap/prefer_core', true, $albert_id, $core_id );
+	}
+
+	/**
+	 * The deprecation of an ability in {@see self::PHASED_OUT}.
+	 *
+	 * Announced on every WordPress version where core's ability does the job
+	 * ({@see self::phase_out_covers()}), pointing to it only where nothing in
+	 * {@see self::would_phase_out()} stands in the way. No removal is scheduled.
+	 *
+	 * @param string $albert_id Albert's ability id.
+	 *
+	 * @return Deprecation
+	 * @since 1.7.0
+	 */
+	public static function phase_out( string $albert_id ): Deprecation {
+		return new Deprecation(
+			self::PHASED_OUT[ $albert_id ] ?? '',
+			'1.7.0',
+			null,
+			static fn(): bool => self::would_phase_out( $albert_id ),
+			'WordPress 7.2',
+			true,
+			static fn(): bool => self::phase_out_covers( $albert_id )
+		);
+	}
+
+	/**
+	 * Whether core's ability, as Albert's MCP layer extends it, returns what Albert's does for the current user.
+	 *
+	 * Judged once core's ability is registered; before that nothing stands in
+	 * the way. Users: only for a caller who may see every field of every user
+	 * listed, as Find Users' edit context does: core leaves out the login,
+	 * email and roles of a user the caller cannot edit, where Find Users leaves
+	 * out the user, and on a network matches email only for a network
+	 * administrator. Content: only where core's query exposes the post type.
+	 *
+	 * @param string $albert_id Albert's ability id.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function phase_out_covers( string $albert_id ): bool {
+		$core_id = self::PHASED_OUT[ $albert_id ] ?? null;
+		if ( $core_id === null ) {
+			return false;
+		}
+
+		if ( $core_id === 'core/users-query' ) {
+			return current_user_can( 'list_users' ) && current_user_can( 'edit_users' ) && ( ! is_multisite() || current_user_can( 'manage_network_users' ) );
+		}
+
+		if ( ! function_exists( 'wp_has_ability' ) || ! wp_has_ability( $core_id ) ) {
+			return true;
+		}
+
+		$ability = wp_get_ability( $core_id );
+		$types   = $ability !== null ? ( $ability->get_input_schema()['properties']['where']['properties']['type']['enum'] ?? [] ) : [];
+
+		return is_array( $types ) && in_array( self::PHASED_OUT_TYPES[ $albert_id ] ?? '', $types, true );
+	}
+
+	/**
+	 * Whether the assistant may be pointed from a phased-out ability to core's, apart from core having it.
+	 *
+	 * The blockers a WordPress update does not lift: Albert Premium rules on
+	 * Albert's ability (they do not carry over to core's), an Albert Premium
+	 * too old to rule on core's abilities, and the site's own opt-out.
+	 *
+	 * @param string $albert_id Albert's ability id.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function would_phase_out( string $albert_id ): bool {
+		$core_id = self::PHASED_OUT[ $albert_id ] ?? null;
+		if ( $core_id === null || self::has_premium_rules( $albert_id ) ) {
+			return false;
+		}
+
+		$premium = defined( 'ALBERT_PREMIUM_VERSION' ) ? (string) constant( 'ALBERT_PREMIUM_VERSION' ) : null;
+		if ( ! self::premium_allows( $premium, class_exists( self::PREMIUM_SUPERSEDED_RULES ) ) ) {
+			return false;
+		}
+
+		/** This filter is documented in src/Core/CoreAbilityOverlap.php */
 		return (bool) apply_filters( 'albert/core_overlap/prefer_core', true, $albert_id, $core_id );
 	}
 
