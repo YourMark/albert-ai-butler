@@ -7,7 +7,11 @@ import { __, _n, isRTL, sprintf } from '@wordpress/i18n';
 import { speak } from '@wordpress/a11y';
 import { next, previous } from '@wordpress/icons';
 import { useDataViews } from './context';
-import { getActionsForSelection, getSelectedItems } from './selection';
+import {
+	getActionsForSelection,
+	getEligibleItems,
+	getSelectedItems,
+} from './selection';
 import { SelectAllCheckbox } from './Layout';
 
 /**
@@ -231,7 +235,9 @@ export function BulkActionToolbar( { onFocusAfter } = {} ) {
 								variant="secondary"
 								size="small"
 								onClick={ () => {
-									action.callback( selectedItems );
+									action.callback(
+										getEligibleItems( action, selectedItems )
+									);
 									focusAfter( action );
 								} }
 							>

@@ -6,7 +6,10 @@ import { act } from 'react';
 import { createRoot } from '@wordpress/element';
 import { speak } from '@wordpress/a11y';
 import AbilitiesApp from '../../assets/src/abilities/AbilitiesApp';
-import { fetchAbilities } from '../../assets/src/abilities/api';
+import {
+	fetchAbilities,
+	setAbilitiesEnabledBulk,
+} from '../../assets/src/abilities/api';
 
 jest.mock( '@wordpress/a11y', () => ( { speak: jest.fn() } ) );
 jest.mock( '@wordpress/icons', () => ( {} ) );
@@ -76,8 +79,16 @@ jest.mock( '@wordpress/components', () => {
 	};
 	const Snackbar = ( { children } ) =>
 		createElement( 'div', { className: 'snackbar' }, children );
+	const FormToggle = ( { checked, onChange, ...props } ) =>
+		createElement( 'input', {
+			type: 'checkbox',
+			role: 'switch',
+			checked,
+			onChange,
+			'aria-label': props[ 'aria-label' ],
+		} );
 	return new Proxy(
-		{ __esModule: true, Button, SelectControl, Snackbar },
+		{ __esModule: true, Button, SelectControl, Snackbar, FormToggle },
 		{ get: ( target, key ) => target[ key ] ?? Nothing }
 	);
 } );
@@ -134,6 +145,7 @@ const load = async ( search, rows = abilities() ) => {
 
 beforeEach( () => {
 	speak.mockClear();
+	setAbilitiesEnabledBulk.mockClear();
 	container = document.createElement( 'div' );
 	document.body.append( container );
 	root = createRoot( container );
@@ -367,6 +379,96 @@ test( 'badges label rows; there is no badge filter and an old badges= link is ig
 			'[data-item-id="albert/find-posts"] .albert-badge'
 		).textContent
 	).toBe( 'Custom access' );
+} );
+
+const snackbar = () => container.querySelector( '.snackbar' );
+const toggle = ( label ) =>
+	container.querySelector( `input[aria-label="${ label } enabled"]` );
+
+test( 'a bulk action changes only the rows it applies to', async () => {
+	await load( '?page=albert-abilities' );
+
+	click( rowBox( 'Find Plugins' ) );
+	click( rowBox( 'Find Posts' ) );
+	click( button( 'Enable' ) );
+
+	expect( setAbilitiesEnabledBulk ).toHaveBeenLastCalledWith(
+		[ 'albert/find-plugins' ],
+		true
+	);
+	expect( snackbar().textContent ).toBe(
+		'1 ability enabled. 1 new ability marked as reviewed.'
+	);
+	await frame();
+
+	click( rowBox( 'Find Revisions' ) );
+	click( rowBox( 'Find Users' ) );
+	click( button( 'Disable' ) );
+
+	// The new, switched-off row is left alone: not sent, not reviewed.
+	expect( setAbilitiesEnabledBulk ).toHaveBeenLastCalledWith(
+		[ 'albert/find-users' ],
+		false
+	);
+	expect( speak ).toHaveBeenLastCalledWith( '1 ability disabled.' );
+	expect( current().textContent ).toBe( '4 registered' );
+	expect( links() ).toContain( '1 new, to review' );
+} );
+
+test( 'a later change takes the Undo of an earlier review away', async () => {
+	await load( '?page=albert-abilities' );
+
+	click( rowBox( 'Find Plugins' ) );
+	click( button( 'Mark as reviewed' ) );
+	await frame();
+	expect( snackbar().textContent ).toBe(
+		'“Find Plugins” marked as reviewed.'
+	);
+
+	act( () => toggle( 'Find Plugins' ).click() );
+
+	expect( toggle( 'Find Plugins' ).checked ).toBe( true );
+	expect( snackbar() ).toBeNull();
+} );
+
+test( 'a review that empties the last page goes back a page', async () => {
+	const rows = Array.from( { length: 21 }, ( _, index ) =>
+		row(
+			`albert/ability-${ String( index ).padStart( 2, '0' ) }`,
+			`Ability ${ String( index ).padStart( 2, '0' ) }`,
+			{ isNew: true }
+		)
+	);
+	await load( '?page=albert-abilities&review=new&paged=2', rows );
+
+	expect( container.querySelectorAll( 'tbody tr' ) ).toHaveLength( 1 );
+
+	click( rowBox( 'Ability 20' ) );
+	click( button( 'Mark as reviewed' ) );
+	await frame();
+
+	expect( container.querySelector( '.albert-abilities__empty' ) ).toBeNull();
+	expect( container.querySelectorAll( 'tbody tr' ) ).toHaveLength( 20 );
+	expect( window.location.search ).not.toContain( 'paged=' );
+} );
+
+test( 'the row header is the name; the id and description are a cell of their own', async () => {
+	await load( '?page=albert-abilities' );
+
+	const posts = container.querySelector(
+		'[data-item-id="albert/find-posts"]'
+	);
+	expect( posts.querySelector( 'th[scope="row"]' ).textContent ).toBe(
+		'Find Posts'
+	);
+	expect(
+		posts.querySelector( 'td.albert-data-table__details' ).textContent
+	).toBe( 'albert/find-postsFind Posts.' );
+	expect(
+		[ ...container.querySelectorAll( 'thead th' ) ].map(
+			( th ) => th.textContent
+		)
+	).toContain( 'Description' );
 } );
 
 test( 'a modified click on a summary count is left to the browser', async () => {

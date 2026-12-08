@@ -123,11 +123,8 @@
 	justify-content: flex-end;
 }
 
-/* The kebab column: last before DataViews' own (hidden) actions column, and
-   last in Albert's own table. Both give every cell a 15ch minimum, which made
+/* The kebab column. The table gives every cell a 15ch minimum, which made
    this column as wide as the rest; without it the view's 1% width holds. */
-.albert-abilities__card .dataviews-view-table tr > :nth-last-child(2)
-.dataviews-view-table__cell-content-wrapper,
 .albert-abilities__card .albert-data-table td:last-child {
 	min-inline-size: 0;
 }
@@ -930,11 +927,16 @@ code.albert-flyin__card-value {
 		animation: albert-row-leave 180ms cubic-bezier(0.4, 0, 1, 1) both;
 	}
 
+	/* Towards the start of the line, which is the right in right-to-left. */
 	@keyframes albert-row-leave {
 
 		to {
 			opacity: 0;
-			transform: translateX(-24px);
+			transform: translateX(var(--albert-row-leave-shift, -24px));
 		}
+	}
+
+	html[dir="rtl"] {
+		--albert-row-leave-shift: 24px;
 	}
 }
