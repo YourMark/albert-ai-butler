@@ -202,6 +202,23 @@ class ChangeJournalTest extends TestCase {
 	}
 
 	/**
+	 * With `albert/changes/enabled` false nothing is recorded, as before 1.7.0, and the call still runs.
+	 *
+	 * @return void
+	 */
+	public function test_recording_can_be_switched_off(): void {
+		update_option( 'acme_banner', 'old' );
+		$this->work = static fn() => update_option( 'acme_banner', 'new' );
+		add_filter( 'albert/changes/enabled', '__return_false' );
+
+		$this->call();
+
+		$this->assertSame( 0, $this->entry_count() );
+		$this->assertSame( 'new', get_option( 'acme_banner' ) );
+		$this->assertNull( Window::recorder() );
+	}
+
+	/**
 	 * A post's row, meta and terms are three entities and one thing; an
 	 * option is its own.
 	 *
