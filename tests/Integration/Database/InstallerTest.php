@@ -187,6 +187,44 @@ class InstallerTest extends TestCase {
 	}
 
 	/**
+	 * An up-to-date schema whose journal table went missing gets it back on an
+	 * admin load, checked at most once a day; the front end never asks.
+	 *
+	 * @return void
+	 */
+	public function test_a_missing_journal_table_is_put_back_in_the_admin(): void {
+		Installer::install();
+		delete_transient( Installer::JOURNAL_CHECKED );
+
+		// This suite's tables are temporary over real ones, so a missing table
+		// is simulated: the probe of the items table fails.
+		$table   = Tables::change_items();
+		$queries = [];
+		$missing = static function ( $query ) use ( &$queries, $table ) {
+			$queries[] = $query;
+			return str_starts_with( (string) $query, "SELECT 1 FROM `{$table}`" ) ? 'SELECT 1 FROM albert_no_such_table' : $query;
+		};
+		add_filter( 'query', $missing );
+
+		try {
+			Installer::maybe_upgrade();
+			$this->assertSame( [], preg_grep( '/^SELECT 1 FROM/', $queries ), 'Not asked on the front end.' );
+
+			set_current_screen( 'dashboard' );
+			Installer::maybe_upgrade();
+			$this->assertNotEmpty( preg_grep( '/^DESCRIBE\s+`?' . preg_quote( $table, '/' ) . '/i', $queries ), 'dbDelta runs to create it again.' );
+			$this->assertNotFalse( get_transient( Installer::JOURNAL_CHECKED ) );
+
+			$queries = [];
+			Installer::maybe_upgrade();
+			$this->assertSame( [], preg_grep( '/^SELECT 1 FROM/', $queries ), 'Asked once a day.' );
+		} finally {
+			remove_filter( 'query', $missing );
+			set_current_screen( 'front' );
+		}
+	}
+
+	/**
 	 * Creates the generic single-use token table with the full column set.
 	 *
 	 * @return void

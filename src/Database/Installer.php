@@ -43,6 +43,14 @@ class Installer {
 	const VERSION_OPTION = 'albert_db_version';
 
 	/**
+	 * Transient set once the change journal's tables were checked; see {@see self::repair_journal()}.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
+	const JOURNAL_CHECKED = 'albert_journal_checked';
+
+	/**
 	 * Every option the plugin owns. Cleared wholesale on uninstall so deleting
 	 * the plugin leaves no state behind, including OAuth key material.
 	 *
@@ -166,6 +174,7 @@ class Installer {
 		$stored = (string) get_option( self::VERSION_OPTION, '0' );
 
 		if ( version_compare( $stored, $current, '>=' ) ) {
+			self::repair_journal();
 			return;
 		}
 
@@ -371,6 +380,37 @@ class Installer {
 	 */
 	private static function plugin_version(): string {
 		return defined( 'ALBERT_VERSION' ) ? (string) ALBERT_VERSION : '';
+	}
+
+	/**
+	 * Put back a change journal table that went missing after the schema was
+	 * stamped (a restore of part of the database, a host's cleanup), so
+	 * recording does not fail on every call. Only on admin loads, at most
+	 * once a day; dbDelta leaves existing tables as they are.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	private static function repair_journal(): void {
+		global $wpdb;
+
+		if ( ! is_admin() || get_transient( self::JOURNAL_CHECKED ) !== false ) {
+			return;
+		}
+
+		$suppress = $wpdb->suppress_errors( true );
+		$missing  = false;
+		foreach ( [ Tables::changes(), Tables::change_items() ] as $table ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Asks whether the table answers; SHOW TABLES misses temporary tables.
+			$missing = $missing || $wpdb->query( $wpdb->prepare( 'SELECT 1 FROM %i LIMIT 1', $table ) ) === false;
+		}
+		$wpdb->suppress_errors( $suppress );
+
+		if ( $missing ) {
+			self::create_tables();
+		}
+
+		set_transient( self::JOURNAL_CHECKED, 1, DAY_IN_SECONDS );
 	}
 
 	/**
