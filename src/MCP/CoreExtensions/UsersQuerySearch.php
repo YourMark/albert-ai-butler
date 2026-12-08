@@ -197,10 +197,11 @@ final class UsersQuerySearch implements CoreAbilityExtension {
 	 * {@inheritDoc}
 	 *
 	 * @param array<string, mixed> $extra The extra input.
+	 * @param WP_Error             $error Core's error.
 	 *
 	 * @since 1.7.0
 	 */
-	public function recover( array $extra ): ?array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Interface signature.
+	public function recover( array $extra, WP_Error $error ): ?array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Interface signature.
 		return null;
 	}
 }

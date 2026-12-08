@@ -131,6 +131,110 @@ class CoreExtensionsOutputTest extends TestCase {
 	}
 
 	/**
+	 * The empty page replaces core's error inside core's execution: core validates it and every observer sees a success.
+	 *
+	 * @return void
+	 */
+	public function test_an_empty_page_past_the_end_runs_as_a_success(): void {
+		$finished = [];
+		$failed   = 0;
+		add_action(
+			'wp_after_execute_ability',
+			static function ( string $name, $input, $result ) use ( &$finished ): void {
+				$finished[ $name ] = $result;
+			},
+			10,
+			3
+		);
+		add_action(
+			'albert/logging/ability_failed',
+			static function () use ( &$failed ): void {
+				++$failed;
+			}
+		);
+
+		$this->call(
+			'core/users-query',
+			[
+				'pagination' => [
+					'page'           => 50,
+					'empty_past_end' => true,
+				],
+			],
+			Server::SERVER_ID
+		);
+
+		$this->assertSame( [], $finished['core/users-query']['items'] ?? null, 'Core finished with the empty page.' );
+		$this->assertSame( 0, $failed );
+	}
+
+	/**
+	 * Only core's past-the-end error is replaced.
+	 *
+	 * @return void
+	 */
+	public function test_other_errors_are_kept(): void {
+		$paging = new \Albert\MCP\CoreExtensions\UsersQueryPaging();
+		$paging->start( [ 'empty_past_end' => true ], [] );
+		new \WP_User_Query( [ 'paged' => 50 ] );
+
+		$this->assertNull( $paging->recover( [ 'empty_past_end' => true ], new \WP_Error( 'users_cannot_filter_by_role', 'No.' ) ) );
+	}
+
+	/**
+	 * More than two content representations need a small page.
+	 *
+	 * @return void
+	 */
+	public function test_many_representations_need_a_small_page(): void {
+		$include = [ 'include' => [ 'blocks', 'markdown', 'html' ] ];
+
+		$refused = $this->call(
+			'core/content-query',
+			[
+				'where'      => [ 'type' => 'post' ],
+				'pagination' => [ 'per_page' => 50 ],
+			] + $include,
+			Server::SERVER_ID
+		);
+		$this->assertWPError( $refused );
+		$this->assertStringContainsString( 'per_page', $refused->get_error_message() );
+
+		$slugs = $this->call(
+			'core/content-query',
+			[
+				'where' => [
+					'type'  => 'post',
+					'slugs' => [ 'a' ],
+				],
+			] + $include,
+			Server::SERVER_ID
+		);
+		$this->assertWPError( $slugs, 'Slugs page to 100 by default.' );
+
+		foreach ( [
+			[ 'where' => [ 'type' => 'post' ] ],
+			[
+				'where'      => [ 'type' => 'post' ],
+				'pagination' => [ 'per_page' => 20 ],
+			],
+		] as $input ) {
+			$this->assertTrue( $this->call( 'core/content-query', $input + $include, Server::SERVER_ID )['success'] );
+		}
+		$two = [ 'include' => [ 'blocks', 'plaintext' ] ];
+		$this->assertTrue(
+			$this->call(
+				'core/content-query',
+				[
+					'where'      => [ 'type' => 'post' ],
+					'pagination' => [ 'per_page' => 100 ],
+				] + $two,
+				Server::SERVER_ID
+			)['success']
+		);
+	}
+
+	/**
 	 * Find Users' fields come from core with `fields`; past the end it matches Find Users too.
 	 *
 	 * @return void

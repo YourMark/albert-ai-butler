@@ -21,7 +21,9 @@ use WP_User_Query;
  * Core reports a page past the last as an error; Albert's Find Users, like
  * the REST users endpoint, returns an empty page with the totals. Asked for,
  * the extension keeps the one WP_User_Query core runs and, when core refuses
- * the page for that reason, answers with the empty page and core's totals.
+ * the page for that reason, puts the empty page and core's totals in place of
+ * the error as core's execution returns it: core validates it, and the log
+ * records the call as the success the assistant sees.
  *
  * @since 1.7.0
  */
@@ -158,17 +160,18 @@ final class UsersQueryPaging implements CoreAbilityExtension {
 	/**
 	 * {@inheritDoc}
 	 *
-	 * Only for the error core gives a page past the last: worked out from the
-	 * query core ran, the same way core does.
+	 * Only for the error core gives a page past the last, with the totals of
+	 * the query core ran, counted the way core counts them.
 	 *
 	 * @param array<string, mixed> $extra The extra input.
+	 * @param WP_Error             $error Core's error.
 	 *
 	 * @since 1.7.0
 	 */
-	public function recover( array $extra ): ?array {
+	public function recover( array $extra, WP_Error $error ): ?array {
 		$query       = $this->query;
 		$this->query = null;
-		if ( empty( $extra['empty_past_end'] ) || $query === null ) {
+		if ( empty( $extra['empty_past_end'] ) || $query === null || $error->get_error_code() !== 'users_invalid_page_number' ) {
 			return null;
 		}
 

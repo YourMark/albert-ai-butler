@@ -22,6 +22,8 @@ use WP_Error;
  * result or to each of its items. A property core (or another plugin) already
  * declares is left to them. Several extensions may extend one ability.
  *
+ * @internal Albert's own; not an API for other plugins.
+ *
  * @since 1.7.0
  */
 interface CoreAbilityExtension {
@@ -113,12 +115,16 @@ interface CoreAbilityExtension {
 	public function apply_items( array $extra, array $items ): array;
 
 	/**
-	 * A result in place of the error core returned, when the extra input asks for one.
+	 * A result in place of the error core's callback returned, when the extra input asks for one.
+	 *
+	 * Runs inside core's execution, so core validates the result and every
+	 * observer, Albert's log included, sees a success.
 	 *
 	 * @param array<string, mixed> $extra The extra input.
+	 * @param WP_Error             $error Core's error.
 	 *
 	 * @return array<string, mixed>|null Null keeps core's error.
 	 * @since 1.7.0
 	 */
-	public function recover( array $extra ): ?array;
+	public function recover( array $extra, WP_Error $error ): ?array;
 }

@@ -103,6 +103,8 @@ class Extensions implements Hookable {
 		// Last, so a call another filter refuses never leaves an extension waiting.
 		add_filter( 'mcp_adapter_pre_tool_call', [ $this, 'take_extra_input' ], PHP_INT_MAX, 4 );
 		add_action( 'wp_before_execute_ability', [ $this, 'start' ], 10, 1 );
+		// Before the privacy redaction and the log, which then treat it as core's result.
+		add_filter( 'wp_ability_execute_result', [ $this, 'recover' ], 10, 2 );
 		add_filter( 'mcp_adapter_tool_call_result', [ $this, 'finish' ], 5, 5 );
 	}
 
@@ -329,13 +331,7 @@ class Extensions implements Hookable {
 			$stop();
 		}
 
-		if ( ! is_array( $result ) ) {
-			return $result;
-		}
-		if ( ( $result['success'] ?? false ) !== true ) {
-			$result = $this->recover( $call, $result );
-		}
-		if ( ( $result['success'] ?? false ) !== true || ! is_array( $result['data'] ?? null ) ) {
+		if ( ! is_array( $result ) || ( $result['success'] ?? false ) !== true || ! is_array( $result['data'] ?? null ) ) {
 			return $result;
 		}
 
@@ -382,22 +378,23 @@ class Extensions implements Hookable {
 	}
 
 	/**
-	 * Core's error turned into a result, where an extension's input asked for that.
+	 * Put a result in place of core's error, where the call's extra input asked for that.
 	 *
-	 * @param array{ability: string, input: array<string, mixed>, parts: list<array{extension: CoreAbilityExtension, extra: array<string, mixed>}>, reveal: bool, stops: list<Closure>|null} $call   The call.
-	 * @param array<mixed>                                                                                                                                                                   $result The meta-tool's failed result.
+	 * @param mixed  $result       The callback's result, or a WP_Error.
+	 * @param string $ability_name The ability that ran.
 	 *
-	 * @return array<mixed>
+	 * @return mixed
 	 * @since 1.7.0
 	 */
-	private function recover( array $call, array $result ): array {
-		foreach ( $call['parts'] as $part ) {
-			$data = $part['extension']->recover( $part['extra'] );
+	public function recover( mixed $result, string $ability_name ): mixed {
+		if ( ! $result instanceof WP_Error || $this->call === null || $this->call['stops'] === null || $this->call['ability'] !== $ability_name ) {
+			return $result;
+		}
+
+		foreach ( $this->call['parts'] as $part ) {
+			$data = $part['extension']->recover( $part['extra'], $result );
 			if ( $data !== null ) {
-				return [
-					'success' => true,
-					'data'    => $data,
-				];
+				return $data;
 			}
 		}
 

@@ -14,15 +14,13 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Gives an assistant one tool per job where WordPress 7.2's abilities overlap Albert's.
  *
- * Per pair (comparison in the 1.7.0 plan, `61-p2-overlap.md`):
- * - Where core's does everything Albert's does, Albert's is deprecated in
- *   favour of core's ({@see Deprecations}) but stays registered and callable
- *   by name, and core's inherits whether Albert's was on for connections.
- * - Where core's does it only as Albert's MCP layer extends it for its own
- *   connections ({@see \Albert\MCP\CoreExtensions\Extensions}), Albert's is
- *   phased out too, where the extended call returns what Albert's does.
- *   Core's content query stays off for connections by default: the owner
- *   switches it on.
+ * Albert's ability is deprecated ({@see Deprecations}) and stays registered
+ * and callable by name. Per pair (comparison in `61-p2-overlap.md`):
+ * - {@see self::SUPERSEDED}: core's does everything Albert's does, and
+ *   inherits whether Albert's was on for connections.
+ * - {@see self::PHASED_OUT}: core's does it as Albert's MCP layer extends it
+ *   ({@see \Albert\MCP\CoreExtensions\Extensions}), where that returns
+ *   what Albert's does. The owner switches core's on.
  *
  * Decided by whether core's ability is registered, never by version: core
  * registers `core/content-query` only when a post type opts in, and a host can
@@ -212,8 +210,10 @@ class CoreAbilityOverlap {
 	/**
 	 * Whether core's ability, as Albert's MCP layer extends it, returns what Albert's does for the current user.
 	 *
-	 * Judged once core's ability is registered; before that nothing stands in
-	 * the way. Users: only for a caller who may see every field of every user
+	 * Asked each time a deprecation is looked up, including while abilities
+	 * register, for the current user of that request: without one (cron,
+	 * WP-CLI), Find Users is not deprecated, the safe default. Judged once
+	 * core's ability is registered; before that nothing stands in the way. Users: only for a caller who may see every field of every user
 	 * listed, as Find Users' edit context does: core leaves out the login,
 	 * email and roles of a user the caller cannot edit, where Find Users leaves
 	 * out the user, and on a network matches email only for a network
