@@ -316,6 +316,21 @@ class NativeSkillsTest extends TestCase {
 	}
 
 	/**
+	 * A user without `edit_posts`, who `get-skill` refuses, gets no native skills either.
+	 *
+	 * @return void
+	 */
+	public function test_a_user_who_may_not_read_skills_gets_none(): void {
+		$subscriber = self::factory()->user->create( [ 'role' => 'subscriber' ] );
+		AllowedUsers::add( $subscriber );
+		$this->token = $this->issue_token( $subscriber );
+
+		$this->assertArrayNotHasKey( 'extensions', $this->call( 'server/discover' )['data']['result']['capabilities'] );
+		$this->assertSame( -32601, $this->call( 'skills/list' )['data']['error']['code'] );
+		$this->assertSame( -32602, $this->call( 'resources/read', [ 'uri' => self::URI ] )['data']['error']['code'] );
+	}
+
+	/**
 	 * When the adapter declares the extension itself, Albert leaves its declaration alone.
 	 *
 	 * @return void

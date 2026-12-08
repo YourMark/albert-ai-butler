@@ -226,10 +226,17 @@ class NativeSkills implements Hookable {
 	/**
 	 * Whether native skills are on for this request.
 	 *
+	 * Needs `edit_posts`, as `albert/get-skill` does, so a user who may not
+	 * read skills one way cannot read them this way.
+	 *
 	 * @return bool
 	 * @since 1.7.0
 	 */
 	private static function enabled(): bool {
+		if ( ! current_user_can( 'edit_posts' ) ) {
+			return false;
+		}
+
 		$client_id = ConnectionContext::client_id();
 
 		/**
