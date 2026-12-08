@@ -285,6 +285,28 @@ class CoreExtensionsTest extends TestCase {
 	}
 
 	/**
+	 * Under Strict a term with an `@` finds nobody through core's query either, and says why.
+	 *
+	 * @return void
+	 */
+	public function test_strict_finds_nobody_by_an_address(): void {
+		update_option( 'albert_privacy_mode', 'strict' );
+		self::factory()->user->create(
+			[
+				'user_login' => 'anna@gmail.com',
+				'user_email' => 'anna@gmail.com',
+			]
+		);
+		ConnectionContext::set( 'client-1' );
+
+		$result = $this->call( 'core/users-query', $this->users_input( '@gmail.com' ), Server::SERVER_ID );
+
+		$this->assertSame( [], $result['data']['items'] );
+		$this->assertSame( 0, $result['data']['pagination']['total'] );
+		$this->assertArrayHasKey( 'search_notice', $result['data'] );
+	}
+
+	/**
 	 * A caller who may not list users searches what REST lets them: names and slugs, not email.
 	 *
 	 * @return void
