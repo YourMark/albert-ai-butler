@@ -129,7 +129,7 @@ $state = $argv[1] ?? 'busy';
 
 if ( $state === 'items' ) {
 	$keys = array_filter( explode( ',', $argv[2] ?? '' ) );
-	$set  = NotificationSet::from_items( array_map( static fn( string $key ): array => $items[ $key ], $keys ) );
+	$set  = NotificationSet::from_items( Albert\Admin\Dashboard\FirstSeen::stamp( array_map( static fn( string $key ): array => $items[ $key ], $keys ), $now - 3 * 3600 ) );
 	$item = new Albert\Admin\Dashboard\AttentionItem( $now );
 
 	foreach ( $set->panel_items() as $one ) {

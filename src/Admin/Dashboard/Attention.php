@@ -319,8 +319,8 @@ class Attention {
 				),
 				'detail'      => self::deprecated_detail( $deprecations ),
 				'action'      => [
-					/* translators: %s: number of abilities */
-					'label' => sprintf( _n( 'Review %s ability', 'Review %s abilities', $count, 'albert-ai-butler' ), number_format_i18n( $count ) ),
+					// The count is in the title; the label names the thing.
+					'label' => _n( 'Review the phased-out ability', 'Review the phased-out abilities', $count, 'albert-ai-butler' ),
 					'url'   => add_query_arg( 'badges', 'deprecated', admin_url( 'admin.php?page=albert-abilities' ) ),
 				],
 				'dismissible' => true,

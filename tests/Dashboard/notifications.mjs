@@ -571,7 +571,10 @@ try {
 				1,
 				'Gone from the panel; the card keeps it until the page loads.'
 			);
-			assert.equal( await focused( tab ), 'Switch on Get skill' );
+			assert.equal(
+				await focused( tab ),
+				'Switch on the Get skill ability'
+			);
 			assert.ok( await tab.locator( panel ).isVisible(), 'Still open.' );
 			assert.equal( await text( tab, '.albert-bell__badge' ), '4' );
 			assert.equal(

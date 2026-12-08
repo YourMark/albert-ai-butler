@@ -278,7 +278,7 @@ class DeprecationsTest extends TestCase {
 		$this->assertTrue( $item['dismissible'] );
 		$this->assertSame( [ 'albert/view-user' ], $item['fingerprint'] );
 		$this->assertSame( 'It keeps working, and will be removed in a future release. WordPress has a replacement for it.', $item['detail'] );
-		$this->assertSame( 'Review 1 ability', $item['action']['label'] );
+		$this->assertSame( 'Review the phased-out ability', $item['action']['label'] );
 		$this->assertSame( admin_url( 'admin.php?page=albert-abilities&badges=deprecated' ), $item['action']['url'] );
 
 		AbilitiesState::set_enabled( 'albert/view-user', false );
@@ -342,7 +342,7 @@ class DeprecationsTest extends TestCase {
 		$this->assertSame( '2 abilities are being phased out', $item['title'] );
 		$this->assertSame( [ 'acme/old-thing', 'albert/view-user' ], $item['fingerprint'] );
 		$this->assertSame( 'They keep working, and will be removed in a future release. WordPress has replacements for them.', $item['detail'] );
-		$this->assertSame( 'Review 2 abilities', $item['action']['label'] );
+		$this->assertSame( 'Review the phased-out abilities', $item['action']['label'] );
 	}
 
 	/**
