@@ -79,6 +79,18 @@ class RiskPolicyTest extends TestCase {
 	}
 
 	/**
+	 * Core's settings writer is held by name, though its input names no option key.
+	 *
+	 * @return void
+	 */
+	public function test_holds_core_settings_update(): void {
+		$input = [ 'data' => [ 'title' => 'New' ] ];
+
+		$this->assertTrue( $this->risk->must_hold( $this->ability( 'core/settings-update' ), $input ) );
+		$this->assertFalse( $this->risk->must_hold( $this->ability( 'core/settings-get' ), [] ), 'Reading settings is not held by name.' );
+	}
+
+	/**
 	 * An ordinary write is not held by the risk policy.
 	 *
 	 * @return void
@@ -103,6 +115,38 @@ class RiskPolicyTest extends TestCase {
 	public function test_holds_input_that_grants_an_admin_role(): void {
 		$this->assertTrue( $this->risk->must_hold( $this->ability( 'thirdparty/set-role' ), [ 'role' => 'administrator' ] ) );
 		$this->assertTrue( $this->risk->must_hold( $this->ability( 'thirdparty/set-role' ), [ 'roles' => [ 'administrator' ] ] ) );
+	}
+
+	/**
+	 * A read-only ability's role is a filter, so searching administrators is not held.
+	 *
+	 * @return void
+	 */
+	public function test_a_read_only_role_filter_is_not_held(): void {
+		$finder = new WP_Ability(
+			'albert/find-users',
+			[
+				'annotations' => [
+					'readonly'    => true,
+					'destructive' => false,
+				],
+			]
+		);
+
+		$this->assertFalse( $this->risk->must_hold( $finder, [ 'role' => 'administrator' ] ) );
+		$this->assertFalse( $this->risk->must_hold( $finder, [ 'roles' => [ 'administrator' ] ] ) );
+	}
+
+	/**
+	 * Without the read-only annotation the same input is still a grant, and held.
+	 *
+	 * @return void
+	 */
+	public function test_a_role_on_an_undeclared_ability_is_still_held(): void {
+		$undeclared = new WP_Ability( 'thirdparty/find-users', [ 'annotations' => [ 'readonly' => false ] ] );
+
+		$this->assertTrue( $this->risk->must_hold( $undeclared, [ 'role' => 'administrator' ] ) );
+		$this->assertTrue( $this->risk->must_hold( new WP_Ability( 'thirdparty/find-users', [] ), [ 'role' => 'administrator' ] ) );
 	}
 
 	/**

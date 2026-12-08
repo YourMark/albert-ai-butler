@@ -32,6 +32,7 @@ Shared (submodule, `git@github.com:YourMark/albert-agent-rules`):
 - [Ability Design](agent-rules/abilities.md) - designing an ability: one question or one transition, names, descriptions, annotations, errors
 - [Testing](agent-rules/testing.md) - test structure and conventions
 - [Changelog](agent-rules/changelog.md) - changelog & readme.txt conventions
+- [Housekeeping review](agent-rules/review.md) - what a change must earn to get in; the `albert-housekeeper` agent reviews against it
 
 Product-specific:
 - [Patterns](.claude/rules/patterns.md) - Albert class patterns, bounded contexts, testing stubs
