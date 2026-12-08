@@ -16,7 +16,7 @@ use Albert\Core\CoreAbilityOverlap;
 use Albert\Tests\TestCase;
 
 /**
- * One tool per job: core replaces `view-user`, `content-query` starts off, and both say which to use.
+ * One tool per job: core's user query is preferred over `view-user`, `content-query` starts off, and each says which to use.
  *
  * Core's abilities are unhooked in WordPress's test suite, so stand-ins with
  * their ids are registered: what is tested is how Albert treats those ids.
@@ -102,7 +102,7 @@ class CoreAbilityOverlapTest extends TestCase {
 	}
 
 	/**
-	 * Where core has the user query, it replaces `view-user`; where it does not, nothing changes.
+	 * Where core has the user query it is preferred over `view-user`; where it does not, nothing changes.
 	 *
 	 * @return void
 	 */
@@ -121,30 +121,61 @@ class CoreAbilityOverlapTest extends TestCase {
 	}
 
 	/**
-	 * Albert does not register view-user next to core's, and does again once core's is gone.
+	 * View-user stays registered and callable next to core's, pointing to core's, as a 1.6.0 caller expects.
 	 *
 	 * @return void
 	 */
-	public function test_view_user_is_not_registered_next_to_core(): void {
+	public function test_view_user_stays_callable_next_to_core(): void {
 		if ( is_multisite() ) {
-			$this->markTestSkipped( 'On a network view-user stays.' );
+			$this->markTestSkipped( 'On a network view-user is never steered.' );
 		}
 
+		$user_id = self::factory()->user->create( [ 'role' => 'editor' ] );
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+
+		$ability = $this->register_view_user();
+		$this->assertNotNull( $ability );
+		$this->assertStringEndsWith( 'core/users-query does this too. Prefer it.', $ability->get_description() );
+		$this->assertSame( [ 'id' ], $ability->get_input_schema()['required'] );
+
+		$result = wp_get_ability( 'albert/view-user' )->execute( [ 'id' => $user_id ] );
+		$this->assertIsArray( $result );
+		$this->assertSame( $user_id, $result['user']['id'] );
+
+		$manager = new AbilitiesManager();
+		$manager->add_ability( new ViewUser() );
+		$abilities = $manager->add_wordpress_abilities_to_settings( [] );
+		$this->assertArrayHasKey( 'albert/view-user', $abilities, 'Its switch stays on the Abilities screen.' );
+	}
+
+	/**
+	 * A site that keeps Albert's tool as the one to use turns the steering off.
+	 *
+	 * @return void
+	 */
+	public function test_a_site_can_keep_view_user_as_the_one_to_use(): void {
+		add_filter( 'albert/core_overlap/prefer_core', '__return_false' );
+
+		$this->assertNull( CoreAbilityOverlap::replacement( 'albert/view-user' ) );
+		$this->assertSame( 'Retrieve a single WordPress user by ID.', $this->register_view_user()->get_description() );
+		$this->assertStringEndsWith( 'use albert/view-user.', $this->registered_id_description( new FindUsers() ) );
+	}
+
+	/**
+	 * Register view-user afresh.
+	 *
+	 * @return \WP_Ability|null
+	 */
+	private function register_view_user(): ?\WP_Ability {
 		if ( wp_has_ability( 'albert/view-user' ) ) {
 			wp_unregister_ability( 'albert/view-user' );
 		}
 
 		$manager = new AbilitiesManager();
 		$manager->add_ability( new ViewUser() );
-
 		$this->during( 'wp_abilities_api_init', [ $manager, 'register_abilities' ] );
-		$this->assertFalse( wp_has_ability( 'albert/view-user' ) );
 
-		wp_unregister_ability( 'core/users-query' );
-		$this->registered = array_values( array_diff( $this->registered, [ 'core/users-query' ] ) );
-
-		$this->during( 'wp_abilities_api_init', [ $manager, 'register_abilities' ] );
-		$this->assertTrue( wp_has_ability( 'albert/view-user' ) );
+		return wp_get_ability( 'albert/view-user' );
 	}
 
 	/**

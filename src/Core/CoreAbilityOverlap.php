@@ -17,8 +17,10 @@ use Albert\Contracts\Interfaces\Hookable;
  * Gives an assistant one tool per job where WordPress 7.2's abilities overlap Albert's.
  *
  * Per pair (comparison in the 1.7.0 plan, `61-p2-overlap.md`):
- * - Where core's does everything Albert's does, core's replaces it: Albert's is
- *   not registered and core's inherits whether it was on for connections.
+ * - Where core's does everything Albert's does, core's is preferred: Albert's
+ *   stays registered and callable by name, so callers, saved prompts and
+ *   skills keep working, but its description points to core's, and core's
+ *   inherits whether Albert's was on for connections.
  * - Where Albert's does more, both stay. Core's is off for connections by
  *   default, and its description says which of Albert's to use.
  *
@@ -31,7 +33,7 @@ use Albert\Contracts\Interfaces\Hookable;
 class CoreAbilityOverlap implements Hookable {
 
 	/**
-	 * Albert's abilities that a core ability replaces, when core has it.
+	 * Albert's abilities that a core ability does the job of, when core has it.
 	 *
 	 * @since 1.7.0
 	 * @var array<string, string>
@@ -62,7 +64,7 @@ class CoreAbilityOverlap implements Hookable {
 	}
 
 	/**
-	 * Whether Albert's ability gives way to core's on this site.
+	 * Whether the assistant is steered from Albert's ability to core's on this site.
 	 *
 	 * Never on a network: there core's user query withholds email, login and
 	 * roles from a site administrator who is not a super admin, which Albert's
@@ -78,7 +80,7 @@ class CoreAbilityOverlap implements Hookable {
 	}
 
 	/**
-	 * The core ability that replaces Albert's on this site, if any.
+	 * The core ability preferred over Albert's on this site, if any.
 	 *
 	 * @param string $albert_id Albert's ability id.
 	 *
@@ -89,6 +91,22 @@ class CoreAbilityOverlap implements Hookable {
 		$core_id = self::SUPERSEDED[ $albert_id ] ?? null;
 
 		if ( $core_id === null || is_multisite() || ! function_exists( 'wp_has_ability' ) || ! wp_has_ability( $core_id ) ) {
+			return null;
+		}
+
+		/**
+		 * Filters whether the assistant is pointed to a core ability instead of Albert's.
+		 *
+		 * Albert's ability stays registered and callable either way. Return false
+		 * to keep Albert's as the one to use, as before WordPress 7.2.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @param bool   $prefer_core Whether to prefer core's ability. Default true.
+		 * @param string $albert_id   Albert's ability id, e.g. `albert/view-user`.
+		 * @param string $core_id     Core's ability id, e.g. `core/users-query`.
+		 */
+		if ( ! apply_filters( 'albert/core_overlap/prefer_core', true, $albert_id, $core_id ) ) {
 			return null;
 		}
 
@@ -105,10 +123,13 @@ class CoreAbilityOverlap implements Hookable {
 	 * @since 1.7.0
 	 */
 	public function steer( array $args, string $name ): array {
-		$line = match ( $name ) {
-			'core/users-query'   => 'To search users by name or email, use albert/find-users. Ask for the fields you need: by default only the public profile is returned.',
-			'core/content-query' => 'Albert\'s albert/find-posts, albert/view-post, albert/find-pages and albert/view-page do this too, and also search, sort and read blocks and terms. Prefer them.',
-			default              => '',
+		$replacement = self::replacement( $name );
+
+		$line = match ( true ) {
+			$replacement !== null          => 'WordPress\'s ' . $replacement . ' does this too. Prefer it.',
+			$name === 'core/users-query'   => 'To search users by name or email, use albert/find-users. Ask for the fields you need: by default only the public profile is returned.',
+			$name === 'core/content-query' => 'Albert\'s albert/find-posts, albert/view-post, albert/find-pages and albert/view-page do this too, and also search, sort and read blocks and terms. Prefer them.',
+			default                        => '',
 		};
 
 		if ( $line !== '' && is_string( $args['description'] ?? null ) ) {

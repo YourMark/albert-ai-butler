@@ -211,13 +211,10 @@ class AbilitiesManager implements Hookable {
 	 *
 	 * @return void
 	 * @since 1.0.0
-	 * @since 1.7.0 Skips an ability a WordPress core ability replaces ({@see CoreAbilityOverlap}).
 	 */
 	public function register_abilities(): void {
 		foreach ( $this->abilities as $ability ) {
-			if ( ! CoreAbilityOverlap::is_superseded( $ability->get_id() ) ) {
-				$ability->register_ability();
-			}
+			$ability->register_ability();
 		}
 	}
 
@@ -433,7 +430,7 @@ class AbilitiesManager implements Hookable {
 	}
 
 	/**
-	 * Give a core ability that replaces one of Albert's that ability's switch.
+	 * Give a core ability preferred over one of Albert's that ability's switch.
 	 *
 	 * The owner already decided about that job, so an update must not take the
 	 * tool away or hand out one they had switched off. Only for a core ability
@@ -537,9 +534,6 @@ class AbilitiesManager implements Hookable {
 	 */
 	public function add_wordpress_abilities_to_settings( array $abilities ): array {
 		foreach ( $this->abilities as $ability ) {
-			if ( CoreAbilityOverlap::is_superseded( $ability->get_id() ) ) {
-				continue;
-			}
 			$abilities[ $ability->get_id() ] = $ability->get_settings_data();
 		}
 
