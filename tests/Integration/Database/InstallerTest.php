@@ -342,6 +342,54 @@ class InstallerTest extends TestCase {
 	}
 
 	/**
+	 * Upgrading from before 1.7.0 keeps every unlapsed per-user dismissal,
+	 * the latest per id, for the site-wide store, and drops the user meta.
+	 *
+	 * @return void
+	 */
+	public function test_maybe_upgrade_keeps_unlapsed_attention_dismissals(): void {
+		$now   = time();
+		$one   = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		$two   = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		$three = self::factory()->user->create( [ 'role' => 'administrator' ] );
+
+		update_user_meta(
+			$one,
+			'albert_dismissed_attention',
+			[
+				'skills-unreachable' => $now - 10 * DAY_IN_SECONDS,
+				'long-ago'           => $now - 100 * DAY_IN_SECONDS,
+			]
+		);
+		update_user_meta(
+			$two,
+			'albert_dismissed_attention',
+			[
+				'skills-unreachable' => $now - 5 * DAY_IN_SECONDS,
+				'add-on-thing'       => $now - DAY_IN_SECONDS,
+			]
+		);
+		update_user_meta( $three, 'albert_dismissed_attention', [ 'from-before-timestamps' ] );
+		update_option( Installer::VERSION_OPTION, '1.5.0' );
+
+		Installer::maybe_upgrade();
+
+		$this->assertSame(
+			[
+				'skills-unreachable' => $now - 5 * DAY_IN_SECONDS,
+				'add-on-thing'       => $now - DAY_IN_SECONDS,
+			],
+			get_option( 'albert_ignored_attention_legacy' )
+		);
+
+		foreach ( [ $one, $two, $three ] as $user_id ) {
+			$this->assertSame( '', get_user_meta( $user_id, 'albert_dismissed_attention', true ) );
+		}
+
+		delete_option( 'albert_ignored_attention_legacy' );
+	}
+
+	/**
 	 * A partially-migrated entry (an interrupted upgrade, or one from an
 	 * earlier development build of this shape) has its missing fields
 	 * filled in without disturbing the ones already correct.

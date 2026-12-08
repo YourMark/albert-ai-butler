@@ -1,7 +1,7 @@
 /**
  * Says how many abilities await review, with a way to list just those.
  *
- * Dismissing hides the notice for this user until another ability arrives; the
+ * Dismissing hides the notice for the site until another ability arrives; the
  * abilities stay on the review list, and the count above the list keeps showing.
  * "Mark all as reviewed" is the review itself: it empties the list and leaves
  * every one of them off.

@@ -180,4 +180,13 @@ class ConnectionGuardTest extends TestCase {
 			$this->assertContains( $option, $protected );
 		}
 	}
+
+	/**
+	 * A connection cannot dismiss the warnings meant for the owner.
+	 *
+	 * @return void
+	 */
+	public function test_protects_the_dismissed_warnings(): void {
+		$this->assertContains( 'albert_ignored_attention', ConnectionGuard::protected_names() );
+	}
 }
