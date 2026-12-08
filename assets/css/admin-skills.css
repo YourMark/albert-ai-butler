@@ -69,6 +69,12 @@
 	flex-direction: column;
 	gap: 1px;
 	min-width: 0;
+	white-space: normal;
+}
+
+/* DataViews' title field does not wrap; a long name breaks at its hyphens instead of being clipped. */
+.albert-skill-cell__title {
+	overflow-wrap: anywhere;
 }
 
 .albert-skill-cell__slug {
