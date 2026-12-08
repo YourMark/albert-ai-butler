@@ -185,6 +185,7 @@ Website: https://yourmark.nl
 
 - Updating a user, term or pattern without changing anything no longer reports a success: the result says nothing changed. For these and for posts and pages, your assistant is told up front which fields count as a change.
 - The connection guides match how each app connects today. ChatGPT now uses Add custom MCP server instead of Developer mode, which ChatGPT removed, and says which plans can add one. Claude uses its new Customize menu and warns when the site's address has its own port number.
+- The Claude Desktop install file is much smaller, and so is Albert: it now carries Albert's own small connector instead of a general-purpose one. A file you installed before keeps working as it is. To switch, download the file again from Connections and install it: Claude Desktop asks you to approve the connection once, and after that it stays connected across restarts.
 
 **Fixes**
 
@@ -201,6 +202,7 @@ Website: https://yourmark.nl
 - `albert/safe_mode/held` passes the stored hold, a `PendingAction` or null, as a second argument. Listeners that take one argument are unaffected.
 - When your assistant looks at a media file, it can now also ask where the file is used: each post or page, the alt text there, whether the image is a link, its caption and the text around it. Good alt text depends on that place, not on the file alone.
 - Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
+- Removed: the bundled mcp-remote build and its `tools/claude-desktop/` build project. The Claude Desktop bridge is now plain Node.js modules in `assets/claude-desktop/` with no dependencies, tested with `npm run test:bridge`. It keeps its sign-in in `~/.albert-ai-butler/claude-desktop/`. `ClaudeDesktopBundle::BRIDGE_VERSION` is deprecated: use `ClientSetupGuides::MCP_REMOTE_VERSION`.
 
 **Credits**
 

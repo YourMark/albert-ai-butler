@@ -54,6 +54,14 @@ defined( 'ABSPATH' ) || exit;
 class ClientSetupGuides {
 
 	/**
+	 * The mcp-remote version the Node.js bridge snippet pins.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
+	public const MCP_REMOTE_VERSION = '0.15.1';
+
+	/**
 	 * Every app's guide for this site, in the order the connect flow lists them.
 	 *
 	 * On a local site the apps that need a public site come last, flagged
@@ -507,7 +515,7 @@ class ClientSetupGuides {
 	private static function bridge( array $context ): array {
 		$server = [
 			'command' => 'npx',
-			'args'    => [ '-y', 'mcp-remote@' . ClaudeDesktopBundle::BRIDGE_VERSION, $context['endpoint'] ],
+			'args'    => [ '-y', 'mcp-remote@' . self::MCP_REMOTE_VERSION, $context['endpoint'] ],
 		];
 
 		// A local https site's certificate is one Node does not trust by default.
