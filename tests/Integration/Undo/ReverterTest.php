@@ -728,7 +728,41 @@ class ReverterTest extends TestCase {
 		$this->assertSame( [ 'One' ], self::texts( get_post( $post_id )->post_content ) );
 		$this->assertSame( [], wp_get_post_revisions( $post_id ) );
 		$this->assertSame( [ RevertResult::NO_RECOVERY_REVISION ], array_column( $result->notes, 'code' ) );
-		$this->assertSame( 'No recovery revision: revisions are off on this site.', $result->to_array()['notes'][0]['message'] );
+		$this->assertSame( 'Revisions are off for this post, so there is no recovery revision.', $result->to_array()['notes'][0]['message'] );
+	}
+
+	/**
+	 * A revert that failed and was put back has no recovery note: nothing was written.
+	 *
+	 * @return void
+	 */
+	public function test_a_put_back_revert_has_no_recovery_note(): void {
+		add_filter( 'wp_revisions_to_keep', '__return_zero' );
+		$refuse = static fn( $check, $object_id, $meta_key ) => $meta_key === 'acme_color' ? false : $check;
+		try {
+			$post_id = self::factory()->post->create( [ 'post_title' => 'Plans' ] );
+			update_post_meta( $post_id, 'acme_color', 'blue' );
+			$change = $this->record(
+				static function () use ( $post_id ): void {
+					wp_update_post(
+						[
+							'ID'         => $post_id,
+							'post_title' => 'Pricing',
+						]
+					);
+					update_post_meta( $post_id, 'acme_color', 'red' );
+				}
+			);
+
+			add_filter( 'update_post_metadata', $refuse, 10, 3 );
+			$result = $this->revert( "post:{$post_id}", [ $change ] );
+		} finally {
+			remove_filter( 'update_post_metadata', $refuse, 10 );
+			remove_filter( 'wp_revisions_to_keep', '__return_zero' );
+		}
+
+		$this->assertSame( 'Pricing', get_post( $post_id )->post_title );
+		$this->assertSame( [], $result->notes );
 	}
 
 	/**

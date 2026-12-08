@@ -12,6 +12,7 @@ namespace Albert\Admin;
 defined( 'ABSPATH' ) || exit;
 
 use Albert\Contracts\Interfaces\Hookable;
+use Albert\Undo\Window;
 
 /**
  * Suggests privacy policy text for the change history.
@@ -34,13 +35,14 @@ class ChangeHistoryPrivacy implements Hookable {
 	}
 
 	/**
-	 * Add the suggested text to Settings > Privacy > Policy Guide.
+	 * Add the suggested text to Settings > Privacy > Policy Guide, unless the
+	 * site switched the history off.
 	 *
 	 * @return void
 	 * @since 1.7.0
 	 */
 	public function add_policy_content(): void {
-		if ( ! function_exists( 'wp_add_privacy_policy_content' ) ) {
+		if ( ! function_exists( 'wp_add_privacy_policy_content' ) || ! Window::enabled() ) {
 			return;
 		}
 
@@ -57,8 +59,8 @@ class ChangeHistoryPrivacy implements Hookable {
 		return implode(
 			"\n\n",
 			[
-				__( 'When an AI assistant changes something on this site through Albert, Albert keeps a change history so the change can be reverted. For each change it stores the values before and after the change. These can include personal data, such as a user\'s name or email address, or a comment and its author.', 'albert-ai-butler' ),
-				__( 'Albert keeps the last three conversations that changed each item, with no time limit. WordPress\'s personal data export includes it, and its personal data eraser removes it. An administrator can empty the history from Site Health, and it is deleted when Albert is uninstalled.', 'albert-ai-butler' ),
+				__( 'When an AI assistant changes something on this site through Albert, Albert keeps a change history so the change can be reverted. For each change it stores the values before the change, and a record of what changed. These can include personal data, such as a user\'s name or email address, or a comment and its author.', 'albert-ai-butler' ),
+				__( 'By default Albert keeps the last three conversations that changed each item, with no time limit. An add-on can keep more, for example every change from a number of days. WordPress\'s personal data export includes the history, and its personal data eraser removes the personal data in it. An administrator can empty the history from Site Health, and it is deleted when Albert is uninstalled.', 'albert-ai-butler' ),
 			]
 		);
 	}

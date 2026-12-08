@@ -77,6 +77,29 @@ class ChangeJournalPrune implements Hookable {
 	const SOON_LOCK = 'albert_undo_prune_lock';
 
 	/**
+	 * Old sessions one prune looks at per pass (pruning, then deleting), so a
+	 * large journal never holds up a cron request. When more remain, the
+	 * prune runs again shortly and goes on where it stopped.
+	 *
+	 * @var int
+	 */
+	const RUNS_PER_TICK = 500;
+
+	/**
+	 * Delay before a prune that stopped at its cap goes on.
+	 *
+	 * @var int
+	 */
+	const CONTINUE_AFTER = 5 * MINUTE_IN_SECONDS;
+
+	/**
+	 * Site transient prefix holding where a capped pass stopped, per blog.
+	 *
+	 * @var string
+	 */
+	const CURSOR = 'albert_undo_prune_cursor_';
+
+	/**
 	 * The journal store.
 	 *
 	 * @var Repository
@@ -86,10 +109,11 @@ class ChangeJournalPrune implements Hookable {
 	/**
 	 * Wire the prune to its store and policy.
 	 *
-	 * @param Repository|null      $repository The journal store.
-	 * @param RetentionPolicy|null $policy     The policy; defaults to the registered one.
+	 * @param Repository|null      $repository    The journal store.
+	 * @param RetentionPolicy|null $policy        The policy; defaults to the registered one.
+	 * @param int                  $runs_per_tick Old sessions per pass.
 	 */
-	public function __construct( ?Repository $repository = null, private ?RetentionPolicy $policy = null ) {
+	public function __construct( ?Repository $repository = null, private ?RetentionPolicy $policy = null, private int $runs_per_tick = self::RUNS_PER_TICK ) {
 		$this->repository = $repository ?? new Repository();
 	}
 
@@ -116,11 +140,15 @@ class ChangeJournalPrune implements Hookable {
 
 			$this->repository->close_abandoned( gmdate( 'Y-m-d H:i:s', $now - self::ABANDONED_SECONDS ) );
 			$this->repository->drop_superseded( FreeRetentionPolicy::sessions_kept( $policy ) );
+			$more = false;
 			foreach ( Repository::cutoffs( $policy ) as $cutoff ) {
-				$this->repository->prune_older_than( $cutoff );
+				$more = $this->pass( 'prune', fn( int $after ): int => $this->repository->prune_older_than( $cutoff, $after, $this->runs_per_tick ) ) || $more;
 			}
 			foreach ( Repository::cutoffs( $policy, self::DELETE_AFTER_DAYS ) as $cutoff ) {
-				$this->repository->delete_older_than( $cutoff );
+				$more = $this->pass( 'delete', fn( int $after ): int => $this->repository->delete_older_than( $cutoff, $after, $this->runs_per_tick ) ) || $more;
+			}
+			if ( $more ) {
+				wp_schedule_single_event( time() + self::CONTINUE_AFTER, self::HOOK );
 			}
 			if ( $policy->max_age_days() === 0 ) {
 				$this->repository->delete_itemless_older_than( Repository::cutoff( self::NOTHING_KEPT_DAYS ) );
@@ -129,6 +157,27 @@ class ChangeJournalPrune implements Hookable {
 			// Counted, so retention that stopped working can be reported rather than go unseen.
 			FailureCounter::record( 1 );
 		}
+	}
+
+	/**
+	 * One capped pass, from where the last one stopped.
+	 *
+	 * @param string   $step  `prune` or `delete`.
+	 * @param callable $batch Runs the pass after a session id; returns where it stopped, or 0 when done.
+	 *
+	 * @return bool Whether sessions remain.
+	 */
+	private function pass( string $step, callable $batch ): bool {
+		$key  = self::CURSOR . $step . '_' . $this->repository->blog_id();
+		$last = (int) $batch( (int) get_site_transient( $key ) );
+
+		if ( $last === 0 ) {
+			delete_site_transient( $key );
+			return false;
+		}
+
+		set_site_transient( $key, $last, DAY_IN_SECONDS );
+		return true;
 	}
 
 	/**
