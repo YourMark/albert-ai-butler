@@ -79,8 +79,16 @@ jest.mock( '@wordpress/components', () => {
 	};
 	const Snackbar = ( { children } ) =>
 		createElement( 'div', { className: 'snackbar' }, children );
+	const FormToggle = ( { checked, onChange, ...props } ) =>
+		createElement( 'input', {
+			type: 'checkbox',
+			role: 'switch',
+			checked,
+			onChange,
+			'aria-label': props[ 'aria-label' ],
+		} );
 	return new Proxy(
-		{ __esModule: true, Button, SelectControl, Snackbar },
+		{ __esModule: true, Button, SelectControl, Snackbar, FormToggle },
 		{ get: ( target, key ) => target[ key ] ?? Nothing }
 	);
 } );
@@ -374,6 +382,8 @@ test( 'badges label rows; there is no badge filter and an old badges= link is ig
 } );
 
 const snackbar = () => container.querySelector( '.snackbar' );
+const toggle = ( label ) =>
+	container.querySelector( `input[aria-label="${ label } enabled"]` );
 
 test( 'a bulk action changes only the rows it applies to', async () => {
 	await load( '?page=albert-abilities' );
@@ -403,6 +413,22 @@ test( 'a bulk action changes only the rows it applies to', async () => {
 	expect( speak ).toHaveBeenLastCalledWith( '1 ability disabled.' );
 	expect( current().textContent ).toBe( '4 registered' );
 	expect( links() ).toContain( '1 new, to review' );
+} );
+
+test( 'a later change takes the Undo of an earlier review away', async () => {
+	await load( '?page=albert-abilities' );
+
+	click( rowBox( 'Find Plugins' ) );
+	click( button( 'Mark as reviewed' ) );
+	await frame();
+	expect( snackbar().textContent ).toBe(
+		'“Find Plugins” marked as reviewed.'
+	);
+
+	act( () => toggle( 'Find Plugins' ).click() );
+
+	expect( toggle( 'Find Plugins' ).checked ).toBe( true );
+	expect( snackbar() ).toBeNull();
 } );
 
 test( 'a modified click on a summary count is left to the browser', async () => {

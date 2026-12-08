@@ -133,7 +133,8 @@ class AbilityReview {
 
 	/**
 	 * Put reviewed abilities back on the list with their original first-seen
-	 * time, to undo a review. Only registered abilities, and never a time in the future.
+	 * time, to undo a review. Only registered abilities that are switched off,
+	 * since the list means "off until reviewed", and never a time in the future.
 	 *
 	 * @param array<string, int> $entries Ability ID => Unix time first seen.
 	 *
@@ -143,13 +144,14 @@ class AbilityReview {
 	public static function restore( array $entries ): int {
 		$pending  = self::pending();
 		$known    = AbilitiesRegistry::get_all_raw();
+		$off      = AbilitiesState::disabled();
 		$now      = time();
 		$restored = 0;
 
 		foreach ( $entries as $id => $seen ) {
 			$id   = (string) $id;
 			$seen = (int) $seen;
-			if ( isset( $known[ $id ] ) && ! isset( $pending[ $id ] ) && $seen > 0 && $seen <= $now ) {
+			if ( isset( $known[ $id ] ) && in_array( $id, $off, true ) && ! isset( $pending[ $id ] ) && $seen > 0 && $seen <= $now ) {
 				$pending[ $id ] = $seen;
 				++$restored;
 			}

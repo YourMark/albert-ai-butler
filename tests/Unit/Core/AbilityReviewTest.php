@@ -117,6 +117,7 @@ class AbilityReviewTest extends TestCase {
 			new ReviewAbilityDouble( 'albert/find-posts' ),
 			new ReviewAbilityDouble( 'albert/delete-post' ),
 		];
+		$GLOBALS['albert_test_options'][ AbilitiesState::OPTION ] = [ 'albert/create-post' ];
 		AbilityReview::mark_reviewed( [ 'albert/create-post' ] );
 
 		$restored = AbilityReview::restore(
@@ -133,6 +134,22 @@ class AbilityReviewTest extends TestCase {
 		$this->assertSame( 2000, AbilityReview::pending()['albert/delete-post'], 'An entry already listed keeps its time.' );
 		$this->assertFalse( AbilityReview::is_pending( 'albert/find-posts' ) );
 		$this->assertFalse( AbilityReview::is_pending( 'albert/unknown' ) );
+
+		$GLOBALS['albert_test_abilities'] = [];
+	}
+
+	/**
+	 * A stale Undo cannot list an ability that is switched on: on the review
+	 * list means switched off.
+	 *
+	 * @return void
+	 */
+	public function test_restore_skips_an_ability_switched_on(): void {
+		$GLOBALS['albert_test_abilities'] = [ new ReviewAbilityDouble( 'albert/create-post' ) ];
+		AbilitiesState::set_enabled( 'albert/create-post', true );
+
+		$this->assertSame( 0, AbilityReview::restore( [ 'albert/create-post' => 1000 ] ) );
+		$this->assertFalse( AbilityReview::is_pending( 'albert/create-post' ) );
 
 		$GLOBALS['albert_test_abilities'] = [];
 	}
