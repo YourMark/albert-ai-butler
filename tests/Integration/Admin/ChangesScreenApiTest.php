@@ -403,8 +403,8 @@ class ChangesScreenApiTest extends TestCase {
 	 * @return void
 	 */
 	public function test_a_persons_revert_is_theirs(): void {
-		$post_id = self::factory()->post->create( [ 'post_title' => 'Plans' ] );
-		$change  = $this->record( $post_id, [ 'post_title' => 'Pricing' ], $this->admin, 'chat-1' );
+		$post_id  = self::factory()->post->create( [ 'post_title' => 'Plans' ] );
+		$change   = $this->record( $post_id, [ 'post_title' => 'Pricing' ], $this->admin, 'chat-1' );
 		$reverter = new Reverter();
 		$reverter->execute( $reverter->plan( "post:{$post_id}", [ $change ] ), $this->admin );
 
