@@ -287,13 +287,14 @@
 	padding: var(--albert-space-400) var(--albert-space-600);
 }
 
-/* The labels are visually hidden, so a separator carries the boundary they
-   would have drawn; otherwise the values run into one sentence. */
+/* The labels are visually hidden, so a wide gap carries the boundary they
+   would have drawn. Not a dot separator: when the line wraps, the dot is
+   left alone at the start of the next line. */
 .albert-data-list__fields {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: var(--albert-space-100) 10px;
+	gap: var(--albert-space-100) var(--albert-space-400);
 	margin: 0;
 	font-size: 12.5px;
 	color: var(--albert-color-text-muted);
@@ -306,12 +307,6 @@
 
 .albert-data-list__field dd {
 	margin: 0;
-}
-
-.albert-data-list__field + .albert-data-list__field::before {
-	content: "·";
-	margin-inline-end: 10px;
-	color: var(--albert-color-text-faint);
 }
 
 /* Footer and pagination. */

@@ -751,17 +751,13 @@ code.albert-flyin__card-value {
    --------------------------------------------------------------------------- */
 
 /* Enabled is a control, not a value. It goes to the far end, away from the
-   metadata, and loses the separator that would read it as one more data point.
+   metadata.
 
    Scoped to this screen on purpose. Skills' last field is Source, an ordinary
    value that belongs beside the others, so this cannot sit in the primitives
    with the rest of the list styling. */
 .albert-abilities__card .albert-data-list__field:last-child {
 	margin-inline-start: auto;
-}
-
-.albert-abilities__card .albert-data-list__field:last-child::before {
-	content: none;
 }
 
 /* "Last used" stacks in the table, where it has a column to itself. Here it is
