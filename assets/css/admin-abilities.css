@@ -440,6 +440,17 @@
 	border-radius: var(--albert-radius-sm);
 }
 
+.albert-flyin__deprecated p {
+	margin: 0;
+}
+
+.albert-flyin__deprecated-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--albert-space-100);
+	margin-block-start: var(--albert-space-200);
+}
+
 .albert-flyin__description,
 .albert-flyin__returns {
 	margin: 0;

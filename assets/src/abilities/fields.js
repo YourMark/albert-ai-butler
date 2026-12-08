@@ -346,10 +346,12 @@ export function getFields( {
 			enableSorting: false,
 			elements: badges,
 			filterBy: BADGE_FILTER,
+			// Filters on the badges at page load once a row was switched here.
 			getValue: ( { item } ) =>
-				Array.isArray( item.badges )
+				item.filterAs?.badges ??
+				( Array.isArray( item.badges )
 					? item.badges.map( ( badge ) => badge.id )
-					: [],
+					: [] ),
 		},
 		// A row switched on or off on this page load stays in the "New" list
 		// until the page reloads; one marked as reviewed leaves it. The

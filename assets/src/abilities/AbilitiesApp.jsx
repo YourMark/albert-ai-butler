@@ -105,8 +105,8 @@ export default function AbilitiesApp() {
 	const [ roles, setRoles ] = useState( [] );
 	const [ policy, setPolicy ] = useState( null );
 	/*
-	 * Rows switched on or off on this page load, as `id => { isNew, enabled }`
-	 * before the first change. Filtering keeps using those, so a row switched
+	 * Rows switched on or off on this page load, as `id => { isNew, enabled,
+	 * badges }` before the first change. Filtering keeps using those, so a row switched
 	 * on in the review list stays there, with its new state, until the page
 	 * reloads: a row that vanishes on a slip of the mouse takes focus and the
 	 * chance to notice with it (WCAG 3.2.2). Marking as reviewed is deliberate,
@@ -121,6 +121,9 @@ export default function AbilitiesApp() {
 					next[ row.id ] ??= {
 						isNew: row.isNew,
 						enabled: row.enabled,
+						badges: ( row.badges || [] ).map(
+							( badge ) => badge.id
+						),
 					};
 				} );
 				return next;
@@ -168,6 +171,10 @@ export default function AbilitiesApp() {
 	const cardRef = useRef( null );
 	const summaryRef = useRef( null );
 	const dataRef = useRef( [] );
+	const itemsRef = useRef( [] );
+	itemsRef.current = items;
+	// Every badge seen on this page load: a filter stays offered once its last row loses the badge.
+	const badgesSeen = useRef( new Map() );
 
 	// Move focus to the error banner when one appears so it isn't missed.
 	const errorRef = useRef( null );
@@ -304,13 +311,25 @@ export default function AbilitiesApp() {
 				true
 			);
 			setAbilityEnabled( item.id, enabled )
-				.then( ( updated ) =>
+				.then( ( updated ) => {
 					setItems( ( prev ) =>
 						prev.map( ( row ) =>
 							row.id === updated.id ? updated : row
 						)
-					)
-				)
+					);
+					// What a deprecated ability's fly-in advises depends on its replacement's switch.
+					if (
+						itemsRef.current.some(
+							( row ) => row.deprecated?.replacement === item.id
+						)
+					) {
+						fetchAbilities()
+							.then( ( payload ) =>
+								setItems( payload.abilities )
+							)
+							.catch( () => {} );
+					}
+				} )
 				.catch( ( err ) => {
 					// Revert the optimistic change.
 					setItems( ( prev ) =>
@@ -484,7 +503,7 @@ export default function AbilitiesApp() {
 	// `albert/abilities/payload_row` filter), so the filter options are the
 	// deduped union of every badge present in the loaded data.
 	const badges = useMemo( () => {
-		const seen = new Map();
+		const seen = badgesSeen.current;
 		items.forEach( ( item ) => {
 			if ( ! Array.isArray( item.badges ) ) {
 				return;
@@ -625,6 +644,16 @@ export default function AbilitiesApp() {
 		() => items.filter( ( item ) => item.isNew ).length,
 		[ items ]
 	);
+
+	// The same rule as the badge and the notification: deprecated here and switched on.
+	const deprecatedCount = useMemo(
+		() =>
+			items.filter( ( item ) => item.enabled && item.deprecated ).length,
+		[ items ]
+	);
+	const badgeFilter = filterValue( view, 'badges' );
+	const onDeprecated =
+		Array.isArray( badgeFilter ) && badgeFilter.includes( 'deprecated' );
 
 	const openItem = useMemo(
 		() => items.find( ( item ) => item.id === openId ) || null,
@@ -769,6 +798,31 @@ export default function AbilitiesApp() {
 								) }
 							</>
 						) }
+						{ deprecatedCount > 0 && (
+							<>
+								<span aria-hidden="true">·</span>
+								{ onDeprecated ? (
+									<span>
+										<strong>{ deprecatedCount }</strong>{ ' ' }
+										{ __(
+											'deprecated',
+											'albert-ai-butler'
+										) }
+									</span>
+								) : (
+									<a
+										className="albert-abilities__review-link"
+										href="admin.php?page=albert-abilities&badges=deprecated"
+									>
+										<strong>{ deprecatedCount }</strong>{ ' ' }
+										{ __(
+											'deprecated',
+											'albert-ai-butler'
+										) }
+									</a>
+								) }
+							</>
+						) }
 					</p>
 					<div className="albert-abilities__bulk-all">
 						<Button
@@ -849,6 +903,12 @@ export default function AbilitiesApp() {
 			{ openItem && (
 				<FlyInPanel
 					ability={ openItem }
+					replacement={
+						items.find(
+							( item ) =>
+								item.id === openItem.deprecated?.replacement
+						) || null
+					}
 					roles={ roles }
 					onClose={ onCloseFlyIn }
 					onToggle={ onToggle }

@@ -149,6 +149,7 @@ function CollapsibleSection( {
  *
  * @param {Object}   props          Props.
  * @param {Object}   props.ability  The ability row.
+ * @param {Object}   props.replacement The row of the ability that replaces it, when deprecated and listed.
  * @param {Array}    props.roles    Role options ({ value, label }) for add-on sections.
  * @param {Function} props.onClose  Close handler.
  * @param {Function} props.onToggle Enabled toggle handler (item, nextEnabled).
@@ -157,6 +158,7 @@ function CollapsibleSection( {
  */
 export default function FlyInPanel( {
 	ability,
+	replacement = null,
 	roles,
 	onClose,
 	onToggle,
@@ -167,6 +169,7 @@ export default function FlyInPanel( {
 	// a styled dialog instead of closing immediately.
 	const closeGuardRef = useRef( null );
 	const enabledRef = useRef( null );
+	const switchOffRef = useRef( null );
 	const [ closePrompt, setClosePrompt ] = useState( null );
 
 	// Panel-level save status, reported by an add-on via api.setSaveStatus and
@@ -378,12 +381,64 @@ export default function FlyInPanel( {
 
 				<Section title={ __( 'Description', 'albert-ai-butler' ) }>
 					{ ability.deprecated && (
-						<p className="albert-flyin__deprecated">
-							<strong>
-								{ __( 'Deprecated.', 'albert-ai-butler' ) }
-							</strong>{ ' ' }
-							{ ability.deprecated.message }
-						</p>
+						<div className="albert-flyin__deprecated">
+							<p>
+								<strong>
+									{ __( 'Deprecated.', 'albert-ai-butler' ) }
+								</strong>{ ' ' }
+								{ ability.deprecated.message }
+							</p>
+							<div className="albert-flyin__deprecated-actions">
+								{ ability.deprecated.offerReplacementSwitch &&
+									replacement &&
+									! replacement.enabled && (
+										<Button
+											variant="secondary"
+											size="compact"
+											onClick={ () => {
+												onToggle( replacement, true );
+												// This button is about to go; the one beside it stays.
+												window.requestAnimationFrame(
+													() =>
+														switchOffRef.current?.focus()
+												);
+											} }
+										>
+											{ sprintf(
+												/* translators: %s: label of the ability that replaces this one */
+												__(
+													'Switch on %s',
+													'albert-ai-butler'
+												),
+												replacement.label
+											) }
+										</Button>
+									) }
+								<Button
+									ref={ switchOffRef }
+									variant="secondary"
+									size="compact"
+									onClick={ () => {
+										onToggle( ability, false );
+										// The deprecation goes with the switch; the switch stays.
+										window.requestAnimationFrame( () =>
+											enabledRef.current
+												?.querySelector( 'input' )
+												?.focus()
+										);
+									} }
+								>
+									{ sprintf(
+										/* translators: %s: ability label */
+										__(
+											'Switch off %s',
+											'albert-ai-butler'
+										),
+										ability.label
+									) }
+								</Button>
+							</div>
+						</div>
 					) }
 					<p className="albert-flyin__description">
 						{ ability.description }

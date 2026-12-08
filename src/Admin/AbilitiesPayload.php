@@ -178,11 +178,15 @@ class AbilitiesPayload {
 		$source      = AbilitiesRegistry::get_ability_source( $id );
 		// Only for a switched-on ability: a switched-off one is not in use, so nothing needs changing.
 		$deprecation = in_array( $id, $disabled, true ) ? null : Deprecations::get( $id );
+		$replacement = $deprecation !== null && wp_has_ability( $deprecation->replacement ) ? wp_get_ability( $deprecation->replacement ) : null;
 		$deprecated  = $deprecation === null ? null : [
-			'since'       => $deprecation->since,
-			'replacement' => $deprecation->replacement,
-			'removal'     => $deprecation->removal,
-			'message'     => Deprecations::owner_message( $deprecation ),
+			'since'                  => $deprecation->since,
+			'replacement'            => $deprecation->replacement,
+			'replacementLabel'       => $replacement !== null ? $replacement->get_label() : $deprecation->replacement,
+			'removal'                => $deprecation->removal,
+			'message'                => Deprecations::owner_message( $deprecation ),
+			// Only the owner's switch stands between assistants and the replacement.
+			'offerReplacementSwitch' => $deprecation->awaits_switch(),
 		];
 
 		$row = [
