@@ -17,7 +17,8 @@ defined( 'ABSPATH' ) || exit;
  * A user search term is often a name or an email address. The ability needs
  * it; a log row kept for weeks does not. Applied wherever Albert hands input to
  * observers: `albert/abilities/invoked`, `albert/abilities/after_execute` and
- * `albert/logging/ability_failed`.
+ * `albert/logging/ability_failed`. Albert Premium 1.0.0 logs from core's
+ * `wp_after_execute_ability`, which this cannot reach.
  *
  * @since 1.7.0
  */
