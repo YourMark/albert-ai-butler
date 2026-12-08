@@ -20,6 +20,7 @@ const FILTERS = {
 	operation: { multiple: false, operator: 'is' },
 	source: { multiple: false, operator: 'is' },
 	status: { multiple: false, operator: 'is' },
+	review: { multiple: false, operator: 'is' },
 	badges: { multiple: true, operator: 'isAny' },
 };
 

@@ -14,6 +14,7 @@
 import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
 import {
 	Button,
+	Snackbar,
 	Spinner,
 	__experimentalConfirmDialog as ConfirmDialog,
 } from '@wordpress/components';
@@ -27,7 +28,10 @@ import {
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { speak } from '@wordpress/a11y';
 import {
+	dismissReviewNotice,
 	fetchAbilities,
+	markAbilitiesReviewed,
+	restoreUnreviewed,
 	setAbilityEnabled,
 	setAbilitiesEnabledBulk,
 } from './api';
@@ -37,7 +41,13 @@ import Toolbar from './Toolbar';
 import useNarrowLayout from '../shared/useNarrowLayout';
 import FlyInPanel from './FlyInPanel';
 import PolicyNotice from './PolicyNotice';
+import ReviewNotice from './ReviewNotice';
+import { filterValue, setFilter } from '../shared/ToolbarControls';
 import InfoPopover from '../shared/InfoPopover';
+
+// The row's open button, in DataViews and in Albert's own table.
+const TITLE_BUTTONS =
+	'.dataviews-title-field--clickable, .albert-data-views__title-button';
 
 const DEFAULT_VIEW = {
 	type: 'table',
@@ -46,7 +56,14 @@ const DEFAULT_VIEW = {
 	perPage: 20,
 	titleField: 'label',
 	showMedia: false,
-	fields: [ 'category', 'operation', 'source', 'lastUsed', 'status' ],
+	fields: [
+		'category',
+		'operation',
+		'source',
+		'lastUsed',
+		'status',
+		'rowActions',
+	],
 	sort: { field: 'label', direction: 'asc' },
 	filters: [],
 	layout: {
@@ -63,6 +80,9 @@ const DEFAULT_VIEW = {
 			source: { minWidth: 100, maxWidth: 160 },
 			lastUsed: { minWidth: 110, maxWidth: 180 },
 			status: { width: 84 },
+			// 1% makes the table give this column only what its content
+			// needs; a pixel width is a hint auto layout grows past.
+			rowActions: { width: '1%' },
 		},
 	},
 };
@@ -73,13 +93,16 @@ const DEFAULT_LAYOUTS = {
 	list: {},
 };
 
-
 export default function AbilitiesApp() {
 	const [ items, setItems ] = useState( [] );
 	const [ categories, setCategories ] = useState( [] );
 	const [ sources, setSources ] = useState( [] );
 	const [ roles, setRoles ] = useState( [] );
 	const [ policy, setPolicy ] = useState( null );
+	// The last review, offered for undo in a snackbar: { key, message, revert }.
+	const [ undo, setUndo ] = useState( null );
+	const [ reviewNoticeDismissed, setReviewNoticeDismissed ] =
+		useState( false );
 	// Initialise from the URL so a shared/bookmarked link opens pre-filtered.
 	const [ view, setView ] = useState( () => viewFromUrl( DEFAULT_VIEW ) );
 
@@ -94,6 +117,19 @@ export default function AbilitiesApp() {
 	const [ openId, setOpenId ] = useState( () => openIdFromUrl() );
 	// 'enable' | 'disable' | null — drives the bulk "all" confirm dialog.
 	const [ bulkConfirm, setBulkConfirm ] = useState( null );
+
+	/*
+	 * A review can remove the control that had focus: the row's menu, the
+	 * notice's buttons. Set before the update, read after it: a row index (the
+	 * title button now in that place) or 'summary' (the counts line).
+	 */
+	const focusAfterReview = useRef( null );
+	// A review's own message is in the snackbar; a count said after it would
+	// replace it in the screen reader's queue.
+	const reviewing = useRef( false );
+	const cardRef = useRef( null );
+	const summaryRef = useRef( null );
+	const dataRef = useRef( [] );
 
 	// Move focus to the error banner when one appears so it isn't missed.
 	const errorRef = useRef( null );
@@ -117,6 +153,7 @@ export default function AbilitiesApp() {
 					return;
 				}
 				setItems( payload.abilities );
+				setReviewNoticeDismissed( !! payload.reviewNoticeDismissed );
 				setCategories( payload.categories );
 				setSources( payload.sources );
 				setRoles( payload.roles || [] );
@@ -131,59 +168,228 @@ export default function AbilitiesApp() {
 		};
 	}, [] );
 
-	const onToggle = useCallback( ( item, enabled ) => {
-		setError( null );
-		setItems( ( prev ) =>
-			prev.map( ( row ) =>
-				row.id === item.id ? { ...row, enabled } : row
+	const failed = useCallback( () => {
+		setError(
+			__(
+				'Could not save your changes. Please try again.',
+				'albert-ai-butler'
 			)
 		);
-		setAbilityEnabled( item.id, enabled )
-			.then( ( updated ) =>
-				setItems( ( prev ) =>
-					prev.map( ( row ) =>
-						row.id === updated.id ? updated : row
-					)
-				)
-			)
-			.catch( ( err ) => {
-				// Revert the optimistic change.
-				setItems( ( prev ) =>
-					prev.map( ( row ) =>
-						row.id === item.id
-							? { ...row, enabled: item.enabled }
-							: row
-					)
-				);
-				setError( err.message || String( err ) );
-			} );
+		fetchAbilities()
+			.then( ( payload ) => setItems( payload.abilities ) )
+			.catch( () => {} );
 	}, [] );
 
-	const bulkToggle = useCallback( ( selectedItems, enabled ) => {
-		setError( null );
-		const ids = selectedItems.map( ( item ) => item.id );
-		if ( ids.length === 0 ) {
-			return;
-		}
-		// Optimistic update, then one bulk request. Only re-fetch on failure to
-		// repair the optimistic state — the happy path already matches the server.
-		setItems( ( prev ) =>
-			prev.map( ( row ) =>
-				ids.includes( row.id ) ? { ...row, enabled } : row
-			)
-		);
-		setAbilitiesEnabledBulk( ids, enabled ).catch( () => {
-			setError(
-				__(
-					'Could not save your changes. Please try again.',
-					'albert-ai-butler'
+	/*
+	 * A reviewed row leaves the "New" list, so say what happened and offer to
+	 * take it back. `previous` are the rows as they were; when `toggled`, their
+	 * switches go back too, before they return to the review list (a toggle
+	 * reviews, so the order matters).
+	 */
+	const offerUndo = useCallback(
+		( message, previous, toggled ) => {
+			const reviewed = previous.filter( ( row ) => row.isNew );
+			if ( reviewed.length === 0 ) {
+				return;
+			}
+			const revert = () => {
+				setItems( ( prev ) =>
+					prev.map( ( row ) => {
+						const before = previous.find(
+							( old ) => old.id === row.id
+						);
+						return before
+							? {
+									...row,
+									enabled: before.enabled,
+									isNew: before.isNew,
+									newSince: before.newSince,
+							  }
+							: row;
+					} )
+				);
+				const switchBack = toggled
+					? Promise.all(
+							[ true, false ].map( ( state ) => {
+								const ids = previous
+									.filter( ( row ) => row.enabled === state )
+									.map( ( row ) => row.id );
+								return ids.length
+									? setAbilitiesEnabledBulk( ids, state )
+									: null;
+							} )
+					  )
+					: Promise.resolve();
+				switchBack
+					.then( () =>
+						restoreUnreviewed(
+							Object.fromEntries(
+								reviewed.map( ( row ) => [
+									row.id,
+									row.newSince,
+								] )
+							)
+						)
+					)
+					.catch( failed );
+			};
+			setUndo( { key: Date.now(), message, revert } );
+		},
+		[ failed ]
+	);
+
+	const onToggle = useCallback(
+		( item, enabled ) => {
+			setError( null );
+			setItems( ( prev ) =>
+				prev.map( ( row ) =>
+					row.id === item.id ? { ...row, enabled, isNew: false } : row
 				)
 			);
-			fetchAbilities()
-				.then( ( payload ) => setItems( payload.abilities ) )
-				.catch( () => {} );
-		} );
-		setSelection( [] );
+			offerUndo(
+				sprintf(
+					/* translators: %s: ability label. */
+					enabled
+						? __(
+								'“%s” switched on and marked as reviewed.',
+								'albert-ai-butler'
+						  )
+						: __(
+								'“%s” switched off and marked as reviewed.',
+								'albert-ai-butler'
+						  ),
+					item.label
+				),
+				[ item ],
+				true
+			);
+			setAbilityEnabled( item.id, enabled )
+				.then( ( updated ) =>
+					setItems( ( prev ) =>
+						prev.map( ( row ) =>
+							row.id === updated.id ? updated : row
+						)
+					)
+				)
+				.catch( ( err ) => {
+					// Revert the optimistic change.
+					setItems( ( prev ) =>
+						prev.map( ( row ) =>
+							row.id === item.id
+								? {
+										...row,
+										enabled: item.enabled,
+										isNew: item.isNew,
+								  }
+								: row
+						)
+					);
+					setError( err.message || String( err ) );
+				} );
+		},
+		[ offerUndo ]
+	);
+
+	const bulkToggle = useCallback(
+		( selectedItems, enabled ) => {
+			setError( null );
+			const ids = selectedItems.map( ( item ) => item.id );
+			if ( ids.length === 0 ) {
+				return;
+			}
+			// Optimistic update, then one bulk request. Only re-fetch on failure to
+			// repair the optimistic state — the happy path already matches the server.
+			setItems( ( prev ) =>
+				prev.map( ( row ) =>
+					ids.includes( row.id )
+						? { ...row, enabled, isNew: false }
+						: row
+				)
+			);
+			const reviewedCount = selectedItems.filter(
+				( item ) => item.isNew
+			).length;
+			offerUndo(
+				sprintf(
+					/* translators: %d: number of new abilities. */
+					enabled
+						? _n(
+								'Switched on. %d new ability marked as reviewed.',
+								'Switched on. %d new abilities marked as reviewed.',
+								reviewedCount,
+								'albert-ai-butler'
+						  )
+						: _n(
+								'Switched off. %d new ability marked as reviewed.',
+								'Switched off. %d new abilities marked as reviewed.',
+								reviewedCount,
+								'albert-ai-butler'
+						  ),
+					reviewedCount
+				),
+				selectedItems,
+				true
+			);
+			setAbilitiesEnabledBulk( ids, enabled ).catch( failed );
+			setSelection( [] );
+		},
+		[ offerUndo, failed ]
+	);
+
+	// Keeps the abilities switched off: reviewing is choosing, and off is a choice.
+	const markReviewed = useCallback(
+		( selectedItems, focusTo = null ) => {
+			setError( null );
+			const reviewed = selectedItems.filter( ( item ) => item.isNew );
+			if ( reviewed.length === 0 ) {
+				return;
+			}
+			const ids = reviewed.map( ( item ) => item.id );
+			focusAfterReview.current = focusTo;
+			reviewing.current = true;
+			setItems( ( prev ) =>
+				prev.map( ( row ) =>
+					ids.includes( row.id ) ? { ...row, isNew: false } : row
+				)
+			);
+			offerUndo(
+				reviewed.length === 1
+					? sprintf(
+							/* translators: %s: ability label. */
+							__(
+								'“%s” marked as reviewed.',
+								'albert-ai-butler'
+							),
+							reviewed[ 0 ].label
+					  )
+					: sprintf(
+							/* translators: %d: number of abilities. */
+							__(
+								'%d abilities marked as reviewed.',
+								'albert-ai-butler'
+							),
+							reviewed.length
+					  ),
+				reviewed,
+				false
+			);
+			markAbilitiesReviewed( ids ).catch( failed );
+			setSelection( [] );
+		},
+		[ offerUndo, failed ]
+	);
+
+	const showNew = useCallback(
+		() => setFilter( view, onChangeView, 'review', 'new' ),
+		[ view, onChangeView ]
+	);
+
+	// The notice's button is gone once it is dismissed, so say what happened.
+	const onDismissReviewNotice = useCallback( () => {
+		focusAfterReview.current = 'summary';
+		setReviewNoticeDismissed( true );
+		speak( __( 'Notice dismissed.', 'albert-ai-butler' ) );
+		dismissReviewNotice().catch( () => {} );
 	}, [] );
 
 	// Both "all" actions confirm via a styled dialog — enabling can expose
@@ -219,8 +425,18 @@ export default function AbilitiesApp() {
 					onActionPerformed?.( selectedItems );
 				},
 			},
+			{
+				id: 'mark-reviewed',
+				label: __( 'Mark as reviewed', 'albert-ai-butler' ),
+				supportsBulk: true,
+				isEligible: ( item ) => item.isNew,
+				callback: ( selectedItems, { onActionPerformed } = {} ) => {
+					markReviewed( selectedItems );
+					onActionPerformed?.( selectedItems );
+				},
+			},
 		],
-		[ bulkToggle ]
+		[ bulkToggle, markReviewed ]
 	);
 
 	// Badges are contributed per-row by add-ons (via the PHP
@@ -245,14 +461,51 @@ export default function AbilitiesApp() {
 	}, [ items ] );
 
 	const fields = useMemo(
-		() => getFields( { categories, sources, badges, onToggle } ),
-		[ categories, sources, badges, onToggle ]
+		() =>
+			getFields( {
+				categories,
+				sources,
+				badges,
+				onToggle,
+				onMarkReviewed: ( item ) =>
+					markReviewed(
+						[ item ],
+						dataRef.current.findIndex(
+							( row ) => row.id === item.id
+						)
+					),
+			} ),
+		[ categories, sources, badges, onToggle, markReviewed ]
 	);
 
 	const { data, paginationInfo } = useMemo(
 		() => filterSortAndPaginate( items, view, fields ),
 		[ items, view, fields ]
 	);
+	dataRef.current = data;
+
+	// Runs a frame later, after the menu has handed focus back to a control
+	// that is gone, and only when focus did fall to the document.
+	useEffect( () => {
+		const target = focusAfterReview.current;
+		if ( target === null ) {
+			return;
+		}
+		focusAfterReview.current = null;
+		window.requestAnimationFrame( () => {
+			const active = document.activeElement;
+			if ( active && active !== document.body && active.isConnected ) {
+				return;
+			}
+			const titles =
+				cardRef.current?.querySelectorAll( TITLE_BUTTONS ) ?? [];
+			const next =
+				target === 'summary'
+					? null
+					: titles[ target ] ?? titles[ target - 1 ];
+			( next ?? summaryRef.current )?.focus();
+		} );
+	}, [ items, reviewNoticeDismissed ] );
 
 	// Search/filter/sort change the table's content without a page reload or
 	// a focus change, so nothing tells a screen-reader user the result count
@@ -265,6 +518,9 @@ export default function AbilitiesApp() {
 		}
 		if ( isFirstResult.current ) {
 			isFirstResult.current = false;
+			return;
+		}
+		if ( reviewing.current ) {
 			return;
 		}
 		speak(
@@ -281,10 +537,19 @@ export default function AbilitiesApp() {
 		);
 	}, [ paginationInfo.totalItems, isLoading ] );
 
+	// After the count above has seen the review's update, whether it changed or not.
+	useEffect( () => {
+		reviewing.current = false;
+	}, [ items ] );
+
 	const getItemId = useCallback( ( item ) => item.id, [] );
 
 	useEffect( () => {
-		if ( ! isLoading && openId && ! items.some( ( item ) => item.id === openId ) ) {
+		if (
+			! isLoading &&
+			openId &&
+			! items.some( ( item ) => item.id === openId )
+		) {
 			setOpenId( null );
 		}
 	}, [ isLoading, items, openId ] );
@@ -300,6 +565,11 @@ export default function AbilitiesApp() {
 
 	const enabledCount = useMemo(
 		() => items.filter( ( item ) => item.enabled ).length,
+		[ items ]
+	);
+
+	const newCount = useMemo(
+		() => items.filter( ( item ) => item.isNew ).length,
 		[ items ]
 	);
 
@@ -384,13 +654,29 @@ export default function AbilitiesApp() {
 			 */ }
 			<PolicyNotice policy={ policy } hidden={ !! openItem } />
 
+			{ ! isLoading && ! reviewNoticeDismissed && (
+				<ReviewNotice
+					count={ newCount }
+					isFiltered={ filterValue( view, 'review' ) === 'new' }
+					onShow={ showNew }
+					onReviewAll={ () => markReviewed( items, 'summary' ) }
+					onDismiss={ onDismissReviewNotice }
+					hidden={ !! openItem }
+				/>
+			) }
+
 			{ ! isLoading && (
 				<div
 					className="albert-abilities__summary-row"
 					aria-hidden={ openItem ? true : undefined }
 					inert={ openItem ? '' : undefined }
 				>
-					<p className="albert-abilities__summary" aria-live="polite">
+					<p
+						className="albert-abilities__summary"
+						aria-live="polite"
+						tabIndex={ -1 }
+						ref={ summaryRef }
+					>
 						<span>
 							<strong>{ items.length }</strong>{ ' ' }
 							{ __( 'registered', 'albert-ai-butler' ) }
@@ -400,6 +686,18 @@ export default function AbilitiesApp() {
 							<strong>{ enabledCount }</strong>{ ' ' }
 							{ __( 'enabled', 'albert-ai-butler' ) }
 						</span>
+						{ newCount > 0 && (
+							<>
+								<span aria-hidden="true">·</span>
+								<span>
+									<strong>{ newCount }</strong>{ ' ' }
+									{ __(
+										'new, to review',
+										'albert-ai-butler'
+									) }
+								</span>
+							</>
+						) }
 					</p>
 					<div className="albert-abilities__bulk-all">
 						<Button
@@ -440,6 +738,7 @@ export default function AbilitiesApp() {
 			) : (
 				<div
 					className="albert-abilities__card"
+					ref={ cardRef }
 					aria-hidden={ openItem ? true : undefined }
 					inert={ openItem ? '' : undefined }
 				>
@@ -463,6 +762,7 @@ export default function AbilitiesApp() {
 							sources={ sources }
 							badges={ badges }
 							hasUndeclared={ hasUndeclared }
+							hasNew={ newCount > 0 }
 						/>
 						{ selection.length > 0 && (
 							<div className="albert-abilities__bulkbar">
@@ -481,7 +781,34 @@ export default function AbilitiesApp() {
 					roles={ roles }
 					onClose={ onCloseFlyIn }
 					onToggle={ onToggle }
+					onMarkReviewed={ ( ability ) =>
+						markReviewed( [ ability ] )
+					}
 				/>
+			) }
+
+			{ undo && (
+				<div className="albert-abilities__snackbar">
+					<Snackbar
+						key={ undo.key }
+						// Without it the whole snackbar is one button, and
+						// Undo inside it cannot be reached on its own. It also
+						// keeps Undo until closed, with no timer to race.
+						explicitDismiss
+						onRemove={ () => setUndo( null ) }
+						actions={ [
+							{
+								label: __( 'Undo', 'albert-ai-butler' ),
+								onClick: () => {
+									undo.revert();
+									setUndo( null );
+								},
+							},
+						] }
+					>
+						{ undo.message }
+					</Snackbar>
+				</div>
 			) }
 
 			{ bulkConfirm && (
