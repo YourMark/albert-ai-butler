@@ -66,6 +66,55 @@ class NoteInputTest extends TestCase {
 	}
 
 	/**
+	 * With the change history off, write abilities keep their 1.6.0 input: no `note`.
+	 *
+	 * @return void
+	 */
+	public function test_no_note_input_without_the_change_history(): void {
+		// Built first, so the rest of the suite keeps the registered schemas with a note.
+		wp_get_abilities();
+		add_filter( 'albert/changes/enabled', '__return_false' );
+
+		$ability = new class() extends BaseAbility {
+			/**
+			 * A write stand-in.
+			 */
+			public function __construct() {
+				$this->id           = 'acme/no-history-write';
+				$this->label        = 'Write';
+				$this->description  = 'Write.';
+				$this->category     = 'site';
+				$this->meta         = [ 'annotations' => [ 'readonly' => false ] ];
+				parent::__construct();
+			}
+
+			/**
+			 * Run.
+			 *
+			 * @param array<string, mixed> $args Input.
+			 *
+			 * @return array<string, mixed>
+			 */
+			public function execute( array $args ): array {
+				return $args;
+			}
+		};
+
+		$prepare = new \ReflectionMethod( BaseAbility::class, 'prepare_input_schema' );
+		$prepare->setAccessible( true );
+		$schema = $prepare->invoke(
+			$ability,
+			[
+				'type'       => 'object',
+				'properties' => [ 'id' => [ 'type' => 'integer' ] ],
+			]
+		);
+
+		$this->assertArrayNotHasKey( NoteInput::NAME, $schema['properties'] );
+		$this->assertFalse( NoteInput::is_albert_note( 'acme/no-history-write' ) );
+	}
+
+	/**
 	 * A note alone is not a change: update-post refuses `{id, note}`.
 	 *
 	 * @return void
