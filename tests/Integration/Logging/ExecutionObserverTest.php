@@ -11,6 +11,7 @@ use Albert\Logging\ExecutionObserver;
 use Albert\Logging\Installer;
 use Albert\Logging\Repository;
 use Albert\OAuth\Server\ConnectionContext;
+use Albert\Support\OutputErrorCode;
 use Albert\Tests\TestCase;
 use RuntimeException;
 use WP_Error;
@@ -249,7 +250,7 @@ class ExecutionObserverTest extends TestCase {
 	 * @return void
 	 */
 	public function test_logs_invalid_output_as_an_error(): void {
-		$this->run_ability(
+		$result = $this->run_ability(
 			static fn(): array => [ 'count' => 'many' ],
 			[
 				'output_schema' => [
@@ -261,7 +262,30 @@ class ExecutionObserverTest extends TestCase {
 
 		$rows = $this->rows();
 		$this->assertCount( 1, $rows );
-		$this->assertSame( 'ability_invalid_output', $rows[0]->error_code );
+		$this->assertContains( $rows[0]->error_code, [ OutputErrorCode::LEGACY, OutputErrorCode::SCHEMA_MISMATCH ] );
+		$this->assertWPError( $result );
+		$this->assertSame( $result->get_error_code(), $rows[0]->error_code );
+	}
+
+	/**
+	 * Output a validation filter rejects is logged with the code core returns.
+	 *
+	 * @return void
+	 */
+	public function test_logs_rejected_output_with_cores_code(): void {
+		add_filter( 'wp_ability_validate_output', '__return_false' );
+
+		try {
+			$result = $this->run_ability( static fn(): array => [ 'ok' => true ] );
+		} finally {
+			remove_filter( 'wp_ability_validate_output', '__return_false' );
+		}
+
+		$rows = $this->rows();
+		$this->assertCount( 1, $rows );
+		$this->assertContains( $rows[0]->error_code, [ OutputErrorCode::LEGACY, OutputErrorCode::REJECTED ] );
+		$this->assertWPError( $result );
+		$this->assertSame( $result->get_error_code(), $rows[0]->error_code );
 	}
 
 	/**
