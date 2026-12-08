@@ -190,11 +190,12 @@ class SkillRegistryTest extends TestCase {
 	}
 
 	/**
-	 * A file whose skill is also registered by slug is not deprecated and not doubled.
+	 * A file whose skill is also registered by slug is not doubled.
 	 *
 	 * @return void
 	 */
-	public function test_a_legacy_file_also_registered_is_quiet(): void {
+	public function test_a_legacy_file_also_registered_is_not_doubled(): void {
+		$this->setExpectedDeprecated( 'albert/skills/files' );
 		$file = $this->write( "---\nname: both-ways\n---\nFrom the file." );
 		add_filter( 'albert/skills/files', static fn( array $files ): array => array_merge( $files, [ $file ] ) );
 		add_filter(
@@ -209,7 +210,73 @@ class SkillRegistryTest extends TestCase {
 
 		$this->assertSame( 'Registered.', SkillRegistry::get( 'both-ways' )->summary() );
 		$this->assertCount( 1, array_filter( array_keys( SkillRegistry::all() ), static fn( $slug ): bool => $slug === 'both-ways' ) );
-		// No deprecation is expected; WP_UnitTestCase fails the test on an unexpected one.
+	}
+
+	/**
+	 * Without a callback on `albert/skills/files` there is no deprecation notice.
+	 *
+	 * @return void
+	 */
+	public function test_an_unused_files_filter_is_quiet(): void {
+		$this->assertNotNull( SkillRegistry::get( 'block-editor' ) );
+		// WP_UnitTestCase fails the test on an unexpected deprecation.
+	}
+
+	/**
+	 * The files filter starts from Albert's own skills at their 1.6.0 paths, as 1.6.0 did.
+	 *
+	 * @return void
+	 */
+	public function test_the_files_filter_receives_the_bundled_files_at_their_old_paths(): void {
+		$this->setExpectedDeprecated( 'albert/skills/files' );
+		$received = null;
+		add_filter(
+			'albert/skills/files',
+			static function ( array $files ) use ( &$received ): array {
+				$received = $files;
+				return $files;
+			}
+		);
+
+		SkillRegistry::all();
+
+		$this->assertContains( ALBERT_PLUGIN_DIR . 'skills/block-editor.md', $received );
+		$this->assertContains( ALBERT_PLUGIN_DIR . 'skills/menus.md', $received );
+		$this->assertNotNull( SkillRegistry::get( 'block-editor' ), 'Passed back unchanged, the skill stays.' );
+	}
+
+	/**
+	 * Removing a bundled 1.6.0 path withholds the skill; a file with its name in its place replaces it.
+	 *
+	 * @return void
+	 */
+	public function test_removing_or_replacing_a_bundled_file_still_works(): void {
+		$this->setExpectedDeprecated( 'albert/skills/files' );
+		$remove = static fn( array $files ): array => array_values( array_diff( $files, [ ALBERT_PLUGIN_DIR . 'skills/block-editor.md' ] ) );
+		add_filter( 'albert/skills/files', $remove );
+
+		$this->assertNull( SkillRegistry::get( 'block-editor' ) );
+		$this->assertNotContains( 'block-editor', array_map( static fn( $prompt ): string => $prompt->get_name(), ( new SkillLoader() )->prompts() ) );
+		$this->assertNotNull( SkillRegistry::get( 'menus' ) );
+
+		SkillRegistry::reset_cache();
+		$own = $this->write( "---\nname: block-editor\ndescription: Ours.\n---\nOur house style." );
+		add_filter( 'albert/skills/files', static fn( array $files ): array => array_merge( $files, [ $own ] ) );
+
+		$this->assertSame( 'Our house style.', SkillRegistry::get( 'block-editor' )->body() );
+	}
+
+	/**
+	 * An extra file is offered as in 1.6.0, whatever `requires` or links it declares.
+	 *
+	 * @return void
+	 */
+	public function test_an_extra_file_is_not_refused_for_its_requires(): void {
+		$this->setExpectedDeprecated( 'albert/skills/files' );
+		$file = $this->write( "---\nname: picky-guide\nrequires: nobody_defines_this\nmetadata:\n  abilities: \"albert/does-not-exist\"\n---\nBody." );
+		add_filter( 'albert/skills/files', static fn( array $files ): array => array_merge( $files, [ $file ] ) );
+
+		$this->assertArrayHasKey( 'picky-guide', SkillRegistry::available() );
 	}
 
 	/**
@@ -218,6 +285,7 @@ class SkillRegistryTest extends TestCase {
 	 * @return void
 	 */
 	public function test_a_nameless_file_is_skipped(): void {
+		$this->setExpectedDeprecated( 'albert/skills/files' );
 		$before = count( SkillRegistry::all() );
 		SkillRegistry::reset_cache();
 
