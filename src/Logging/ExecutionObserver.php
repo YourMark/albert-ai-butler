@@ -446,7 +446,7 @@ class ExecutionObserver implements Hookable {
 		self::$relaying = $ability_name;
 		try {
 			/** This action is documented in src/Abstracts/BaseAbility.php */
-			do_action( 'albert/abilities/after_execute', $ability_name, is_array( $input ) ? $input : [], $error, get_current_user_id() );
+			do_action( 'albert/abilities/after_execute', $ability_name, UnloggedInput::mask( $ability_name, is_array( $input ) ? $input : [] ), $error, get_current_user_id() );
 		} finally {
 			self::$relaying = null;
 		}

@@ -176,6 +176,10 @@ class Extensions implements Hookable {
 	 * @since 1.7.0
 	 */
 	public function take_extra_input( $args, string $tool_name, $mcp_tool = null, $server = null ): mixed { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- Hook signature.
+		// A previous call that never reached its result, as when it threw, must not shape this one.
+		if ( $this->call !== null && $this->call['stop'] !== null ) {
+			( $this->call['stop'] )();
+		}
 		$this->call = null;
 
 		if ( ( self::TOOLS[ str_replace( '/', '-', $tool_name ) ] ?? '' ) !== 'execute' || ! is_array( $args ) || ! is_array( $args['parameters'] ?? null ) ) {

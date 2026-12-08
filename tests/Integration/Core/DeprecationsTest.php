@@ -200,6 +200,10 @@ class DeprecationsTest extends TestCase {
 
 		$this->assertArrayNotHasKey( 'notice', $this->call( 'woocommerce-mcp' ) );
 
+		ConnectionContext::set( 'client-3' );
+		$this->assertArrayNotHasKey( 'notice', $this->call( Server::SERVER_ID, false ), 'A refused call does not use up the note.' );
+		$this->assertArrayHasKey( 'notice', $this->call() );
+
 		add_filter( 'albert/abilities/deprecation_notice_interval', '__return_zero' );
 		ConnectionContext::set( 'client-1' );
 		$this->assertArrayHasKey( 'notice', $this->call(), 'An interval of 0 tells every call.' );
@@ -256,15 +260,19 @@ class DeprecationsTest extends TestCase {
 	 * The execute-ability result for View User, through the result filter.
 	 *
 	 * @param string $server_id The server's id.
+	 * @param bool   $success   Whether the call succeeded.
 	 *
 	 * @return array<string, mixed>
 	 */
-	private function call( string $server_id = Server::SERVER_ID ): array {
+	private function call( string $server_id = Server::SERVER_ID, bool $success = true ): array {
 		$server = $this->createMock( McpServer::class );
 		$server->method( 'get_server_id' )->willReturn( $server_id );
-		$result = [
+		$result = $success ? [
 			'success' => true,
 			'data'    => [ 'user' => [ 'id' => 1 ] ],
+		] : [
+			'success' => false,
+			'error'   => 'Denied.',
 		];
 
 		return apply_filters( 'mcp_adapter_tool_call_result', $result, [ 'ability_name' => 'albert/view-user' ], 'mcp-adapter-execute-ability', null, $server );

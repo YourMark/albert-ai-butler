@@ -28,7 +28,7 @@ class ExtendedCallScopeTest extends TestCase {
 	 */
 	public static function servers(): array {
 		return [
-			'Albert\'s server'          => [ Server::SERVER_ID, true ],
+			'Albert\'s server'         => [ Server::SERVER_ID, true ],
 			'the adapter\'s default'   => [ ExtendedCallScope::DEFAULT_SERVER_ID, true ],
 			'another plugin\'s server' => [ 'woocommerce-mcp', false ],
 		];

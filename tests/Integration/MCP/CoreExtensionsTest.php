@@ -610,21 +610,21 @@ class CoreExtensionsTest extends TestCase {
 	/**
 	 * Register one of core's classes afresh.
 	 *
-	 * @param string $id    The ability it registers.
-	 * @param string $class The core class.
+	 * @param string $id         The ability it registers.
+	 * @param string $core_class The core class.
 	 *
 	 * @return void
 	 */
-	private function reregister( string $id, string $class ): void {
+	private function reregister( string $id, string $core_class ): void {
 		if ( wp_has_ability( $id ) ) {
 			wp_unregister_ability( $id );
 		}
 
 		$this->during(
 			'wp_abilities_api_init',
-			function () use ( $id, $class ): void {
+			function () use ( $id, $core_class ): void {
 				$before = array_keys( wp_get_abilities() );
-				( new $class() )->register();
+				( new $core_class() )->register();
 				$this->registered = array_values( array_unique( array_merge( $this->registered, array_diff( array_keys( wp_get_abilities() ), $before ), [ $id ] ) ) );
 			}
 		);

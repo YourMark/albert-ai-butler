@@ -319,7 +319,7 @@ abstract class BaseAbility implements Ability {
 		// Observers are loggers; the caller is the one that needs the secrets.
 		$observed = $this->redact_sensitive_output( $result );
 
-		self::fire_after_execute_hooks( $this->id, UnloggedInput::mask( $this->id, $args ), $observed, $user_id );
+		self::fire_after_execute_hooks( $this->id, $args, $observed, $user_id );
 
 		return $result;
 	}
@@ -341,6 +341,8 @@ abstract class BaseAbility implements Ability {
 	 * @since 1.4.0
 	 */
 	public static function fire_after_execute_hooks( string $ability_id, array $args, array|WP_Error $result, int $user_id ): void {
+		$args = UnloggedInput::mask( $ability_id, $args );
+
 		try {
 			/**
 			 * Fires after any ability is executed.

@@ -230,7 +230,9 @@ class FindUsers extends BaseAbility {
 		// The privacy mode's columns replace those REST chose, for this request's query only.
 		$restrict = null;
 		if ( $plan !== null && $plan['restricted'] ) {
-			$restrict = static function ( \WP_User_Query $query ) use ( $plan ): void {
+			// REST runs one user query; the first one after this is it.
+			$restrict = static function ( \WP_User_Query $query ) use ( $plan, &$restrict ): void {
+				remove_action( 'pre_get_users', $restrict, PHP_INT_MAX );
 				UserSearch::apply( $query, $plan );
 			};
 			add_action( 'pre_get_users', $restrict, PHP_INT_MAX );

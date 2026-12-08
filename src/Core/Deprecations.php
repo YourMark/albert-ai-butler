@@ -57,6 +57,14 @@ class Deprecations implements Hookable {
 	private array $logged = [];
 
 	/**
+	 * Deprecations Albert's own abilities declare, by ability id.
+	 *
+	 * @since 1.7.0
+	 * @var array<string, Deprecation>
+	 */
+	private static array $own = [];
+
+	/**
 	 * Register the hooks.
 	 *
 	 * @return void
@@ -67,14 +75,6 @@ class Deprecations implements Hookable {
 		add_action( 'wp_before_execute_ability', [ $this, 'ran' ], 10, 1 );
 		add_filter( 'mcp_adapter_tool_call_result', [ $this, 'add_notice' ], 30, 5 );
 	}
-
-	/**
-	 * Deprecations Albert's own abilities declare, by ability id.
-	 *
-	 * @since 1.7.0
-	 * @var array<string, Deprecation>
-	 */
-	private static array $own = [];
 
 	/**
 	 * Record a deprecation an ability declares.
@@ -133,6 +133,11 @@ class Deprecations implements Hookable {
 	 * @since 1.7.0
 	 */
 	public static function get( string $ability_id ): ?Deprecation {
+		// Every registration asks; most abilities are not deprecated and nobody filters.
+		if ( ! isset( self::$own[ $ability_id ] ) && ! has_filter( 'albert/abilities/deprecated' ) ) {
+			return null;
+		}
+
 		$deprecation = self::declared()[ $ability_id ] ?? null;
 
 		return $deprecation !== null && $deprecation->applies() ? $deprecation : null;
@@ -257,7 +262,8 @@ class Deprecations implements Hookable {
 	 * @since 1.7.0
 	 */
 	public function add_notice( $result, $args, string $tool_name, $mcp_tool = null, $server = null ): mixed { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- Hook signature.
-		if ( ! Server::is_albert_server( $server ) || ! is_array( $result ) || str_replace( '/', '-', $tool_name ) !== str_replace( '/', '-', self::EXECUTE_TOOL ) ) {
+		// Only a call that ran: a refused one would use up the connection's note unseen.
+		if ( ! Server::is_albert_server( $server ) || ! is_array( $result ) || ( $result['success'] ?? false ) !== true || str_replace( '/', '-', $tool_name ) !== str_replace( '/', '-', self::EXECUTE_TOOL ) ) {
 			return $result;
 		}
 

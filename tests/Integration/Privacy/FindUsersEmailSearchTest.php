@@ -141,4 +141,42 @@ class FindUsersEmailSearchTest extends TestCase {
 			$this->assertStringContainsString( UnloggedInput::MASK, $payload );
 		}
 	}
+
+	/**
+	 * A call refused because Find Users is switched off logs no search term either.
+	 *
+	 * @return void
+	 */
+	public function test_a_refused_call_logs_no_search_term(): void {
+		// The environment policy may switch read abilities on; the filter has the last word.
+		add_filter(
+			'albert/abilities/disabled_list',
+			static fn( array $disabled ): array => array_merge( $disabled, [ 'albert/find-users' ] )
+		);
+		$seen = '';
+		add_action(
+			'albert/abilities/after_execute',
+			static function ( $ability, $args ) use ( &$seen ): void {
+				$seen .= wp_json_encode( $args );
+			},
+			10,
+			2
+		);
+		$server = $this->createMock( \WP\MCP\Core\McpServer::class );
+		$server->method( 'get_server_id' )->willReturn( \Albert\MCP\Server::SERVER_ID );
+
+		$refused = ( new \Albert\MCP\DisabledAbilities() )->refuse(
+			[
+				'ability_name' => 'albert/find-users',
+				'parameters'   => [ 'search' => 'jane@albert.test' ],
+			],
+			'mcp-adapter-execute-ability',
+			null,
+			$server
+		);
+
+		$this->assertWPError( $refused );
+		$this->assertStringContainsString( UnloggedInput::MASK, $seen );
+		$this->assertStringNotContainsString( 'jane@albert.test', $seen );
+	}
 }
