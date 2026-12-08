@@ -62,6 +62,17 @@ export function getActionsForSelection( actions, selectedItems ) {
 }
 
 /**
+ * As in DataViews, a bulk action runs on the selected rows it applies to only.
+ *
+ * @param {Object} action        An action.
+ * @param {Array}  selectedItems Selected rows.
+ * @return {Array} The rows to pass to the action's callback.
+ */
+export function getEligibleItems( action, selectedItems ) {
+	return selectedItems.filter( ( item ) => isEligible( action, item ) );
+}
+
+/**
  * @param {Array}  selection Selected ids.
  * @param {string} id        Id to flip.
  * @return {Array} The new selection.

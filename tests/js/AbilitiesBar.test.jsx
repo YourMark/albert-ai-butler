@@ -6,7 +6,10 @@ import { act } from 'react';
 import { createRoot } from '@wordpress/element';
 import { speak } from '@wordpress/a11y';
 import AbilitiesApp from '../../assets/src/abilities/AbilitiesApp';
-import { fetchAbilities } from '../../assets/src/abilities/api';
+import {
+	fetchAbilities,
+	setAbilitiesEnabledBulk,
+} from '../../assets/src/abilities/api';
 
 jest.mock( '@wordpress/a11y', () => ( { speak: jest.fn() } ) );
 jest.mock( '@wordpress/icons', () => ( {} ) );
@@ -134,6 +137,7 @@ const load = async ( search, rows = abilities() ) => {
 
 beforeEach( () => {
 	speak.mockClear();
+	setAbilitiesEnabledBulk.mockClear();
 	container = document.createElement( 'div' );
 	document.body.append( container );
 	root = createRoot( container );
@@ -367,6 +371,38 @@ test( 'badges label rows; there is no badge filter and an old badges= link is ig
 			'[data-item-id="albert/find-posts"] .albert-badge'
 		).textContent
 	).toBe( 'Custom access' );
+} );
+
+const snackbar = () => container.querySelector( '.snackbar' );
+
+test( 'a bulk action changes only the rows it applies to', async () => {
+	await load( '?page=albert-abilities' );
+
+	click( rowBox( 'Find Plugins' ) );
+	click( rowBox( 'Find Posts' ) );
+	click( button( 'Enable' ) );
+
+	expect( setAbilitiesEnabledBulk ).toHaveBeenLastCalledWith(
+		[ 'albert/find-plugins' ],
+		true
+	);
+	expect( snackbar().textContent ).toBe(
+		'1 ability enabled. 1 new ability marked as reviewed.'
+	);
+	await frame();
+
+	click( rowBox( 'Find Revisions' ) );
+	click( rowBox( 'Find Users' ) );
+	click( button( 'Disable' ) );
+
+	// The new, switched-off row is left alone: not sent, not reviewed.
+	expect( setAbilitiesEnabledBulk ).toHaveBeenLastCalledWith(
+		[ 'albert/find-users' ],
+		false
+	);
+	expect( speak ).toHaveBeenLastCalledWith( '1 ability disabled.' );
+	expect( current().textContent ).toBe( '4 registered' );
+	expect( links() ).toContain( '1 new, to review' );
 } );
 
 test( 'a modified click on a summary count is left to the browser', async () => {
