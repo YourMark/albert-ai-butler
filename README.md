@@ -184,6 +184,7 @@ Website: https://yourmark.nl
 **Improvements**
 
 - Updating a user, term or pattern without changing anything no longer reports a success: the result says nothing changed. For these and for posts and pages, your assistant is told up front which fields count as a change.
+- Your assistant only sees the abilities your account may run. Abilities it cannot run are left out of the list and of its suggestions. Asking about or running one by name still answers as before, with the reason it was refused.
 
 **Fixes**
 
@@ -200,6 +201,7 @@ Website: https://yourmark.nl
 - `albert/safe_mode/held` passes the stored hold, a `PendingAction` or null, as a second argument. Listeners that take one argument are unaffected.
 - When your assistant looks at a media file, it can now also ask where the file is used: each post or page, the alt text there, whether the image is a link, its caption and the text around it. Good alt text depends on that place, not on the file alone.
 - Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
+- Discovery on Albert's server, and the suggestions for an unknown name, leave out abilities the connected user may not run, checked without input. `get-ability-info` and `execute-ability` answer as in 1.6.0. For a check that needs input to answer, `albert/mcp/ability_visible` can show the ability again. Return false from `albert/mcp/hide_unauthorized_tools` to list everything, as before. See `Albert\MCP\PermittedAbilities`.
 
 **Credits**
 
