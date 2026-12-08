@@ -81,7 +81,7 @@ final class NotificationSet {
 	 *
 	 * @return array<int, array<string, mixed>>
 	 */
-	public function panel_items(): array {
+	public function items(): array {
 		return array_merge( $this->status, $this->attention );
 	}
 

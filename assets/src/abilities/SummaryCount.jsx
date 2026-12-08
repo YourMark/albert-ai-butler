@@ -34,6 +34,16 @@ export default function SummaryCount( {
 			className="albert-abilities__summary-link"
 			href={ href }
 			onClick={ ( event ) => {
+				// A modified or middle click opens the link as the browser would.
+				if (
+					event.button !== 0 ||
+					event.metaKey ||
+					event.ctrlKey ||
+					event.shiftKey ||
+					event.altKey
+				) {
+					return;
+				}
 				event.preventDefault();
 				onSelect();
 			} }
