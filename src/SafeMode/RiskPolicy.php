@@ -56,6 +56,9 @@ class RiskPolicy {
 		'albert/moderate-comment',
 		// Undoable through a new revision, but it replaces live content in one call.
 		'albert/restore-revision',
+		// Core's settings writer (7.3). Held by name: its settings sit under `data`,
+		// which the option-key scan does not read.
+		'core/settings-update',
 	];
 
 	/**
