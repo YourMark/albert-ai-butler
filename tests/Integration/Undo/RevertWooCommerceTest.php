@@ -116,6 +116,23 @@ class RevertWooCommerceTest extends TestCase {
 	}
 
 	/**
+	 * The store reasons a handler reports have their own words, and the
+	 * no-handler line never sends the owner looking for a plugin.
+	 *
+	 * @covers \Albert\Undo\Revert\Reason::message
+	 *
+	 * @return void
+	 */
+	public function test_store_reasons_have_their_own_words(): void {
+		$fallback = Reason::message( 'something_else' );
+
+		foreach ( [ Recorder::REASON_MONEY_MOVED, Recorder::REASON_EMAIL_SENT, Recorder::REASON_STOCK_SOLD, Recorder::REASON_WEBHOOK_SENT ] as $reason ) {
+			$this->assertNotSame( $fallback, Reason::message( $reason ), $reason );
+		}
+		$this->assertStringNotContainsString( 'plugin', (string) Reason::message( Reason::NO_HANDLER ) );
+	}
+
+	/**
 	 * A handler that claims the product's rows lifts the refusal.
 	 *
 	 * @return void

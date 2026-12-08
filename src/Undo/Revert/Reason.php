@@ -57,7 +57,7 @@ final class Reason {
 			self::REVISION_GONE           => __( 'The revision that held the old content is gone.', 'albert-ai-butler' ),
 			self::BLOCKS_UNMATCHED        => __( 'The content was rearranged since, so Albert cannot tell which blocks are the assistant\'s.', 'albert-ai-butler' ),
 			self::NO_ANCHOR               => __( 'The blocks around a removed block are gone, so Albert cannot tell where it belongs.', 'albert-ai-butler' ),
-			self::NO_HANDLER              => __( 'The plugin that can put this back is not active.', 'albert-ai-butler' ),
+			self::NO_HANDLER              => __( 'Albert cannot put this kind of change back yet.', 'albert-ai-butler' ),
 			self::NO_PERMISSION           => __( 'You cannot change this yourself, so you cannot revert it either.', 'albert-ai-butler' ),
 			self::VERIFY_FAILED           => __( 'Written, but it did not read back as it was. Check it.', 'albert-ai-butler' ),
 			self::ERASED                  => __( 'The personal data in this change was erased.', 'albert-ai-butler' ),
@@ -72,6 +72,10 @@ final class Reason {
 			Recorder::REASON_OTHER_TABLE  => __( 'Written to a table Albert does not record.', 'albert-ai-butler' ),
 			Recorder::REASON_SECRET       => __( 'Passwords and keys are never stored.', 'albert-ai-butler' ),
 			Recorder::REASON_FILES        => __( 'Files changed on disk, which Albert cannot put back.', 'albert-ai-butler' ),
+			Recorder::REASON_MONEY_MOVED  => __( 'Money moved through a payment provider, which Albert cannot take back.', 'albert-ai-butler' ),
+			Recorder::REASON_EMAIL_SENT   => __( 'An email was sent, which Albert cannot unsend.', 'albert-ai-butler' ),
+			Recorder::REASON_STOCK_SOLD   => __( 'Stock was sold since, so Albert leaves it as it is now.', 'albert-ai-butler' ),
+			Recorder::REASON_WEBHOOK_SENT => __( 'Another service was already told about this change.', 'albert-ai-butler' ),
 			default                       => __( 'This cannot be reverted.', 'albert-ai-butler' ),
 		};
 	}
