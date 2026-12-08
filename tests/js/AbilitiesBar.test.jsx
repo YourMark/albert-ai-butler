@@ -120,10 +120,10 @@ let root;
 const frame = () =>
 	act( () => new Promise( ( resolve ) => requestAnimationFrame( resolve ) ) );
 
-const load = async ( search ) => {
+const load = async ( search, rows = abilities() ) => {
 	window.history.replaceState( null, '', `/wp-admin/admin.php${ search }` );
 	fetchAbilities.mockResolvedValue( {
-		abilities: abilities(),
+		abilities: rows,
 		categories: [ { value: 'content', label: 'Content' } ],
 		sources: [ { value: 'albert', label: 'Albert' } ],
 		roles: [],
@@ -343,4 +343,28 @@ test( 'Enable all and Disable all are tertiary', async () => {
 
 	expect( button( 'Enable all' ).dataset.variant ).toBe( 'tertiary' );
 	expect( button( 'Disable all' ).dataset.variant ).toBe( 'tertiary' );
+} );
+
+test( 'badges label rows; there is no badge filter and an old badges= link is ignored', async () => {
+	const rows = abilities();
+	rows[ 1 ] = {
+		...rows[ 1 ],
+		badges: [
+			{ id: 'custom-access', label: 'Custom access', tone: 'info' },
+		],
+	};
+	await load( '?page=albert-abilities&badges=custom-access', rows );
+
+	expect( container.querySelectorAll( 'tbody tr' ) ).toHaveLength( 4 );
+	expect( window.location.search ).not.toContain( 'badges=' );
+	expect(
+		[ ...container.querySelectorAll( 'select' ) ].filter( ( select ) =>
+			/badge/i.test( select.labels[ 0 ]?.textContent )
+		)
+	).toHaveLength( 0 );
+	expect(
+		container.querySelector(
+			'[data-item-id="albert/find-posts"] .albert-badge'
+		).textContent
+	).toBe( 'Custom access' );
 } );

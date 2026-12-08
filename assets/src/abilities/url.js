@@ -21,7 +21,6 @@ const FILTERS = {
 	operation: { multiple: false, operator: 'is' },
 	source: { multiple: false, operator: 'is' },
 	status: { multiple: false, operator: 'is' },
-	badges: { multiple: true, operator: 'isAny' },
 };
 
 const DEFAULT_SORT = { field: 'label', direction: 'asc' };
@@ -101,6 +100,8 @@ export function syncViewToUrl( view, openId = null ) {
 	} );
 	const url = new URL( window.location.href );
 	url.searchParams.delete( LIST_PARAM );
+	// There is no badge filter; an old `badges=` link is ignored, and dropped here.
+	url.searchParams.delete( 'badges' );
 	const list = listOf( view );
 	if ( list ) {
 		url.searchParams.set( LIST_PARAM, list );
