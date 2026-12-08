@@ -369,8 +369,10 @@ class CoreAbilitiesRedactionTest extends TestCase {
 					];
 					foreach ( $classes as $id => $class ) {
 						if ( ! wp_has_ability( $id ) ) {
+							// A class may register more than the one ability (trunk adds core/settings-update).
+							$before = self::ability_names();
 							( new $class() )->register();
-							$this->stand_ins[] = $id;
+							$this->stand_ins = array_merge( $this->stand_ins, array_diff( self::ability_names(), $before ) );
 						}
 					}
 
@@ -515,6 +517,15 @@ class CoreAbilitiesRedactionTest extends TestCase {
 			'url'         => get_option( 'siteurl' ),
 			'description' => get_option( 'blogdescription' ),
 		];
+	}
+
+	/**
+	 * The names of every registered ability.
+	 *
+	 * @return list<string>
+	 */
+	private static function ability_names(): array {
+		return array_values( array_map( static fn( \WP_Ability $ability ): string => $ability->get_name(), wp_get_abilities() ) );
 	}
 
 	/**
