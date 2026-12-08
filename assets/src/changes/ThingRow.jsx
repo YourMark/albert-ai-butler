@@ -121,7 +121,7 @@ export default function ThingRow( {
 					</p>
 				) }
 				{ open && history?.error && (
-					<p className="albert-hint albert-hint--warning">
+					<p className="albert-hint albert-hint--warning" role="alert">
 						{ history.error }
 					</p>
 				) }
