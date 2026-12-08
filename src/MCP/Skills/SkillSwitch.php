@@ -57,9 +57,20 @@ final class SkillSwitch {
 	}
 
 	/**
+	 * Whether the switches are pinned in code, so the stored option is not what counts.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function is_pinned(): bool {
+		return Value::is_overridden( self::OPTION );
+	}
+
+	/**
 	 * Switch a skill on or off.
 	 *
-	 * Fires `albert/skills/changed` when the state changes.
+	 * Fires `albert/skills/changed` when the state changes. Does nothing while
+	 * the switches are pinned: writing the pinned list back would change nothing.
 	 *
 	 * @param string $slug The skill.
 	 * @param bool   $on   Whether it is on.
@@ -68,6 +79,10 @@ final class SkillSwitch {
 	 * @since 1.7.0
 	 */
 	public static function set( string $slug, bool $on ): void {
+		if ( self::is_pinned() ) {
+			return;
+		}
+
 		$was_on = self::is_on( $slug );
 		$off    = array_values( array_diff( self::off(), [ $slug ] ) );
 		if ( ! $on ) {

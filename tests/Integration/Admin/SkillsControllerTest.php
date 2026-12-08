@@ -720,6 +720,23 @@ class SkillsControllerTest extends TestCase {
 	}
 
 	/**
+	 * A switch pinned in code is refused, and the stored option is left alone.
+	 *
+	 * @return void
+	 */
+	public function test_a_pinned_switch_is_refused(): void {
+		$pin = static fn(): array => [ 'menus' ];
+		add_filter( 'albert/settings/value/' . SkillSwitch::OPTION, $pin );
+
+		$response = $this->call( 'POST', '/albert/v1/skills/test-guide', [ 'enabled' => false ] );
+
+		remove_filter( 'albert/settings/value/' . SkillSwitch::OPTION, $pin );
+		$this->assertSame( 409, $response->get_status() );
+		$this->assertFalse( get_option( SkillSwitch::OPTION ) );
+		$this->assertSame( [], $this->changes );
+	}
+
+	/**
 	 * A skill needs a summary, from the form, on save and in a file.
 	 *
 	 * @return void

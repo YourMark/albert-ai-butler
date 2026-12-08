@@ -250,6 +250,15 @@ class SkillsController implements Hookable {
 			return self::not_found();
 		}
 
+		// Refused, so the screen puts the switch back instead of announcing a change.
+		if ( SkillSwitch::is_pinned() ) {
+			return new WP_Error(
+				'albert_skill_switch_pinned',
+				__( 'Which skills are on is set in code on this site, so it cannot be changed here.', 'albert-ai-butler' ),
+				[ 'status' => 409 ]
+			);
+		}
+
 		SkillSwitch::set( $slug, (bool) $request->get_param( 'enabled' ) );
 
 		return self::row( $slug );
