@@ -414,13 +414,17 @@ class OwnerSkillsTest extends TestCase {
 	}
 
 	/**
-	 * A slug WordPress would rename, or one shaped like another kind's post, is refused; a re-save updates one post.
+	 * Any valid name is kept as given, even one WordPress would rename as a post; a re-save updates one post.
 	 *
 	 * @return void
 	 */
 	public function test_slugs_are_stable(): void {
-		$this->assertWPError( OwnerSkills::save( 'owner', 'feed', [ 'body' => 'x' ] ) );
-		$this->assertWPError( OwnerSkills::save( 'owner', 'additions-menus', [ 'body' => 'x' ] ) );
+		$this->assertIsInt( OwnerSkills::save( 'owner', 'feed', [ 'body' => 'x' ] ) );
+		$this->assertIsInt( OwnerSkills::save( 'owner', 'additions-menus', [ 'body' => 'x' ] ) );
+		$this->fresh();
+		$this->assertSame( 'x', SkillRegistry::get( 'feed' )->body() );
+		$this->assertSame( 'x', SkillRegistry::get( 'additions-menus' )->body() );
+		$this->assertStringEndsNotWith( "\nx", SkillRegistry::get( 'menus' )->body(), 'Not taken for additions on menus.' );
 		$this->assertWPError( OwnerSkills::save( 'owner', 'Not Valid', [ 'body' => 'x' ] ) );
 
 		$first  = OwnerSkills::save( 'owner', 'house-style', [ 'body' => 'One.' ] );

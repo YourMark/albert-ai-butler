@@ -66,14 +66,6 @@ class OwnerSkills implements Hookable {
 	public const META_ORIGINAL = '_albert_skill_original';
 
 	/**
-	 * Meta key: preconditions of an owner skill, space-separated.
-	 *
-	 * @since 1.7.0
-	 * @var string
-	 */
-	public const META_REQUIRES = '_albert_skill_requires';
-
-	/**
 	 * Meta key: abilities an owner skill is linked to, space-separated.
 	 *
 	 * @since 1.7.0
@@ -106,15 +98,6 @@ class OwnerSkills implements Hookable {
 	 * @var list<string>
 	 */
 	public const KINDS = [ 'owner', 'additions', 'customised' ];
-
-	/**
-	 * Slugs an owner skill may not take: WordPress's own endpoints, and the
-	 * prefixes this class gives the other kinds' posts.
-	 *
-	 * @since 1.7.0
-	 * @var list<string>
-	 */
-	private const RESERVED = [ 'feed', 'embed', 'page', 'comments', 'trackback', 'attachment' ];
 
 	/**
 	 * Per-request memo of every `albert_skill` post, read with one query.
@@ -218,7 +201,6 @@ class OwnerSkills implements Hookable {
 				'slug'      => $slug,
 				'summary'   => $post->post_excerpt,
 				'body'      => $post->post_content,
-				'requires'  => (string) get_post_meta( $post->ID, self::META_REQUIRES, true ),
 				'abilities' => (string) get_post_meta( $post->ID, self::META_ABILITIES, true ),
 				'source'    => __( 'This site', 'albert-ai-butler' ),
 			];
@@ -262,7 +244,7 @@ class OwnerSkills implements Hookable {
 	 *
 	 * @param string               $kind One of {@see self::KINDS}.
 	 * @param string               $slug The owner skill's slug, or the target's.
-	 * @param array<string, mixed> $data `body`; for an owner skill also `title`, `summary`, `requires`, `abilities`; for a customised copy `original` (sha256).
+	 * @param array<string, mixed> $data `body`; for an owner skill also `title`, `summary`, `abilities`; for a customised copy `original` (sha256).
 	 *
 	 * @return int|WP_Error The post id.
 	 * @since 1.7.0
@@ -624,7 +606,6 @@ class OwnerSkills implements Hookable {
 			update_post_meta( $id, self::META_ORIGINAL, $data['original'] );
 		}
 		if ( $kind === 'owner' ) {
-			update_post_meta( $id, self::META_REQUIRES, implode( ' ', SkillFileParser::words( $data['requires'] ?? [] ) ) );
 			update_post_meta( $id, self::META_ABILITIES, implode( ' ', SkillFileParser::words( $data['abilities'] ?? [] ) ) );
 		}
 
@@ -636,8 +617,8 @@ class OwnerSkills implements Hookable {
 	/**
 	 * Why a name cannot be an owner skill's, or null when it can.
 	 *
-	 * The format's rule, then the names WordPress would rename and the
-	 * prefixes this class gives the other kinds' posts.
+	 * Only the format's rule: the slug lives in meta, so a `post_name`
+	 * WordPress suffixes changes nothing.
 	 *
 	 * @param string $slug The name.
 	 *
@@ -651,17 +632,6 @@ class OwnerSkills implements Hookable {
 				sprintf(
 					/* translators: %s: the name. */
 					__( 'The name "%s" is not valid. Use small letters, numbers and single hyphens, at most 64 characters.', 'albert-ai-butler' ),
-					$slug
-				),
-				[ 'status' => 400 ]
-			);
-		}
-		if ( in_array( $slug, self::RESERVED, true ) || preg_match( '/^(additions|customised)-/', $slug ) === 1 ) {
-			return new WP_Error(
-				'albert_skill_invalid',
-				sprintf(
-					/* translators: %s: the name. */
-					__( 'The name "%s" is reserved. Choose another name.', 'albert-ai-butler' ),
 					$slug
 				),
 				[ 'status' => 400 ]
