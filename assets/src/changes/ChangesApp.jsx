@@ -198,16 +198,20 @@ export default function ChangesApp() {
 			return;
 		}
 		const trashed = ( outcome.trashed || [] ).length > 0;
+		const notes = ( outcome.notes || [] ).map( ( note ) => note.message );
 		notify(
-			trashed
-				? __(
-						'Reverted. It is in the trash, so you can still bring it back. WordPress empties the trash after 30 days.',
-						'albert-ai-butler'
-				  )
-				: __(
-						'Reverted. Albert checked afterwards: it is back as it was.',
-						'albert-ai-butler'
-				  ),
+			[
+				trashed
+					? __(
+							'Reverted. It is in the trash, so you can still bring it back. WordPress empties the trash after 30 days.',
+							'albert-ai-butler'
+					  )
+					: __(
+							'Reverted. Albert checked afterwards: it is back as it was.',
+							'albert-ai-butler'
+					  ),
+				...notes,
+			].join( ' ' ),
 			'success'
 		);
 	};
