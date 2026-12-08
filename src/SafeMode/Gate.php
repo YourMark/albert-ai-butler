@@ -326,7 +326,8 @@ class Gate {
 	 */
 	public function revert_covers( WP_Ability $ability, array $input ): bool {
 		$name = $ability->get_name();
-		// The list the Abilities screen shows is the one that decides.
+		// The list the Abilities screen shows is the one that decides; PHPStan
+		// flags a name added to it without an arm below.
 		if ( ! in_array( $name, self::REVERT_COVERED, true ) ) {
 			return false;
 		}
@@ -338,7 +339,6 @@ class Gate {
 			// once, which no revert takes back; one call sets one status for all its ids.
 			// Akismet reports spam to its service as it happens, which no revert takes back either.
 			'albert/moderate-comment' => $this->covers_status( $input['status'] ?? null ),
-			default                   => false,
 		};
 
 		if ( ! $covered || ! self::journal_records() ) {
