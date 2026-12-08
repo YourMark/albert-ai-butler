@@ -80,6 +80,61 @@ class Tables {
 	}
 
 	/**
+	 * The change journal: one row per recorded assistant call.
+	 *
+	 * @param int|null $blog_id The blog whose journal; the current one by default.
+	 *
+	 * @return string Prefixed table name.
+	 * @since 1.7.0
+	 */
+	public static function changes( ?int $blog_id = null ): string {
+		global $wpdb;
+
+		return $wpdb->get_blog_prefix( $blog_id ) . 'albert_changes';
+	}
+
+	/**
+	 * The change journal's before-images: one row per entity a recorded call changed.
+	 *
+	 * @param int|null $blog_id The blog whose journal; the current one by default.
+	 *
+	 * @return string Prefixed table name.
+	 * @since 1.7.0
+	 */
+	public static function change_items( ?int $blog_id = null ): string {
+		global $wpdb;
+
+		return $wpdb->get_blog_prefix( $blog_id ) . 'albert_change_items';
+	}
+
+	/**
+	 * Whether the change journal's tables exist on the current blog.
+	 *
+	 * A schema stamped at 1.7.0 or later has them. Below that, a site running
+	 * pre-release code before the version bump has not created them yet, so the
+	 * database is asked rather than logging a missing table on every admin page.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function journal_exists(): bool {
+		global $wpdb;
+
+		if ( version_compare( (string) get_option( Installer::VERSION_OPTION, '0' ), '1.7.0', '>=' ) ) {
+			return true;
+		}
+
+		foreach ( [ self::changes(), self::change_items() ] as $table ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Only reached before the 1.7.0 schema is stamped.
+			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) !== $table ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
 	 * Every Albert table name, flat.
 	 *
 	 * @return array<int, string> All prefixed table names.
@@ -87,8 +142,32 @@ class Tables {
 	 */
 	public static function all(): array {
 		return array_merge(
-			[ self::ability_log(), self::single_use_tokens(), self::pending_actions() ],
+			[ self::ability_log(), self::single_use_tokens(), self::pending_actions(), self::changes(), self::change_items() ],
 			array_values( self::oauth() )
 		);
+	}
+
+	/**
+	 * Whether a table is one of Albert's, on any blog of the network.
+	 *
+	 * @param string $table   Table name.
+	 * @param bool   $journal Only the change journal's two tables.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function is_albert_table( string $table, bool $journal = false ): bool {
+		global $wpdb;
+
+		$tables = $journal ? [ self::changes(), self::change_items() ] : self::all();
+		$names  = [];
+		foreach ( $tables as $name ) {
+			// Unprefixed, so the same table on another blog matches too.
+			$names[] = preg_quote( strtolower( substr( $name, strlen( $wpdb->prefix ) ) ), '/' );
+		}
+
+		$pattern = '/^' . preg_quote( strtolower( $wpdb->base_prefix ), '/' ) . '(?:\d+_)?(?:' . implode( '|', $names ) . ')$/';
+
+		return preg_match( $pattern, strtolower( $table ) ) === 1;
 	}
 }

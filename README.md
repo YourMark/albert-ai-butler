@@ -180,10 +180,16 @@ Website: https://yourmark.nl
 **Features**
 
 - **Plugins.** Your assistant can list the installed plugins with their versions, which are active and which have an update waiting, using what WordPress already learned at its last update check. It also knows which versions of Albert and the MCP Adapter the site runs, so a bug report no longer needs a trip to the Plugins screen.
+- Albert keeps a history of what assistant calls change on your site, so a change can be looked up and reverted. For each change it stores the state before, which can include personal data such as a user's name or email address. It keeps the last three conversations that changed each item, and Site Health offers to empty the history when it grows large. A site that does not want this history can switch it off with a filter, see below.
+- Your assistant can undo its own changes: Find Changes lists what it changed through the same connection, and Revert Change puts it back, keeping anything a person changed since. Safe mode does not hold Revert Change, as it only takes out what the same connection put in.
+- Albert > Changes lists what assistants changed, one row per page, post, term or user, and keeps the last three conversations that changed each one. Open one for its history with each change before and after, see a whole conversation, and revert a change or a conversation after a preview of the page. A Dashboard card shows the latest changes, and changes Albert could not record are flagged.
+- WordPress's personal data export and erase tools now include the changes made through a person's connections and the earlier versions of their account and comments, found by address for commenters without an account.
+- The block editor has a Changes sidebar with the same history for the post or page you are editing. Point at a change to see the block it touched, and revert it from there. If you have edits that are not saved, Albert asks to save them first, then loads the reverted content into the editor.
 
 **Improvements**
 
 - Updating a user, term or pattern without changing anything no longer reports a success: the result says nothing changed. For these and for posts and pages, your assistant is told up front which fields count as a change.
+- Safe mode no longer asks you to approve restoring a revision, sending a comment back to moderation or marking it as spam, while Albert's change journal is on, so you can revert it from Albert > Changes. Approving a comment still waits for you, since it is public at once, and so does marking one as spam when Akismet is active.
 
 **Fixes**
 
@@ -200,6 +206,14 @@ Website: https://yourmark.nl
 - `albert/safe_mode/held` passes the stored hold, a `PendingAction` or null, as a second argument. Listeners that take one argument are unaffected.
 - When your assistant looks at a media file, it can now also ask where the file is used: each post or page, the alt text there, whether the image is a link, its caption and the text around it. Good alt text depends on that place, not on the file alone.
 - Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
+- The change history is stored in two new tables, `{prefix}albert_changes` and `{prefix}albert_change_items`, and pruned by the `albert_prune_change_journal` cron event.
+- Return false from `albert/changes/enabled` to record nothing, as before 1.7.0. Write abilities then are not offered the `note` input either.
+- Write abilities built on `BaseAbility` take an optional `note` input, a one-line reason kept with the recorded change. It is never passed to the ability, and an ability that declares its own `note`, such as a WooCommerce order note, keeps it as its own input. A call with only the target and a note runs as before and says nothing changed (`changed: false`, or `updated: false` for media). Set `$accepts_note` to false to leave it out.
+- New hooks: `albert/undo/handlers`, `albert/undo/excluded_options`, `albert/undo/excluded_meta_keys`, `albert/undo/register_retention_policy`, `albert/changes/size_notice_bytes`, `albert/changes/entry_meta` and `albert/changes/recorded`.
+- `albert/safe_mode/exempt_abilities` now starts from `[ 'albert/revert-change' ]` instead of an empty list. A filter that returns its own list without it holds reverts for approval.
+- The Changes screen script is the public handle albert-changes-app, with the JS filters albert.changes.dot_actions, albert.changes.toolbar, albert.changes.footer and albert.changes.capabilities, and the action albert/changes/enqueue_assets.
+- `albert/restore-revision` and `albert/moderate-comment` (to `hold`, or to `spam` without Akismet) stay on the high-risk list but are not held while the call is recorded and can be reverted. With `albert/changes/enabled` false they are held as before. New: the `albert/safe_mode/revert_covers` filter. Return false to keep holding a call safe mode would let through because it can be reverted.
+- The editor's Changes sidebar is the public handle albert-changes-editor. The action albert/changes/enqueue_assets also fires there, with the surface editor, and a block change in the history carries block.path, its position in the saved content.
 
 **Credits**
 

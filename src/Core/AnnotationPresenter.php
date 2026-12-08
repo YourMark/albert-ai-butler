@@ -11,6 +11,7 @@
 
 namespace Albert\Core;
 
+use Albert\SafeMode\Gate;
 use Albert\SafeMode\RiskPolicy;
 
 defined( 'ABSPATH' ) || exit;
@@ -57,7 +58,7 @@ class AnnotationPresenter {
 		}
 
 		if ( $high_risk || self::is_destructive( $annotations ) ) {
-			return [ self::destructive_chip() ];
+			return [ self::with_revert_note( self::destructive_chip(), $ability_id ) ];
 		}
 
 		// Strict, as everywhere else (defaults, safe mode): `readonly => 1` is not read-only.
@@ -141,6 +142,30 @@ class AnnotationPresenter {
 			'icon'        => 'dashicons-trash',
 			'tone'        => 'danger',
 		];
+	}
+
+	/**
+	 * Add to a chip's tooltip that safe mode lets the ability through while Albert
+	 * records it ({@see Gate::revert_covers()}), so it does not read as always held.
+	 *
+	 * @param array{key: string, label: string, description: string, icon: string, tone: string} $chip       The chip.
+	 * @param string                                                                             $ability_id Ability id.
+	 *
+	 * @return array{key: string, label: string, description: string, icon: string, tone: string}
+	 * @since 1.7.0
+	 */
+	private static function with_revert_note( array $chip, string $ability_id ): array {
+		$note = match ( $ability_id ) {
+			'albert/restore-revision' => __( 'Not held for approval while Albert records it, so you can revert it.', 'albert-ai-butler' ),
+			'albert/moderate-comment' => __( 'Approving a comment waits for your approval. Sending one back to moderation or marking it as spam does not while Albert records it, so you can revert it; spam still waits when Akismet is active.', 'albert-ai-butler' ),
+			default                   => '',
+		};
+
+		if ( $note !== '' && in_array( $ability_id, Gate::REVERT_COVERED, true ) ) {
+			$chip['description'] .= ' ' . $note;
+		}
+
+		return $chip;
 	}
 
 	/**

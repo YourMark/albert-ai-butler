@@ -901,3 +901,60 @@
 .albert-suggestions__assurance p {
 	margin: 0;
 }
+
+/* Dashboard: assistant changes card. */
+.albert-changes-card__list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.albert-changes-card__item {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: var(--albert-space-100) var(--albert-space-300);
+	padding: var(--albert-space-300) var(--albert-card-padding);
+	font-size: var(--albert-font-size-sm);
+}
+
+.albert-changes-card__item + .albert-changes-card__item {
+	border-block-start: 1px solid var(--albert-color-border-subtle);
+}
+
+.albert-changes-card__item time {
+	color: var(--albert-color-text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.albert-changes-card__what {
+	font-weight: var(--albert-font-weight-semibold);
+	color: var(--albert-color-text);
+}
+
+.albert-changes-card__meta {
+	grid-column: 1 / -1;
+	color: var(--albert-color-text-muted);
+}
+
+.albert-changes-card__foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--albert-space-200);
+	padding: var(--albert-space-300) var(--albert-card-padding);
+	border-block-start: 1px solid var(--albert-color-border);
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text-muted);
+}
+
+.albert-changes-card__foot .button {
+	margin-inline-start: auto;
+}
+
+@media screen and (max-width: 782px) {
+	.albert-changes-card__foot .button {
+		min-block-size: 44px;
+		block-size: auto;
+	}
+}

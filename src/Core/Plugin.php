@@ -75,6 +75,8 @@ use Albert\Abilities\WordPress\Plugins\FindPlugins;
 use Albert\Abilities\WordPress\Revisions\FindRevisions;
 use Albert\Abilities\WordPress\Revisions\ViewRevision;
 use Albert\Abilities\WordPress\Revisions\RestoreRevision;
+use Albert\Abilities\WordPress\Changes\FindChanges;
+use Albert\Abilities\WordPress\Changes\RevertChange;
 use Albert\Abilities\WordPress\Taxonomies\FindTaxonomies;
 use Albert\Abilities\WordPress\Taxonomies\FindTerms;
 use Albert\Abilities\WordPress\Taxonomies\ViewTerm;
@@ -90,10 +92,14 @@ use Albert\Abilities\WooCommerce\ViewProduct;
 use Albert\Admin\AbilitiesPage;
 use Albert\Admin\AdapterNudge;
 use Albert\Admin\Assets;
+use Albert\Admin\ChangeHistoryPrivacy;
+use Albert\Admin\ChangeJournalHealth;
 use Albert\Admin\Connections;
 use Albert\Admin\Connections\ClaudeDesktopBundle;
 use Albert\Admin\Connections\ConnectCapability;
 use Albert\Admin\ConnectPage;
+use Albert\Admin\ChangesPage;
+use Albert\Admin\ChangesSidebar;
 use Albert\Admin\ContextPage;
 use Albert\Admin\Menu;
 use Albert\Admin\Dashboard;
@@ -102,6 +108,7 @@ use Albert\Settings\Overrides as SettingsOverrides;
 use Albert\Settings\Storage as SettingsStorage;
 use Albert\Admin\SkillsPage;
 use Albert\Cron\AllowedUserExpiry;
+use Albert\Cron\ChangeJournalPrune;
 use Albert\Cron\ConnectionRetentionSweep;
 use Albert\Cron\PendingActionSweep;
 use Albert\Cron\TokenCleanup;
@@ -118,12 +125,14 @@ use Albert\OAuth\Endpoints\OAuthController;
 use Albert\Admin\Rest\AbilitiesController;
 use Albert\Admin\Rest\ContextController;
 use Albert\Admin\Rest\ConnectController;
+use Albert\Admin\Rest\ChangesController;
 use Albert\Admin\Rest\SkillsController;
 use Albert\OAuth\Endpoints\OAuthDiscovery;
 use Albert\OAuth\DiscoveryHealth;
 use Albert\OAuth\KeyHealth;
 use Albert\OAuth\PasswordChange;
 use Albert\OAuth\UserDeletion;
+use Albert\Privacy\ChangeDataPrivacy;
 use Albert\Privacy\ConnectedResultRedactor;
 use Albert\Privacy\PrivacyMode;
 use Albert\Execution\InterceptorDecision;
@@ -134,6 +143,8 @@ use Albert\SafeMode\ApprovalPolicy as SafeModeApprovalPolicy;
 use Albert\SafeMode\Interceptor as SafeModeInterceptor;
 use Albert\SafeMode\ConnectionGuard as SafeModeConnectionGuard;
 use Albert\SafeMode\OptionRestorer as SafeModeOptionRestorer;
+use Albert\Undo\Journal as UndoJournal;
+use Albert\Undo\RevisionGuard;
 use Albert\Admin\Approvals;
 use WP\MCP\Core\McpAdapter;
 
@@ -283,6 +294,13 @@ class Plugin {
 		( new PendingActionSweep() )->register_hooks();
 		PendingActionSweep::schedule();
 
+		// Change journal: records what assistant calls change, so they can be
+		// undone. Not admin-only, the window opens on MCP requests.
+		( new UndoJournal() )->register_hooks();
+		( new RevisionGuard() )->register_hooks();
+		( new ChangeJournalPrune() )->register_hooks();
+		ChangeJournalPrune::schedule();
+
 		// Daily sweep of never-used and idle connections. Same self-healing reason.
 		( new ConnectionRetentionSweep() )->register_hooks();
 		ConnectionRetentionSweep::schedule();
@@ -312,6 +330,12 @@ class Plugin {
 			// Asks the owner to install the MCP Adapter plugin, wherever they look.
 			( new AdapterNudge() )->register_hooks();
 
+			// Site Health notice when the change history grows large, with a way to empty it.
+			( new ChangeJournalHealth() )->register_hooks();
+
+			// Suggested privacy policy text for the change history.
+			( new ChangeHistoryPrivacy() )->register_hooks();
+
 			// Unified abilities page (toggle abilities on/off).
 			( new AbilitiesPage() )->register_hooks();
 
@@ -327,6 +351,10 @@ class Plugin {
 
 			// Safe-mode approvals queue (approve or reject held destructive calls).
 			( new Approvals( $safe_mode_repository, new SafeModeApprover( $safe_mode_repository ), null, new SafeModeApprovalPolicy() ) )->register_hooks();
+
+			// What assistants changed, and Revert. After Approvals, at the same menu priority.
+			( new ChangesPage() )->register_hooks();
+			( new ChangesSidebar() )->register_hooks();
 
 			// Settings page (MCP endpoint, developer options, licenses).
 			( new Settings() )->register_hooks();
@@ -352,6 +380,12 @@ class Plugin {
 
 		// Register the skills REST controller (read-only data for the Skills screen).
 		( new SkillsController() )->register_hooks();
+
+		// The change history and revert, for the Changes screen.
+		( new ChangesController() )->register_hooks();
+
+		// The change journal in WordPress's personal data export and erasure tools.
+		( new ChangeDataPrivacy() )->register_hooks();
 
 		// Register the media upload link redemption endpoint (doc 32, Path B).
 		( new UploadLinkController() )->register_hooks();
@@ -510,6 +544,10 @@ class Plugin {
 		$this->abilities_manager->add_ability( new FindRevisions() );
 		$this->abilities_manager->add_ability( new ViewRevision() );
 		$this->abilities_manager->add_ability( new RestoreRevision() );
+
+		// The change history, for the assistant's own changes.
+		$this->abilities_manager->add_ability( new FindChanges() );
+		$this->abilities_manager->add_ability( new RevertChange() );
 
 		// Block abilities (block type discovery).
 		$this->abilities_manager->add_ability( new ListBlockTypes() );
@@ -749,6 +787,9 @@ class Plugin {
 		// Schedule the daily safe-mode pending-actions sweep.
 		PendingActionSweep::schedule();
 
+		// Schedule the nightly change-journal prune.
+		ChangeJournalPrune::schedule();
+
 		// Schedule the daily never-used/idle connection sweep.
 		ConnectionRetentionSweep::schedule();
 
@@ -779,6 +820,7 @@ class Plugin {
 		// Unschedule the daily expired-token cleanup.
 		TokenCleanup::unschedule();
 		PendingActionSweep::unschedule();
+		ChangeJournalPrune::unschedule();
 
 		// Unschedule the daily never-used/idle connection sweep.
 		ConnectionRetentionSweep::unschedule();

@@ -1,0 +1,101 @@
+/**
+ * The block editor's Changes sidebar.
+ *
+ * Builds on admin-changes.css; adds only the narrow history layout the
+ * Changes screen uses below 782px, which a 280px sidebar always needs.
+ * Consumes tokens only.
+ *
+ * @package Albert
+ * @since 1.7.0
+ */
+
+.albert-editor-changes {
+	display: flex;
+	flex-direction: column;
+	gap: var(--albert-space-400);
+	padding: var(--albert-space-400);
+	font-size: var(--albert-font-size-body);
+	color: var(--albert-color-text);
+}
+
+.albert-editor-changes__intro,
+.albert-editor-changes__empty {
+	margin: 0;
+	color: var(--albert-color-text-muted);
+}
+
+.albert-editor-changes__notice,
+.albert-editor-changes__earlier {
+	margin: 0;
+}
+
+.albert-editor-changes__show {
+	margin: var(--albert-space-200) 0 0;
+}
+
+.albert-editor-changes__footer {
+	padding-block-start: var(--albert-space-300);
+	border-block-start: 1px solid var(--albert-color-border);
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text-muted);
+}
+
+.albert-editor-changes__footer p {
+	margin: 0;
+}
+
+.albert-editor-changes__footer .albert-changes__footnote {
+	margin-block-start: var(--albert-space-200);
+}
+
+/* Time above the title, the dot beside it: no room for a time column. */
+.albert-history--compact .albert-history__item {
+	grid-template-columns: 1.5rem minmax(0, 1fr);
+	column-gap: var(--albert-space-200);
+}
+
+.albert-history--compact .albert-history__item::before {
+	inset-inline-start: calc(0.75rem - 1px);
+}
+
+.albert-history--compact .albert-history__time {
+	grid-column: 2;
+	grid-row: 1;
+	text-align: start;
+}
+
+.albert-history--compact .albert-history__dot {
+	grid-column: 1;
+	grid-row: 1;
+}
+
+.albert-history--compact .albert-history__body {
+	grid-column: 2;
+	grid-row: 2;
+}
+
+.albert-history--compact .albert-history__item--day .albert-history__time {
+	display: none;
+}
+
+.albert-history--compact .albert-history__day {
+	grid-column: 2;
+	grid-row: 1;
+}
+
+.albert-history--compact .albert-history__item--selected .albert-history__body {
+	margin: 0 calc(var(--albert-space-200) * -1);
+}
+
+.albert-history--compact .albert-diff__sides {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.albert-history--compact .albert-diff__side + .albert-diff__side {
+	border-inline-start: 0;
+	border-block-start: 1px solid var(--albert-color-border-subtle);
+}
+
+.albert-history--compact .albert-change__actions {
+	flex-wrap: wrap;
+}

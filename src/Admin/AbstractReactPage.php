@@ -109,6 +109,26 @@ abstract class AbstractReactPage implements Hookable {
 	}
 
 	/**
+	 * Capability that reaches this screen.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	protected function capability(): string {
+		return 'manage_options';
+	}
+
+	/**
+	 * Extra values for the screen's `window.albert*` global, beside `restBase`.
+	 *
+	 * @return array<string, mixed>
+	 * @since 1.7.0
+	 */
+	protected function script_data(): array {
+		return [];
+	}
+
+	/**
 	 * An unmet environment requirement to show instead of the normal
 	 * build/mount-point flow, or null when there is none.
 	 *
@@ -138,7 +158,7 @@ abstract class AbstractReactPage implements Hookable {
 			Menu::PARENT_SLUG,
 			$this->screen_title(),
 			$this->screen_title(),
-			'manage_options',
+			$this->capability(),
 			static::PAGE_SLUG,
 			[ $this, 'render_page' ]
 		);
@@ -155,7 +175,7 @@ abstract class AbstractReactPage implements Hookable {
 	 * @since 1.4.0
 	 */
 	public function render_page(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( $this->capability() ) ) {
 			wp_die( esc_html__( 'You do not have sufficient permissions to access this page.', 'albert-ai-butler' ) );
 		}
 
@@ -304,7 +324,7 @@ abstract class AbstractReactPage implements Hookable {
 					// REST root for this controller; the app builds its paths
 					// from here rather than hardcoding the namespace in JS.
 					'restBase' => Plugin::rest_namespace() . '/' . $this->rest_suffix(),
-				]
+				] + $this->script_data()
 			) . ';',
 			'before'
 		);
