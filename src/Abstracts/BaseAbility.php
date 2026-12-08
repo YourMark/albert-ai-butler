@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 use Albert\Contracts\Interfaces\Ability;
 use Albert\Core\AbilitiesState;
+use Albert\Core\Deprecation;
 use Albert\Logging\UnloggedInput;
 use Albert\OAuth\Server\ConnectionContext;
 use WP_Error;
@@ -659,6 +660,18 @@ abstract class BaseAbility implements Ability {
 		}
 
 		return true;
+	}
+
+	/**
+	 * The ability's deprecation, if it is being phased out.
+	 *
+	 * The ability keeps working exactly as before; see {@see \Albert\Core\Deprecations}.
+	 *
+	 * @return Deprecation|null
+	 * @since 1.7.0
+	 */
+	public function deprecation(): ?Deprecation {
+		return null;
 	}
 
 	/**

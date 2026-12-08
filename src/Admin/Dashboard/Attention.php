@@ -15,6 +15,7 @@ use Albert\Admin\NotificationCenter;
 use Albert\Context\SkillIndex;
 use Albert\Core\AbilitiesState;
 use Albert\Core\AbilityReview;
+use Albert\Core\Deprecations;
 use Albert\MCP\Server as McpServer;
 use Albert\MCP\Skills\SkillRegistry;
 use Albert\OAuth\Endpoints\ClientRegistration;
@@ -81,6 +82,7 @@ class Attention {
 		$items = array_merge(
 			$this->plain_permalinks(),
 			$this->abilities_to_review(),
+			$this->deprecated_abilities(),
 			$this->unreachable_skills(),
 			$this->broken_endpoint_override(),
 			$this->client_limit_reached()
@@ -259,6 +261,52 @@ class Attention {
 				'date'        => $since > 0 ? $since : null,
 			],
 		];
+	}
+
+	/**
+	 * Switched-on abilities being phased out on this site, one warning each.
+	 *
+	 * The fingerprint holds the deprecation's details and Albert's minor
+	 * version, so a dismissed warning comes back when the details change and
+	 * with each release that brings the removal closer.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function deprecated_abilities(): array {
+		$items   = [];
+		$release = implode( '.', array_slice( explode( '.', ALBERT_VERSION ), 0, 2 ) );
+
+		foreach ( Deprecations::active() as $id => $deprecation ) {
+			if ( ! AbilitiesState::is_enabled( $id ) ) {
+				continue;
+			}
+
+			$ability = wp_get_ability( $id );
+			$label   = $ability !== null ? $ability->get_label() : $id;
+			$items[] = [
+				'id'          => 'deprecated-' . sanitize_key( str_replace( '/', '-', $id ) ),
+				'tone'        => 'warning',
+				/* translators: %s: ability label */
+				'title'       => sprintf( __( '%s is being phased out', 'albert-ai-butler' ), $label ),
+				'detail'      => Deprecations::owner_message( $deprecation ) . ' ' . sprintf(
+					/* translators: 1: deprecated ability id, 2: replacement ability id */
+					__( 'If your own skills or instructions name %1$s, change them to %2$s.', 'albert-ai-butler' ),
+					$id,
+					$deprecation->replacement
+				),
+				'action'      => [
+					/* translators: %s: ability label */
+					'label' => sprintf( __( 'Open %s', 'albert-ai-butler' ), $label ),
+					'url'   => add_query_arg( 'ability', rawurlencode( $id ), admin_url( 'admin.php?page=albert-abilities' ) ),
+				],
+				'dismissible' => true,
+				'fingerprint' => md5( implode( '|', [ $id, $deprecation->replacement, $deprecation->since, $deprecation->removal, $release ] ) ),
+			];
+		}
+
+		return $items;
 	}
 
 	/**

@@ -16,6 +16,7 @@ use Albert\Core\AbilitiesRegistry;
 use Albert\Core\AbilitiesState;
 use Albert\Core\AbilityReview;
 use Albert\Core\AnnotationPresenter;
+use Albert\Core\Deprecations;
 use Albert\Core\EnvironmentPolicy;
 use Albert\Logging\Repository as LoggingRepository;
 
@@ -167,7 +168,7 @@ class AbilitiesPayload {
 	 *
 	 * @return array<string, mixed>
 	 * @since 1.3.0
-	 * @since 1.7.0 Takes the abilities awaiting review and sets `isNew`.
+	 * @since 1.7.0 Takes the abilities awaiting review and sets `isNew`; sets `deprecated` and its badge.
 	 */
 	private static function row_from_ability( \WP_Ability $ability, array $categories, array $disabled, array $pending, ?object $log = null ): array {
 		$id          = $ability->get_name();
@@ -175,6 +176,13 @@ class AbilitiesPayload {
 		$annotations = isset( $meta['annotations'] ) && is_array( $meta['annotations'] ) ? $meta['annotations'] : [];
 		$chips       = AnnotationPresenter::chips_for( $annotations, $id );
 		$source      = AbilitiesRegistry::get_ability_source( $id );
+		$deprecation = Deprecations::get( $id );
+		$deprecated  = $deprecation === null ? null : [
+			'since'       => $deprecation->since,
+			'replacement' => $deprecation->replacement,
+			'removal'     => $deprecation->removal,
+			'message'     => Deprecations::owner_message( $deprecation ),
+		];
 
 		$row = [
 			'id'              => $id,
@@ -201,7 +209,16 @@ class AbilitiesPayload {
 			'capability'      => '',
 			'capabilityRoles' => [],
 			'lastUsed'        => self::last_used( $log ),
-			'badges'          => [],
+			'badges'          => $deprecated === null ? [] : [
+				[
+					'id'    => 'deprecated',
+					'label' => __( 'Deprecated', 'albert-ai-butler' ),
+					'tone'  => 'warning',
+					'title' => $deprecated['message'],
+				],
+			],
+			// Where the deprecation applies: what replaces it and when it goes.
+			'deprecated'      => $deprecated,
 			'inputs'          => self::inputs( $ability->get_input_schema() ),
 			'output'          => self::output( $ability->get_output_schema() ),
 			'annotations'     => array_map(

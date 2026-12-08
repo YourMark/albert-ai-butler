@@ -431,6 +431,15 @@
 	color: var(--albert-color-text-muted);
 }
 
+.albert-flyin__deprecated {
+	margin: 0 0 var(--albert-space-200);
+	padding: var(--albert-space-200) var(--albert-space-300);
+	font-size: var(--albert-font-size-sm);
+	background: var(--albert-color-warning-surface);
+	border: 1px solid var(--albert-color-warning-tint-20);
+	border-radius: var(--albert-radius-sm);
+}
+
 .albert-flyin__description,
 .albert-flyin__returns {
 	margin: 0;

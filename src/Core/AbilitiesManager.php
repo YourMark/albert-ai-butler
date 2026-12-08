@@ -193,9 +193,15 @@ class AbilitiesManager implements Hookable {
 	 *
 	 * @return void
 	 * @since 1.0.0
+	 * @since 1.7.0 Records the ability's deprecation, if it declares one.
 	 */
 	public function add_ability( BaseAbility $ability ): void {
 		$this->abilities[ $ability->get_id() ] = $ability;
+
+		$deprecation = $ability->deprecation();
+		if ( $deprecation !== null ) {
+			Deprecations::declare( $ability->get_id(), $deprecation );
+		}
 	}
 
 	/**

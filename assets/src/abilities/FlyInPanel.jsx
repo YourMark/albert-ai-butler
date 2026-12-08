@@ -377,6 +377,14 @@ export default function FlyInPanel( {
 				</div>
 
 				<Section title={ __( 'Description', 'albert-ai-butler' ) }>
+					{ ability.deprecated && (
+						<p className="albert-flyin__deprecated">
+							<strong>
+								{ __( 'Deprecated.', 'albert-ai-butler' ) }
+							</strong>{ ' ' }
+							{ ability.deprecated.message }
+						</p>
+					) }
 					<p className="albert-flyin__description">
 						{ ability.description }
 					</p>
