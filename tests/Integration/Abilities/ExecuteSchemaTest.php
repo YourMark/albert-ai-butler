@@ -1232,6 +1232,47 @@ class ExecuteSchemaTest extends TestCase {
 	}
 
 	/**
+	 * A pattern update that sends only the name is accepted as in 1.6.0, writes nothing and says so.
+	 *
+	 * @return void
+	 */
+	public function test_update_pattern_with_only_the_name_changes_nothing(): void {
+		$ability = wp_get_ability( 'albert/update-pattern' );
+		if ( ! $ability ) {
+			$this->markTestSkipped( 'albert/update-pattern is not registered.' );
+		}
+
+		$created = ( new CreatePattern() )->execute(
+			[
+				'title'  => 'Pattern Left Alone',
+				'blocks' => [
+					[
+						'name'       => 'core/paragraph',
+						'attributes' => [ 'content' => 'v1' ],
+					],
+				],
+			]
+		);
+
+		$modified = get_post_field( 'post_modified_gmt', $created['id'] );
+		$result   = $ability->execute( [ 'name' => $created['name'] ] );
+
+		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
+		$this->assertFalse( $result['updated'] );
+		$this->assertStringStartsWith( 'Nothing changed.', $result['message'] );
+		$this->assertSame( $modified, get_post_field( 'post_modified_gmt', $created['id'] ) );
+
+		$changed = $ability->execute(
+			[
+				'name'   => $created['name'],
+				'synced' => false,
+			]
+		);
+		$this->assertTrue( $changed['updated'] );
+		$this->assertArrayNotHasKey( 'message', $changed );
+	}
+
+	/**
 	 * DeletePattern removes a user pattern and matches the output schema.
 	 *
 	 * @return void
