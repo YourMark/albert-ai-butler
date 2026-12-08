@@ -234,6 +234,11 @@ class AbilitySkills {
 	 * @since 1.7.0
 	 */
 	public static function served( string $slug, string $route ): void {
+		// The digest reads and hashes the body; skip it when nobody listens.
+		if ( ! has_action( 'albert/skills/served' ) ) {
+			return;
+		}
+
 		/**
 		 * Fires when a skill reaches an assistant.
 		 *
