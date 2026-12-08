@@ -5,7 +5,7 @@
  * filters left, density/layout right), scaled down to what Skills actually
  * has to filter by: source.
  */
-import { DataViews } from '@wordpress/dataviews/wp';
+import { DataViews } from '../shared/data-views';
 import { SelectControl } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import { FilterSelect, setSort, withAll } from '../shared/ToolbarControls';
@@ -47,7 +47,9 @@ export default function Toolbar( { view, onChangeView, sources } ) {
 					label={ __( 'Sort skills', 'albert-ai-butler' ) }
 					value={ view.sort?.field || 'slug' }
 					options={ SORT_OPTIONS }
-					onChange={ ( field ) => setSort( view, onChangeView, field ) }
+					onChange={ ( field ) =>
+						setSort( view, onChangeView, field )
+					}
 				/>
 				<DataViews.ViewConfig />
 				<DataViews.LayoutSwitcher />
