@@ -186,6 +186,47 @@ class ChangesAbilityTest extends TestCase {
 	}
 
 	/**
+	 * A dry run names another connection's later change by id and time only.
+	 *
+	 * @return void
+	 */
+	public function test_a_dry_run_hides_another_connections_later_change(): void {
+		$post_id = self::factory()->post->create( [ 'post_title' => 'Plans' ] );
+		$change  = $this->record(
+			'client-acme',
+			static fn() => wp_update_post(
+				[
+					'ID'         => $post_id,
+					'post_title' => 'Pricing',
+				]
+			)
+		);
+
+		$other = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		Window::open( new WindowContext( WindowContext::SOURCE_MCP, 'acme/work', $other, 'client-other', 'Other', null, null, null, 'secret note' ) );
+		wp_update_post(
+			[
+				'ID'         => $post_id,
+				'post_title' => 'Secret launch',
+			]
+		);
+		Window::close();
+
+		$dry = wp_get_ability( 'albert/revert-change' )->execute(
+			[
+				'change_id' => $change,
+				'dry_run'   => true,
+			]
+		);
+
+		$this->assertIsArray( $dry );
+		$this->assertSame( [ 'id', 'at' ], array_keys( $dry['later'][0] ) );
+		$this->assertArrayHasKey( 'actor', $dry['changes'][0], 'Its own change is shown in full.' );
+		$this->assertStringNotContainsString( 'secret note', (string) wp_json_encode( $dry ) );
+		$this->assertStringNotContainsString( 'client-other', (string) wp_json_encode( $dry ) );
+	}
+
+	/**
 	 * There is no way to force past a person's edit.
 	 *
 	 * @return void

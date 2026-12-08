@@ -132,11 +132,16 @@ class RevertChange extends BaseAbility {
 		}
 
 		if ( ! empty( $args['dry_run'] ) ) {
-			return [ 'dry_run' => true ] + $plan->to_array();
+			return [ 'dry_run' => true ] + ChangeLane::scoped( $plan->to_array() );
 		}
 
 		$result = $reverter->execute( $plan, get_current_user_id() );
 		if ( is_wp_error( $result ) ) {
+			$data = $result->get_error_data();
+			if ( is_array( $data ) && is_array( $data['plan'] ?? null ) ) {
+				$data['plan'] = ChangeLane::scoped( $data['plan'] );
+				return new WP_Error( $result->get_error_code(), $result->get_error_message(), $data );
+			}
 			return $result;
 		}
 

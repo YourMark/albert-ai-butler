@@ -102,6 +102,35 @@ final class ChangeLane {
 	}
 
 	/**
+	 * A plan as an assistant is shown it: a change that is not this
+	 * connection's own is only an id and a time, never who made it or why.
+	 *
+	 * @param array<string, mixed> $plan {@see \Albert\Undo\Revert\RevertPlan::to_array()}.
+	 *
+	 * @return array<string, mixed>
+	 * @since 1.7.0
+	 */
+	public static function scoped( array $plan ): array {
+		$connection = Api::connection();
+
+		foreach ( [ 'changes', 'later' ] as $list ) {
+			$plan[ $list ] = array_map(
+				static fn( array $change ): array => $connection !== null
+					&& ( $change['actor']['connection']['client_id'] ?? null ) === $connection['client_id']
+					&& (int) ( $change['actor']['authorised_by']['id'] ?? 0 ) === $connection['user_id']
+					? $change
+					: [
+						'id' => (int) $change['id'],
+						'at' => $change['at'] ?? null,
+					],
+				(array) ( $plan[ $list ] ?? [] )
+			);
+		}
+
+		return $plan;
+	}
+
+	/**
 	 * Where the owner reverts a change.
 	 *
 	 * @param int $change_id The change.
