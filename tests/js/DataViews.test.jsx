@@ -107,9 +107,8 @@ afterEach( () => {
 } );
 
 const click = ( element ) => act( () => element.click() );
-// The table's own checkboxes; the bulk bar repeats Select all.
 const checkbox = ( name ) =>
-	container.querySelector( `table input[aria-label="${ name }"]` );
+	container.querySelector( `input[aria-label="${ name }"]` );
 const bar = () =>
 	container.querySelector( '[role="group"][aria-label="Bulk actions"]' );
 const buttonNamed = ( name ) =>
@@ -154,12 +153,11 @@ test( 'selecting rows is spoken and sets the mixed state on Select all', () => {
 	expect( checkbox( 'Deselect all' ).indeterminate ).toBe( false );
 } );
 
-test( 'the bulk bar: select all, x of y selected, secondary actions, Clear selection', () => {
+test( 'the bulk bar: x of y selected, secondary actions, Clear selection', () => {
 	expect( bar() ).toBeNull();
 	click( checkbox( 'Select Alpha' ) );
 
-	const barSelectAll = bar().querySelector( 'input[type="checkbox"]' );
-	expect( barSelectAll.indeterminate ).toBe( true );
+	expect( bar().querySelector( 'input' ) ).toBeNull();
 	expect( bar().querySelector( '.albert-bulk-bar__count' ).textContent ).toBe(
 		'1 of 3 selected'
 	);
@@ -173,7 +171,7 @@ test( 'the bulk bar: select all, x of y selected, secondary actions, Clear selec
 		container.querySelector( '.albert-data-views__count' ).textContent
 	).toBe( '3 items' );
 
-	click( barSelectAll );
+	click( checkbox( 'Select all' ) );
 	expect(
 		bar().querySelector( '.albert-bulk-bar__count' ).textContent
 	).toBe( '3 of 3 selected' );

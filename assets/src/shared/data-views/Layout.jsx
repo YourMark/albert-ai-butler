@@ -130,11 +130,9 @@ function RowCheckbox( { item, selectable } ) {
 /**
  * "Select all" for the rows on this page, indeterminate when some are.
  *
- * @param {Object}  props               Props.
- * @param {boolean} props.isFocusTarget Whether the bulk bar hands focus here once it closes; the header's does, the bar's own does not.
  * @return {Element} The checkbox.
  */
-export function SelectAllCheckbox( { isFocusTarget = true } ) {
+export function SelectAllCheckbox() {
 	const { data, actions, getItemId, selection, setSelection, selectAllRef } =
 		useDataViews();
 	const ids = getSelectableItems( data, actions ).map( getItemId );
@@ -149,14 +147,11 @@ export function SelectAllCheckbox( { isFocusTarget = true } ) {
 
 	// Shared with the bulk bar, which hands focus here once it closes.
 	useEffect( () => {
-		if ( ! isFocusTarget ) {
-			return;
-		}
 		selectAllRef.current = ref.current;
 		return () => {
 			selectAllRef.current = null;
 		};
-	}, [ selectAllRef, isFocusTarget ] );
+	}, [ selectAllRef ] );
 
 	return (
 		<input
