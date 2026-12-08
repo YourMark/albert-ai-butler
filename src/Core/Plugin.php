@@ -90,6 +90,8 @@ use Albert\Abilities\WooCommerce\ViewProduct;
 use Albert\Admin\AbilitiesPage;
 use Albert\Admin\AdapterNudge;
 use Albert\Admin\Assets;
+use Albert\Admin\ChangeHistoryPrivacy;
+use Albert\Admin\ChangeJournalHealth;
 use Albert\Admin\Connections;
 use Albert\Admin\Connections\ClaudeDesktopBundle;
 use Albert\Admin\Connections\ConnectCapability;
@@ -102,6 +104,7 @@ use Albert\Settings\Overrides as SettingsOverrides;
 use Albert\Settings\Storage as SettingsStorage;
 use Albert\Admin\SkillsPage;
 use Albert\Cron\AllowedUserExpiry;
+use Albert\Cron\ChangeJournalPrune;
 use Albert\Cron\ConnectionRetentionSweep;
 use Albert\Cron\PendingActionSweep;
 use Albert\Cron\TokenCleanup;
@@ -134,6 +137,8 @@ use Albert\SafeMode\ApprovalPolicy as SafeModeApprovalPolicy;
 use Albert\SafeMode\Interceptor as SafeModeInterceptor;
 use Albert\SafeMode\ConnectionGuard as SafeModeConnectionGuard;
 use Albert\SafeMode\OptionRestorer as SafeModeOptionRestorer;
+use Albert\Undo\Journal as UndoJournal;
+use Albert\Undo\RevisionGuard;
 use Albert\Admin\Approvals;
 use WP\MCP\Core\McpAdapter;
 
@@ -283,6 +288,13 @@ class Plugin {
 		( new PendingActionSweep() )->register_hooks();
 		PendingActionSweep::schedule();
 
+		// Change journal: records what assistant calls change, so they can be
+		// undone. Not admin-only, the window opens on MCP requests.
+		( new UndoJournal() )->register_hooks();
+		( new RevisionGuard() )->register_hooks();
+		( new ChangeJournalPrune() )->register_hooks();
+		ChangeJournalPrune::schedule();
+
 		// Daily sweep of never-used and idle connections. Same self-healing reason.
 		( new ConnectionRetentionSweep() )->register_hooks();
 		ConnectionRetentionSweep::schedule();
@@ -311,6 +323,12 @@ class Plugin {
 
 			// Asks the owner to install the MCP Adapter plugin, wherever they look.
 			( new AdapterNudge() )->register_hooks();
+
+			// Site Health notice when the change history grows large, with a way to empty it.
+			( new ChangeJournalHealth() )->register_hooks();
+
+			// Suggested privacy policy text for the change history.
+			( new ChangeHistoryPrivacy() )->register_hooks();
 
 			// Unified abilities page (toggle abilities on/off).
 			( new AbilitiesPage() )->register_hooks();
@@ -749,6 +767,9 @@ class Plugin {
 		// Schedule the daily safe-mode pending-actions sweep.
 		PendingActionSweep::schedule();
 
+		// Schedule the nightly change-journal prune.
+		ChangeJournalPrune::schedule();
+
 		// Schedule the daily never-used/idle connection sweep.
 		ConnectionRetentionSweep::schedule();
 
@@ -779,6 +800,7 @@ class Plugin {
 		// Unschedule the daily expired-token cleanup.
 		TokenCleanup::unschedule();
 		PendingActionSweep::unschedule();
+		ChangeJournalPrune::unschedule();
 
 		// Unschedule the daily never-used/idle connection sweep.
 		ConnectionRetentionSweep::unschedule();

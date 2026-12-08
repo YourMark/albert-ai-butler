@@ -15,6 +15,7 @@ use Albert\Abstracts\BaseAbility;
 use Albert\Blocks\BlockSpecSchema;
 use Albert\Blocks\WriteContentResolver;
 use Albert\Core\Annotations;
+use Albert\Core\NoteInput;
 use WP_Error;
 use WP_REST_Request;
 
@@ -165,6 +166,11 @@ class Update extends BaseAbility {
 					'type'        => 'string',
 					'description' => 'The publish date in the site\'s timezone. With status "future" this is when it will be published.',
 				],
+				'changed'      => [
+					'type'        => 'boolean',
+					'description' => 'Only present, as false, when the call sent nothing to change.',
+				],
+				'message'      => [ 'type' => 'string' ],
 				'block_issues' => [
 					'type'        => 'array',
 					'description' => 'Optional, non-fatal block validation warnings (the post was still saved). Each is an actionable message such as "content[0].attributes.level must be between 1 and 6 (got 9). Defaulting to 2.". Fatal block problems are not returned here: they come back as a WP_Error with code "block_validation_failed" and the post is not updated.',
@@ -309,6 +315,12 @@ class Update extends BaseAbility {
 
 		if ( ! empty( $block_issues ) ) {
 			$result['block_issues'] = $block_issues;
+		}
+
+		// Only a note: runs as it did in 1.6.0, but is not reported as an update.
+		if ( NoteInput::only_target( $args ) ) {
+			$result['changed'] = false;
+			$result['message'] = NoteInput::NOTHING_CHANGED;
 		}
 
 		return $result;
