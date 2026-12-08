@@ -19,7 +19,7 @@ use Albert\Undo\Window;
 use Albert\Undo\WindowContext;
 
 /**
- * The last session per item, end to end: recorded, superseded, reverted.
+ * The last three sessions per item, end to end: recorded, superseded, reverted.
  *
  * @covers \Albert\Undo\Revert\Reverter
  * @covers \Albert\Undo\Storage\Repository::drop_superseded_by
@@ -87,13 +87,13 @@ class RevertRetentionTest extends TestCase {
 	}
 
 	/**
-	 * A newer session on the same post takes over: the older session's
-	 * changes to it are gone, its changes elsewhere stay, and the newer one
+	 * Three newer sessions on the same post take over: the oldest session's
+	 * changes to it are gone, its changes elsewhere stay, and the newest one
 	 * reverts with its own chain intact.
 	 *
 	 * @return void
 	 */
-	public function test_a_newer_session_takes_over_an_item(): void {
+	public function test_three_newer_sessions_take_over_an_item(): void {
 		$post_id = self::factory()->post->create( [ 'post_title' => 'One' ] );
 		$other   = self::factory()->post->create( [ 'post_title' => 'Elsewhere' ] );
 		$older   = $this->record(
@@ -114,26 +114,43 @@ class RevertRetentionTest extends TestCase {
 			),
 			'client-a'
 		);
-		$first   = $this->record(
-			static fn() => wp_update_post(
-				[
-					'ID'         => $post_id,
-					'post_title' => 'Three',
-				]
-			),
-			'client-b'
-		);
-		$second  = $this->record(
-			static fn() => wp_update_post(
-				[
-					'ID'         => $post_id,
-					'post_title' => 'Four',
-				]
-			),
-			'client-b'
-		);
+		foreach ( [
+			'client-b' => 'Three',
+			'client-c' => 'Four',
+		] as $client => $title ) {
+			$this->record(
+				static fn() => wp_update_post(
+					[
+						'ID'         => $post_id,
+						'post_title' => $title,
+					]
+				),
+				$client
+			);
+		}
 
 		$journal = new Repository();
+		$this->assertNotNull( $journal->entry( $older ), 'Two newer sessions: Free still keeps it.' );
+
+		$first  = $this->record(
+			static fn() => wp_update_post(
+				[
+					'ID'         => $post_id,
+					'post_title' => 'Five',
+				]
+			),
+			'client-d'
+		);
+		$second = $this->record(
+			static fn() => wp_update_post(
+				[
+					'ID'         => $post_id,
+					'post_title' => 'Six',
+				]
+			),
+			'client-d'
+		);
+
 		$this->assertNull( $journal->entry( $older ) );
 		$this->assertNotNull( $journal->entry( $kept ) );
 
@@ -143,7 +160,7 @@ class RevertRetentionTest extends TestCase {
 
 		$result = $reverter->execute( $plan, $this->admin );
 		$this->assertSame( RevertPlan::BACK, $result->outcome() );
-		$this->assertSame( 'Two', get_post( $post_id )->post_title, 'Back to how the newer session found it.' );
+		$this->assertSame( 'Four', get_post( $post_id )->post_title, 'Back to how the newest session found it.' );
 
 		$this->assertSame( RevertPlan::BACK, $this->revert( "post:{$other}", [ $kept ] )->outcome() );
 	}

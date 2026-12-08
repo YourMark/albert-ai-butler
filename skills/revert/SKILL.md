@@ -9,8 +9,8 @@ metadata:
 
 Albert records what you change through this connection, so you can put it back. You can only
 revert your own changes, made through this connection, as the same user, while Albert still keeps
-them: on a standard site, until a later conversation changes the same page, post or setting. The
-site owner can revert anything from Albert > Changes.
+them: on a standard site, until three later conversations have changed the same page, post or
+setting. The site owner can revert anything from Albert > Changes.
 
 ## Always look first
 
@@ -43,6 +43,7 @@ stay.
 - Report the `outcome` honestly. Never say "undone" for a `partial` revert: say which parts came
   back and which stayed, and why.
 - If `verified` is false, name the parts in `differences` and ask the person to check them.
+- Pass on every `notes` message, such as no recovery revision because revisions are off.
 - A post you created goes to the trash, not away for good, so the revert itself can be undone.
 - There is no way to force a part back. If the person wants a part back that a person changed
   since, they can do it themselves, or edit it with the normal abilities.

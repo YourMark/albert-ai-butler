@@ -670,6 +670,68 @@ class ReverterTest extends TestCase {
 	}
 
 	/**
+	 * With revisions on, the post as it was just before the revert is saved
+	 * as a revision, and the result has nothing to note.
+	 *
+	 * @return void
+	 */
+	public function test_a_revert_saves_a_recovery_revision(): void {
+		$post_id = self::factory()->post->create( [ 'post_content' => self::content( self::paragraph( 'One' ) ) ] );
+		$change  = $this->record( fn() => $this->set_content( $post_id, self::content( self::paragraph( 'One by Claude' ) ) ) );
+		$before  = count( wp_get_post_revisions( $post_id ) );
+
+		$result = $this->revert( "post:{$post_id}", [ $change ] );
+
+		$this->assertSame( RevertPlan::BACK, $result->outcome() );
+		$this->assertSame( [], $result->notes );
+		$this->assertSame( [], $result->to_array()['notes'] );
+		$latest = wp_get_post_revisions( $post_id );
+		$this->assertGreaterThan( $before, count( $latest ) );
+		$this->assertContains( self::content( self::paragraph( 'One by Claude' ) ), array_column( $latest, 'post_content' ), 'The state before the revert is a revision.' );
+	}
+
+	/**
+	 * With revisions off, recording keeps Albert's own copy of the content,
+	 * the revert still works, and the result says there is no recovery revision.
+	 *
+	 * @return void
+	 */
+	public function test_with_revisions_off_the_result_says_there_is_no_recovery_revision(): void {
+		add_filter( 'wp_revisions_to_keep', '__return_zero' );
+		try {
+			$post_id = self::factory()->post->create(
+				[
+					'post_title'   => 'Plans',
+					'post_content' => self::content( self::paragraph( 'One' ) ),
+				]
+			);
+			$change  = $this->record(
+				fn() => wp_update_post(
+					wp_slash(
+						[
+							'ID'           => $post_id,
+							'post_title'   => 'Pricing',
+							'post_content' => self::content( self::paragraph( 'One by Claude' ) ),
+						]
+					)
+				)
+			);
+
+			$result = $this->revert( "post:{$post_id}", [ $change ] );
+		} finally {
+			remove_filter( 'wp_revisions_to_keep', '__return_zero' );
+		}
+
+		$this->assertSame( RevertPlan::BACK, $result->outcome() );
+		$this->assertTrue( $result->verified );
+		$this->assertSame( 'Plans', get_post( $post_id )->post_title );
+		$this->assertSame( [ 'One' ], self::texts( get_post( $post_id )->post_content ) );
+		$this->assertSame( [], wp_get_post_revisions( $post_id ) );
+		$this->assertSame( [ RevertResult::NO_RECOVERY_REVISION ], array_column( $result->notes, 'code' ) );
+		$this->assertSame( 'No recovery revision: revisions are off on this site.', $result->to_array()['notes'][0]['message'] );
+	}
+
+	/**
 	 * Someone who could not edit the post cannot revert it.
 	 *
 	 * @return void

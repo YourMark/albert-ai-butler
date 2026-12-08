@@ -198,16 +198,20 @@ export default function ChangesApp() {
 			return;
 		}
 		const trashed = ( outcome.trashed || [] ).length > 0;
+		const notes = ( outcome.notes || [] ).map( ( note ) => note.message );
 		notify(
-			trashed
-				? __(
-						'Reverted. It is in the trash, so you can still bring it back. WordPress empties the trash after 30 days.',
-						'albert-ai-butler'
-				  )
-				: __(
-						'Reverted. Albert checked afterwards: it is back as it was.',
-						'albert-ai-butler'
-				  ),
+			[
+				trashed
+					? __(
+							'Reverted. It is in the trash, so you can still bring it back. WordPress empties the trash after 30 days.',
+							'albert-ai-butler'
+					  )
+					: __(
+							'Reverted. Albert checked afterwards: it is back as it was.',
+							'albert-ai-butler'
+					  ),
+				...notes,
+			].join( ' ' ),
 			'success'
 		);
 	};
@@ -415,7 +419,7 @@ export default function ChangesApp() {
 										days
 								  )
 								: __(
-										'When an assistant changes a post, page, image, category, tag or user through Albert, it shows up here. You can revert it until a later conversation changes the same item.',
+										'When an assistant changes a post, page, image, category, tag or user through Albert, it shows up here. You can revert it until three later conversations have changed the same item.',
 										'albert-ai-butler'
 								  ) }
 						</p>

@@ -116,6 +116,11 @@ export default function ResultDialog( {
 					) ) }
 				</ul>
 			) }
+			{ ( result.notes || [] ).map( ( note ) => (
+				<p key={ note.code } className="albert-revert__note">
+					{ note.message }
+				</p>
+			) ) }
 		</Dialog>
 	);
 }
