@@ -189,6 +189,7 @@ export default function RegisteredSkillPanel( {
 			<pre
 				className="albert-skill-flyin__body"
 				tabIndex={ 0 }
+				role="region"
 				aria-labelledby="albert-skill-original-title"
 			>
 				{ skill.original }

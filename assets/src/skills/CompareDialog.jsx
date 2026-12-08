@@ -110,6 +110,7 @@ export default function CompareDialog( {
 					<pre
 						className="albert-compare__text"
 						tabIndex={ 0 }
+						role="region"
 						aria-labelledby="albert-compare-theirs"
 					>
 						{ theirs }
@@ -125,6 +126,7 @@ export default function CompareDialog( {
 					<pre
 						className="albert-compare__text"
 						tabIndex={ 0 }
+						role="region"
 						aria-labelledby="albert-compare-mine"
 					>
 						{ mine }

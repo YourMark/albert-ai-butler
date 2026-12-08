@@ -74,6 +74,7 @@ export default function LinkedSkills( {
 				ref={ bodyRef }
 				className="albert-linked-skills__body"
 				tabIndex={ -1 }
+				role="group"
 				aria-label={ __( 'Skills sent along', 'albert-ai-butler' ) }
 			>
 				<p className="albert-linked-skills__intro">
