@@ -57,6 +57,7 @@ use Albert\Abilities\WordPress\Posts\Update as UpdatePost;
 use Albert\Abilities\WordPress\Posts\ViewPost;
 use Albert\Abilities\WordPress\Search\SearchContent;
 use Albert\Abilities\WordPress\SiteHealth\ViewSiteHealth;
+use Albert\Abilities\WordPress\Plugins\FindPlugins;
 use Albert\Abilities\WordPress\Revisions\FindRevisions;
 use Albert\Abilities\WordPress\Revisions\ViewRevision;
 use Albert\Abilities\WordPress\Revisions\RestoreRevision;
@@ -743,6 +744,28 @@ class ExecuteSchemaTest extends TestCase {
 	}
 
 	/**
+	 * FindPlugins returns results matching the output schema, with and without an update check.
+	 *
+	 * @return void
+	 */
+	public function test_find_plugins_output_matches_schema(): void {
+		delete_site_transient( 'update_plugins' );
+		$this->assert_execute_matches_schema( new FindPlugins(), [], 'FindPlugins' );
+
+		set_site_transient(
+			'update_plugins',
+			(object) [
+				'last_checked' => time(),
+				'checked'      => [],
+				'response'     => [],
+			]
+		);
+		$this->assert_execute_matches_schema( new FindPlugins(), [], 'FindPlugins' );
+
+		delete_site_transient( 'update_plugins' );
+	}
+
+	/**
 	 * The revision abilities return results matching their output schemas.
 	 *
 	 * @return void
@@ -1206,6 +1229,47 @@ class ExecuteSchemaTest extends TestCase {
 
 		$this->assertTrue( $result['updated'] );
 		$this->assertSame( 'synced', $result['syncStatus'] );
+	}
+
+	/**
+	 * A pattern update that sends only the name is accepted as in 1.6.0, writes nothing and says so.
+	 *
+	 * @return void
+	 */
+	public function test_update_pattern_with_only_the_name_changes_nothing(): void {
+		$ability = wp_get_ability( 'albert/update-pattern' );
+		if ( ! $ability ) {
+			$this->markTestSkipped( 'albert/update-pattern is not registered.' );
+		}
+
+		$created = ( new CreatePattern() )->execute(
+			[
+				'title'  => 'Pattern Left Alone',
+				'blocks' => [
+					[
+						'name'       => 'core/paragraph',
+						'attributes' => [ 'content' => 'v1' ],
+					],
+				],
+			]
+		);
+
+		$modified = get_post_field( 'post_modified_gmt', $created['id'] );
+		$result   = $ability->execute( [ 'name' => $created['name'] ] );
+
+		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
+		$this->assertFalse( $result['updated'] );
+		$this->assertStringStartsWith( 'Nothing changed.', $result['message'] );
+		$this->assertSame( $modified, get_post_field( 'post_modified_gmt', $created['id'] ) );
+
+		$changed = $ability->execute(
+			[
+				'name'   => $created['name'],
+				'synced' => false,
+			]
+		);
+		$this->assertTrue( $changed['updated'] );
+		$this->assertArrayNotHasKey( 'message', $changed );
 	}
 
 	/**
