@@ -332,7 +332,7 @@ class NativeSkills implements Hookable {
 	private function declare_extension( WP_REST_Response $response, \stdClass $answer ): void {
 		$capabilities = $answer->result->capabilities;
 
-		if ( isset( $capabilities->extensions->{self::EXTENSION} ) || self::servable() === [] ) {
+		if ( isset( $capabilities->extensions->{self::EXTENSION} ) || ! self::any_servable() ) {
 			return;
 		}
 
@@ -452,6 +452,22 @@ class NativeSkills implements Hookable {
 		}
 
 		return $entries;
+	}
+
+	/**
+	 * Whether at least one available skill can be served, without building every entry.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	private static function any_servable(): bool {
+		foreach ( SkillRegistry::available() as $skill ) {
+			if ( self::is_servable( $skill ) && $skill->body() !== '' ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
