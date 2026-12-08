@@ -42,6 +42,7 @@
 
 .albert-abilities__summary {
 	display: flex;
+	align-items: baseline;
 	gap: 18px;
 	margin: 0;
 	font-size: var(--albert-font-size-sm);
@@ -51,6 +52,17 @@
 .albert-abilities__summary strong {
 	font-weight: var(--albert-font-weight-semibold);
 	color: var(--albert-color-text);
+}
+
+/* The way into the review page: the summary's own size and line, the link
+   colour throughout, its number included. */
+.albert-abilities__review-link {
+	color: var(--albert-color-accent);
+	text-underline-offset: 2px;
+}
+
+.albert-abilities__summary .albert-abilities__review-link strong {
+	color: inherit;
 }
 
 .albert-abilities__bulk-all {
