@@ -440,6 +440,15 @@ class SkillRegistryTest extends TestCase {
 	}
 
 	/**
+	 * The alt text skill is linked to the media abilities only, not to every post and page edit.
+	 *
+	 * @return void
+	 */
+	public function test_the_alt_text_skill_links_only_media(): void {
+		$this->assertSame( [ 'albert/find-media', 'albert/view-media', 'albert/update-media' ], SkillRegistry::get( 'media-alt-text' )->abilities() );
+	}
+
+	/**
 	 * A loader built the 1.6.0 way, with a parser, still returns the prompts.
 	 *
 	 * @return void

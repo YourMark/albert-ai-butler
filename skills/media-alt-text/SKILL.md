@@ -2,7 +2,7 @@
 name: media-alt-text
 description: How to set alt text for each place an image is used, which ability changes which placement, and what to do when you have not seen the image. Read this before setting alt text on any image.
 metadata:
-  abilities: "albert/find-media albert/view-media albert/update-media albert/view-post albert/view-page albert/edit-post-block albert/edit-page-block albert/update-post albert/update-page"
+  abilities: "albert/find-media albert/view-media albert/update-media"
 ---
 
 # Alt text through Albert
