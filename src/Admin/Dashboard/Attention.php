@@ -69,7 +69,7 @@ class Attention {
 	public const DISMISS_ACTION = NotificationCenter::DISMISS_ACTION;
 
 	/**
-	 * Id of the warning about abilities being phased out.
+	 * Id of the warning about deprecated abilities.
 	 *
 	 * @since 1.7.0
 	 * @var string
@@ -282,7 +282,7 @@ class Attention {
 	}
 
 	/**
-	 * Switched-on abilities being phased out on this site, as one warning.
+	 * Switched-on deprecated abilities on this site, as one warning.
 	 *
 	 * Like the abilities to review, it summarises and the Abilities screen's
 	 * Deprecated filter is where each one is decided; the fly-in there says
@@ -314,13 +314,13 @@ class Attention {
 				'tone'        => 'warning',
 				'title'       => sprintf(
 					/* translators: %s: number of abilities */
-					_n( '%s ability is being phased out', '%s abilities are being phased out', $count, 'albert-ai-butler' ),
+					_n( '%s ability is deprecated', '%s abilities are deprecated', $count, 'albert-ai-butler' ),
 					number_format_i18n( $count )
 				),
 				'detail'      => self::deprecated_detail( $deprecations ),
 				'action'      => [
 					// The count is in the title; the label names the thing.
-					'label' => _n( 'Review phased-out ability', 'Review phased-out abilities', $count, 'albert-ai-butler' ),
+					'label' => _n( 'Review deprecated ability', 'Review deprecated abilities', $count, 'albert-ai-butler' ),
 					'url'   => add_query_arg( 'badges', 'deprecated', admin_url( 'admin.php?page=albert-abilities' ) ),
 				],
 				'dismissible' => true,

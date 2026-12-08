@@ -107,7 +107,7 @@ class DeprecationsTest extends TestCase {
 		$this->assertSame( 'deprecated', AbilitiesPayload::row( 'albert/view-user' )['badges'][0]['id'] );
 		$this->assertStringContainsString( 'WordPress 7.2', AbilitiesPayload::row( 'albert/view-user' )['deprecated']['message'] );
 		$this->only_view_user();
-		$this->assertSame( '1 ability is being phased out', $this->warning()['title'] );
+		$this->assertSame( '1 ability is deprecated', $this->warning()['title'] );
 		$this->assertSame( 'It keeps working, and will be removed in a future release. WordPress 7.2 will have a replacement for it.', $this->warning()['detail'] );
 
 		// The assistant and the tool description stay plain: nothing to use yet.
@@ -278,7 +278,7 @@ class DeprecationsTest extends TestCase {
 		$this->assertTrue( $item['dismissible'] );
 		$this->assertSame( [ 'albert/view-user' ], $item['fingerprint'] );
 		$this->assertSame( 'It keeps working, and will be removed in a future release. WordPress has a replacement for it.', $item['detail'] );
-		$this->assertSame( 'Review the phased-out ability', $item['action']['label'] );
+		$this->assertSame( 'Review deprecated ability', $item['action']['label'] );
 		$this->assertSame( admin_url( 'admin.php?page=albert-abilities&badges=deprecated' ), $item['action']['url'] );
 
 		AbilitiesState::set_enabled( 'albert/view-user', false );
@@ -339,10 +339,10 @@ class DeprecationsTest extends TestCase {
 		wp_unregister_ability( 'acme/old-thing' );
 
 		$this->assertCount( 1, array_filter( ( new Attention() )->items(), static fn( array $i ): bool => $i['id'] === Attention::DEPRECATED_ID ) );
-		$this->assertSame( '2 abilities are being phased out', $item['title'] );
+		$this->assertSame( '2 abilities are deprecated', $item['title'] );
 		$this->assertSame( [ 'acme/old-thing', 'albert/view-user' ], $item['fingerprint'] );
 		$this->assertSame( 'They keep working, and will be removed in a future release. WordPress has replacements for them.', $item['detail'] );
-		$this->assertSame( 'Review the phased-out abilities', $item['action']['label'] );
+		$this->assertSame( 'Review deprecated abilities', $item['action']['label'] );
 	}
 
 	/**

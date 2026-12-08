@@ -150,7 +150,7 @@ class DismissedTest extends TestCase {
 		return [
 			'id'          => 'abilities',
 			'tone'        => 'warning',
-			'title'       => 'Some abilities are being phased out',
+			'title'       => 'Some abilities are deprecated',
 			'dismissible' => true,
 			'fingerprint' => $set,
 		];

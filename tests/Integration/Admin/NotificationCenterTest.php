@@ -383,7 +383,7 @@ class NotificationCenterTest extends TestCase {
 			[
 				'id'          => 'set',
 				'tone'        => 'warning',
-				'title'       => 'Some abilities are being phased out',
+				'title'       => 'Some abilities are deprecated',
 				'dismissible' => true,
 				'fingerprint' => [ 'b', 'a' ],
 			],
@@ -409,7 +409,7 @@ class NotificationCenterTest extends TestCase {
 			[
 				'id'          => 'set',
 				'tone'        => 'warning',
-				'title'       => 'Some abilities are being phased out',
+				'title'       => 'Some abilities are deprecated',
 				'dismissible' => true,
 				'fingerprint' => [ 'a' ],
 			],
