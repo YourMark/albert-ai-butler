@@ -14,8 +14,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * The status and attention groups, and the counts drawn from them.
  *
- * The card's count, the panel's count and the bell count from here, so they
- * cannot disagree.
+ * The card and the panel list the same items in the same order, and their
+ * counts and the bell's come from here, so they cannot disagree.
  *
  * @since 1.7.0
  */
@@ -75,7 +75,7 @@ final class NotificationSet {
 	}
 
 	/**
-	 * Every item the panel lists: connection problems first, then the card's items.
+	 * Every item the card and the panel list: connection problems, other problems, then warnings.
 	 *
 	 * @since 1.7.0
 	 *
@@ -83,17 +83,6 @@ final class NotificationSet {
 	 */
 	public function panel_items(): array {
 		return array_merge( $this->status, $this->attention );
-	}
-
-	/**
-	 * Items in the card: the attention group, without the problems the status card shows.
-	 *
-	 * @since 1.7.0
-	 *
-	 * @return int
-	 */
-	public function attention_count(): int {
-		return count( $this->attention );
 	}
 
 	/**
@@ -121,14 +110,14 @@ final class NotificationSet {
 	}
 
 	/**
-	 * The bell's number, and the panel's: every item the panel lists.
+	 * The bell's number, the panel's and the card's: every item they list.
 	 *
 	 * @since 1.7.0
 	 *
 	 * @return int
 	 */
 	public function bell_count(): int {
-		return count( $this->status ) + $this->attention_count();
+		return count( $this->status ) + count( $this->attention );
 	}
 
 	/**

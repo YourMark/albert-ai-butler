@@ -7,10 +7,13 @@
 
 namespace Albert\Tests\Integration\Admin\Dashboard;
 
+use Albert\Admin\Dashboard;
 use Albert\Admin\Dashboard\AttentionCard;
 use Albert\Admin\Dashboard\AttentionItem;
 use Albert\Admin\Dashboard\NotificationSet;
 use Albert\Admin\Dashboard\StatusCard;
+use Albert\Admin\NotificationCenter;
+use Albert\Logging\Repository as LoggingRepository;
 use Albert\Tests\TestCase;
 use DOMDocument;
 use DOMElement;
@@ -22,6 +25,7 @@ use DOMXPath;
  * @covers \Albert\Admin\Dashboard\AttentionCard
  * @covers \Albert\Admin\Dashboard\AttentionItem
  * @covers \Albert\Admin\Dashboard\StatusCard
+ * @covers \Albert\Admin\Dashboard\NotificationSet
  */
 class AttentionCardTest extends TestCase {
 
@@ -100,7 +104,7 @@ class AttentionCardTest extends TestCase {
 		$this->assertSame( 0, $xpath->query( './/*[@class="albert-attention__actions"]/time/following-sibling::*', $item )->length, 'The date ends the row.' );
 
 		$link = $this->only( $xpath, './/*[@class="albert-attention__actions"]/a', $item );
-		$this->assertSame( 'button button-small albert-attention__button', $link->getAttribute( 'class' ), 'WordPress\'s small secondary button.' );
+		$this->assertSame( 'albert-button-tertiary albert-attention__button', $link->getAttribute( 'class' ), 'A tertiary button: an action repeated per item.' );
 		$this->assertSame( 'https://example.org/review', $link->getAttribute( 'href' ) );
 		$this->assertSame( 'yes', $link->getAttribute( 'data-thing' ) );
 		$this->assertFalse( $link->hasAttribute( 'onclick' ), 'Only data-* attributes pass.' );
@@ -170,45 +174,48 @@ class AttentionCardTest extends TestCase {
 	}
 
 	/**
-	 * The card holds problems and warnings only, and no connection problems.
+	 * The card lists connection problems too, first, and counts them.
 	 *
 	 * @return void
 	 */
-	public function test_the_card_lists_attention_items_only(): void {
-		$xpath = $this->render_card(
-			[
-				[
-					'id'                 => 'limit',
-					'tone'               => 'danger',
-					'title'              => 'New assistants can\'t connect',
-					'blocks_connections' => true,
-				],
-				[
-					'id'    => 'one',
-					'tone'  => 'warning',
-					'title' => 'One',
-				],
-				[
-					'id'    => 'two',
-					'tone'  => 'danger',
-					'title' => 'Two',
-				],
-				[
-					'id'    => 'news',
-					'tone'  => 'info',
-					'title' => 'Information, shown as a warning',
-				],
-			]
+	public function test_the_card_lists_connection_problems_first(): void {
+		$xpath = $this->render_card( $this->mixed_items() );
+
+		$this->assertSame( [ 'limit', 'two', 'one', 'news' ], $this->ids( $xpath, '//ul[@class="albert-attention__list"]/li' ), 'Connection problems, other problems, then warnings; info shows as a warning.' );
+		$this->assertSame( '4', $this->text( $xpath, '//*[contains(@class, "albert-attention__count-number")]' ) );
+		$this->assertSame( '4 items', $this->text( $xpath, '//*[contains(@class, "albert-attention__count-text")]' ) );
+
+		$limit = $this->only( $xpath, '//li[@data-albert-item="limit"]' );
+		$this->assertStringContainsString( 'albert-attention__item--urgent', $limit->getAttribute( 'class' ), 'The same item component as any problem.' );
+		$this->assertSame( 'Change permalinks', $this->text( $xpath, './/a[@class="albert-button-tertiary albert-attention__button"]', $limit ) );
+		$this->assertSame( 'Albert needs a permalink structure.', $this->text( $xpath, './/*[@class="albert-attention__detail"]', $limit ) );
+	}
+
+	/**
+	 * The card and the panel list the same items in the same order.
+	 *
+	 * @return void
+	 */
+	public function test_the_card_and_the_panel_list_the_same_items(): void {
+		$set = NotificationSet::from_items( $this->mixed_items() );
+		( new \ReflectionProperty( NotificationCenter::class, 'current' ) )->setValue( null, $set );
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+
+		ob_start();
+		( new NotificationCenter() )->render();
+		$panel = $this->parse( (string) ob_get_clean() );
+		NotificationCenter::flush();
+
+		$card = $this->render_card( $this->mixed_items() );
+
+		$this->assertSame(
+			$this->ids( $card, '//ul[@class="albert-attention__list"]/li' ),
+			$this->ids( $panel, '//ul[@class="albert-notifications__list"]/li' )
 		);
-
-		$ids = [];
-		foreach ( $xpath->query( '//ul[@class="albert-attention__list"]/li' ) as $li ) {
-			$ids[] = $li instanceof DOMElement ? $li->getAttribute( 'data-albert-item' ) : '';
-		}
-
-		$this->assertSame( [ 'two', 'one', 'news' ], $ids, 'Problems first; the connection problem is in the status card, and info shows as a warning.' );
-		$this->assertSame( '3', $this->text( $xpath, '//*[contains(@class, "albert-attention__count-number")]' ) );
-		$this->assertSame( '3 items', $this->text( $xpath, '//*[contains(@class, "albert-attention__count-text")]' ) );
+		$this->assertSame(
+			$this->text( $card, '//*[contains(@class, "albert-attention__count-number")]' ),
+			$this->text( $panel, '//*[contains(@class, "albert-attention__count-number")]' )
+		);
 	}
 
 	/**
@@ -259,13 +266,12 @@ class AttentionCardTest extends TestCase {
 	}
 
 	/**
-	 * One connection error is the status card's heading, with detail and action.
+	 * One connection error: the danger icon and its title as the heading, nothing else.
 	 *
 	 * @return void
 	 */
 	public function test_the_status_card_with_one_problem(): void {
-		ob_start();
-		( new StatusCard() )->render(
+		$xpath = $this->render_status(
 			[
 				[
 					'id'     => 'limit',
@@ -279,23 +285,24 @@ class AttentionCardTest extends TestCase {
 				],
 			]
 		);
-		$xpath = $this->parse( (string) ob_get_clean() );
 
-		$this->assertSame( 'New assistants can\'t connect: the connection limit is reached', $this->text( $xpath, '//h2' ) );
-		$this->assertSame( 'This site allows 25 connected apps.', $this->text( $xpath, '//*[@class="albert-setupdone__detail"]' ) );
-		$this->assertSame( 'Open Connections screen', $this->text( $xpath, '//a[@class="button button-small albert-attention__button albert-setupdone__action"]' ) );
-		$this->assertSame( 0, $xpath->query( '//a//svg' )->length, 'No arrow.' );
-		$this->assertSame( 0, $xpath->query( '//button' )->length, 'No dismiss.' );
+		$section = $this->only( $xpath, '//section' );
+		$heading = $this->only( $xpath, '//h2' );
+
+		$this->assertSame( 'New assistants can\'t connect: the connection limit is reached', $this->content( $heading ) );
+		$this->assertSame( $heading->getAttribute( 'id' ), $section->getAttribute( 'aria-labelledby' ) );
+		$this->assertSame( 'true', $this->only( $xpath, '//*[@class="albert-setupdone__icon"]/svg' )->getAttribute( 'aria-hidden' ) );
+		$this->assertStringNotContainsString( 'This site allows', $section->textContent, 'No explanation: the card below has it.' ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM property.
+		$this->assertSame( 0, $xpath->query( '//a | //button | //*[@role] | //*[@aria-live]' )->length, 'No controls, and nothing announced on load.' );
 	}
 
 	/**
-	 * Several connection errors share one heading and a line each.
+	 * Several connection errors share one heading and nothing else.
 	 *
 	 * @return void
 	 */
 	public function test_the_status_card_with_several_problems(): void {
-		ob_start();
-		( new StatusCard() )->render(
+		$xpath = $this->render_status(
 			[
 				[
 					'id'     => 'permalinks',
@@ -311,11 +318,105 @@ class AttentionCardTest extends TestCase {
 				],
 			]
 		);
-		$xpath = $this->parse( (string) ob_get_clean() );
 
 		$this->assertSame( 'Assistants can\'t connect', $this->text( $xpath, '//h2' ) );
-		$this->assertSame( 2, $xpath->query( '//ul[@class="albert-setupdone__problems"]/li' )->length );
-		$this->assertSame( 1, $xpath->query( '//a' )->length, 'Only the problem with an action has a link.' );
+		$this->assertSame( 0, $xpath->query( '//ul | //p | //a | //button' )->length );
+	}
+
+	/**
+	 * Without connection errors the status card stays "connected and ready".
+	 *
+	 * @return void
+	 */
+	public function test_the_status_card_when_assistants_can_connect(): void {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		( new \ReflectionProperty( NotificationCenter::class, 'current' ) )->setValue( null, NotificationSet::from_items( [] ) );
+
+		$method = new \ReflectionMethod( Dashboard::class, 'render_ready_status' );
+		ob_start();
+		$method->invoke(
+			new Dashboard( new LoggingRepository() ),
+			1,
+			[
+				'enabled' => 3,
+				'total'   => 5,
+			]
+		);
+		$xpath = $this->parse( (string) ob_get_clean() );
+		NotificationCenter::flush();
+
+		$this->assertSame( 'Albert is connected and ready', $this->text( $xpath, '//*[@class="albert-setupdone__title"]' ) );
+		$this->assertSame( 'Setup complete. 1 assistant connected, 3 of 5 abilities enabled.', $this->text( $xpath, '//*[@class="albert-setupdone__detail"]' ) );
+		$this->assertStringContainsString( 'dashicons-yes-alt', $this->only( $xpath, '//*[contains(@class, "albert-setupdone__icon")]' )->getAttribute( 'class' ) );
+		$this->assertSame( 0, $xpath->query( '//*[contains(@class, "albert-setupdone--problem")]' )->length );
+	}
+
+	/**
+	 * A connection problem, two other problems and a warning, as an add-on might send them.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function mixed_items(): array {
+		return [
+			[
+				'id'    => 'one',
+				'tone'  => 'warning',
+				'title' => 'One',
+			],
+			[
+				'id'                 => 'limit',
+				'tone'               => 'danger',
+				'title'              => 'Assistants can\'t connect while permalinks are Plain',
+				'detail'             => 'Albert needs a permalink structure.',
+				'action'             => [
+					'label' => 'Change permalinks',
+					'url'   => 'https://example.org/permalinks',
+				],
+				'blocks_connections' => true,
+			],
+			[
+				'id'    => 'two',
+				'tone'  => 'danger',
+				'title' => 'Two',
+			],
+			[
+				'id'    => 'news',
+				'tone'  => 'info',
+				'title' => 'Information, shown as a warning',
+			],
+		];
+	}
+
+	/**
+	 * The status card for these problems.
+	 *
+	 * @param array<int, array<string, mixed>> $problems Connection problems.
+	 *
+	 * @return DOMXPath
+	 */
+	private function render_status( array $problems ): DOMXPath {
+		ob_start();
+		( new StatusCard() )->render( $problems );
+
+		return $this->parse( (string) ob_get_clean() );
+	}
+
+	/**
+	 * The item ids a query matches, in order.
+	 *
+	 * @param DOMXPath $xpath Document.
+	 * @param string   $query XPath to the list items.
+	 *
+	 * @return array<int, string>
+	 */
+	private function ids( DOMXPath $xpath, string $query ): array {
+		$ids = [];
+
+		foreach ( $xpath->query( $query ) as $li ) {
+			$ids[] = $li instanceof DOMElement ? $li->getAttribute( 'data-albert-item' ) : '';
+		}
+
+		return $ids;
 	}
 
 	/**

@@ -72,15 +72,8 @@
 }
 
 .albert-abilities__error,
-.albert-abilities__policy,
-.albert-abilities__review {
+.albert-abilities__policy {
 	margin: 0 0 12px;
-}
-
-.albert-abilities__review-actions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--albert-space-200);
 }
 
 .albert-abilities__loading {
@@ -614,12 +607,46 @@ code.albert-flyin__card-value {
 	font-weight: 600;
 }
 
-/* Selection bulk bar, moved to the top (below the toolbar). Only styled when it
-   actually has content, so there's no empty bar when nothing is selected. */
-.albert-abilities__bulkbar {
-	background: var(--albert-color-accent-surface);
-	border-bottom: 1px solid var(--albert-color-border);
-	padding: 6px 12px;
+/* The one bar between the filters and the column headers: the review state or
+   the bulk actions, never both. Neutral, so the warning icon and the selected
+   rows' tint are the only colour in it. */
+.albert-abilities__bar {
+	padding: 10px var(--albert-space-400);
+	border-block-end: 1px solid var(--albert-color-border-subtle);
+	background: var(--albert-color-surface-sunken);
+}
+
+.albert-abilities__review-message {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--albert-space-200);
+	min-inline-size: 0;
+}
+
+.albert-abilities__review-message p {
+	margin: 0;
+	color: var(--albert-color-text);
+	line-height: 20px;
+}
+
+.albert-abilities__review-message strong {
+	font-weight: var(--albert-font-weight-semibold);
+}
+
+.albert-abilities__review-icon {
+	display: flex;
+	flex: none;
+	color: var(--albert-color-warning);
+}
+
+/* The admin theme's 2px outline, 2px off the control, in place of the
+   components' own 1.5px ring, as on every other Albert control. */
+.albert-abilities__bar :is(.components-button, input):focus-visible,
+.albert-abilities__summary-row .components-button:focus-visible,
+.albert-abilities__review-link:focus-visible {
+	outline: var(--albert-focus-width) solid var(--albert-focus-color);
+	outline-offset: 2px;
+	box-shadow: none;
 }
 
 /* Permissions section — Free default. Mirrors Premium's Capability/Custom

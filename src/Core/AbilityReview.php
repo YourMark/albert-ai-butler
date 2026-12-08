@@ -94,24 +94,6 @@ class AbilityReview {
 	}
 
 	/**
-	 * The Abilities screen's "new abilities" notice, as an item to ignore.
-	 *
-	 * The fingerprint is the latest arrival, so an ignored notice comes back
-	 * for a new arrival but not while the owner works through the list.
-	 *
-	 * @return array{id: string, fingerprint: string}
-	 * @since 1.7.0
-	 */
-	public static function screen_notice(): array {
-		$pending = self::registered();
-
-		return [
-			'id'          => 'abilities-to-review-screen',
-			'fingerprint' => $pending === [] ? '' : (string) max( $pending ),
-		];
-	}
-
-	/**
 	 * Whether an ability awaits review.
 	 *
 	 * @param string $ability_id Ability ID.

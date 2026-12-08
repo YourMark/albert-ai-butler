@@ -12,7 +12,6 @@
 namespace Albert\Admin\Rest;
 
 use Albert\Admin\AbilitiesPayload;
-use Albert\Admin\Dashboard\Dismissed;
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\Core\AbilitiesRegistry;
 use Albert\Core\AbilitiesState;
@@ -125,16 +124,6 @@ class AbilitiesController implements Hookable {
 						'additionalProperties' => [ 'type' => 'integer' ],
 					],
 				],
-			]
-		);
-
-		register_rest_route(
-			$namespace,
-			'/abilities/dismiss-review-notice',
-			[
-				'methods'             => WP_REST_Server::CREATABLE,
-				'callback'            => [ $this, 'dismiss_review_notice' ],
-				'permission_callback' => [ $this, 'check_permission' ],
 			]
 		);
 
@@ -275,23 +264,6 @@ class AbilitiesController implements Hookable {
 		return rest_ensure_response(
 			[ 'restored' => AbilityReview::restore( (array) $request['abilities'] ) ]
 		);
-	}
-
-	/**
-	 * POST /abilities/dismiss-review-notice — ignore the "new abilities" notice for
-	 * the site until another ability arrives. The abilities stay on the review list.
-	 *
-	 * @return WP_REST_Response
-	 * @since 1.7.0
-	 */
-	public function dismiss_review_notice(): WP_REST_Response {
-		$notice = AbilityReview::screen_notice();
-
-		if ( $notice['fingerprint'] !== '' ) {
-			Dismissed::dismiss( $notice );
-		}
-
-		return rest_ensure_response( [ 'dismissed' => $notice['fingerprint'] !== '' ] );
 	}
 
 	/**

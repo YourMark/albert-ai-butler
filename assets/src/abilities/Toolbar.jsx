@@ -132,6 +132,7 @@ export default function Toolbar( {
 						onChangeView={ onChangeView }
 						label={ __( 'Filter by review', 'albert-ai-butler' ) }
 						field="review"
+						className="albert-abilities__review-filter"
 						options={ REVIEW_OPTIONS }
 					/>
 				) }
