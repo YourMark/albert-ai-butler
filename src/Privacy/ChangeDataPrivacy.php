@@ -18,7 +18,9 @@ use Albert\Undo\Storage\Repository;
 /**
  * Exports and erases what the change journal holds about a person: the
  * changes made through connections they authorised, with the assistant's
- * notes, and the earlier versions of their own account kept for a revert.
+ * notes and add-ons' entry data, and the earlier versions of their own
+ * account and of their comments kept for a revert. A commenter without an
+ * account is found by address.
  *
  * Erasing keeps the rows: the owner still sees that something changed and
  * why it cannot be reverted any more. Which connection made a change stays
@@ -104,17 +106,11 @@ class ChangeDataPrivacy implements Hookable {
 	 * @since 1.7.0
 	 */
 	public function export( $email, $page = 1 ): array {
-		$user = get_user_by( 'email', (string) $email );
-		if ( ! $user instanceof \WP_User ) {
-			return [
-				'data' => [],
-				'done' => true,
-			];
-		}
-
-		$page = max( 1, (int) $page );
-		$rows = $this->repository()->user_entries( $user->ID, self::PER_PAGE, ( $page - 1 ) * self::PER_PAGE );
-		$data = [];
+		$user    = get_user_by( 'email', (string) $email );
+		$user_id = $user instanceof \WP_User ? $user->ID : 0;
+		$page    = max( 1, (int) $page );
+		$rows    = $user_id > 0 ? $this->repository()->user_entries( $user_id, self::PER_PAGE, ( $page - 1 ) * self::PER_PAGE ) : [];
+		$data    = [];
 
 		foreach ( $rows as $row ) {
 			$data[] = [
@@ -128,6 +124,7 @@ class ChangeDataPrivacy implements Hookable {
 							self::pair( __( 'Assistant', 'albert-ai-butler' ), (string) ( $row['client_name'] ?? '' ) ),
 							self::pair( __( 'Ability', 'albert-ai-butler' ), (string) $row['ability_name'] ),
 							self::pair( __( 'Note from the assistant', 'albert-ai-butler' ), (string) ( $row['note'] ?? '' ) ),
+							self::pair( __( 'Add-on data', 'albert-ai-butler' ), is_string( $row['meta'] ?? null ) ? $row['meta'] : '' ),
 						]
 					)
 				),
@@ -135,20 +132,23 @@ class ChangeDataPrivacy implements Hookable {
 		}
 
 		if ( $page === 1 ) {
-			foreach ( $this->repository()->items_of_thing( 'user:' . $user->ID ) as $item ) {
-				$fields = [
-					...self::fields( is_array( $item['before'] ) ? $item['before'] : [], '' ),
-					/* translators: %s: field name. */
-					...self::fields( is_array( $item['preview'] ) ? $item['preview'] : [], __( '%s after the change', 'albert-ai-butler' ) ),
-				];
-
-				if ( $fields !== [] ) {
-					$data[] = [
-						'group_id'    => 'albert-change-account',
-						'group_label' => __( 'Versions of your account kept for a revert', 'albert-ai-butler' ),
-						'item_id'     => 'albert-change-item-' . (int) $item['id'],
-						'data'        => $fields,
+			foreach ( $this->things( (string) $email, $user_id ) as $thing_key ) {
+				$is_account = str_starts_with( $thing_key, 'user:' );
+				foreach ( $this->repository()->items_of_thing( $thing_key ) as $item ) {
+					$fields = [
+						...self::fields( is_array( $item['before'] ) ? $item['before'] : [], '' ),
+						/* translators: %s: field name. */
+						...self::fields( is_array( $item['preview'] ) ? $item['preview'] : [], __( '%s after the change', 'albert-ai-butler' ) ),
 					];
+
+					if ( $fields !== [] ) {
+						$data[] = [
+							'group_id'    => $is_account ? 'albert-change-account' : 'albert-change-comment',
+							'group_label' => $is_account ? __( 'Versions of your account kept for a revert', 'albert-ai-butler' ) : __( 'Versions of your comments kept for a revert', 'albert-ai-butler' ),
+							'item_id'     => 'albert-change-item-' . (int) $item['id'],
+							'data'        => $fields,
+						];
+					}
 				}
 			}
 		}
@@ -172,25 +172,60 @@ class ChangeDataPrivacy implements Hookable {
 	public function erase( $email, $page = 1 ): array {
 		unset( $page );
 
-		$user = get_user_by( 'email', (string) $email );
-		if ( ! $user instanceof \WP_User ) {
-			return [
-				'items_removed'  => false,
-				'items_retained' => false,
-				'messages'       => [],
-				'done'           => true,
-			];
+		$user    = get_user_by( 'email', (string) $email );
+		$user_id = $user instanceof \WP_User ? $user->ID : 0;
+
+		$erased = 0;
+		foreach ( $this->things( (string) $email, $user_id ) as $thing_key ) {
+			$erased += $this->repository()->erase_thing( $thing_key );
 		}
 
-		$erased   = $this->repository()->erase_thing( 'user:' . $user->ID );
-		$notes    = $this->repository()->forget_notes( $user->ID );
-		$retained = $this->repository()->user_entries( $user->ID, 1 ) !== [];
+		$notes    = $user_id > 0 ? $this->repository()->forget_notes( $user_id ) : 0;
+		$retained = $user_id > 0 && $this->repository()->user_entries( $user_id, 1 ) !== [];
 
 		return [
 			'items_removed'  => $erased + $notes > 0,
 			'items_retained' => $retained,
 			'messages'       => $retained ? [ __( 'Albert keeps which of your connections made each change until the change expires, so the site can still revert it.', 'albert-ai-butler' ) ] : [],
 			'done'           => true,
+		];
+	}
+
+	/**
+	 * The things whose stored versions hold a person's data: their account,
+	 * and the comments they wrote, now or in a version the journal kept.
+	 *
+	 * @param string $email   The address.
+	 * @param int    $user_id Their account, or 0.
+	 *
+	 * @return array<int, string> Thing keys.
+	 */
+	private function things( string $email, int $user_id ): array {
+		$live = [ ...(array) get_comments( self::comments_by( [ 'author_email' => $email ] ) ) ];
+		if ( $user_id > 0 ) {
+			$live = [ ...$live, ...(array) get_comments( self::comments_by( [ 'user_id' => $user_id ] ) ) ];
+		}
+
+		$keys = [
+			...( $user_id > 0 ? [ 'user:' . $user_id ] : [] ),
+			...array_map( static fn( $id ): string => 'comment:' . (int) $id, $live ),
+			...$this->repository()->comment_things_of( $email, $user_id ),
+		];
+
+		return array_values( array_unique( $keys ) );
+	}
+
+	/**
+	 * Comment query args for every status, ids only.
+	 *
+	 * @param array<string, mixed> $by Who wrote them.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function comments_by( array $by ): array {
+		return $by + [
+			'status' => 'any',
+			'fields' => 'ids',
 		];
 	}
 
