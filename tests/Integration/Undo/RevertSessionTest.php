@@ -92,7 +92,13 @@ class RevertSessionTest extends TestCase {
 	 * @return void
 	 */
 	public function test_reverting_the_session_keeps_a_persons_edit_in_between(): void {
-		[ $first, $second ] = $this->assistant_person_assistant( [ 2 => 'Three by Anna' ], [ 0 => 'One by Claude, again', 1 => 'Two by Claude' ] );
+		[ $first, $second ] = $this->assistant_person_assistant(
+			[ 2 => 'Three by Anna' ],
+			[
+				0 => 'One by Claude, again',
+				1 => 'Two by Claude',
+			]
+		);
 
 		$result = $this->execute( ( new Reverter() )->plan_changes( [ $first, $second ] ) );
 
@@ -107,7 +113,13 @@ class RevertSessionTest extends TestCase {
 	 * @return void
 	 */
 	public function test_reverting_this_and_later_keeps_a_persons_edit_in_between(): void {
-		[ $first, $second ] = $this->assistant_person_assistant( [ 2 => 'Three by Anna' ], [ 0 => 'One by Claude, again', 1 => 'Two by Claude' ] );
+		[ $first, $second ] = $this->assistant_person_assistant(
+			[ 2 => 'Three by Anna' ],
+			[
+				0 => 'One by Claude, again',
+				1 => 'Two by Claude',
+			]
+		);
 
 		$alone = ( new Reverter() )->plan( "post:{$this->post_id}", [ $first ] );
 		$this->assertContains( Reason::LATER_CHANGE, array_column( $alone->parts, 'reason' ), 'The assistant\'s own later edit of the block is not called someone else\'s.' );
@@ -127,7 +139,13 @@ class RevertSessionTest extends TestCase {
 	 * @return void
 	 */
 	public function test_a_block_the_person_edited_too_stays_and_the_rest_reverts(): void {
-		[ $first, $second ] = $this->assistant_person_assistant( [ 0 => 'One by Anna', 2 => 'Three by Anna' ], [ 1 => 'Two by Claude' ] );
+		[ $first, $second ] = $this->assistant_person_assistant(
+			[
+				0 => 'One by Anna',
+				2 => 'Three by Anna',
+			],
+			[ 1 => 'Two by Claude' ]
+		);
 
 		$result = $this->execute( ( new Reverter() )->plan_changes( [ $first, $second ] ) );
 		$post   = get_post( $this->post_id );

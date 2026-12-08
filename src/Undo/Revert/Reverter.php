@@ -752,15 +752,12 @@ final class Reverter {
 		}
 
 		foreach ( $planned['parts'] as $block ) {
-			if ( $block['reason'] === Reason::CHANGED_SINCE ) {
-				$later = self::later_on_block( $entity, (string) $before[ $field ], $tree, (string) $block['key'], $after );
-				if ( $later !== null ) {
-					$block['reason'] = Reason::LATER_CHANGE;
-					$block['_later'] = $later;
-				}
+			$part  = array_merge( $this->part( $item, $thing, $entity, $field, $block['outcome'], $block['reason'] ), $block );
+			$later = $block['reason'] === Reason::CHANGED_SINCE ? self::later_on_block( $entity, (string) $before[ $field ], $tree, (string) $block['key'], $after ) : null;
+			if ( $later !== null ) {
+				$part['reason'] = Reason::LATER_CHANGE;
+				$part['_later'] = $later;
 			}
-
-			$part = array_merge( $this->part( $item, $thing, $entity, $field, $block['outcome'], $block['reason'] ), $block );
 			if ( $part['outcome'] === RevertPlan::BACK && $planned['content'] !== null ) {
 				$part['_op']     = Writer::POST_FIELDS;
 				$part['_values'] = [ $field => $planned['content'] ];

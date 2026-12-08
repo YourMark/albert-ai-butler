@@ -114,7 +114,10 @@ class RevertRetentionTest extends TestCase {
 			),
 			'client-a'
 		);
-		foreach ( [ 'client-b' => 'Three', 'client-c' => 'Four' ] as $client => $title ) {
+		foreach ( [
+			'client-b' => 'Three',
+			'client-c' => 'Four',
+		] as $client => $title ) {
 			$this->record(
 				static fn() => wp_update_post(
 					[
