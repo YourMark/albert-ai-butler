@@ -42,6 +42,15 @@ class ClaudeDesktopBundle implements Hookable {
 	public const ACTION = 'albert_claude_desktop_bundle';
 
 	/**
+	 * The mcp-remote version the bundle used to carry.
+	 *
+	 * @since 1.5.0
+	 * @deprecated 1.7.0 The bundle carries Albert's own bridge. Use {@see ClientSetupGuides::MCP_REMOTE_VERSION}.
+	 * @var string
+	 */
+	public const BRIDGE_VERSION = ClientSetupGuides::MCP_REMOTE_VERSION;
+
+	/**
 	 * The bridge's modules in `assets/claude-desktop/`, all copied to `server/`.
 	 *
 	 * @since 1.7.0
