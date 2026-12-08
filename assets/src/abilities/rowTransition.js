@@ -8,9 +8,15 @@
  */
 import { flushSync } from '@wordpress/element';
 
-// A row in each DataViews layout: table, grid and list.
-const ROW =
-	'tr, .dataviews-view-grid__card, .dataviews-view-list__item-wrapper';
+// A row in each layout, table, grid and list, in DataViews and in Albert's
+// own data table.
+const ROW = [
+	'tr',
+	'.dataviews-view-grid__card',
+	'.dataviews-view-list__item-wrapper',
+	'.albert-data-grid__card',
+	'.albert-data-list__item',
+].join( ', ' );
 
 /**
  * Run a state update that removes rows, animated where the browser can.
@@ -46,9 +52,12 @@ export function withRowTransition( update ) {
 		flushSync( update )
 	);
 
-	transition.finished.finally( () =>
-		rows.forEach( ( [ row ] ) => {
-			row.style.viewTransitionName = '';
-		} )
-	);
+	// A skipped transition rejects; the update has run either way.
+	transition.finished
+		.catch( () => {} )
+		.finally( () =>
+			rows.forEach( ( [ row ] ) => {
+				row.style.viewTransitionName = '';
+			} )
+		);
 }
