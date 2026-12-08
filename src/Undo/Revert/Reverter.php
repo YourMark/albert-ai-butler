@@ -1222,7 +1222,7 @@ final class Reverter {
 					break;
 				}
 
-				$done[]                    = [ $entity, $group['op'], $pre, $group['values'] ];
+				$done[]                   = [ $entity, $group['op'], $pre, $group['values'] ];
 				$written[ $entity->id() ] = Recorder::field_hashes( Snapshot::comparable( $entity, $this->snapshot->read( $entity, $atomic ) ) );
 			}
 		} catch ( \Throwable $e ) {

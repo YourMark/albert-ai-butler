@@ -117,6 +117,7 @@ class RevertSafetyTest extends TestCase {
 		global $wpdb;
 
 		// The test case runs inside a transaction of its own; this one needs real ones.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transaction control and a second connection.
 		$wpdb->query( 'COMMIT' );
 		$wpdb->query( 'SET autocommit = 1' );
 
@@ -171,6 +172,7 @@ class RevertSafetyTest extends TestCase {
 			wp_delete_user( $this->admin );
 			$wpdb->query( 'SET autocommit = 0' );
 			$wpdb->query( 'START TRANSACTION' );
+			// phpcs:enable
 		}
 	}
 
