@@ -26,6 +26,29 @@ use WP\MCP\Domain\Prompts\McpPrompt;
 class SkillLoader {
 
 	/**
+	 * Largest skill file read, in bytes.
+	 *
+	 * @since 1.2.0
+	 * @deprecated 1.7.0 Skills are read by {@see SkillRegistry}, which uses {@see Skill::MAX_BODY_BYTES}.
+	 * @var int
+	 */
+	public const MAX_SKILL_BYTES = 524288;
+
+	/**
+	 * Constructor.
+	 *
+	 * Kept with its 1.6.0 signature for code that builds a loader; the parser is no longer used.
+	 *
+	 * @param SkillFileParser|null $parser Ignored since 1.7.0.
+	 *
+	 * @since 1.2.0
+	 * @since 1.7.0 The parser is ignored.
+	 */
+	public function __construct( ?SkillFileParser $parser = null ) {
+		unset( $parser );
+	}
+
+	/**
 	 * Build the prompts.
 	 *
 	 * A skill whose prompt cannot be built is skipped, so one bad skill never
