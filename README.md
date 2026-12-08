@@ -173,6 +173,16 @@ Website: https://yourmark.nl
 
 ## Changelog
 
+### 1.7.0
+
+**Improvements**
+
+- Your assistant only sees the abilities your account may run. Abilities it cannot run are left out of the list and of its suggestions, and asking about one reads as if it does not exist. Running one still returns the reason it was refused.
+
+**Developer**
+
+- Discovery and `get-ability-info` on Albert's server leave out abilities the connected user may not run, checked without input. An ability whose permission check takes input stays listed, and `albert/mcp/ability_visible` can change the answer. Return false from `albert/mcp/hide_unauthorized_tools` to list everything, as before. See `Albert\MCP\PermittedAbilities`.
+
 ### 1.6.0
 Your assistant can now manage menus, comments and revisions, search your whole site and report Site Health. Requires WordPress 7.1 and PHP 8.2.
 
