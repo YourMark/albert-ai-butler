@@ -73,6 +73,8 @@ export default function SkillsApp() {
 	const [ uploading, setUploading ] = useState( false );
 	const addRef = useRef( null );
 	const errorRef = useRef( null );
+	// What opened the fly-in, to take focus back on close.
+	const openerRef = useRef( null );
 
 	useEffect( () => {
 		syncViewToUrl( view );
@@ -133,7 +135,18 @@ export default function SkillsApp() {
 			setError( null );
 			replaceRow( { ...item, enabled } );
 			setSkillEnabled( item.slug, enabled )
-				.then( replaceRow )
+				.then( ( row ) => {
+					replaceRow( row );
+					speak(
+						sprintf(
+							/* translators: %s: skill name. */
+							enabled
+								? __( '“%s” switched on.', 'albert-ai-butler' )
+								: __( '“%s” switched off.', 'albert-ai-butler' ),
+							item.slug
+						)
+					);
+				} )
 				.catch( ( err ) => {
 					replaceRow( item );
 					setError( errorMessage( err ) );
@@ -146,22 +159,34 @@ export default function SkillsApp() {
 		( row ) => {
 			replaceRow( row );
 			setOpenSlug( row.slug );
-			speak( __( 'Saved.', 'albert-ai-butler' ) );
 		},
 		[ replaceRow ]
 	);
 
-	// Focus goes back to "Add skill" when the element that opened the fly-in is gone.
+	// Focus goes back to what opened the fly-in, or to "Add skill" when that is gone.
 	const returnFocus = useCallback( () => {
 		window.requestAnimationFrame( () => {
 			const doc = addRef.current?.ownerDocument;
 			if (
-				doc &&
-				( ! doc.activeElement || doc.activeElement === doc.body )
+				! doc ||
+				( doc.activeElement && doc.activeElement !== doc.body )
 			) {
+				return;
+			}
+			const opener = openerRef.current;
+			openerRef.current = null;
+			if ( opener?.isConnected && opener !== doc.body ) {
+				opener.focus();
+			} else {
 				addRef.current?.focus();
 			}
 		} );
+	}, [] );
+
+	const open = useCallback( ( slug ) => {
+		const active = addRef.current?.ownerDocument?.activeElement;
+		openerRef.current = active || null;
+		setOpenSlug( slug );
 	}, [] );
 
 	const onDeleted = useCallback(
@@ -184,7 +209,10 @@ export default function SkillsApp() {
 		( row ) => {
 			setUploading( false );
 			// After the dialog has returned focus, so the fly-in can take it.
-			window.requestAnimationFrame( () => onSaved( row ) );
+			window.requestAnimationFrame( () => {
+				onSaved( row );
+				speak( __( 'Skill added.', 'albert-ai-butler' ) );
+			} );
 		},
 		[ onSaved ]
 	);
@@ -231,7 +259,7 @@ export default function SkillsApp() {
 	}, [ paginationInfo.totalItems, isLoading ] );
 
 	const getItemId = useCallback( ( item ) => item.slug, [] );
-	const onClickItem = useCallback( ( item ) => setOpenSlug( item.slug ), [] );
+	const onClickItem = useCallback( ( item ) => open( item.slug ), [ open ] );
 	const onCloseFlyIn = useCallback( () => {
 		setOpenSlug( null );
 		returnFocus();
@@ -248,7 +276,7 @@ export default function SkillsApp() {
 	const actions = (
 		<CreateButtons
 			onUpload={ () => setUploading( true ) }
-			onAdd={ () => setOpenSlug( NEW_SKILL ) }
+			onAdd={ () => open( NEW_SKILL ) }
 			addRef={ addRef }
 		/>
 	);
