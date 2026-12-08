@@ -11,6 +11,7 @@ namespace Albert\Abilities\WordPress\Media;
 
 use Albert\Abstracts\BaseAbility;
 use Albert\Core\Annotations;
+use Albert\Core\NoteInput;
 use WP_Error;
 use WP_REST_Request;
 
@@ -101,7 +102,7 @@ class UpdateMedia extends BaseAbility {
 				],
 			],
 			'required'      => [ 'id' ],
-			// Only `id` and the four fields are allowed, so this means at least one field.
+			// Only `id` and the four fields are allowed (Albert's `note` never counts), so this means at least one field.
 			'minProperties' => 2,
 		];
 	}
@@ -129,7 +130,11 @@ class UpdateMedia extends BaseAbility {
 						'url'         => [ 'type' => 'string' ],
 					],
 				],
-				'updated' => [ 'type' => 'boolean' ],
+				'updated' => [
+					'type'        => 'boolean',
+					'description' => 'False when the call sent nothing to change.',
+				],
+				'message' => [ 'type' => 'string' ],
 			],
 			'required'   => [ 'media', 'updated' ],
 		];
@@ -177,7 +182,7 @@ class UpdateMedia extends BaseAbility {
 			return self::rest_failure( $data, $response->get_status(), __( 'The media file could not be updated.', 'albert-ai-butler' ), 'media_permission_denied' );
 		}
 
-		return [
+		$result = [
 			'media'   => [
 				'id'          => (int) ( $data['id'] ?? $media_id ),
 				'alt_text'    => (string) ( $data['alt_text'] ?? '' ),
@@ -189,5 +194,13 @@ class UpdateMedia extends BaseAbility {
 			],
 			'updated' => true,
 		];
+
+		// Only a note: runs as it did in 1.6.0, but is not reported as an update.
+		if ( NoteInput::only_target( $args ) ) {
+			$result['updated'] = false;
+			$result['message'] = NoteInput::NOTHING_CHANGED;
+		}
+
+		return $result;
 	}
 }
