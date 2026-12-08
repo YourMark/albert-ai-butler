@@ -240,7 +240,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 **Improvements**
 
-* Albert keeps a history of what assistant calls change on your site, so a change can be looked up and reverted. For each change it stores the state before, which can include personal data such as a user's name or email address. Only the most recent change to each item is kept, and Site Health offers to empty the history when it grows large. A site that does not want this history can switch it off with a filter, see below.
+* Albert keeps a history of what assistant calls change on your site, so a change can be looked up and reverted. For each change it stores the state before, which can include personal data such as a user's name or email address. It keeps the last three conversations that changed each item, and Site Health offers to empty the history when it grows large. A site that does not want this history can switch it off with a filter, see below.
 
 **Fixes**
 
