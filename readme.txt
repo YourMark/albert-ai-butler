@@ -245,7 +245,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 **Developer**
 
-* On WordPress 7.2 single sites, `albert/view-user` stays registered with the same input, output and permissions, and its description points to `core/users-query` when that is registered. Return false from `albert/core_overlap/prefer_core` to keep Albert's as the one to use. `core/content-query` is off for connections by default. See `Albert\Core\CoreAbilityOverlap`.
+* On WordPress 7.2 single sites, `albert/view-user` stays registered with the same input, output and permissions, and its description points to `core/users-query` when that is registered. Return false from `albert/core_overlap/prefer_core` to keep Albert's as the one to use. Albert's stays the one to use, whatever the filter says, while Albert Premium is active without carrying its role and user rules over to `core/users-query` (before 1.2.0), or while Premium rules are stored for View User and nothing carries them over. `core/content-query` is off for connections by default. See `Albert\Core\CoreAbilityOverlap`.
 * `albert/privacy/personal_keys` starts from the full key list for `core/users-query`, `core/content-query` and `core/get-user-info`, as for Albert's own abilities.
 * Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
 

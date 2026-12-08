@@ -54,6 +54,33 @@ class CoreAbilityOverlap implements Hookable {
 	public const OFF_BY_DEFAULT = [ 'core/content-query' ];
 
 	/**
+	 * The first Albert Premium that carries an ability's role and user rules over to core's.
+	 *
+	 * An older Premium enforces its rules on Albert's ability only, so pointing
+	 * the assistant to core's would bypass them.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
+	public const PREMIUM_CARRIES_RULES = '1.2.0';
+
+	/**
+	 * Albert Premium's class that carries rules over to core's ability.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
+	public const PREMIUM_SUPERSEDED_RULES = 'AlbertPremium\\Permissions\\SupersededRules';
+
+	/**
+	 * The option Albert Premium keeps its per-ability rules in, keyed by ability id.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
+	public const PREMIUM_RULES_OPTION = 'albert_premium_ability_permissions';
+
+	/**
 	 * Register the description lines.
 	 *
 	 * @return void
@@ -94,11 +121,18 @@ class CoreAbilityOverlap implements Hookable {
 			return null;
 		}
 
+		// Not a filter default: a filter must not be able to bypass the owner's rules.
+		$carries_rules = class_exists( self::PREMIUM_SUPERSEDED_RULES );
+		if ( ! self::premium_allows( defined( 'ALBERT_PREMIUM_VERSION' ) ? (string) constant( 'ALBERT_PREMIUM_VERSION' ) : null, $carries_rules, self::has_premium_rules( $albert_id ) ) ) {
+			return null;
+		}
+
 		/**
 		 * Filters whether the assistant is pointed to a core ability instead of Albert's.
 		 *
 		 * Albert's ability stays registered and callable either way. Return false
-		 * to keep Albert's as the one to use, as before WordPress 7.2.
+		 * to keep Albert's as the one to use, as before WordPress 7.2. Not asked
+		 * while Albert Premium rules on Albert's ability would not carry over.
 		 *
 		 * @since 1.7.0
 		 *
@@ -111,6 +145,42 @@ class CoreAbilityOverlap implements Hookable {
 		}
 
 		return $core_id;
+	}
+
+	/**
+	 * Whether Albert Premium's rules, if any, still apply when core's ability is preferred.
+	 *
+	 * Premium before 1.2.0 looks its rules up by exact ability id, so a rule on
+	 * Albert's ability would not reach core's.
+	 *
+	 * @param string|null $premium_version Albert Premium's version, or null when it is not active.
+	 * @param bool        $carries_rules   Whether Premium's rule carry-over class is loaded.
+	 * @param bool        $has_rules       Whether Premium rules are stored for Albert's ability.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function premium_allows( ?string $premium_version, bool $carries_rules = false, bool $has_rules = false ): bool {
+		if ( $carries_rules && ( $premium_version === null || version_compare( $premium_version, self::PREMIUM_CARRIES_RULES, '>=' ) ) ) {
+			return true;
+		}
+
+		// Without the carry-over: only when Premium is not active and has no rules waiting for it.
+		return $premium_version === null && ! $has_rules;
+	}
+
+	/**
+	 * Whether Albert Premium stores a custom rule for an ability, active or not.
+	 *
+	 * @param string $ability_id The ability.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	private static function has_premium_rules( string $ability_id ): bool {
+		$rules = get_option( self::PREMIUM_RULES_OPTION, [] );
+
+		return is_array( $rules ) && is_array( $rules[ $ability_id ] ?? null ) && ( $rules[ $ability_id ]['mode'] ?? '' ) === 'custom';
 	}
 
 	/**

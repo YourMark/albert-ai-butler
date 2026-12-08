@@ -162,6 +162,48 @@ class CoreAbilityOverlapTest extends TestCase {
 	}
 
 	/**
+	 * An Albert Premium that cannot carry View User's rules over keeps View User the one to use, as in 1.6.0.
+	 *
+	 * @return void
+	 */
+	public function test_an_older_premium_keeps_view_user_the_one_to_use(): void {
+		$this->assertTrue( CoreAbilityOverlap::premium_allows( null ), 'Without Premium.' );
+		$this->assertFalse( CoreAbilityOverlap::premium_allows( '1.0.0' ) );
+		$this->assertFalse( CoreAbilityOverlap::premium_allows( '1.1.0' ) );
+		$this->assertFalse( CoreAbilityOverlap::premium_allows( '1.2.0' ), 'A version without the carry-over class.' );
+		$this->assertTrue( CoreAbilityOverlap::premium_allows( '1.2.0', true ) );
+		$this->assertTrue( CoreAbilityOverlap::premium_allows( '1.2.0', true, true ) );
+		$this->assertFalse( CoreAbilityOverlap::premium_allows( null, false, true ), 'Rules stored by an inactive Premium wait for it.' );
+	}
+
+	/**
+	 * A Premium rule stored on View User keeps it the one to use while nothing carries the rule over.
+	 *
+	 * @return void
+	 */
+	public function test_a_stored_premium_rule_keeps_view_user_the_one_to_use(): void {
+		if ( is_multisite() || class_exists( CoreAbilityOverlap::PREMIUM_SUPERSEDED_RULES ) ) {
+			$this->markTestSkipped( 'Needs a single site without the carry-over.' );
+		}
+
+		$this->assertSame( 'core/users-query', CoreAbilityOverlap::replacement( 'albert/view-user' ) );
+
+		update_option(
+			CoreAbilityOverlap::PREMIUM_RULES_OPTION,
+			[
+				'albert/view-user' => [
+					'mode'  => 'custom',
+					'rules' => [],
+				],
+			]
+		);
+		add_filter( 'albert/core_overlap/prefer_core', '__return_true' );
+
+		$this->assertNull( CoreAbilityOverlap::replacement( 'albert/view-user' ), 'Not even a filter can point past the rule.' );
+		$this->assertSame( 'Retrieve a single WordPress user by ID.', $this->register_view_user()->get_description() );
+	}
+
+	/**
 	 * Register view-user afresh.
 	 *
 	 * @return \WP_Ability|null
