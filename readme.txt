@@ -241,6 +241,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 **Improvements**
 
 * The notice about new abilities shows on the review page only. Elsewhere on the Abilities screen, the count of new abilities links there.
+* An ability you switch on or off on the review page stays in the list, showing its new state, until the page reloads, so a slip can be seen and undone.
 * New abilities stay on a review list until you switch them on or off, or mark them as reviewed to keep them off. The Abilities screen can list just those, with a count and Undo, and Needs your attention links there. The notice about new abilities on every admin screen is gone.
 * At the start of a conversation, an administrator's assistant is told how many abilities await review and where to review them.
 
