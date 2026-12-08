@@ -11,7 +11,9 @@ namespace Albert\SafeMode;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Database\Tables;
 use Albert\Settings\Value;
+use Albert\Undo\Window;
 use WP_Ability;
 
 /**
@@ -69,6 +71,14 @@ class Gate {
 	 * @var string[]
 	 */
 	private const TRASH_ABILITIES = [ 'albert/delete-post', 'albert/delete-page', 'albert/delete-pattern', 'albert/delete-comment' ];
+
+	/**
+	 * Abilities {@see self::revert_covers()} can release, for the Abilities screen.
+	 *
+	 * @since 1.7.0
+	 * @var list<string>
+	 */
+	public const REVERT_COVERED = [ 'albert/restore-revision', 'albert/moderate-comment' ];
 
 	/**
 	 * Classifies a call's risk beyond its annotation.
@@ -178,6 +188,7 @@ class Gate {
 	 * @since 1.5.0
 	 * @since 1.6.0 Add-ons can hold a call through `albert/safe_mode/should_hold`.
 	 * @since 1.6.0 A trash-only call is not held ({@see self::is_trash_only()}).
+	 * @since 1.7.0 A call Revert covers is not held by name ({@see self::revert_covers()}).
 	 */
 	public function must_gate( WP_Ability $ability, array $input = [] ): bool {
 		if ( ! $this->is_enabled() ) {
@@ -190,7 +201,7 @@ class Gate {
 			return false;
 		}
 
-		$hold = $this->risk->must_hold( $ability, $input )
+		$hold = $this->risk->must_hold( $ability, $input, ! $this->revert_covers( $ability, $input ) )
 			|| ( $this->is_gated_ability( $ability ) && ! $this->is_trash_only( $ability, $input ) );
 
 		/**
@@ -297,5 +308,114 @@ class Gate {
 	public function is_trash_only( WP_Ability $ability, array $input ): bool {
 		return in_array( $ability->get_name(), self::TRASH_ABILITIES, true )
 			&& ( ! array_key_exists( 'force', $input ) || $input['force'] === false );
+	}
+
+	/**
+	 * Whether Revert can put this call back, so its ability is not held by name.
+	 *
+	 * A literal list, like {@see self::is_trash_only()}, so a third party cannot
+	 * release itself; each entry is here because its revert is tested end to end.
+	 * Only while the journal records the call: without the record there is
+	 * nothing to revert. The input axis of {@see RiskPolicy} still applies.
+	 *
+	 * @param WP_Ability           $ability The ability about to execute.
+	 * @param array<string, mixed> $input   Its captured input.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public function revert_covers( WP_Ability $ability, array $input ): bool {
+		$name = $ability->get_name();
+		// The list the Abilities screen shows is the one that decides; PHPStan
+		// flags a name added to it without an arm below.
+		if ( ! in_array( $name, self::REVERT_COVERED, true ) ) {
+			return false;
+		}
+
+		$covered = match ( $name ) {
+			// A post's title, content, excerpt and revisioned meta change, and core keeps the revision too.
+			'albert/restore-revision' => true,
+			// Hold and spam set a status back. Approve publishes a visitor's text at
+			// once, which no revert takes back; one call sets one status for all its ids.
+			// Akismet reports spam to its service as it happens, which no revert takes back either.
+			'albert/moderate-comment' => $this->covers_status( $input['status'] ?? null ),
+		};
+
+		if ( ! $covered || ! self::journal_records() ) {
+			return false;
+		}
+
+		/**
+		 * Filters whether safe mode lets a call through because Revert covers it.
+		 *
+		 * Can keep a call held, never release one: Albert's own answer is AND-ed
+		 * with the result. Only asked for a call Albert would release.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @param bool                 $covers  Always true when asked.
+		 * @param string               $ability The ability id.
+		 * @param array<string, mixed> $input   The call's captured input.
+		 */
+		return (bool) apply_filters( 'albert/safe_mode/revert_covers', true, $name, $input );
+	}
+
+	/**
+	 * Whether a moderation status is one Revert takes back.
+	 *
+	 * Exactly `hold`, or `spam` without Akismet; anything else, a different
+	 * spelling included, is held.
+	 *
+	 * @param mixed $status The captured status.
+	 *
+	 * @return bool
+	 */
+	private function covers_status( $status ): bool {
+		return $status === 'hold' || ( $status === 'spam' && ! self::akismet_active() );
+	}
+
+	/**
+	 * Whether Akismet is active, on this site or the network.
+	 *
+	 * @return bool
+	 */
+	private static function akismet_active(): bool {
+		if ( class_exists( 'Akismet', false ) ) {
+			return true;
+		}
+
+		$plugin = 'akismet/akismet.php';
+
+		return in_array( $plugin, (array) get_option( 'active_plugins', [] ), true )
+			|| ( is_multisite() && isset( ( (array) get_site_option( 'active_sitewide_plugins', [] ) )[ $plugin ] ) );
+	}
+
+	/**
+	 * Whether the change journal is recording the current call.
+	 *
+	 * The window opens before the ability runs and writes its entry lazily, so
+	 * the tables are checked too: a missing one fails only after the change.
+	 * A failure after this check leaves the change unrecorded; the failure
+	 * counter is what says so.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	private static function journal_records(): bool {
+		global $wpdb;
+
+		$recorder = Window::recorder();
+		if ( $recorder === null || $recorder->is_failed() ) {
+			return false;
+		}
+
+		foreach ( [ Tables::changes(), Tables::change_items() ] as $table ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Whether the table exists now; a cached answer could release a call nothing records.
+			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) !== $table ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 }

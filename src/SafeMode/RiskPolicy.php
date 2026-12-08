@@ -52,9 +52,9 @@ class RiskPolicy {
 		'albert/delete-user',
 		// Public the moment it is saved, and it speaks for the site.
 		'albert/reply-to-comment',
-		// Approving publishes a visitor's text on the site.
+		// Approving publishes a visitor's text on the site. Hold and spam are released by Gate::revert_covers().
 		'albert/moderate-comment',
-		// Undoable through a new revision, but it replaces live content in one call.
+		// Replaces live content in one call. Released by Gate::revert_covers() while the journal records.
 		'albert/restore-revision',
 		// Core's settings writer (7.3). Held by name: its settings sit under `data`,
 		// which the option-key scan does not read.
@@ -141,12 +141,17 @@ class RiskPolicy {
 	 *
 	 * @param WP_Ability           $ability The ability about to execute.
 	 * @param array<string, mixed> $input   Its resolved input.
+	 * @param bool                 $by_name Whether the name list counts; false
+	 *                                      only for a call Revert covers
+	 *                                      ({@see Gate::revert_covers()}), whose
+	 *                                      input is still checked.
 	 *
 	 * @return bool
 	 * @since 1.5.0
+	 * @since 1.7.0 Added `$by_name`.
 	 */
-	public function must_hold( WP_Ability $ability, array $input ): bool {
-		return self::is_high_risk_ability( $ability->get_name() )
+	public function must_hold( WP_Ability $ability, array $input, bool $by_name = true ): bool {
+		return ( $by_name && self::is_high_risk_ability( $ability->get_name() ) )
 			|| ( ! self::is_readonly( $ability ) && $this->grants_admin_role( $input ) )
 			|| $this->writes_high_risk_option( $input );
 	}
