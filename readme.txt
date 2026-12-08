@@ -247,6 +247,8 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * Updating a user, term or pattern without changing anything no longer reports a success: the result says nothing changed. For these and for posts and pages, your assistant is told up front which fields count as a change.
 * New abilities stay on a review list until you switch them on or off, or mark them as reviewed to keep them off. The Abilities screen can list just those, with a count and Undo, and Needs your attention links there. The notice about new abilities on every admin screen is gone.
 * At the start of a conversation, an administrator's assistant is told how many abilities await review and where to review them.
+* When the endpoint address set in your site's code can't be used, Needs your attention names the address, says why (for example "it uses port 3000") and what Albert needs, and links to Connections, which gives the same reason. Assistants still connect through the site's own address, so it is now a warning you can dismiss.
+* The item about skills your assistant can't reach says which ability it switches on.
 
 **Fixes**
 
