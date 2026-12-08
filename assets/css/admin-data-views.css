@@ -364,26 +364,19 @@
 	border-color: var(--albert-color-border-input);
 }
 
-/* Bulk bar: the selection at the start, the buttons at the end. When they do
-   not fit on one line the buttons wrap under it, and space-between puts a line
-   with one group at the start. */
+/* Bulk bar: everything from the inline start, in reading order. When the
+   buttons do not fit after the text they wrap to a line of their own, still
+   at the start. */
 
 .albert-bulk-bar {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	justify-content: space-between;
-	gap: var(--albert-space-200) var(--albert-space-400);
-}
-
-.albert-bulk-bar__selection {
-	display: flex;
-	align-items: center;
-	gap: var(--albert-space-300);
-	margin: 0;
+	gap: var(--albert-space-200) var(--albert-space-300);
 }
 
 .albert-bulk-bar__count {
+	margin: 0;
 	color: var(--albert-color-text);
 	font-weight: var(--albert-font-weight-semibold);
 }
@@ -393,6 +386,19 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--albert-space-200);
+}
+
+/* The actions, then Clear selection 16px apart; wrapped, it starts its line. */
+.albert-bulk-bar__controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--albert-space-200) var(--albert-space-400);
+}
+
+/* The table's own text size, not the small button's 11px. */
+.albert-bulk-bar .components-button {
+	font-size: var(--albert-font-size-base);
 }
 
 .albert-bulk-bar .albert-bulk-bar__clear.components-button {

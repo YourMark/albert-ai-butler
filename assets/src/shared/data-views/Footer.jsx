@@ -177,9 +177,9 @@ export function Footer() {
 }
 
 /**
- * The selection bar: the tri-state select-all, "x of y selected", the bulk
- * actions that apply to at least one selected row as small secondary buttons,
- * and "Clear selection". Renders nothing without a selection.
+ * The selection bar: "x of y selected", the bulk actions that apply to at
+ * least one selected row as small secondary buttons, and "Clear selection".
+ * Select all stays in the column header. Renders nothing without a selection.
  *
  * Where focus goes once an action or Clear selection has run is the screen's
  * call when it passes `onFocusAfter`; otherwise Select all in the header, as
@@ -216,34 +216,33 @@ export function BulkActionToolbar( { onFocusAfter } = {} ) {
 			role="group"
 			aria-label={ __( 'Bulk actions', 'albert-ai-butler' ) }
 		>
-			<p className="albert-bulk-bar__selection">
-				<SelectAllCheckbox isFocusTarget={ false } />
-				<span className="albert-bulk-bar__count">
-					{ selectedMessage(
-						selectedItems.length,
-						paginationInfo?.totalItems ?? data.length
-					) }
-				</span>
-			</p>
-			<div className="albert-bulk-bar__actions">
-				{ getActionsForSelection( actions, selectedItems ).map(
-					( action ) => (
-						<Button
-							key={ action.id }
-							variant="secondary"
-							size="small"
-							className="albert-bulk-bar__action"
-							onClick={ () => {
-								action.callback( selectedItems, {
-									onActionPerformed: () => {},
-								} );
-								focusAfter( action );
-							} }
-						>
-							{ action.label }
-						</Button>
-					)
+			<p className="albert-bulk-bar__count">
+				{ selectedMessage(
+					selectedItems.length,
+					paginationInfo?.totalItems ?? data.length
 				) }
+			</p>
+			<div className="albert-bulk-bar__controls">
+				<div className="albert-bulk-bar__actions">
+					{ getActionsForSelection( actions, selectedItems ).map(
+						( action ) => (
+							<Button
+								key={ action.id }
+								variant="secondary"
+								size="small"
+								className="albert-bulk-bar__action"
+								onClick={ () => {
+									action.callback( selectedItems, {
+										onActionPerformed: () => {},
+									} );
+									focusAfter( action );
+								} }
+							>
+								{ action.label }
+							</Button>
+						)
+					) }
+				</div>
 				<Button
 					size="small"
 					className="albert-bulk-bar__clear"
