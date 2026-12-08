@@ -33,6 +33,8 @@ export default function UploadDialog( { maxBytes, onAdded, onClose } ) {
 
 	const choose = ( event ) => {
 		const chosen = event.target.files?.[ 0 ];
+		// Empty the input, so choosing the same file again after fixing it fires `change`.
+		event.target.value = '';
 		const current = ++attempt.current;
 		const latest = () => current === attempt.current;
 		setRead( null );
