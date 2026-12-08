@@ -47,7 +47,7 @@ function countMessage( onPage, totalItems ) {
  */
 export function selectedMessage( selected, totalItems ) {
 	return sprintf(
-		/* translators: 1: number of selected items, 2: number of items in the list. */
+		/* translators: 1: number of selected items, 2: number of items in the list. The same in English for one or more; the plural follows the selected count. */
 		_n(
 			'%1$d of %2$d selected',
 			'%1$d of %2$d selected',
@@ -230,11 +230,8 @@ export function BulkActionToolbar( { onFocusAfter } = {} ) {
 								key={ action.id }
 								variant="secondary"
 								size="small"
-								className="albert-bulk-bar__action"
 								onClick={ () => {
-									action.callback( selectedItems, {
-										onActionPerformed: () => {},
-									} );
+									action.callback( selectedItems );
 									focusAfter( action );
 								} }
 							>

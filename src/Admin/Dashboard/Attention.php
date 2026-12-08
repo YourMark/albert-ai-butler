@@ -109,8 +109,9 @@ class Attention {
 		 * is a warning.
 		 *
 		 * - `danger` is a problem, with no cross: it goes when it is fixed. Set
-		 *   `blocks_connections` on one that means assistants can't connect,
-		 *   and it shows in the status card instead of the card.
+		 *   `blocks_connections` on one that means assistants can't connect:
+		 *   it is listed first in the card and the panel, and the status card
+		 *   shows its title.
 		 * - `warning` needs a decision. With `dismissible` true it has a cross.
 		 *   Dismissing is for the whole site and holds until the item's state
 		 *   changes: pass `fingerprint` (a string) to say what that state is,
@@ -118,6 +119,9 @@ class Attention {
 		 *
 		 * `date` is an optional Unix timestamp: when the condition began (1.7.0).
 		 * Without one, an item is dated when Albert first saw it ({@see FirstSeen}).
+		 * That date is kept for the site, so add the same items for every
+		 * administrator: an item one of them does not get is forgotten on their
+		 * page load and dated anew when it shows again.
 		 * `tone_label` is still accepted but no longer shown (1.7.0).
 		 *
 		 * @since 1.4.0

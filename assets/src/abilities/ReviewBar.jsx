@@ -40,7 +40,7 @@ const WARNING_ICON = (
  */
 export default function ReviewBar( { count, onReviewAll } ) {
 	return (
-		<div className="albert-bulk-bar albert-abilities__review-bar">
+		<div className="albert-bulk-bar">
 			<div className="albert-abilities__review-message">
 				<span className="albert-abilities__review-icon">
 					{ WARNING_ICON }
@@ -65,7 +65,11 @@ export default function ReviewBar( { count, onReviewAll } ) {
 				</p>
 			</div>
 			<div className="albert-bulk-bar__actions">
-				<Button variant="secondary" size="small" onClick={ onReviewAll }>
+				<Button
+					variant="secondary"
+					size="small"
+					onClick={ onReviewAll }
+				>
 					{ __( 'Mark all as reviewed', 'albert-ai-butler' ) }
 				</Button>
 			</div>

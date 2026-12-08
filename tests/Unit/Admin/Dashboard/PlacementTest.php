@@ -83,7 +83,7 @@ class PlacementTest extends TestCase {
 
 		$this->assertSame( [ 's1' ], array_column( $set->status, 'id' ) );
 		$this->assertSame( [ 'd1', 'd2', 'w1', 'w2', 'n1' ], array_column( $set->attention, 'id' ) );
-		$this->assertSame( [ 's1', 'd1', 'd2', 'w1', 'w2', 'n1' ], array_column( $set->panel_items(), 'id' ), 'The panel: connection problems first.' );
+		$this->assertSame( [ 's1', 'd1', 'd2', 'w1', 'w2', 'n1' ], array_column( $set->items(), 'id' ), 'The panel: connection problems first.' );
 	}
 
 	/**

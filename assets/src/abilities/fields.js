@@ -2,8 +2,9 @@
  * DataViews field definitions for the Abilities screen.
  *
  * Operation is the read/write/destructive/undeclared value derived server-side from
- * the ability's annotations. Category, Operation, Source, Status and Review are
- * filterable (single-select); Ability/ID/Description feed global search only.
+ * the ability's annotations. Category, Operation, Source and Status are the
+ * toolbar's filters; Review is the list the summary line opens. Ability, ID and
+ * Description feed global search only.
  */
 import {
 	DropdownMenu,
@@ -22,26 +23,6 @@ const OPERATION_ELEMENTS = [
 	{ value: 'destructive', label: OPERATION_LABELS.destructive },
 	{ value: 'undeclared', label: OPERATION_LABELS.undeclared },
 ];
-
-/**
- * The lists the summary line opens besides all abilities. One at a time: a
- * row can be in several, and two together would list only rows in both.
- *
- * @type {Array<{value: string, label: string}>}
- */
-export const LIST_ELEMENTS = [
-	{ value: 'new', label: __( 'New, to review', 'albert-ai-butler' ) },
-];
-
-/**
- * The lists a row is in, as the review filter matches them.
- *
- * @param {Object} item The ability row.
- * @return {string[]} 'new' while it awaits review; on this page load, as it was at load.
- */
-export function itemLists( item ) {
-	return item.filterAs?.isNew ?? item.isNew ? [ 'new' ] : [];
-}
 
 const STATUS_ELEMENTS = [
 	{ value: 'enabled', label: __( 'Enabled', 'albert-ai-butler' ) },
@@ -276,11 +257,6 @@ function ReviewMenu( { item, onMarkReviewed } ) {
 	);
 }
 
-// A row can be in several lists, so the list filter matches membership in the
-// row's array: `isAny` checks `fieldValue.includes( … )`, and its filter value
-// is an array.
-const LIST_FILTER = { operators: [ 'isAny' ], isPrimary: true };
-
 /**
  * Build the DataViews fields array.
  *
@@ -350,18 +326,24 @@ export function getFields( { categories, sources, onToggle, onMarkReviewed } ) {
 			getValue: ( { item } ) => item.source,
 			render: ( { item } ) => item.sourceLabel,
 		},
-		// The list the summary line opens, such as "New, to review". A row
-		// switched on or off on this page load stays in the "New" list until
-		// the page reloads; one marked as reviewed leaves it. The snackbar
-		// offers to take either back.
+		// The list the summary line opens, such as "New, to review". `isAny`
+		// on an array, so a row can be in more than one list. A row switched
+		// on or off on this page load stays in the "New" list until the page
+		// reloads; one marked as reviewed leaves it.
 		{
 			id: 'review',
 			label: __( 'List', 'albert-ai-butler' ),
 			enableHiding: false,
 			enableSorting: false,
-			elements: LIST_ELEMENTS,
-			filterBy: LIST_FILTER,
-			getValue: ( { item } ) => itemLists( item ),
+			elements: [
+				{
+					value: 'new',
+					label: __( 'New, to review', 'albert-ai-butler' ),
+				},
+			],
+			filterBy: { operators: [ 'isAny' ] },
+			getValue: ( { item } ) =>
+				item.filterAs?.isNew ?? item.isNew ? [ 'new' ] : [],
 		},
 		{
 			id: 'lastUsed',

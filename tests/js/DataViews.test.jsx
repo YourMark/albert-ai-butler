@@ -126,7 +126,7 @@ test( 'only the sorted column carries aria-sort', () => {
 	expect( sorted[ 0 ].getAttribute( 'aria-sort' ) ).toBe( 'descending' );
 } );
 
-test( 'the open button is named by the item name only', () => {
+test( 'the open button is named by the item name, not the whole cell', () => {
 	const buttons = container.querySelectorAll(
 		'th[scope="row"] .albert-data-views__title-button'
 	);
@@ -172,9 +172,9 @@ test( 'the bulk bar: x of y selected, secondary actions, Clear selection', () =>
 	).toBe( '3 items' );
 
 	click( checkbox( 'Select all' ) );
-	expect(
-		bar().querySelector( '.albert-bulk-bar__count' ).textContent
-	).toBe( '3 of 3 selected' );
+	expect( bar().querySelector( '.albert-bulk-bar__count' ).textContent ).toBe(
+		'3 of 3 selected'
+	);
 
 	click( buttonNamed( 'Clear selection' ) );
 	expect( bar() ).toBeNull();
@@ -185,7 +185,7 @@ test( 'a bulk action hands focus to Select all', async () => {
 	const archive = buttonNamed( 'Archive' );
 	archive.focus();
 	click( archive );
-	expect( bulk ).toHaveBeenCalledWith( [ rows[ 0 ] ], expect.any( Object ) );
+	expect( bulk ).toHaveBeenCalledWith( [ rows[ 0 ] ] );
 
 	await act(
 		() => new Promise( ( resolve ) => requestAnimationFrame( resolve ) )
