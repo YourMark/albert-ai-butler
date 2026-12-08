@@ -202,6 +202,10 @@ class Deprecations implements Hookable {
 	/**
 	 * Declare the note in the execute meta-tool's output schema, for clients that validate it.
 	 *
+	 * The one schema Albert changes that it did not register: the meta-tool is
+	 * registered once for every MCP server, so each sees the optional property,
+	 * though only Albert's server sets it.
+	 *
 	 * @param array<string, mixed> $args The registration arguments.
 	 * @param string               $name The ability being registered.
 	 *
