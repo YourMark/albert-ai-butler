@@ -547,6 +547,9 @@ final class Reverter {
 				break;
 
 			case Entity::COMMENT:
+				if ( ! EMPTY_TRASH_DAYS ) {
+					return $this->part( $item, $thing, $entity, null, RevertPlan::CANNOT, Reason::NO_TRASH );
+				}
 				$op = Writer::COMMENT_TRASH;
 				break;
 
