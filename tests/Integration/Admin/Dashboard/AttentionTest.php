@@ -233,6 +233,34 @@ class AttentionTest extends TestCase {
 	}
 
 	/**
+	 * A dismissal carried over from 1.6.0 hides its item until the state
+	 * changes; one that has lapsed since does not.
+	 *
+	 * @return void
+	 */
+	public function test_a_dismissal_from_before_the_upgrade_still_holds(): void {
+		update_option(
+			Dismissed::LEGACY_OPTION,
+			[
+				'legacy-thing' => time() - DAY_IN_SECONDS,
+				'lapsed-thing' => time() - 91 * DAY_IN_SECONDS,
+			]
+		);
+		$this->add_item( 'legacy-thing' );
+		$this->add_item( 'lapsed-thing' );
+
+		$ids = $this->item_ids();
+
+		$this->assertNotContains( 'legacy-thing', $ids );
+		$this->assertContains( 'lapsed-thing', $ids );
+		$this->assertSame( Dismissed::fingerprint( $this->item( 'legacy-thing' ) ), Dismissed::all()['legacy-thing'] ?? null );
+		$this->assertFalse( get_option( Dismissed::LEGACY_OPTION ), 'Nothing left to adopt.' );
+
+		delete_option( Dismissed::OPTION );
+		remove_all_filters( 'albert/dashboard/attention' );
+	}
+
+	/**
 	 * Register one add-on warning that may be dismissed.
 	 *
 	 * @param string $id Item id.

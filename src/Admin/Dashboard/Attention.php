@@ -131,9 +131,16 @@ class Attention {
 		$items = array_values(
 			array_filter(
 				$items,
-				static fn( $item ): bool => is_array( $item )
-					&& isset( $item['id'], $item['title'] )
-					&& ! ( Placement::is_dismissible( $item ) && Dismissed::is_dismissed( $item ) )
+				static fn( $item ): bool => is_array( $item ) && isset( $item['id'], $item['title'] )
+			)
+		);
+
+		Dismissed::adopt_legacy( array_filter( $items, [ Placement::class, 'is_dismissible' ] ) );
+
+		$items = array_values(
+			array_filter(
+				$items,
+				static fn( array $item ): bool => ! ( Placement::is_dismissible( $item ) && Dismissed::is_dismissed( $item ) )
 			)
 		);
 

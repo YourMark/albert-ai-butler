@@ -83,6 +83,8 @@ class Installer {
 		'albert_site_location',
 		// Warnings dismissed in the notification center, for the whole site.
 		'albert_ignored_attention',
+		// Pre-1.7.0 dismissals waiting to move into albert_ignored_attention.
+		'albert_ignored_attention_legacy',
 		// Legacy options retired in earlier releases, cleared here for completeness.
 		'albert_logging_db_version',
 		'albert_oauth_db_version',
@@ -103,7 +105,7 @@ class Installer {
 		 * bootstrapped, so this class must not depend on one loading.
 		 *
 		 * `albert_dismissed_attention` held per-user dismissals before 1.7.0
-		 * and is discarded on upgrade; listed for a site that skipped that.
+		 * and is moved on upgrade; listed for a site that skipped that.
 		 * `albert_dismissed_domain_host` used to be listed here and is gone.
 		 * Nothing in the plugin ever read or wrote it.
 		 */
@@ -203,13 +205,52 @@ class Installer {
 		if ( version_compare( $stored, '1.7.0', '<' ) ) {
 			self::migrate_new_abilities_transient();
 
-			// Per-user, 90-day dismissals gave way to dismissing a warning for
-			// the whole site. Discarded, not migrated: one administrator hiding
-			// something for themselves is not the site deciding to ignore it.
-			delete_metadata( 'user', 0, 'albert_dismissed_attention', '', true );
+			self::migrate_attention_dismissals();
 		}
 
 		self::stamp_version();
+	}
+
+	/**
+	 * Carry the per-user attention dismissals of a pre-1.7.0 release over to the site.
+	 *
+	 * Dismissals that have not lapsed (90 days) are kept as `id => time`, the
+	 * latest per id, for {@see \Albert\Admin\Dashboard\Dismissed::adopt_legacy()}
+	 * to move into the site-wide store the first time each item is current:
+	 * the new store needs the item's fingerprint, which cannot be computed
+	 * this early. A flat list of ids predates timestamps and counts as lapsed,
+	 * as it did in 1.6.0. Then the per-user meta goes.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	private static function migrate_attention_dismissals(): void {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- One-off upgrade read across every user.
+		$rows   = $wpdb->get_col( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->usermeta} WHERE meta_key = %s", 'albert_dismissed_attention' ) );
+		$cutoff = time() - ( 90 * DAY_IN_SECONDS );
+		$kept   = [];
+
+		foreach ( $rows as $row ) {
+			$dismissals = maybe_unserialize( $row );
+
+			if ( ! is_array( $dismissals ) ) {
+				continue;
+			}
+
+			foreach ( $dismissals as $id => $when ) {
+				if ( is_string( $id ) && is_numeric( $when ) && (int) $when > $cutoff ) {
+					$kept[ $id ] = max( (int) $when, $kept[ $id ] ?? 0 );
+				}
+			}
+		}
+
+		if ( $kept !== [] ) {
+			update_option( 'albert_ignored_attention_legacy', $kept, false );
+		}
+
+		delete_metadata( 'user', 0, 'albert_dismissed_attention', '', true );
 	}
 
 	/**
