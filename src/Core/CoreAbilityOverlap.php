@@ -135,8 +135,9 @@ class CoreAbilityOverlap {
 	 *
 	 * The blockers a WordPress update does not lift: for a superseded ability,
 	 * a network; an Albert Premium too old to rule on core's abilities; Premium
-	 * rules on Albert's ability that do not carry over (Premium 1.2.0 carries
-	 * only those of {@see self::SUPERSEDED}); the site's own opt-out.
+	 * rules that do not carry over on any Albert ability core's replaces
+	 * (Premium 1.2.0 carries only the disable rules of {@see self::SUPERSEDED});
+	 * the site's own opt-out.
 	 *
 	 * @param string $albert_id Albert's ability id.
 	 *
@@ -150,13 +151,13 @@ class CoreAbilityOverlap {
 			return false;
 		}
 
-		$has_rules = self::has_premium_rules( $albert_id );
-		if ( $has_rules && ! $carried ) {
-			return false;
-		}
-
-		if ( self::premium_rules_stay_behind( $albert_id ) ) {
-			return false;
+		// Core's ability does the job of every Albert ability it replaces, so each one's rules count.
+		$has_rules = false;
+		foreach ( self::sharing( $core_id ) as $id ) {
+			if ( self::premium_rules_stay_behind( $id ) ) {
+				return false;
+			}
+			$has_rules = $has_rules || self::has_premium_rules( $id );
 		}
 
 		// Not a filter default: a filter must not be able to bypass the owner's rules.
@@ -261,6 +262,25 @@ class CoreAbilityOverlap {
 
 		// Without the carry-over: only when Premium is not active and has no rules waiting for it.
 		return $premium_version === null && ! $has_rules;
+	}
+
+	/**
+	 * The Albert abilities a core ability replaces.
+	 *
+	 * @param string $core_id Core's ability id.
+	 *
+	 * @return list<string>
+	 * @since 1.7.0
+	 */
+	private static function sharing( string $core_id ): array {
+		$ids = array_keys( array_filter( self::SUPERSEDED, static fn( string $core ): bool => $core === $core_id ) );
+		foreach ( self::PHASED_OUT as $albert_id => $phase_out ) {
+			if ( $phase_out['core'] === $core_id ) {
+				$ids[] = $albert_id;
+			}
+		}
+
+		return $ids;
 	}
 
 	/**

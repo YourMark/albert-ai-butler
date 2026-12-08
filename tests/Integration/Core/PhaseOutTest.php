@@ -393,8 +393,42 @@ class PhaseOutTest extends TestCase {
 		$this->assertStringNotContainsString( 'core/content-query', Deprecations::owner_message( $deprecation ) );
 
 		if ( $blocker === 'rules' ) {
-			$this->assertTrue( Deprecations::get( 'albert/find-posts' )->steers(), 'Rules on one ability hold back that one only.' );
+			$this->assertFalse( Deprecations::get( 'albert/find-posts' )->steers(), 'Core\'s query would do View Post\'s job past its rules, so it is not pointed to for Find Posts either.' );
+			$this->assertSame( Deprecation::NONE, Deprecations::get( 'albert/find-posts' )->state() );
 		}
+	}
+
+	/**
+	 * Rules on Find Users keep View User from handing its job, and its switch, to core's user query.
+	 *
+	 * @return void
+	 */
+	public function test_rules_on_a_sibling_keep_view_user(): void {
+		if ( is_multisite() || class_exists( CoreAbilityOverlap::PREMIUM_SUPERSEDED_RULES ) ) {
+			$this->markTestSkipped( 'Needs a single site without the carry-over.' );
+		}
+		$this->with_core();
+		$this->assertSame( 'core/users-query', CoreAbilityOverlap::replacement( 'albert/view-user' ) );
+
+		update_option(
+			CoreAbilityOverlap::PREMIUM_RULES_OPTION,
+			[
+				'albert/find-users' => [
+					'mode'  => 'custom',
+					'rules' => [
+						[
+							'action'   => 'disable',
+							'subject'  => 'role',
+							'operator' => 'is',
+							'values'   => [ 'shop_manager' ],
+						],
+					],
+				],
+			]
+		);
+
+		$this->assertNull( CoreAbilityOverlap::replacement( 'albert/view-user' ) );
+		$this->assertFalse( CoreAbilityOverlap::would_prefer_core( 'albert/find-users' ) );
 	}
 
 	/**
