@@ -7,6 +7,7 @@
 
 namespace Albert\Tests\Integration\Privacy;
 
+use Albert\Core\AbilitiesState;
 use Albert\OAuth\Server\ConnectionContext;
 use Albert\Tests\TestCase;
 
@@ -56,7 +57,7 @@ class CoreAbilitiesRedactionTest extends TestCase {
 	private int $post_id;
 
 	/**
-	 * Create the user and post, connect as an administrator, and register stand-ins before 7.2.
+	 * Create the user and post, connect as an administrator, register stand-ins before 7.2, and switch the content query on.
 	 *
 	 * @return void
 	 */
@@ -82,6 +83,9 @@ class CoreAbilitiesRedactionTest extends TestCase {
 		$this->post_id = self::factory()->post->create( [ 'post_author' => $this->user_id ] );
 
 		$this->register_stand_ins();
+
+		// Off for connections by default; these tests check its masking, not its switch.
+		AbilitiesState::set_enabled( 'core/content-query', true );
 
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
 		ConnectionContext::set( 'client-1' );
