@@ -5,11 +5,23 @@ import { Button } from '@wordpress/components';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
-// The admin's language, as the PHP side's number_format_i18n() uses, not the browser's.
-const KB = new Intl.NumberFormat( document.documentElement.lang || undefined, {
-	minimumFractionDigits: 1,
-	maximumFractionDigits: 1,
-} );
+const KB_OPTIONS = { minimumFractionDigits: 1, maximumFractionDigits: 1 };
+
+/**
+ * The admin's language, as the PHP side's number_format_i18n() uses, not the browser's.
+ * Some WordPress locales (pt_PT_ao90) are not valid language tags; those fall back to the browser's.
+ *
+ * @return {Intl.NumberFormat} The formatter.
+ */
+function kbFormat() {
+	try {
+		return new Intl.NumberFormat( document.documentElement.lang || undefined, KB_OPTIONS );
+	} catch {
+		return new Intl.NumberFormat( undefined, KB_OPTIONS );
+	}
+}
+
+const KB = kbFormat();
 
 /**
  * A size in KB with one decimal, for every size the Skills screen shows.
