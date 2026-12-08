@@ -14,6 +14,7 @@ defined( 'ABSPATH' ) || exit;
 use Albert\Database\Tables;
 use Albert\Undo\Entity;
 use Albert\Undo\Recorder;
+use Albert\Undo\Retention\FreeRetentionPolicy;
 use Albert\Undo\Retention\Registrar;
 use Albert\Undo\Retention\RetentionPolicy;
 use Albert\Undo\Snapshot;
@@ -23,10 +24,10 @@ use Albert\Undo\WindowContext;
 /**
  * Reads and writes `albert_changes` and `albert_change_items`.
  *
- * Retention works per session (`run_id`). By age a session goes whole, so
- * "revert this session" never finds half its before-images gone. Per item a
- * session loses only its records of an item newer sessions changed, so what
- * is left of it for each item is still complete.
+ * Retention works per session (`run_id`) and item: a session loses its
+ * records of an item once enough newer sessions changed it, or, under a
+ * policy with a time limit, once it is too old and not among Free's last
+ * sessions for that item. What is left of it for each item stays complete.
  *
  * @since 1.7.0
  *
@@ -520,17 +521,19 @@ class Repository {
 
 		$policy  = Registrar::current();
 		$run_id  = (int) $rows[0]['run_id'];
-		$expired = null;
+		$hashes  = array_column( $rows, 'thing_hash' );
+		$expired = [];
 		foreach ( self::cutoffs( $policy ) as $cutoff ) {
 			if ( $this->run_last_seen( $run_id ) < $cutoff ) {
-				$expired = 'age';
+				// Too old for the policy, but Free's floor still holds.
+				$expired = $this->superseded_things( $run_id, $hashes, FreeRetentionPolicy::SESSIONS_PER_ITEM );
 			}
 		}
-		$superseded = $expired === null ? $this->superseded_things( $run_id, array_column( $rows, 'thing_hash' ), $policy->sessions_per_item() ) : [];
+		$superseded = $this->superseded_things( $run_id, $hashes, FreeRetentionPolicy::sessions_kept( $policy ) );
 
 		return array_map(
 			static function ( array $row ) use ( $expired, $superseded ): array {
-				$reason = $expired ?? ( isset( $superseded[ $row['thing_hash'] ] ) ? self::SUPERSEDED : null );
+				$reason = isset( $expired[ $row['thing_hash'] ] ) ? 'age' : ( isset( $superseded[ $row['thing_hash'] ] ) ? self::SUPERSEDED : null );
 				if ( $reason !== null && $row['pruned'] === null ) {
 					$row['before_image'] = null;
 					$row['pruned']       = $reason;
@@ -580,7 +583,8 @@ class Repository {
 	}
 
 	/**
-	 * Prune whole sessions whose last call is older than a cutoff.
+	 * Prune sessions whose last call is older than a cutoff, except their
+	 * records of items they are among Free's last sessions for.
 	 *
 	 * @param string $before UTC datetime.
 	 *
@@ -595,7 +599,12 @@ class Repository {
 		);
 
 		self::check();
-		$this->prune_runs( array_map( 'intval', $runs ), 'age' );
+
+		foreach ( array_chunk( array_map( 'intval', $runs ), 500 ) as $chunk ) {
+			foreach ( $this->past_floor( $chunk ) as $run_id => $thing_hashes ) {
+				$this->prune_items( $run_id, $thing_hashes, 'age' );
+			}
+		}
 	}
 
 	/**
@@ -715,7 +724,8 @@ class Repository {
 	}
 
 	/**
-	 * Delete entries, and their items, of sessions whose last call is older than a cutoff.
+	 * Delete the items of sessions whose last call is older than a cutoff,
+	 * except those Free's floor keeps, then their entries left with no items.
 	 *
 	 * @param string $before UTC datetime.
 	 *
@@ -725,20 +735,29 @@ class Repository {
 	public function delete_older_than( string $before ): void {
 		global $wpdb;
 
-		$runs = array_map(
+		$items = Tables::change_items( $this->blog_id );
+		$runs  = array_map(
 			'intval',
 			$wpdb->get_col( $wpdb->prepare( 'SELECT run_id FROM %i GROUP BY run_id HAVING MAX(created_at) < %s', Tables::changes( $this->blog_id ), $before ) )
 		);
 		self::check();
 
 		foreach ( array_chunk( $runs, 500 ) as $chunk ) {
+			foreach ( $this->past_floor( $chunk ) as $run_id => $thing_hashes ) {
+				foreach ( array_chunk( $thing_hashes, self::THING_BATCH ) as $hashes ) {
+					$in = implode( ',', array_fill( 0, count( $hashes ), '%s' ) );
+					// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Placeholders built to match the chunk.
+					$wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE run_id = %d AND thing_hash IN ($in)", $items, $run_id, ...$hashes ) );
+					// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+					self::check();
+				}
+			}
+
 			$in = implode( ',', array_fill( 0, count( $chunk ), '%d' ) );
 			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Placeholders built to match the chunk.
-			$wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE run_id IN ($in)", Tables::change_items( $this->blog_id ), ...$chunk ) );
-			self::check();
-			$wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE run_id IN ($in)", Tables::changes( $this->blog_id ), ...$chunk ) );
-			self::check();
+			$wpdb->query( $wpdb->prepare( "DELETE c FROM %i c WHERE c.run_id IN ($in) AND NOT EXISTS ( SELECT 1 FROM %i i WHERE i.change_id = c.id )", Tables::changes( $this->blog_id ), ...[ ...$chunk, $items ] ) );
 			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+			self::check();
 		}
 	}
 
@@ -895,7 +914,6 @@ class Repository {
 	 *
 	 * Per thing, a session is superseded when at least `$keep` other sessions
 	 * changed it, other than by a revert, after its own last change to it.
-	 * Ranked by last change, not by start: two assistants working at once overlap.
 	 *
 	 * @param array<int, string> $thing_hashes The things.
 	 * @param int                $keep         Sessions kept per thing.
@@ -907,38 +925,13 @@ class Repository {
 
 		$items   = Tables::change_items( $this->blog_id );
 		$changes = Tables::changes( $this->blog_id );
-		$in      = implode( ',', array_fill( 0, count( $thing_hashes ), '%s' ) );
-
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Placeholders built to match the list.
-		$sessions = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT i.thing_hash, i.run_id, MAX(i.change_id) AS last_change, MAX(CASE WHEN c.source <> %s THEN i.change_id ELSE 0 END) AS last_own
-				FROM %i i INNER JOIN %i c ON c.id = i.change_id
-				WHERE i.thing_hash IN ($in) GROUP BY i.thing_hash, i.run_id",
-				...[ WindowContext::SOURCE_REVERT, $items, $changes, ...$thing_hashes ]
-			),
-			ARRAY_A
-		);
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
-		self::check();
-
-		$by_thing = [];
-		foreach ( is_array( $sessions ) ? $sessions : [] as $session ) {
-			$by_thing[ $session['thing_hash'] ][ (int) $session['run_id'] ] = [ (int) $session['last_change'], (int) $session['last_own'] ];
-		}
 
 		$deleted = 0;
 		$runs    = [];
-		foreach ( $by_thing as $thing_hash => $thing_sessions ) {
+		foreach ( $this->sessions_by_thing( $thing_hashes ) as $thing_hash => $thing_sessions ) {
 			$drop = [];
-			foreach ( $thing_sessions as $run_id => [ $last_change ] ) {
-				$newer = 0;
-				foreach ( $thing_sessions as $other_id => [ , $other_own ] ) {
-					if ( $other_id !== $run_id && $other_own > $last_change ) {
-						++$newer;
-					}
-				}
-				if ( $newer >= $keep ) {
+			foreach ( array_keys( $thing_sessions ) as $run_id ) {
+				if ( self::newer_sessions( $thing_sessions, $run_id ) >= $keep ) {
 					$drop[] = $run_id;
 				}
 			}
@@ -983,29 +976,121 @@ class Repository {
 	}
 
 	/**
-	 * Drop the before-images of whole sessions, keeping their rows.
+	 * Per thing, its sessions: run id => [ last change, last change other than a revert ].
 	 *
-	 * @param array<int, int> $runs   Session ids.
-	 * @param string          $reason Why: `age`.
+	 * @param array<int, string> $thing_hashes The things, at most {@see self::THING_BATCH}.
+	 *
+	 * @return array<string, array<int, array{0: int, 1: int}>>
+	 */
+	private function sessions_by_thing( array $thing_hashes ): array {
+		global $wpdb;
+
+		$in = implode( ',', array_fill( 0, count( $thing_hashes ), '%s' ) );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Placeholders built to match the list.
+		$sessions = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT i.thing_hash, i.run_id, MAX(i.change_id) AS last_change, MAX(CASE WHEN c.source <> %s THEN i.change_id ELSE 0 END) AS last_own
+				FROM %i i INNER JOIN %i c ON c.id = i.change_id
+				WHERE i.thing_hash IN ($in) GROUP BY i.thing_hash, i.run_id",
+				...[ WindowContext::SOURCE_REVERT, Tables::change_items( $this->blog_id ), Tables::changes( $this->blog_id ), ...$thing_hashes ]
+			),
+			ARRAY_A
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+		self::check();
+
+		$by_thing = [];
+		foreach ( is_array( $sessions ) ? $sessions : [] as $session ) {
+			$by_thing[ $session['thing_hash'] ][ (int) $session['run_id'] ] = [ (int) $session['last_change'], (int) $session['last_own'] ];
+		}
+
+		return $by_thing;
+	}
+
+	/**
+	 * How many other sessions changed a thing, other than by a revert, after
+	 * one session's last change to it. Ranked by last change, not by start:
+	 * two assistants working at once overlap.
+	 *
+	 * @param array<int, array{0: int, 1: int}> $thing_sessions The thing's sessions, from {@see self::sessions_by_thing()}.
+	 * @param int                               $run_id         The session.
+	 *
+	 * @return int
+	 */
+	private static function newer_sessions( array $thing_sessions, int $run_id ): int {
+		$last_change = $thing_sessions[ $run_id ][0];
+		$newer       = 0;
+		foreach ( $thing_sessions as $other_id => [ , $other_own ] ) {
+			if ( $other_id !== $run_id && $other_own > $last_change ) {
+				++$newer;
+			}
+		}
+
+		return $newer;
+	}
+
+	/**
+	 * Of some sessions, the things each is no longer among Free's last
+	 * sessions for: what age may take, Free's floor having let it go.
+	 *
+	 * @param array<int, int> $runs Session ids.
+	 *
+	 * @return array<int, array<int, string>> Run id => thing hashes.
+	 */
+	private function past_floor( array $runs ): array {
+		global $wpdb;
+
+		if ( $runs === [] ) {
+			return [];
+		}
+
+		$in = implode( ',', array_fill( 0, count( $runs ), '%d' ) );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Placeholders built to match the list.
+		$things = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT thing_hash FROM %i WHERE run_id IN ($in)", Tables::change_items( $this->blog_id ), ...$runs ) );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+		self::check();
+
+		$wanted = array_fill_keys( $runs, true );
+		$past   = [];
+		foreach ( array_chunk( $things, self::THING_BATCH ) as $chunk ) {
+			foreach ( $this->sessions_by_thing( $chunk ) as $thing_hash => $thing_sessions ) {
+				foreach ( array_keys( $thing_sessions ) as $run_id ) {
+					if ( isset( $wanted[ $run_id ] ) && self::newer_sessions( $thing_sessions, $run_id ) >= FreeRetentionPolicy::SESSIONS_PER_ITEM ) {
+						$past[ $run_id ][] = (string) $thing_hash;
+					}
+				}
+			}
+		}
+
+		return $past;
+	}
+
+	/**
+	 * Drop a session's before-images of some things, keeping the rows.
+	 *
+	 * @param int                $run_id       Session id.
+	 * @param array<int, string> $thing_hashes The things.
+	 * @param string             $reason       Why: `age`.
 	 *
 	 * @return void
 	 */
-	private function prune_runs( array $runs, string $reason ): void {
+	private function prune_items( int $run_id, array $thing_hashes, string $reason ): void {
 		global $wpdb;
 
-		foreach ( array_chunk( $runs, 500 ) as $chunk ) {
-			$in = implode( ',', array_fill( 0, count( $chunk ), '%d' ) );
+		foreach ( array_chunk( $thing_hashes, self::THING_BATCH ) as $chunk ) {
+			$in = implode( ',', array_fill( 0, count( $chunk ), '%s' ) );
 			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Placeholders built to match the chunk.
 			$wpdb->query(
 				$wpdb->prepare(
-					"UPDATE %i SET before_image = NULL, image_bytes = 0, pruned = %s WHERE pruned IS NULL AND run_id IN ($in)",
+					"UPDATE %i SET before_image = NULL, image_bytes = 0, pruned = %s WHERE pruned IS NULL AND run_id = %d AND thing_hash IN ($in)",
 					Tables::change_items( $this->blog_id ),
 					$reason,
+					$run_id,
 					...$chunk
 				)
 			);
-			self::check();
 			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+			self::check();
 		}
 	}
 }
