@@ -195,13 +195,13 @@ class CoreAbilityOverlap {
 	 */
 	public static function phase_out( string $albert_id ): Deprecation {
 		return new Deprecation(
-			self::PHASED_OUT[ $albert_id ]['core'] ?? '',
-			'1.7.0',
-			static fn(): bool => self::would_prefer_core( $albert_id ),
-			'7.2',
-			true,
-			static fn(): bool => self::phase_out_covers( $albert_id ),
-			( self::PHASED_OUT[ $albert_id ]['type'] ?? null ) === null
+			replacement: self::PHASED_OUT[ $albert_id ]['core'] ?? '',
+			since: '1.7.0',
+			condition: static fn(): bool => self::would_prefer_core( $albert_id ),
+			wordpress: '7.2',
+			extended: true,
+			covers: static fn(): bool => self::phase_out_covers( $albert_id ),
+			per_user: ( self::PHASED_OUT[ $albert_id ]['type'] ?? null ) === null
 		);
 	}
 

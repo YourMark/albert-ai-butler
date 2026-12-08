@@ -60,10 +60,10 @@ class ViewUser extends BaseAbility {
 	 */
 	public function deprecation(): Deprecation {
 		return new Deprecation(
-			'core/users-query',
-			'1.7.0',
-			static fn(): bool => CoreAbilityOverlap::would_prefer_core( 'albert/view-user' ),
-			'7.2'
+			replacement: 'core/users-query',
+			since: '1.7.0',
+			condition: static fn(): bool => CoreAbilityOverlap::would_prefer_core( 'albert/view-user' ),
+			wordpress: '7.2'
 		);
 	}
 
