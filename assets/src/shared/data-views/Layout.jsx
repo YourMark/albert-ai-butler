@@ -290,6 +290,7 @@ function Table() {
 						return (
 							<tr
 								key={ id }
+								data-item-id={ id }
 								className={
 									isSelected
 										? 'albert-data-table__row is-selected'
@@ -379,7 +380,11 @@ function Grid() {
 			{ data.map( ( item ) => {
 				const id = getItemId( item );
 				return (
-					<li key={ id } className="albert-data-grid__item">
+					<li
+						key={ id }
+						className="albert-data-grid__item"
+						data-item-id={ id }
+					>
 						<article
 							className={
 								selection.includes( id )
@@ -452,6 +457,7 @@ function List() {
 				<li
 					key={ getItemId( item ) }
 					className="albert-data-list__item"
+					data-item-id={ getItemId( item ) }
 				>
 					<article className="albert-data-list__row">
 						<Title item={ item } />
@@ -513,4 +519,23 @@ export default function Layout() {
 			{ content }
 		</div>
 	);
+}
+
+/**
+ * Focus a row's open button once the page can take focus again, such as after
+ * a fly-in closes: its focus return runs while the list is still inert.
+ * Falls back to the search field when the row is gone.
+ *
+ * @param {string} id The row's id.
+ */
+export function focusItem( id ) {
+	window.requestAnimationFrame( () => {
+		const row = document.querySelector(
+			`[data-item-id="${ window.CSS.escape( id ) }"]`
+		);
+		(
+			row?.querySelector( '.albert-data-views__title-button' ) ??
+			document.querySelector( '.albert-data-views input[type="search"]' )
+		)?.focus();
+	} );
 }

@@ -10,7 +10,11 @@
  * opens the read-only detail fly-in; there is nothing to enable, disable, or
  * bulk-act on; 23a ships visibility only.
  */
-import { DataViews, filterSortAndPaginate } from '../shared/data-views';
+import {
+	DataViews,
+	filterSortAndPaginate,
+	focusItem,
+} from '../shared/data-views';
 import { Spinner } from '@wordpress/components';
 import {
 	useCallback,
@@ -143,7 +147,10 @@ export default function SkillsApp() {
 
 	const getItemId = useCallback( ( item ) => item.slug, [] );
 	const onClickItem = useCallback( ( item ) => setOpenSlug( item.slug ), [] );
-	const onCloseFlyIn = useCallback( () => setOpenSlug( null ), [] );
+	const onCloseFlyIn = useCallback( () => {
+		setOpenSlug( null );
+		focusItem( openSlug );
+	}, [ openSlug ] );
 
 	const openItem = useMemo(
 		() => items.find( ( item ) => item.slug === openSlug ) || null,

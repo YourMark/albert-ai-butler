@@ -4,7 +4,7 @@
 import { act } from 'react';
 import { createRoot, useState } from '@wordpress/element';
 import { speak } from '@wordpress/a11y';
-import { DataViews } from '../../assets/src/shared/data-views';
+import { DataViews, focusItem } from '../../assets/src/shared/data-views';
 
 jest.mock( '@wordpress/a11y', () => ( { speak: jest.fn() } ) );
 
@@ -26,6 +26,8 @@ jest.mock( '@wordpress/components', () => {
 } );
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+// jsdom has no CSS.escape; the ids here need no escaping.
+window.CSS ??= { escape: ( value ) => value };
 
 const rows = [
 	{ id: 'a', label: 'Alpha', description: 'First row' },
@@ -153,4 +155,15 @@ test( 'a bulk action hands focus to Select all', async () => {
 		() => new Promise( ( resolve ) => requestAnimationFrame( resolve ) )
 	);
 	expect( document.activeElement ).toBe( checkbox( 'Select all' ) );
+} );
+
+test( "focusItem focuses the row's open button, once a frame has passed", async () => {
+	focusItem( 'b' );
+	await act(
+		() => new Promise( ( resolve ) => requestAnimationFrame( resolve ) )
+	);
+	expect( document.activeElement.textContent ).toBe( 'Bravo' );
+	expect(
+		document.activeElement.closest( '[data-item-id]' ).dataset.itemId
+	).toBe( 'b' );
 } );

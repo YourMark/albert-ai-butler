@@ -22,6 +22,7 @@ import { ViewConfig, LayoutSwitcher } from './ViewConfig';
 import Search from './Search';
 
 export { filterSortAndPaginate } from './filterSortAndPaginate';
+export { focusItem } from './Layout';
 
 export const DataViews = Object.assign( DataViewsRoot, {
 	Layout,

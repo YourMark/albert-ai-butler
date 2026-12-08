@@ -11,7 +11,11 @@
  * The accent follows the site's WordPress admin color scheme: the data views
  * and wp-components read --wp-admin-theme-color, which we do not override.
  */
-import { DataViews, filterSortAndPaginate } from '../shared/data-views';
+import {
+	DataViews,
+	filterSortAndPaginate,
+	focusItem,
+} from '../shared/data-views';
 import {
 	Button,
 	Spinner,
@@ -294,7 +298,10 @@ export default function AbilitiesApp() {
 
 	const onClickItem = useCallback( ( item ) => setOpenId( item.id ), [] );
 
-	const onCloseFlyIn = useCallback( () => setOpenId( null ), [] );
+	const onCloseFlyIn = useCallback( () => {
+		setOpenId( null );
+		focusItem( openId );
+	}, [ openId ] );
 
 	const hasUndeclared = useMemo(
 		() => items.some( ( item ) => item.operation === 'undeclared' ),
