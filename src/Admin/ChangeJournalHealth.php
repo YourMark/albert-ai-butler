@@ -12,7 +12,6 @@ namespace Albert\Admin;
 defined( 'ABSPATH' ) || exit;
 
 use Albert\Contracts\Interfaces\Hookable;
-use Albert\Undo\FailureCounter;
 use Albert\Undo\Storage\Repository;
 
 /**
@@ -176,7 +175,6 @@ class ChangeJournalHealth implements Hookable {
 			( new Repository() )->delete_all();
 			$done = '1';
 		} catch ( \RuntimeException $e ) {
-			FailureCounter::record( 1 );
 			$done = '0';
 		}
 

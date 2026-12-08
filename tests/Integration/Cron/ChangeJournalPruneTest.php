@@ -428,11 +428,11 @@ class ChangeJournalPruneTest extends TestCase {
 	}
 
 	/**
-	 * A prune whose query fails is counted, not mistaken for one with nothing to do.
+	 * A prune whose query fails does not stop the call, nor count as a change not recorded.
 	 *
 	 * @return void
 	 */
-	public function test_a_failing_prune_is_counted(): void {
+	public function test_a_failing_prune_is_not_a_change_not_recorded(): void {
 		delete_option( FailureCounter::OPTION );
 		$break = static fn( $query ) => is_string( $query ) && str_contains( $query, 'HAVING COUNT(DISTINCT run_id)' ) ? 'SELECT broken FROM nowhere_at_all' : $query;
 
@@ -445,7 +445,7 @@ class ChangeJournalPruneTest extends TestCase {
 			remove_filter( 'query', $break );
 		}
 
-		$this->assertSame( 1, FailureCounter::get()['count'] );
+		$this->assertSame( 0, FailureCounter::get()['count'] );
 	}
 
 	/**

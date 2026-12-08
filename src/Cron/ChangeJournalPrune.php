@@ -12,7 +12,6 @@ namespace Albert\Cron;
 defined( 'ABSPATH' ) || exit;
 
 use Albert\Contracts\Interfaces\Hookable;
-use Albert\Undo\FailureCounter;
 use Albert\Undo\Retention\FreeRetentionPolicy;
 use Albert\Undo\Retention\Registrar;
 use Albert\Undo\Retention\RetentionPolicy;
@@ -154,8 +153,8 @@ class ChangeJournalPrune implements Hookable {
 				$this->repository->delete_itemless_older_than( Repository::cutoff( self::NOTHING_KEPT_DAYS ) );
 			}
 		} catch ( \Throwable $e ) {
-			// Counted, so retention that stopped working can be reported rather than go unseen.
-			FailureCounter::record( 1 );
+			// The next run retries; a journal that keeps growing shows in Site Health.
+			unset( $e );
 		}
 	}
 
@@ -198,7 +197,7 @@ class ChangeJournalPrune implements Hookable {
 			( new Repository( $blog_id ) )->drop_superseded_by( $change_id, FreeRetentionPolicy::sessions_kept( Registrar::current() ) );
 		} catch ( \Throwable $e ) {
 			// The nightly prune retries; the call it follows must not fail for it.
-			FailureCounter::record( 1 );
+			unset( $e );
 		}
 	}
 

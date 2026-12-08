@@ -22,6 +22,7 @@ use Albert\Support\WpCompat;
 use Albert\Tests\TestCase;
 use Albert\Undo\BlockTree;
 use Albert\Undo\Entity;
+use Albert\Undo\FailureCounter;
 use Albert\Undo\Handlers\CoversDirectWrites;
 use Albert\Undo\Handlers\Handler;
 use Albert\Undo\Handlers\Registry;
@@ -798,6 +799,7 @@ class ChangeJournalTest extends TestCase {
 	 */
 	public function test_handlers_cannot_hide_writes(): void {
 		global $wpdb;
+		delete_option( FailureCounter::OPTION );
 		$table = $wpdb->prefix . 'acme_log';
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Test fixture table.
 		$wpdb->query( $wpdb->prepare( 'CREATE TABLE IF NOT EXISTS %i (id int NOT NULL AUTO_INCREMENT, note varchar(20), PRIMARY KEY (id))', $table ) );
@@ -824,6 +826,7 @@ class ChangeJournalTest extends TestCase {
 			$this->call();
 
 			$this->assertSame( [ $table, 'broken (handler failed)' ], json_decode( (string) $this->only_entry()['other_tables'], true ) );
+			$this->assertSame( 0, FailureCounter::get()['count'], 'Its row says so; it is not counted again.' );
 		} finally {
 			remove_filter( 'albert/undo/handlers', $hook );
 		}

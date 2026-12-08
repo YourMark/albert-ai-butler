@@ -113,7 +113,6 @@ final class Window {
 			if ( isset( $recorder ) ) {
 				self::abandon( $recorder );
 			}
-			FailureCounter::record( 1 );
 			self::not_recorded( $context );
 			return false;
 		}
@@ -158,7 +157,7 @@ final class Window {
 			return $entry_id;
 		} catch ( \Throwable $e ) {
 			// Recording is a safety net for the call, never a reason for it to fail.
-			FailureCounter::record( 1 );
+			FailureCounter::record();
 			return null;
 		}
 	}
@@ -178,10 +177,14 @@ final class Window {
 				return;
 			}
 
-			( new Repository( get_current_blog_id() ) )->not_recorded( $context );
+			$listed = ( new Repository( get_current_blog_id() ) )->not_recorded( $context ) !== null;
 		} catch ( \Throwable $e ) {
-			// Counted above; nothing more can be said.
-			unset( $e );
+			$listed = false;
+		}
+
+		// No row says it, so the count does.
+		if ( ! $listed ) {
+			FailureCounter::record();
 		}
 	}
 

@@ -64,7 +64,7 @@ final class RevisionGuard implements Hookable {
 			}
 		} catch ( \Throwable $e ) {
 			// Housekeeping must never fail a delete; the read-time check reports the loss.
-			FailureCounter::record( 1 );
+			unset( $e );
 		}
 	}
 

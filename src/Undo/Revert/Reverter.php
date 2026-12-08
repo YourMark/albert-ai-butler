@@ -14,7 +14,6 @@ defined( 'ABSPATH' ) || exit;
 use Albert\OAuth\Repositories\ClientRepository;
 use Albert\OAuth\Server\ConnectionContext;
 use Albert\Undo\Entity;
-use Albert\Undo\FailureCounter;
 use Albert\Undo\Handlers\Registry;
 use Albert\Undo\Handlers\Reverts;
 use Albert\Undo\Masking;
@@ -1828,7 +1827,6 @@ final class Reverter {
 			}
 
 			if ( is_wp_error( $back ) ) {
-				FailureCounter::record( 1 );
 				$stayed[] = $entity->id();
 			}
 		}

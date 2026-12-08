@@ -566,8 +566,9 @@ final class Recorder {
 			}
 		}
 
-		if ( $this->failures > 0 ) {
-			FailureCounter::record( $this->failures );
+		// A row lists what failed; only a call that left none is counted.
+		if ( $this->failures > 0 && $entry_id === null ) {
+			FailureCounter::record();
 		}
 
 		return $entry_id;

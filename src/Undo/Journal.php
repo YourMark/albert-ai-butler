@@ -85,7 +85,7 @@ class Journal implements Hookable {
 				)
 			);
 		} catch ( \Throwable $e ) {
-			FailureCounter::record( 1 );
+			FailureCounter::record();
 		}
 
 		return $args;
