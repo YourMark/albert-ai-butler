@@ -67,7 +67,7 @@ class AttentionItem {
 				<?php if ( $action !== null || $date !== null ) { ?>
 					<div class="albert-attention__actions">
 						<?php if ( $action !== null ) { ?>
-							<a class="button button-small albert-attention__button" href="<?php echo esc_url( $action['url'] ); ?>"<?php $this->render_data_attributes( $action['attributes'] ); ?>><?php echo esc_html( $action['label'] ); ?></a>
+							<a class="albert-button-tertiary albert-attention__button" href="<?php echo esc_url( $action['url'] ); ?>"<?php $this->render_data_attributes( $action['attributes'] ); ?>><?php echo esc_html( $action['label'] ); ?></a>
 						<?php } ?>
 						<?php if ( $date !== null ) { ?>
 							<time class="albert-attention__date" datetime="<?php echo esc_attr( (string) wp_date( DATE_W3C, $date ) ); ?>" title="<?php echo esc_attr( $this->full_date( $date ) ); ?>"><?php echo esc_html( $this->relative_date( $date ) ); ?></time>

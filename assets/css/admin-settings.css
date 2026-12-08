@@ -307,10 +307,6 @@
 	color: var(--albert-color-text-muted);
 }
 
-.albert-setupdone__action {
-	flex: none;
-}
-
 @media screen and (max-width: 600px) {
 	.albert-setupdone {
 		align-items: flex-start;

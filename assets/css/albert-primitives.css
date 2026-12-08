@@ -1984,6 +1984,57 @@ input.albert-endpoint__field {
 	outline-offset: var(--albert-focus-offset);
 }
 
+/**
+ * Tertiary button: an action repeated per row of a list, such as Copy beside
+ * each prompt or the action of each notification. The PHP-rendered twin of
+ * `@wordpress/components`' Button variant="tertiary", so both kinds of screen
+ * say "a quieter action" the same way: theme-colour text, no border, a light
+ * tint on hover, a small button's height and the focus outline every control has.
+ */
+.albert-button-tertiary {
+	display: inline-flex;
+	align-items: center;
+	box-sizing: border-box;
+	max-inline-size: 100%;
+	min-block-size: 28px;
+	margin: 0;
+	padding: 4px var(--albert-space-200);
+	border: 0;
+	border-radius: var(--albert-radius-sm);
+	background: transparent;
+	box-shadow: none;
+	color: var(--albert-color-accent);
+	font-family: inherit;
+	font-size: var(--albert-font-size-base);
+	font-weight: var(--albert-font-weight-medium);
+	line-height: 20px;
+	text-align: start;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.albert-button-tertiary:hover,
+.albert-button-tertiary:focus {
+	background: var(--albert-color-accent-tint-8);
+	box-shadow: none;
+	color: var(--albert-color-accent-hover);
+}
+
+.albert-button-tertiary:focus {
+	outline: none;
+}
+
+.albert-button-tertiary:focus-visible {
+	outline: var(--albert-focus-width) solid var(--albert-focus-color);
+	outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.albert-button-tertiary {
+		transition: background-color var(--albert-duration-fast) var(--albert-easing-fast);
+	}
+}
+
 /* ==========================================================================
    Save bar
    ========================================================================== */

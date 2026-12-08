@@ -57,8 +57,7 @@
 
 .albert-attention :focus-visible,
 .albert-notifications :focus-visible,
-.albert-bell:focus-visible,
-.albert-attention__button:focus-visible {
+.albert-bell:focus-visible {
 	outline: var(--albert-focus-width) solid var(--albert-focus-color);
 	outline-offset: 2px;
 	border-radius: var(--albert-radius-sm);
@@ -211,19 +210,11 @@
 	margin-block-start: 10px;
 }
 
-/* The one action: WordPress's small secondary button, at 28px and 13px.
-   Outranks core's .button-small and the page's own .button height. A long
-   label wraps rather than pushing the panel wider (reflow at 320px). */
-.albert-attention__button.button.button-small {
-	display: inline-flex;
-	align-items: center;
-	max-inline-size: 100%;
-	min-block-size: 28px;
-	block-size: auto;
-	padding: 3px 10px;
-	font-size: var(--albert-font-size-base);
-	line-height: 20px;
-	text-align: start;
+/* The one action: a tertiary button, its text lined up with the item's text
+   by pulling it back over its own padding. A long label wraps rather than
+   pushing the panel wider (reflow at 320px). */
+.albert-attention__button.albert-button-tertiary {
+	margin-inline-start: calc(var(--albert-space-200) * -1);
 	white-space: normal;
 }
 
@@ -307,59 +298,17 @@
 	color: var(--albert-color-text-muted);
 }
 
-/* The status card's problem state. The calm state's styles live with the
-   Dashboard; these add the danger icon, the action button and the list. */
+/* The status card's problem state: the danger icon and the heading. The calm
+   state's styles live with the Dashboard. */
 .albert-setupdone--problem .albert-setupdone__icon {
 	background: var(--albert-color-danger-surface);
 	color: var(--albert-color-danger);
-}
-
-.albert-setupdone--problem:has(.albert-setupdone__problems) {
-	align-items: flex-start;
 }
 
 .albert-setupdone--problem .albert-setupdone__title {
 	margin: 0;
 	padding: 0;
 	line-height: 1.4;
-}
-
-.albert-setupdone--problem > .albert-setupdone__action {
-	margin-inline-start: auto;
-}
-
-.albert-setupdone__problems {
-	margin: var(--albert-space-100) 0 0;
-	padding: 0;
-	list-style: none;
-}
-
-.albert-setupdone__problem {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--albert-space-100) var(--albert-space-400);
-	margin: 0;
-	padding-block: var(--albert-space-100);
-	color: var(--albert-color-text-muted);
-}
-
-/* Narrow: the button goes under the text, lined up with it. */
-@media screen and (max-width: 600px) {
-
-	.albert-setupdone--problem {
-		flex-wrap: wrap;
-	}
-
-	/* A basis wide enough that the button wraps to its own line. */
-	.albert-setupdone--problem .albert-setupdone__text {
-		flex: 1 1 12rem;
-	}
-
-	/* Under the text: past the 38px icon and the card's gap. */
-	.albert-setupdone--problem > .albert-setupdone__action {
-		margin-inline-start: calc(38px + var(--albert-space-400));
-	}
 }
 
 /* Bell, directly after the last tab: 28px, a divider, 20px, the bell. The
