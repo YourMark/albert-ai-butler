@@ -14,6 +14,7 @@ defined( 'ABSPATH' ) || exit;
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\Core\AbilitiesRegistry;
 use Albert\OAuth\Server\ConnectionContext;
+use Albert\Support\OutputErrorCode;
 use WP_Error;
 use WP_Filter_Sentinel;
 
@@ -351,7 +352,7 @@ class ExecutionObserver implements Hookable {
 	 * @since 1.6.0
 	 */
 	public function on_validate_output( mixed $validity, mixed $output, string $ability_name ): mixed { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Hook signature.
-		$error = self::validation_error( $validity, 'ability_invalid_output' );
+		$error = self::validation_error( $validity, OutputErrorCode::rejected() );
 
 		if ( $error !== null ) {
 			$this->end( $ability_name, $error, 'output' );
