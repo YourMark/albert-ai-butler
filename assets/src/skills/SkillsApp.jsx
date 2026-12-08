@@ -306,7 +306,7 @@ export default function SkillsApp() {
 					/>
 					<span>
 						{ __(
-							'No assistant can read these. Fetching a skill needs the Get skill ability, which is switched off.',
+							'The Get skill ability is switched off, so assistants get no skills list and cannot fetch a skill by name. Skills still reach them as prompts, with the abilities they belong to, and in apps that load skills themselves. To stop a skill, switch it off here.',
 							'albert-ai-butler'
 						) }{ ' ' }
 						<a

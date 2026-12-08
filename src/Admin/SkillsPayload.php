@@ -55,8 +55,8 @@ class SkillsPayload {
 
 		return [
 			'skills'    => $rows,
-			// Switching off `albert/get-skill` drops the whole skills index
-			// ({@see \Albert\Context\Payload::skills()}), so a complete list here can reach nobody.
+			// Switching off `albert/get-skill` drops the skills index ({@see \Albert\Context\Payload::skills()})
+			// and fetching by name; prompts, ability info and native skills still deliver.
 			'reachable' => AbilitiesState::is_enabled( SkillIndex::FETCH_ABILITY ),
 			'templates' => SkillTemplates::all(),
 			'abilities' => self::abilities(),
