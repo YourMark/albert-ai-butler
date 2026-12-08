@@ -161,6 +161,51 @@ class PhaseOutTest extends TestCase {
 	}
 
 	/**
+	 * Find Users is judged for the user an MCP call authenticates, not for nobody while the registry was built.
+	 *
+	 * @return void
+	 */
+	public function test_find_users_is_judged_for_the_authenticated_user(): void {
+		wp_set_current_user( 0 );
+		$this->with_core();
+		$this->register_albert( 'albert/find-users' );
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$this->assertStringContainsString( 'Deprecated', $this->described( 'albert/find-users' ) );
+		$this->assertStringContainsString( 'Deprecated', $this->discovered( 'albert/find-users' ) );
+		ConnectionContext::set( 'client-admin' );
+		$this->assertArrayHasKey( 'notice', $this->call( 'albert/find-users' ) );
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
+		$this->assertStringNotContainsString( 'Deprecated', $this->described( 'albert/find-users' ) );
+		$this->assertStringNotContainsString( 'Deprecated', $this->discovered( 'albert/find-users' ) );
+		ConnectionContext::set( 'client-editor' );
+		$this->assertArrayNotHasKey( 'notice', $this->call( 'albert/find-users' ) );
+	}
+
+	/**
+	 * The description discover-abilities gives for one ability on Albert's server.
+	 *
+	 * @param string $id The ability.
+	 *
+	 * @return string
+	 */
+	private function discovered( string $id ): string {
+		$server = $this->createMock( McpServer::class );
+		$server->method( 'get_server_id' )->willReturn( Server::SERVER_ID );
+		$result = [
+			'abilities' => [
+				[
+					'name'        => $id,
+					'description' => wp_get_ability( $id )->get_description(),
+				],
+			],
+		];
+
+		return apply_filters( 'mcp_adapter_tool_call_result', $result, [], 'mcp-adapter-discover-abilities', null, $server )['abilities'][0]['description'];
+	}
+
+	/**
 	 * The assistant's note comes once per connection per ability per interval, never on every call.
 	 *
 	 * @dataProvider abilities
