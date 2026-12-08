@@ -14,22 +14,24 @@ defined( 'ABSPATH' ) || exit;
 use Albert\Core\Plugin;
 
 /**
- * Keeps Albert's sign-in working when the MCP Adapter plugin ships its own OAuth server.
+ * Keeps the MCP Adapter plugin's OAuth server off and Albert's routes out of it.
  *
- * WordPress/mcp-adapter#437 adds one, on by default. It claims every MCP route,
- * Albert's included, answers `/.well-known/oauth-authorization-server/…` ahead
- * of Albert, replaces Albert's `WWW-Authenticate` challenge, and issues tokens
- * Albert refuses, so a client that rediscovers loops on 401. Albert's copy in
- * `lib/mcp-adapter/` has no OAuth server; only the standalone plugin does, and
- * it updates without an Albert release. See issue #174.
- *
- * Registered from the main plugin file, not on `plugins_loaded`: the adapter
- * asks on `plugins_loaded`, and plugin load order must not decide the answer.
- * The hook names are from the unmerged PR and may change before it ships.
+ * WordPress/mcp-adapter#437 (unmerged; hook names may change) adds that server.
+ * Its discovery documents would answer for Albert's issuer, so assistants could
+ * no longer sign in to Albert. Registered from the main plugin file because the
+ * adapter asks on `plugins_loaded`, and load order must not decide. See #174.
  *
  * @since 1.7.0
  */
 class AdapterOAuthGuard {
+
+	/**
+	 * Whether the guard switched the adapter's server off on this request.
+	 *
+	 * @since 1.7.0
+	 * @var bool
+	 */
+	private static bool $switched_off = false;
 
 	/**
 	 * Add the filters.
@@ -42,7 +44,9 @@ class AdapterOAuthGuard {
 	 */
 	public static function register(): void {
 		add_filter( 'oauth_server_enabled', [ self::class, 'keep_disabled' ], 1 );
+		add_filter( 'oauth_server_enabled', [ self::class, 'note_outcome' ], PHP_INT_MAX );
 		add_filter( 'oauth_server_protected_resources', [ self::class, 'drop_albert_routes' ], PHP_INT_MAX );
+		add_filter( 'site_status_tests', [ self::class, 'add_site_health_test' ] );
 	}
 
 	/**
@@ -68,7 +72,74 @@ class AdapterOAuthGuard {
 		 *
 		 * @param bool $disable Whether to switch it off. Default true.
 		 */
-		return apply_filters( 'albert/oauth/disable_adapter_oauth_server', true ) ? false : $enabled;
+		if ( ! apply_filters( 'albert/oauth/disable_adapter_oauth_server', true ) ) {
+			return $enabled;
+		}
+
+		self::$switched_off = (bool) $enabled;
+
+		return false;
+	}
+
+	/**
+	 * Forget the switch when a later filter turned the server back on.
+	 *
+	 * @param mixed $enabled The final answer.
+	 *
+	 * @return mixed Unchanged.
+	 * @since 1.7.0
+	 */
+	public static function note_outcome( mixed $enabled ): mixed {
+		if ( $enabled ) {
+			self::$switched_off = false;
+		}
+
+		return $enabled;
+	}
+
+	/**
+	 * Tell the owner in Site Health, only when the adapter asked and the guard said no.
+	 *
+	 * @param mixed $tests Registered Site Health tests.
+	 *
+	 * @return mixed Tests with Albert's note added.
+	 * @since 1.7.0
+	 */
+	public static function add_site_health_test( mixed $tests ): mixed {
+		if ( ! self::$switched_off || ! is_array( $tests ) ) {
+			return $tests;
+		}
+
+		$tests['direct']['albert_adapter_oauth_server'] = [
+			'label' => __( 'MCP Adapter sign-in', 'albert-ai-butler' ),
+			'test'  => [ self::class, 'site_health_result' ],
+		];
+
+		return $tests;
+	}
+
+	/**
+	 * The Site Health note.
+	 *
+	 * @return array<string, mixed>
+	 * @since 1.7.0
+	 */
+	public static function site_health_result(): array {
+		return [
+			'label'       => __( 'Albert has switched off the MCP Adapter plugin&#8217;s sign-in', 'albert-ai-butler' ),
+			'status'      => 'recommended',
+			'badge'       => [
+				'label' => __( 'Albert', 'albert-ai-butler' ),
+				'color' => 'blue',
+			],
+			'description' => '<p>' . esc_html__( 'The MCP Adapter plugin has its own OAuth sign-in, which would take over Albert&#8217;s and stop assistants connecting to Albert. Albert switches it off for the whole site, so other MCP servers on this site cannot use it to sign in either. Assistants connected to Albert are not affected.', 'albert-ai-butler' ) . '</p>'
+				. '<p>' . sprintf(
+					/* translators: %s: filter name */
+					esc_html__( 'A developer can let it run with the %s filter, at the risk that assistants fail to connect to Albert.', 'albert-ai-butler' ),
+					'<code>albert/oauth/disable_adapter_oauth_server</code>'
+				) . '</p>',
+			'test'        => 'albert_adapter_oauth_server',
+		];
 	}
 
 	/**

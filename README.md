@@ -177,7 +177,7 @@ Website: https://yourmark.nl
 
 **Improvements**
 
-- Connections keep working when the MCP Adapter plugin adds its own sign-in system, which is planned: Albert switches it off so assistants keep signing in through Albert.
+- Connections keep working when the MCP Adapter plugin adds its own sign-in system, which is planned: Albert switches it off so assistants keep signing in through Albert, and Site Health says so.
 
 **Developer**
 

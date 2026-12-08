@@ -43,6 +43,25 @@ class AdapterOAuthGuardTest extends TestCase {
 	}
 
 	/**
+	 * Site Health names the switch only when the adapter asked and stayed off.
+	 *
+	 * @return void
+	 */
+	public function test_site_health_says_so_when_the_server_was_switched_off(): void {
+		apply_filters( 'oauth_server_enabled', true );
+		$tests = apply_filters( 'site_status_tests', [ 'direct' => [] ] );
+
+		$this->assertArrayHasKey( 'albert_adapter_oauth_server', $tests['direct'] );
+		$this->assertSame( 'recommended', call_user_func( $tests['direct']['albert_adapter_oauth_server']['test'] )['status'] );
+
+		add_filter( 'oauth_server_enabled', '__return_true' );
+		apply_filters( 'oauth_server_enabled', true );
+		$tests = apply_filters( 'site_status_tests', [ 'direct' => [] ] );
+
+		$this->assertArrayNotHasKey( 'albert_adapter_oauth_server', $tests['direct'], 'The site turned it back on.' );
+	}
+
+	/**
 	 * Albert's MCP route is never one the adapter protects; others stay.
 	 *
 	 * @return void
