@@ -248,4 +248,44 @@ class SkillFileParserTest extends TestCase {
 		$this->assertSame( 'Use # signs', $result['description'] );
 		$this->assertSame( [ 'woocommerce' ], $result['requires'] );
 	}
+
+	/**
+	 * Folded and literal block values, and plain values on several lines, are read whole.
+	 *
+	 * @return void
+	 */
+	public function test_reads_multi_line_values(): void {
+		$folded = $this->parser->parse( "---\nname: a\ndescription: >-\n  How to write alt text.\n  Read this first.\nmetadata:\n  requires: woocommerce\n---\nB" );
+		$this->assertSame( 'How to write alt text. Read this first.', $folded['description'] );
+		$this->assertSame( [ 'woocommerce' ], $folded['requires'] );
+
+		$literal = $this->parser->parse( "---\nname: a\ndescription: |\n  Line one.\n  # not a comment\n\nother: x\n---\nB" );
+		$this->assertSame( "Line one.\n# not a comment", $literal['description'] );
+
+		$plain = $this->parser->parse( "---\nname: a\ndescription: Line one\n  and line two.\nabilities:\n  - albert/find-media\n---\nB" );
+		$this->assertSame( 'Line one and line two.', $plain['description'] );
+		$this->assertSame( 'a', $plain['name'] );
+	}
+
+	/**
+	 * A file saved with a byte order mark still has its frontmatter.
+	 *
+	 * @return void
+	 */
+	public function test_reads_a_file_with_a_byte_order_mark(): void {
+		$result = $this->parser->parse( "\xEF\xBB\xBF---\nname: a\ndescription: D.\n---\nBody." );
+
+		$this->assertSame( 'a', $result['name'] );
+		$this->assertSame( 'Body.', $result['body'] );
+	}
+
+	/**
+	 * Escaped quotes inside a quoted value are read as quotes.
+	 *
+	 * @return void
+	 */
+	public function test_reads_escapes_inside_quotes(): void {
+		$this->assertSame( 'Don\'t use "quotes" here.', $this->parser->parse( "---\nname: a\ndescription: 'Don''t use \"quotes\" here.'\n---\nB" )['description'] );
+		$this->assertSame( 'He said "hi" \\ bye', $this->parser->parse( "---\nname: a\ndescription: \"He said \\\"hi\\\" \\\\ bye\"\n---\nB" )['description'] );
+	}
 }

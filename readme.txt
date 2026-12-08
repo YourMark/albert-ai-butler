@@ -253,9 +253,10 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 * Skills are Agent Skills folders, `skills/<name>/SKILL.md`, with Albert's own keys under `metadata`: `requires`, `abilities` (the abilities a skill belongs to) and `priority`. `albert/skills/registry` takes `abilities` and `priority` too. `SkillCheck::problems()` checks a skill file in an add-on's tests.
 * New filter `albert/skills/conditions` lets an add-on add preconditions a skill can require.
+* A skill file's summary may span several lines (`>`, `|` or an indented next line) and use escaped quotes, and a file that starts with a byte order mark is read.
 * Deprecated: `albert/skills/files`. Its files now join the skills registry, so they are in the skills index as well as the prompts and follow their `requires`. It starts from an empty list instead of Albert's own files, so removing a bundled skill through it no longer works. Register skills through `albert/skills/registry` instead.
 * New filter `albert/skills/available` lets an add-on withhold a skill from a user or connection. It can only narrow what Albert offers.
-* Owner skills, additions and customised copies are stored in a private `albert_skill` post type with revisions, and switched-off skills in `albert_disabled_skills`. Neither can be written over an assistant connection; uninstall removes both.
+* Owner skills, additions and customised copies are stored in a private `albert_skill` post type with revisions, and switched-off skills in `albert_disabled_skills`. Neither, nor a skill's revisions, can be written or deleted over an assistant connection, and the revision abilities treat a skill post as not found; uninstall removes both.
 * New filters `albert/skills/templates` (add starting texts for new skills) and `albert/skills/editable` (refuse edits to a skill's text with a reason; never consulted by the on/off switch), and the action `albert/skills/changed` (slug, what changed, user) for every change the owner makes to a skill.
 * Abilities screen rows carry `skills`, the skills sent along with that ability; the payload carries `ownSkills`.
 

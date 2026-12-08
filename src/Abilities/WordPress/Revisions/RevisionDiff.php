@@ -9,6 +9,7 @@
 
 namespace Albert\Abilities\WordPress\Revisions;
 
+use Albert\MCP\Skills\OwnerSkills;
 use Text_Diff;
 use Text_Diff_Op_add;
 use Text_Diff_Op_change;
@@ -236,6 +237,8 @@ class RevisionDiff {
 	 * Find a post whose revisions the current user may see.
 	 *
 	 * Core's revisions endpoint asks for `edit_post` on the parent, so this does too.
+	 * A skill post reads as missing: its text reaches an assistant only through
+	 * `get-skill`, which knows when the owner switched it off.
 	 *
 	 * @param int $post_id Post ID.
 	 * @return WP_Post|WP_Error
@@ -243,7 +246,7 @@ class RevisionDiff {
 	 */
 	public static function find_post( int $post_id ): WP_Post|WP_Error {
 		$post = $post_id > 0 ? get_post( $post_id ) : null;
-		if ( ! $post instanceof WP_Post || $post->post_type === 'revision' ) {
+		if ( ! $post instanceof WP_Post || in_array( $post->post_type, [ 'revision', OwnerSkills::POST_TYPE ], true ) ) {
 			return new WP_Error(
 				'post_not_found',
 				__( 'No content with that ID. Send the ID of any content that keeps revisions; use albert/find-posts or albert/find-pages to find it.', 'albert-ai-butler' ),

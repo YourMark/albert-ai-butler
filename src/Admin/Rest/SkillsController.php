@@ -48,7 +48,7 @@ class SkillsController implements Hookable {
 	 * @since 1.7.0
 	 * @var string
 	 */
-	private const SLUG = '/skills/(?P<slug>[a-z0-9-]+)';
+	private const SLUG = '/skills/(?P<slug>[^/]+)';
 
 	/**
 	 * Register WordPress hooks.
