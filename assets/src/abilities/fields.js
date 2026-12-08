@@ -27,22 +27,6 @@ const REVIEW_ELEMENTS = [
 	{ value: 'new', label: __( 'New', 'albert-ai-butler' ) },
 ];
 
-/**
- * The "New" pill on an ability awaiting review. Shaped like an add-on badge so
- * it renders alongside them.
- *
- * @type {Object}
- */
-const NEW_BADGE = {
-	id: 'albert-new',
-	label: __( 'New', 'albert-ai-butler' ),
-	tone: 'info',
-	title: __(
-		'Added since you last saved your abilities. Switched off until you switch it on or mark it as reviewed.',
-		'albert-ai-butler'
-	),
-};
-
 const STATUS_ELEMENTS = [
 	{ value: 'enabled', label: __( 'Enabled', 'albert-ai-butler' ) },
 	{ value: 'disabled', label: __( 'Disabled', 'albert-ai-butler' ) },
@@ -95,13 +79,7 @@ function AbilityCell( { item } ) {
 			<span className="albert-ability-cell__desc">
 				{ item.description }
 			</span>
-			<Badges
-				badges={
-					item.isNew
-						? [ NEW_BADGE, ...( item.badges || [] ) ]
-						: item.badges
-				}
-			/>
+			<Badges badges={ item.badges } />
 		</div>
 	);
 }
