@@ -80,11 +80,11 @@ class NoteInputTest extends TestCase {
 			 * A write stand-in.
 			 */
 			public function __construct() {
-				$this->id           = 'acme/no-history-write';
-				$this->label        = 'Write';
-				$this->description  = 'Write.';
-				$this->category     = 'site';
-				$this->meta         = [ 'annotations' => [ 'readonly' => false ] ];
+				$this->id          = 'acme/no-history-write';
+				$this->label       = 'Write';
+				$this->description = 'Write.';
+				$this->category    = 'site';
+				$this->meta        = [ 'annotations' => [ 'readonly' => false ] ];
 				parent::__construct();
 			}
 
