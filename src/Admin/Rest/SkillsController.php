@@ -307,11 +307,18 @@ class SkillsController implements Hookable {
 			return $checked;
 		}
 
+		// Before the dry run returns, so the preview refuses what the save would.
+		$summary = sanitize_textarea_field( $fields['summary'] );
+		$refused = OwnerSkills::summary_error( $summary );
+		if ( $refused !== null ) {
+			return $refused;
+		}
+
 		if ( $request->get_param( 'dry_run' ) === true ) {
 			return rest_ensure_response(
 				[
 					'name'      => $name,
-					'summary'   => $fields['summary'],
+					'summary'   => $summary,
 					'bytes'     => strlen( $fields['body'] ),
 					'abilities' => self::ability_ids( $fields['abilities'] ),
 					'ignored'   => $ignored,
@@ -324,7 +331,7 @@ class SkillsController implements Hookable {
 			$name,
 			[
 				'title'     => $name,
-				'summary'   => sanitize_textarea_field( $fields['summary'] ),
+				'summary'   => $summary,
 				'body'      => $fields['body'],
 				'abilities' => self::ability_ids( $fields['abilities'] ),
 			]
@@ -360,13 +367,19 @@ class SkillsController implements Hookable {
 			return $checked;
 		}
 
+		$summary = sanitize_textarea_field( (string) $request->get_param( 'summary' ) );
+		$refused = OwnerSkills::summary_error( $summary );
+		if ( $refused !== null ) {
+			return $refused;
+		}
+
 		$abilities = $request->get_param( 'abilities' );
 		$id        = OwnerSkills::save(
 			'owner',
 			$slug,
 			[
 				'title'     => $slug,
-				'summary'   => sanitize_textarea_field( (string) $request->get_param( 'summary' ) ),
+				'summary'   => $summary,
 				'body'      => $body,
 				'abilities' => is_array( $abilities ) ? self::ability_ids( $abilities ) : $skill->abilities(),
 			]

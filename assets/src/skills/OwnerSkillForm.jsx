@@ -117,7 +117,12 @@ export default function OwnerSkillForm( {
 				'albert-ai-butler'
 			);
 		}
-		if ( summary.length > SUMMARY_MAX ) {
+		if ( summary.trim() === '' ) {
+			found.summary = __(
+				'Add a summary: one sentence on when to use this skill.',
+				'albert-ai-butler'
+			);
+		} else if ( summary.length > SUMMARY_MAX ) {
 			found.summary = sprintf(
 				/* translators: 1: number of characters in the summary, 2: the limit. */
 				__(
@@ -399,6 +404,7 @@ export default function OwnerSkillForm( {
 						type="text"
 						value={ name }
 						maxLength={ 64 }
+						aria-required="true"
 						aria-invalid={ !! invalid.name }
 						aria-describedby={ describedBy(
 							'name',
@@ -432,6 +438,7 @@ export default function OwnerSkillForm( {
 					rows={ 3 }
 					value={ summary }
 					readOnly={ ! editable }
+					aria-required="true"
 					aria-invalid={ !! invalid.summary }
 					aria-describedby={ describedBy(
 						'summary',
@@ -476,6 +483,7 @@ export default function OwnerSkillForm( {
 					id="albert-skill-body"
 					value={ body }
 					readOnly={ ! editable }
+					aria-required="true"
 					aria-invalid={ !! invalid.body || tooLong }
 					aria-describedby={ describedBy(
 						'body',

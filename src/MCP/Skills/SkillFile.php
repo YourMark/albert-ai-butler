@@ -57,6 +57,9 @@ final class SkillFile {
 		if ( $refused !== null ) {
 			return $refused;
 		}
+		if ( trim( (string) $parsed['description'] ) === '' ) {
+			return new WP_Error( 'albert_skill_no_summary', __( 'This file has no description. Add a description under the name: one sentence on when to use this skill.', 'albert-ai-butler' ), [ 'status' => 400 ] );
+		}
 		if ( trim( $parsed['body'] ) === '' ) {
 			return new WP_Error( 'albert_skill_empty', __( 'This file has no guide text after its name and description.', 'albert-ai-butler' ), [ 'status' => 400 ] );
 		}

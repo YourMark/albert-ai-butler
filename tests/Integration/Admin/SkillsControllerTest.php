@@ -149,8 +149,9 @@ class SkillsControllerTest extends TestCase {
 			'POST',
 			'/albert/v1/skills',
 			[
-				'name' => 'menus',
-				'body' => 'x',
+				'name'    => 'menus',
+				'summary' => 'Use when testing.',
+				'body'    => 'x',
 			]
 		);
 		$this->assertSame( 409, $taken->get_status() );
@@ -159,8 +160,9 @@ class SkillsControllerTest extends TestCase {
 			'POST',
 			'/albert/v1/skills',
 			[
-				'name' => 'blank',
-				'body' => ' ',
+				'name'    => 'blank',
+				'summary' => 'Use when testing.',
+				'body'    => ' ',
 			]
 		);
 		$this->assertSame( 400, $empty->get_status() );
@@ -169,8 +171,9 @@ class SkillsControllerTest extends TestCase {
 			'POST',
 			'/albert/v1/skills',
 			[
-				'name' => 'large',
-				'body' => str_repeat( 'x', OwnerSkills::MAX_BYTES + 1 ),
+				'name'    => 'large',
+				'summary' => 'Use when testing.',
+				'body'    => str_repeat( 'x', OwnerSkills::MAX_BYTES + 1 ),
 			]
 		);
 		$this->assertSame( 'albert_skill_too_large', $large->get_data()['code'] );
@@ -441,8 +444,9 @@ class SkillsControllerTest extends TestCase {
 			'POST',
 			'/albert/v1/skills',
 			[
-				'name' => 'house-style',
-				'body' => 'Text.',
+				'name'    => 'house-style',
+				'summary' => 'Use when testing.',
+				'body'    => 'Text.',
 			]
 		);
 
@@ -497,11 +501,19 @@ class SkillsControllerTest extends TestCase {
 			'POST',
 			'/albert/v1/skills',
 			[
-				'name' => 'house-style',
-				'body' => 'One.',
+				'name'    => 'house-style',
+				'summary' => 'Use when testing.',
+				'body'    => 'One.',
 			]
 		);
-		$this->call( 'POST', '/albert/v1/skills/house-style/owner', [ 'body' => 'Two.' ] );
+		$this->call(
+			'POST',
+			'/albert/v1/skills/house-style/owner',
+			[
+				'summary' => 'Use when testing.',
+				'body'    => 'Two.',
+			]
+		);
 		$this->call( 'POST', '/albert/v1/skills/house-style', [ 'enabled' => false ] );
 		$this->call( 'POST', '/albert/v1/skills/house-style', [ 'enabled' => false ] );
 		$this->call( 'POST', '/albert/v1/skills/house-style', [ 'enabled' => true ] );
@@ -549,8 +561,9 @@ class SkillsControllerTest extends TestCase {
 				'POST',
 				'/albert/v1/skills',
 				[
-					'name' => 'x',
-					'body' => 'x',
+					'name'    => 'x',
+					'summary' => 'Use when testing.',
+					'body'    => 'x',
 				]
 			)->get_status()
 		);
@@ -568,8 +581,9 @@ class SkillsControllerTest extends TestCase {
 			'POST',
 			'/albert/v1/skills',
 			[
-				'name' => 'house-style',
-				'body' => 'Original.',
+				'name'    => 'house-style',
+				'summary' => 'Use when testing.',
+				'body'    => 'Original.',
 			]
 		);
 		$this->changes = [];
@@ -581,8 +595,9 @@ class SkillsControllerTest extends TestCase {
 				'POST',
 				'/albert/v1/skills',
 				[
-					'name' => 'sneaky',
-					'body' => 'Injected.',
+					'name'    => 'sneaky',
+					'summary' => 'Use when testing.',
+					'body'    => 'Injected.',
 				],
 			],
 			[ 'POST', '/albert/v1/skills', [ 'file' => "---\nname: sneaky\ndescription: x\n---\n\nInjected." ] ],
@@ -692,16 +707,67 @@ class SkillsControllerTest extends TestCase {
 		$this->assertSame( [ 'albert/create-page' ], $preview['abilities'] );
 		$this->assertSame( $preview['abilities'], SkillRegistry::get( 'recipes' )->abilities() );
 
-		$reserved = $this->call(
+		$long = $this->call(
 			'POST',
 			'/albert/v1/skills',
 			[
-				'file'    => "---\nname: feed\ndescription: x\n---\n\nText.",
+				'file'    => "---\nname: long-summary\ndescription: " . str_repeat( 'x', OwnerSkills::MAX_SUMMARY + 76 ) . "\n---\n\nText.",
 				'dry_run' => true,
 			]
 		);
-		$this->assertSame( 400, $reserved->get_status() );
-		$this->assertStringContainsString( 'reserved', $reserved->get_data()['message'] );
+		$this->assertSame( 400, $long->get_status() );
+		$this->assertSame( 'albert_skill_summary_too_long', $long->get_data()['code'] );
+	}
+
+	/**
+	 * A skill needs a summary, from the form, on save and in a file.
+	 *
+	 * @return void
+	 */
+	public function test_a_summary_is_required(): void {
+		$form = $this->call(
+			'POST',
+			'/albert/v1/skills',
+			[
+				'name'    => 'no-summary',
+				'summary' => '  ',
+				'body'    => 'Text.',
+			]
+		);
+		$this->assertSame( 400, $form->get_status() );
+		$this->assertSame( 'albert_skill_no_summary', $form->get_data()['code'] );
+		$this->assertNull( SkillRegistry::get( 'no-summary' ) );
+
+		$file = $this->call(
+			'POST',
+			'/albert/v1/skills',
+			[
+				'file'    => "---\nname: no-summary\n---\n\nText.",
+				'dry_run' => true,
+			]
+		);
+		$this->assertSame( 400, $file->get_status() );
+		$this->assertSame( 'albert_skill_no_summary', $file->get_data()['code'] );
+
+		$this->call(
+			'POST',
+			'/albert/v1/skills',
+			[
+				'name'    => 'has-summary',
+				'summary' => 'Use when testing.',
+				'body'    => 'Text.',
+			]
+		);
+		$cleared = $this->call(
+			'POST',
+			'/albert/v1/skills/has-summary/owner',
+			[
+				'summary' => '',
+				'body'    => 'Text.',
+			]
+		);
+		$this->assertSame( 400, $cleared->get_status() );
+		$this->assertSame( 'Use when testing.', SkillRegistry::get( 'has-summary' )->summary() );
 	}
 
 	/**
@@ -715,6 +781,7 @@ class SkillsControllerTest extends TestCase {
 			'/albert/v1/skills',
 			[
 				'name'      => 'house-style',
+				'summary'   => 'Use when testing.',
 				'body'      => 'Text.',
 				'abilities' => [ 'mcp-adapter/execute-ability', 'albert/create-post' ],
 			]

@@ -581,16 +581,7 @@ class OwnerSkills implements Hookable {
 
 		$summary = is_string( $data['summary'] ?? null ) ? $data['summary'] : '';
 		if ( mb_strlen( $summary ) > self::MAX_SUMMARY ) {
-			return new WP_Error(
-				'albert_skill_summary_too_long',
-				sprintf(
-					/* translators: 1: number of characters in the summary, 2: the limit. */
-					__( 'The summary has %1$d characters. Keep it to %2$d.', 'albert-ai-butler' ),
-					mb_strlen( $summary ),
-					self::MAX_SUMMARY
-				),
-				[ 'status' => 400 ]
-			);
+			return self::summary_too_long( $summary );
 		}
 
 		$postarr = [
@@ -678,6 +669,50 @@ class OwnerSkills implements Hookable {
 		}
 
 		return null;
+	}
+
+	/**
+	 * Why a summary cannot be an owner skill's, or null when it can.
+	 *
+	 * Required: without one the index line is empty and native skills leave
+	 * the skill out, with nothing to tell the owner.
+	 *
+	 * @param string $summary The summary.
+	 *
+	 * @return WP_Error|null
+	 * @since 1.7.0
+	 */
+	public static function summary_error( string $summary ): ?WP_Error {
+		if ( trim( $summary ) === '' ) {
+			return new WP_Error(
+				'albert_skill_no_summary',
+				__( 'Add a summary: one sentence on when to use this skill. Assistants read it to decide whether to fetch the skill.', 'albert-ai-butler' ),
+				[ 'status' => 400 ]
+			);
+		}
+
+		return mb_strlen( $summary ) > self::MAX_SUMMARY ? self::summary_too_long( $summary ) : null;
+	}
+
+	/**
+	 * The refusal for a summary over {@see self::MAX_SUMMARY}.
+	 *
+	 * @param string $summary The summary.
+	 *
+	 * @return WP_Error
+	 * @since 1.7.0
+	 */
+	private static function summary_too_long( string $summary ): WP_Error {
+		return new WP_Error(
+			'albert_skill_summary_too_long',
+			sprintf(
+				/* translators: 1: number of characters in the summary, 2: the limit. */
+				__( 'The summary has %1$d characters. Keep it to %2$d.', 'albert-ai-butler' ),
+				mb_strlen( $summary ),
+				self::MAX_SUMMARY
+			),
+			[ 'status' => 400 ]
+		);
 	}
 
 	/**
