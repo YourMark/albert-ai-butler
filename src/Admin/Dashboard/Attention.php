@@ -226,7 +226,8 @@ class Attention {
 	 * the item goes when the last one is reviewed. Dismissing it hides only the
 	 * notice: the abilities stay on the review list, so the Abilities screen
 	 * still offers them. The fingerprint is the latest arrival, so another
-	 * arrival brings the notice back.
+	 * arrival brings the notice back. So does reviewing the latest while older
+	 * ones still wait: accepted, as they still need a decision.
 	 *
 	 * @since 1.7.0
 	 *
