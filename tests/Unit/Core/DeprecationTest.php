@@ -50,6 +50,16 @@ class DeprecationTest extends TestCase {
 	}
 
 	/**
+	 * A version is named only once a removal is scheduled.
+	 *
+	 * @return void
+	 */
+	public function test_removal_is_optional(): void {
+		$this->assertSame( 'in a future release', ( new Deprecation( 'core/users-query', '1.7.0' ) )->removal_phrase() );
+		$this->assertSame( 'in Albert 2.1.0', ( new Deprecation( 'core/users-query', '1.7.0', '2.1.0' ) )->removal_phrase() );
+	}
+
+	/**
 	 * A condition that does not hold keeps the ability as it was.
 	 *
 	 * @return void

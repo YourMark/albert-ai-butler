@@ -82,7 +82,7 @@ class DeprecationsTest extends TestCase {
 		$this->assertNotNull( $deprecation );
 		$this->assertSame( 'core/users-query', $deprecation->replacement );
 		$this->assertArrayHasKey( 'albert/view-user', Deprecations::active() );
-		$this->assertStringEndsWith( 'Deprecated: use core/users-query instead. Albert removes albert/view-user in version 2.0.0.', wp_get_ability( 'albert/view-user' )->get_description() );
+		$this->assertStringEndsWith( 'Deprecated: use core/users-query instead. It will be removed in a future release.', wp_get_ability( 'albert/view-user' )->get_description() );
 	}
 
 	/**
@@ -146,7 +146,8 @@ class DeprecationsTest extends TestCase {
 
 		$this->assertSame( 'deprecated', $row['badges'][0]['id'] );
 		$this->assertSame( 'warning', $row['badges'][0]['tone'] );
-		$this->assertSame( '2.0.0', $row['deprecated']['removal'] );
+		$this->assertNull( $row['deprecated']['removal'], 'No removal is scheduled.' );
+		$this->assertStringContainsString( 'will be removed in a future release', $row['deprecated']['message'] );
 		$this->assertStringContainsString( 'core/users-query', $row['deprecated']['message'] );
 	}
 
@@ -183,6 +184,7 @@ class DeprecationsTest extends TestCase {
 		);
 
 		$this->assertNotSame( $before, $this->warning()['fingerprint'] );
+		$this->assertStringContainsString( 'until Albert 2.1.0 removes it', $this->warning()['detail'], 'A scheduled removal is named.' );
 	}
 
 	/**
@@ -196,7 +198,9 @@ class DeprecationsTest extends TestCase {
 		$this->assertArrayNotHasKey( 'notice', $this->call(), 'Not again within 30 days.' );
 
 		ConnectionContext::set( 'client-2' );
-		$this->assertStringContainsString( 'core/users-query', $this->call()['notice'] );
+		$notice = $this->call()['notice'];
+		$this->assertStringContainsString( 'core/users-query', $notice );
+		$this->assertStringContainsString( 'will be removed in a future release', $notice );
 
 		$this->assertArrayNotHasKey( 'notice', $this->call( 'woocommerce-mcp' ) );
 

@@ -302,7 +302,7 @@ class Attention {
 					'url'   => add_query_arg( 'ability', rawurlencode( $id ), admin_url( 'admin.php?page=albert-abilities' ) ),
 				],
 				'dismissible' => true,
-				'fingerprint' => md5( implode( '|', [ $id, $deprecation->replacement, $deprecation->since, $deprecation->removal, $release ] ) ),
+				'fingerprint' => md5( implode( '|', [ $id, $deprecation->replacement, $deprecation->since, (string) $deprecation->removal, $release ] ) ),
 			];
 		}
 

@@ -55,7 +55,7 @@ class ViewUser extends BaseAbility {
 	 *
 	 * Only where {@see CoreAbilityOverlap::replacement()} points there: never on
 	 * a network, and not while Albert Premium rules on this ability would not
-	 * carry over. Removed only in the release that requires WordPress 7.2.
+	 * carry over. No removal is scheduled yet.
 	 *
 	 * @return Deprecation
 	 * @since 1.7.0
@@ -64,7 +64,7 @@ class ViewUser extends BaseAbility {
 		return new Deprecation(
 			'core/users-query',
 			'1.7.0',
-			'2.0.0',
+			null,
 			static fn(): bool => CoreAbilityOverlap::replacement( 'albert/view-user' ) !== null
 		);
 	}

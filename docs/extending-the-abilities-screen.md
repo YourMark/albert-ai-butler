@@ -164,7 +164,8 @@ add_filter(
   code, so no capability can be read from it. Both keys are deprecated and will be removed.
   `operation` is `read`, `write` or `destructive` (`delete` before 1.6.0).
   Free sets `badges` to `[]`, or (since 1.7.0) to one `deprecated` badge for an ability being
-  phased out on this site. `deprecated` is then `{ since, replacement, removal, message }`, else `null`;
+  phased out on this site. `deprecated` is then `{ since, replacement, removal, message }` (`removal` is `null` while none
+  is scheduled), else `null`;
   declare a deprecation with the `albert/abilities/deprecated` filter. `supplier`/`supplierLabel` are still present too, holding the
   same values as `source`/`sourceLabel` — deprecated since 1.4.0 in favour of the latter, kept for
   any add-on already reading them, and scheduled for removal in a future major version.

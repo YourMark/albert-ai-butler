@@ -135,7 +135,7 @@ class CoreAbilityOverlapTest extends TestCase {
 
 		$ability = $this->register_view_user();
 		$this->assertNotNull( $ability );
-		$this->assertStringEndsWith( 'Deprecated: use core/users-query instead. Albert removes albert/view-user in version 2.0.0.', $ability->get_description() );
+		$this->assertStringEndsWith( 'Deprecated: use core/users-query instead. It will be removed in a future release.', $ability->get_description() );
 		$this->assertSame( [ 'id' ], $ability->get_input_schema()['required'] );
 
 		$result = wp_get_ability( 'albert/view-user' )->execute( [ 'id' => $user_id ] );
