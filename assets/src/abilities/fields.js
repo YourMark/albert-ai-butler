@@ -216,8 +216,8 @@ function EnabledToggle( { item, onToggle } ) {
 }
 
 /**
- * The row's kebab, after the toggle. Only a new ability has one: the table
- * hides DataViews' own row actions, which would repeat the toggle.
+ * The row's kebab, after the toggle. Only a new ability has one: for the
+ * rest it would only repeat the toggle.
  *
  * @param {Object}   props                Render props.
  * @param {Object}   props.item           The ability row.

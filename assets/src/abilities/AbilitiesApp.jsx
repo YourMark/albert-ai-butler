@@ -51,7 +51,7 @@ import SummaryCount from './SummaryCount';
 import EmptyResults from './EmptyResults';
 import InfoPopover from '../shared/InfoPopover';
 
-// The row's open button, in DataViews and in Albert's own table.
+// The row's open button, in every layout.
 const TITLE_BUTTONS = '.albert-data-views__title-button';
 
 const SUMMARY_PAGE = 'admin.php?page=albert-abilities';

@@ -8,12 +8,9 @@
  */
 import { flushSync } from '@wordpress/element';
 
-// A row in each layout, table, grid and list, in DataViews and in Albert's
-// own data table.
+// A row in each layout: table, grid and list.
 const ROW = [
 	'tr',
-	'.dataviews-view-grid__card',
-	'.dataviews-view-list__item-wrapper',
 	'.albert-data-grid__card',
 	'.albert-data-list__item',
 ].join( ', ' );
