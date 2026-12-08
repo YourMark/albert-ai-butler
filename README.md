@@ -177,6 +177,7 @@ Website: https://yourmark.nl
 
 **Improvements**
 
+- Your assistant can undo its own changes: Find Changes lists what it changed through the same connection, and Revert Change puts it back, keeping anything a person changed since. Safe mode does not hold Revert Change, as it only takes out what the same connection put in.
 - Albert keeps a history of what assistant calls change on your site, so a change can be looked up and reverted. For each change it stores the state before, which can include personal data such as a user's name or email address. Only the most recent change to each item is kept, and Site Health offers to empty the history when it grows large. A site that does not want this history can switch it off with a filter, see below.
 
 **Fixes**
@@ -185,6 +186,7 @@ Website: https://yourmark.nl
 
 **Developer**
 
+- `albert/safe_mode/exempt_abilities` now starts from `[ 'albert/revert-change' ]` instead of an empty list. A filter that returns its own list without it holds reverts for approval.
 - The change history is stored in two new tables, `{prefix}albert_changes` and `{prefix}albert_change_items`, and pruned by the `albert_prune_change_journal` cron event.
 - Return false from `albert/changes/enabled` to record nothing, as before 1.7.0. Write abilities then are not offered the `note` input either.
 - Write abilities built on `BaseAbility` take an optional `note` input, a one-line reason kept with the recorded change. It is never passed to the ability, and an ability that declares its own `note`, such as a WooCommerce order note, keeps it as its own input. A note alone does not count as a change. Set `$accepts_note` to false to leave it out.
