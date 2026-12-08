@@ -17,9 +17,8 @@ use WP\MCP\Domain\Prompts\McpPrompt;
  * Turns every available skill into an {@see McpPrompt}.
  *
  * Built from {@see SkillRegistry::available()}, so the prompts list and the
- * skills index in `discover-abilities` always name the same skills. Before
- * 1.7.0 prompts came from a separate file list, and a skill could be in one
- * and not the other. The body is returned verbatim as a single user message.
+ * skills index in `discover-abilities` always name the same skills. The body
+ * is returned verbatim as a single user message.
  *
  * @since 1.2.0
  * @since 1.7.0 Built from the registry instead of `albert/skills/files`.

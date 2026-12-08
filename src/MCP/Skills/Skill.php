@@ -370,8 +370,10 @@ class Skill {
 			return true;
 		}
 
+		$switched_off = AbilitiesState::effective();
+
 		foreach ( $this->abilities as $ability ) {
-			if ( wp_has_ability( $ability ) && AbilitiesState::is_enabled( $ability ) ) {
+			if ( wp_has_ability( $ability ) && ! in_array( $ability, $switched_off, true ) ) {
 				return true;
 			}
 		}
