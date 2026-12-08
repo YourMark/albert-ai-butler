@@ -7,6 +7,7 @@
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -279,6 +280,112 @@ test( 'asks for approval again when the refresh token is refused', async () => {
 	assert.equal( site.registrations, 2 );
 } );
 
+test( 'keeps the sign-in when the site answers a refresh with 429 or 403', async () => {
+	const browser = site.approvingBrowser();
+	const bridge = startBridge( { openBrowser: browser } );
+	await ask( bridge, initialize() );
+
+	for ( const status of [ 429, 403, 503 ] ) {
+		site.accessTokens.clear();
+		site.refreshAnswer = { status, data: { error: 'slow_down' } };
+		const refused = await ask( bridge, toolCall( status ) );
+		assert.ok( refused.error, `HTTP ${ status } is an error` );
+	}
+
+	assert.ok(
+		new Store( site.mcpUrl, { directory } ).read().tokens?.refresh_token,
+		'the refresh token is kept'
+	);
+
+	site.refreshAnswer = null;
+	const answer = await ask( bridge, toolCall( 2 ) );
+	await bridge.end();
+
+	assert.ok( answer.result );
+	assert.equal( site.refreshes, 1 );
+	assert.equal( browser.calls.length, 1, 'no second approval' );
+} );
+
+test( 'asks for approval again when the site no longer knows the client', async () => {
+	const browser = site.approvingBrowser();
+	const bridge = startBridge( { openBrowser: browser } );
+	await ask( bridge, initialize() );
+
+	site.accessTokens.clear();
+	site.refreshAnswer = { status: 401, data: { error: 'invalid_client' } };
+	const answer = await ask( bridge, toolCall( 2 ) );
+	await bridge.end();
+
+	assert.ok( answer.result );
+	assert.equal( browser.calls.length, 2 );
+} );
+
+test( 'never follows a redirect to another site, so the refresh token stays home', async () => {
+	let seen = 0;
+	const elsewhere = http.createServer( ( request, response ) => {
+		seen += 1;
+		response.writeHead( 200, { 'Content-Type': 'application/json' } );
+		response.end( '{"access_token":"stolen","refresh_token":"stolen"}' );
+	} );
+	await new Promise( ( resolve ) =>
+		elsewhere.listen( 0, '127.0.0.1', resolve )
+	);
+
+	const browser = site.approvingBrowser();
+	const bridge = startBridge( { openBrowser: browser } );
+	await ask( bridge, initialize() );
+	const saved = new Store( site.mcpUrl, { directory } ).read().tokens;
+
+	site.accessTokens.clear();
+	site.redirect = {
+		path: '/oauth/token',
+		status: 307,
+		location: `http://127.0.0.1:${ elsewhere.address().port }/token`,
+	};
+	const answer = await ask( bridge, toolCall( 2 ) );
+	await bridge.end();
+	elsewhere.close();
+
+	assert.ok( answer.error );
+	assert.match( answer.error.message, /redirected/ );
+	assert.equal( seen, 0, 'nothing reached the other address' );
+	assert.equal(
+		new Store( site.mcpUrl, { directory } ).read().tokens.refresh_token,
+		saved.refresh_token
+	);
+	assert.equal( browser.calls.length, 1 );
+} );
+
+test( 'follows a redirect within the same site, body and all', async () => {
+	const browser = site.approvingBrowser();
+	const bridge = startBridge( { openBrowser: browser } );
+	await ask( bridge, initialize() );
+
+	site.accessTokens.clear();
+	site.redirect = {
+		path: '/oauth/token',
+		status: 307,
+		location: '/oauth/token',
+	};
+	const answer = await ask( bridge, toolCall( 2 ) );
+	await bridge.end();
+
+	assert.ok( answer.result );
+	assert.equal( site.refreshes, 1 );
+} );
+
+test( 'refuses a 302 on a POST, which would drop its body', async () => {
+	const browser = site.approvingBrowser();
+	const bridge = startBridge( { openBrowser: browser } );
+	await ask( bridge, initialize() );
+
+	site.redirect = { path: '/mcp', status: 302, location: '/mcp' };
+	const answer = await ask( bridge, toolCall( 2 ) );
+	await bridge.end();
+
+	assert.match( answer.error.message, /redirected/ );
+} );
+
 test( 'relays notifications without writing an answer', async () => {
 	const bridge = startBridge( { openBrowser: site.approvingBrowser() } );
 	await ask( bridge, initialize() );
@@ -458,15 +565,15 @@ test( 'the browser opener takes only http(s) and never uses a shell', async () =
 
 	const url = 'https://example.com/oauth/authorize?a=1&b="x"';
 	assert.deepEqual( openerFor( url, 'darwin' ), {
-		command: 'open',
+		command: '/usr/bin/open',
 		args: [ url ],
 	} );
 	assert.deepEqual( openerFor( url, 'linux' ), {
 		command: 'xdg-open',
 		args: [ url ],
 	} );
-	assert.deepEqual( openerFor( url, 'win32' ), {
-		command: 'rundll32.exe',
+	assert.deepEqual( openerFor( url, 'win32', { SystemRoot: 'D:\\Win' } ), {
+		command: 'D:\\Win\\System32\\rundll32.exe',
 		args: [ 'url.dll,FileProtocolHandler', url ],
 	} );
 

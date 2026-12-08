@@ -9,18 +9,89 @@ import { createHash, randomBytes } from 'node:crypto';
 import http from 'node:http';
 
 /**
- * The site refused (a 4xx answer), as opposed to being unreachable. Only a
- * refusal may throw a saved sign-in away.
+ * The site answered with an OAuth error, as opposed to being unreachable.
  */
 export class OAuthError extends Error {
 	/**
 	 * @param {string} code          The OAuth error code.
 	 * @param {string} [description] The server's explanation.
+	 * @param {number} [status]      The HTTP status, when it came from one.
 	 */
-	constructor( code, description ) {
+	constructor( code, description, status = 0 ) {
 		super( description ? `${ code }: ${ description }` : code );
 		this.code = code;
+		this.status = status;
 	}
+
+	/**
+	 * Whether the site refused the saved sign-in itself, so only a new
+	 * approval helps. A firewall's 403 or a rate limit's 429 is not that.
+	 * `invalid_client` counts: the site deleted the registration, and no
+	 * refresh token issued to it can work again.
+	 *
+	 * @return {boolean} True when the saved sign-in is dead.
+	 */
+	get rejectsSignIn() {
+		return (
+			( this.status === 400 || this.status === 401 ) &&
+			( this.code === 'invalid_grant' || this.code === 'invalid_client' )
+		);
+	}
+}
+
+const REDIRECT_STATUSES = [ 301, 302, 303, 307, 308 ];
+
+/**
+ * fetch, following a redirect only within the same origin.
+ *
+ * fetch follows redirects to any address by default, re-sending a POST body
+ * (a refresh token, a code verifier, a tool call) to an address the https
+ * check never saw. A 301 to 303 would also turn a POST into a GET without
+ * its body, so only 307 and 308 are followed for one.
+ *
+ * @param {Function} fetchImpl fetch.
+ * @param {string}   url       The URL.
+ * @param {Object}   [init]    fetch options; `redirect` is always manual.
+ * @param {number}   [hops]    Redirects still allowed.
+ * @return {Promise<Response>} The final answer.
+ */
+export async function fetchSameOrigin( fetchImpl, url, init = {}, hops = 5 ) {
+	const response = await fetchImpl( url, { ...init, redirect: 'manual' } );
+
+	if ( ! REDIRECT_STATUSES.includes( response.status ) ) {
+		return response;
+	}
+
+	await response.body?.cancel();
+
+	const from = new URL( url );
+	const location = response.headers.get( 'location' );
+	let target = null;
+	try {
+		target = location ? new URL( location, from ) : null;
+	} catch {
+		target = null;
+	}
+	const keepsBody =
+		( init.method || 'GET' ).toUpperCase() === 'GET' ||
+		response.status === 307 ||
+		response.status === 308;
+
+	if (
+		! target ||
+		target.origin !== from.origin ||
+		! isSecureUrl( target.href ) ||
+		! keepsBody ||
+		hops <= 0
+	) {
+		throw new Error(
+			`${ from.host } redirected the request${
+				target ? ` to ${ target.origin }` : ''
+			}. Claude Desktop only follows a redirect within the same site; set the site address in the extension to where the site really answers.`
+		);
+	}
+
+	return fetchSameOrigin( fetchImpl, target.href, init, hops - 1 );
 }
 
 /**
@@ -77,7 +148,7 @@ export function pkcePair() {
  * @return {Promise<Object|null>} The document.
  */
 async function getJson( fetchImpl, url, userAgent ) {
-	const response = await fetchImpl( url, {
+	const response = await fetchSameOrigin( fetchImpl, url, {
 		headers: { Accept: 'application/json', 'User-Agent': userAgent },
 	} );
 
@@ -105,7 +176,7 @@ async function getJson( fetchImpl, url, userAgent ) {
  * @return {Promise<Object>} The answer.
  */
 async function post( fetchImpl, url, body, userAgent, json = false ) {
-	const response = await fetchImpl( url, {
+	const response = await fetchSameOrigin( fetchImpl, url, {
 		method: 'POST',
 		headers: {
 			Accept: 'application/json',
@@ -133,7 +204,8 @@ async function post( fetchImpl, url, body, userAgent, json = false ) {
 	if ( response.status >= 400 && response.status < 500 ) {
 		throw new OAuthError(
 			data?.error || `http_${ response.status }`,
-			data?.error_description || data?.message
+			data?.error_description || data?.message,
+			response.status
 		);
 	}
 
@@ -158,25 +230,45 @@ async function post( fetchImpl, url, body, userAgent, json = false ) {
  */
 export async function discover( { fetchImpl, mcpUrl, challenge, userAgent } ) {
 	const mcp = new URL( mcpUrl );
+	// Albert serves its sign-in from the MCP URL's own origin. Holding every
+	// discovered URL to it keeps a site's metadata from sending a code or
+	// refresh token to another host, or to a port on this computer.
+	const onSite = ( url ) => {
+		try {
+			return isSecureUrl( url ) && new URL( url ).origin === mcp.origin;
+		} catch {
+			return false;
+		}
+	};
+	const trimmed = ( url ) => String( url ).replace( /\/$/, '' );
 	const resourceCandidates = [
 		resourceMetadataUrl( challenge ),
 		`${ mcp.origin }/.well-known/oauth-protected-resource${ mcp.pathname }`,
 		`${ mcp.origin }/.well-known/oauth-protected-resource`,
 	].filter( Boolean );
 
+	// RFC 9728 §3.3: a document about another resource is not this one's,
+	// such as a root document a site answers for another MCP server.
 	let resource = null;
 	for ( const url of resourceCandidates ) {
+		const candidate = onSite( url )
+			? await getJson( fetchImpl, url, userAgent )
+			: null;
 		if (
-			isSecureUrl( url ) &&
-			( resource = await getJson( fetchImpl, url, userAgent ) )
+			candidate &&
+			( typeof candidate.resource !== 'string' ||
+				trimmed( candidate.resource ) === trimmed( mcpUrl ) )
 		) {
+			resource = candidate;
 			break;
 		}
 	}
 
-	const issuer = (
-		resource?.authorization_servers?.[ 0 ] || mcp.origin
-	).replace( /\/$/, '' );
+	const named = resource?.authorization_servers?.[ 0 ];
+	const issuer = trimmed( typeof named === 'string' ? named : mcp.origin );
+	if ( ! onSite( issuer ) ) {
+		throw new Error( `${ mcp.host } names a sign-in server on another site.` );
+	}
 	const issuerPath = new URL( issuer ).pathname.replace( /\/$/, '' );
 	const issuerOrigin = new URL( issuer ).origin;
 	const serverCandidates = [
@@ -187,10 +279,7 @@ export async function discover( { fetchImpl, mcpUrl, challenge, userAgent } ) {
 
 	let server = null;
 	for ( const url of serverCandidates ) {
-		if (
-			isSecureUrl( url ) &&
-			( server = await getJson( fetchImpl, url, userAgent ) )
-		) {
+		if ( ( server = await getJson( fetchImpl, url, userAgent ) ) ) {
 			break;
 		}
 	}
@@ -201,15 +290,25 @@ export async function discover( { fetchImpl, mcpUrl, challenge, userAgent } ) {
 		);
 	}
 
+	// RFC 8414 §3.3: the issuer must be the one the document was looked up for.
+	// Without a protected resource document the issuer was a guess, so only
+	// its origin is held to.
+	if (
+		named
+			? trimmed( server.issuer ) !== issuer
+			: ! onSite( String( server.issuer ) )
+	) {
+		throw new Error(
+			`${ mcp.host } answered for another sign-in server (${ server.issuer }).`
+		);
+	}
+
 	for ( const key of [
 		'authorization_endpoint',
 		'token_endpoint',
 		'registration_endpoint',
 	] ) {
-		if (
-			typeof server[ key ] !== 'string' ||
-			! isSecureUrl( server[ key ] )
-		) {
+		if ( typeof server[ key ] !== 'string' || ! onSite( server[ key ] ) ) {
 			throw new Error( `${ mcp.host } has no usable ${ key }.` );
 		}
 	}
@@ -479,7 +578,8 @@ export class Auth {
 					tokens.refresh_token
 				);
 			} catch ( error ) {
-				if ( ! ( error instanceof OAuthError ) ) {
+				if ( ! ( error instanceof OAuthError && error.rejectsSignIn ) ) {
+					// Keep the sign-in: the site may answer next time.
 					throw error;
 				}
 				this.log(

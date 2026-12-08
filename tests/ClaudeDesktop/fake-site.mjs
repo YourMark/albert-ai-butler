@@ -41,6 +41,10 @@ export async function startFakeSite( { tokenTtl = 3600 } = {} ) {
 		registrations: 0,
 		refreshes: 0,
 		deletes: 0,
+		// { path, status, location }: answer the next request to path with a redirect.
+		redirect: null,
+		// { status, data }: answer refresh requests with this instead.
+		refreshAnswer: null,
 	};
 
 	const json = ( response, status, data, headers = {} ) => {
@@ -67,6 +71,13 @@ export async function startFakeSite( { tokenTtl = 3600 } = {} ) {
 	const server = http.createServer( async ( request, response ) => {
 		const url = new URL( request.url, site.origin );
 		const text = await body( request );
+
+		if ( site.redirect?.path === url.pathname ) {
+			const { status, location } = site.redirect;
+			site.redirect = null;
+			response.writeHead( status, { Location: location } );
+			return response.end();
+		}
 
 		if ( url.pathname === '/.well-known/oauth-protected-resource' ) {
 			return json( response, 200, {
@@ -121,6 +132,13 @@ export async function startFakeSite( { tokenTtl = 3600 } = {} ) {
 			}
 
 			if ( form.get( 'grant_type' ) === 'refresh_token' ) {
+				if ( site.refreshAnswer ) {
+					return json(
+						response,
+						site.refreshAnswer.status,
+						site.refreshAnswer.data
+					);
+				}
 				const clientId = site.refreshTokens.get(
 					form.get( 'refresh_token' )
 				);

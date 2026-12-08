@@ -8,7 +8,7 @@
  */
 
 import readline from 'node:readline';
-import { Auth, isSecureUrl } from './oauth.mjs';
+import { Auth, fetchSameOrigin, isSecureUrl } from './oauth.mjs';
 import { openBrowser as systemOpenBrowser } from './browser.mjs';
 import { Store } from './store.mjs';
 
@@ -302,7 +302,7 @@ export class Bridge {
 		}
 
 		try {
-			return await this.fetchImpl( this.mcpUrl, {
+			return await fetchSameOrigin( this.fetchImpl, this.mcpUrl, {
 				method: 'POST',
 				headers,
 				body: JSON.stringify( message ),
@@ -342,7 +342,7 @@ export class Bridge {
 			if ( this.protocolVersion ) {
 				headers[ 'MCP-Protocol-Version' ] = this.protocolVersion;
 			}
-			const response = await this.fetchImpl( this.mcpUrl, {
+			const response = await fetchSameOrigin( this.fetchImpl, this.mcpUrl, {
 				method: 'DELETE',
 				headers,
 				signal: AbortSignal.timeout( 2000 ),
