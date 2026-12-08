@@ -180,6 +180,18 @@ export function byline( actor ) {
 }
 
 /**
+ * The button that reverts one change. On a revert it undoes that revert.
+ *
+ * @param {Object} dot The dot.
+ * @return {string} The label.
+ */
+export function undoLabel( dot ) {
+	return dot?.kind === 'revert'
+		? __( 'Undo this revert', 'albert-ai-butler' )
+		: __( 'Revert this change', 'albert-ai-butler' );
+}
+
+/**
  * A list of names, "Claude and ChatGPT".
  *
  * @param {string[]} names Names.
@@ -227,8 +239,10 @@ export function thingSummary( thing ) {
 	const clients = thing.changes?.last_clients || [];
 	const latest = thing.latest;
 	const bits = [];
+	const personRevert =
+		latest?.kind === 'revert' && latest?.actor?.type === 'person';
 
-	if ( count === 1 && latest ) {
+	if ( count === 1 && latest && ! personRevert ) {
 		bits.push( whoDid( clients[ 0 ], latest.label ) );
 	} else {
 		bits.push(
@@ -247,7 +261,20 @@ export function thingSummary( thing ) {
 	}
 
 	const revert = latest?.revert;
-	if ( revert?.state === 'revertable' || revert?.state === 'partial' ) {
+	if ( personRevert ) {
+		bits.push(
+			latest.actor.name
+				? sprintf(
+						/* translators: %s: user name. */
+						__( 'Reverted by %s', 'albert-ai-butler' ),
+						latest.actor.name
+				  )
+				: __( 'Reverted', 'albert-ai-butler' )
+		);
+	} else if (
+		revert?.state === 'revertable' ||
+		revert?.state === 'partial'
+	) {
 		bits.push( __( 'Can be reverted', 'albert-ai-butler' ) );
 	} else if ( revert?.state === 'reverted' ) {
 		bits.push(

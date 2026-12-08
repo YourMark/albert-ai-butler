@@ -93,11 +93,14 @@ final class History {
 		$items            = Tables::change_items( $blog );
 		$changes          = Tables::changes( $blog );
 
+		// A person's revert on this screen is counted apart from the assistants' changes.
+		$person = "c.source = '" . WindowContext::SOURCE_REVERT . "' AND COALESCE(c.client_id, '') = ''";
+
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- The WHERE clause is fixed fragments with placeholders.
 		$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(DISTINCT t.thing_hash) FROM %i t INNER JOIN %i c ON c.id = t.change_id WHERE {$where}", $items, $changes, ...$args ) );
 		$rows  = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT t.thing_hash, MAX(t.thing_key) AS thing_key, MAX(c.created_at) AS latest_at, COUNT(DISTINCT c.id) AS changes, MAX(c.id) AS last_change FROM %i t INNER JOIN %i c ON c.id = t.change_id WHERE {$where} GROUP BY t.thing_hash ORDER BY last_change DESC LIMIT %d OFFSET %d",
+				"SELECT t.thing_hash, MAX(t.thing_key) AS thing_key, MAX(c.created_at) AS latest_at, COUNT(DISTINCT CASE WHEN {$person} THEN NULL ELSE c.id END) AS changes, COUNT(DISTINCT CASE WHEN {$person} THEN c.id END) AS reverts, MAX(c.id) AS last_change FROM %i t INNER JOIN %i c ON c.id = t.change_id WHERE {$where} GROUP BY t.thing_hash ORDER BY last_change DESC LIMIT %d OFFSET %d",
 				$items,
 				$changes,
 				...[ ...$args, $query->per_page(), $query->offset() ]
@@ -541,6 +544,7 @@ final class History {
 			'day'         => wp_date( 'Y-m-d', (int) strtotime( $at . ' UTC' ) ),
 			'changes'     => [
 				'assistant'    => (int) $row['changes'],
+				'reverts'      => (int) ( $row['reverts'] ?? 0 ),
 				'last_clients' => $this->clients( (string) $row['thing_hash'] ),
 			],
 			'last_change' => (int) $row['last_change'],
@@ -906,6 +910,13 @@ final class History {
 		};
 		$reason = $reasons[0] ?? null;
 
+		// Parts already as they were cost nothing: the rest is simply revertable.
+		if ( $state === 'partial' && $reasons === [ Reason::ALREADY_BACK ] ) {
+			$state   = 'revertable';
+			$reasons = [];
+			$reason  = null;
+		}
+
 		// Held only by later assistant changes: revertable, together with them.
 		if ( $later !== [] && $reasons === [ Reason::LATER_CHANGE ] ) {
 			$state  = 'revertable';
@@ -920,7 +931,7 @@ final class History {
 
 		if ( $scope > 0 && $later !== [] ) {
 			foreach ( $later as $change ) {
-				if ( (int) ( $change['actor']['authorised_by']['id'] ?? 0 ) !== $scope ) {
+				if ( (int) ( $change['actor']['authorised_by']['id'] ?? $change['actor']['id'] ?? 0 ) !== $scope ) {
 					$state  = 'stays';
 					$reason = Reason::OTHERS_CHANGE;
 					$later  = [];

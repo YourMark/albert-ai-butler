@@ -346,6 +346,26 @@ class ChangesScreenApiTest extends TestCase {
 	}
 
 	/**
+	 * A revert made on this screen is the person's: not counted as an
+	 * assistant's change, and not credited to one.
+	 *
+	 * @return void
+	 */
+	public function test_a_persons_revert_is_theirs(): void {
+		$post_id = self::factory()->post->create( [ 'post_title' => 'Plans' ] );
+		$change  = $this->record( $post_id, [ 'post_title' => 'Pricing' ], $this->admin, 'chat-1' );
+		$reverter = new Reverter();
+		$reverter->execute( $reverter->plan( "post:{$post_id}", [ $change ] ), $this->admin );
+
+		$row = $this->get( '/albert/v1/changes' )->get_data()['things'][0];
+
+		$this->assertSame( 1, $row['changes']['assistant'] );
+		$this->assertSame( 1, $row['changes']['reverts'] );
+		$this->assertSame( 'revert', $row['latest']['kind'] );
+		$this->assertSame( 'person', $row['latest']['actor']['type'] );
+	}
+
+	/**
 	 * A conversation longer than one page of the list is read whole.
 	 *
 	 * @return void
