@@ -45,6 +45,8 @@ export async function startFakeSite( { tokenTtl = 3600 } = {} ) {
 		redirect: null,
 		// { status, data }: answer refresh requests with this instead.
 		refreshAnswer: null,
+		// Answer the next initialize with this HTTP status instead.
+		failInitialize: null,
 	};
 
 	const json = ( response, status, data, headers = {} ) => {
@@ -181,6 +183,12 @@ export async function startFakeSite( { tokenTtl = 3600 } = {} ) {
 
 			const message = JSON.parse( text );
 			site.requests.push( { message, headers: request.headers } );
+
+			if ( message.method === 'initialize' && site.failInitialize ) {
+				const status = site.failInitialize;
+				site.failInitialize = null;
+				return json( response, status, null );
+			}
 
 			if ( message.method === 'initialize' ) {
 				const session = `session-${ id() }`;

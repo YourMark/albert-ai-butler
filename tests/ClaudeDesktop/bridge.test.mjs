@@ -426,6 +426,26 @@ test( 'starts a new session when the site has forgotten the old one', async () =
 	);
 } );
 
+test( 'tries a new session again when the first attempt failed', async () => {
+	const bridge = startBridge( { openBrowser: site.approvingBrowser() } );
+	await ask( bridge, initialize() );
+
+	site.sessions.clear();
+	site.failInitialize = 503;
+	const failed = await ask( bridge, toolCall( 2 ) );
+	const answer = await ask( bridge, toolCall( 3 ) );
+	await bridge.end();
+
+	assert.ok( failed.error );
+	assert.ok( answer.result, JSON.stringify( answer ) );
+	assert.ok(
+		site.requests
+			.filter( ( request ) => request.message.method !== 'initialize' )
+			.every( ( request ) => request.headers[ 'mcp-session-id' ] ),
+		'no request goes out without a session'
+	);
+} );
+
 test( 'requests in flight when the session ends share one new session', async () => {
 	const bridge = startBridge( { openBrowser: site.approvingBrowser() } );
 	await ask( bridge, initialize() );

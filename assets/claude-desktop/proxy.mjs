@@ -192,6 +192,19 @@ export class Bridge {
 			await this.reconnecting.catch( () => {} );
 		}
 
+		// A new session that failed to start is tried again, not left out.
+		if (
+			! this.sessionId &&
+			this.initializeMessage &&
+			message.method !== 'initialize' &&
+			! retried.replay
+		) {
+			this.reconnecting ??= this.reconnect().finally( () => {
+				this.reconnecting = null;
+			} );
+			await this.reconnecting;
+		}
+
 		if ( message.method === 'initialize' ) {
 			this.sessionId = null;
 			this.protocolVersion = null;
