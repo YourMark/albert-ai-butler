@@ -258,14 +258,20 @@ final class Reverter {
 				return self::plan_changed( $fresh );
 			}
 
-			$items = array_values( array_unique( array_map( 'intval', array_column( $fresh->parts, '_item' ) ) ) );
-			if ( ! $this->repository->claim_items( $items, $claim ) ) {
+			$items   = array_values( array_unique( array_map( 'intval', array_column( $fresh->parts, '_item' ) ) ) );
+			$claimed = false;
+			self::quietly(
+				function () use ( $items, $claim, &$claimed ): void {
+					$claimed = $this->repository->claim_items( $items, $claim );
+				}
+			);
+			if ( ! $claimed ) {
 				return self::busy();
 			}
 
 			$result = $this->write( $fresh, $actor_id );
 		} finally {
-			$this->repository->release_items( $claim );
+			self::quietly( fn() => $this->repository->release_items( $claim ) );
 			foreach ( $locks as $lock ) {
 				self::unlock( $lock );
 			}
@@ -1597,20 +1603,31 @@ final class Reverter {
 	 */
 	private static function query( string $sql ): bool {
 		$done = false;
-		$run  = static function () use ( $sql, &$done ): void {
-			global $wpdb;
-			$done = $wpdb->query( $sql ) !== false; // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Fixed transaction statements.
-		};
-
-		// The revert's own bookkeeping, not a write the journal should note.
-		$recorder = Window::recorder();
-		if ( $recorder !== null ) {
-			$recorder->quietly( $run );
-		} else {
-			$run();
-		}
+		self::quietly(
+			static function () use ( $sql, &$done ): void {
+				global $wpdb;
+				$done = $wpdb->query( $sql ) !== false; // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Fixed transaction statements.
+			}
+		);
 
 		return $done;
+	}
+
+	/**
+	 * Run the revert's own bookkeeping unseen by an open window's journal, so
+	 * a revert from chat is not recorded as writing the journal's tables.
+	 *
+	 * @param callable $work The work.
+	 *
+	 * @return void
+	 */
+	private static function quietly( callable $work ): void {
+		$recorder = Window::recorder();
+		if ( $recorder !== null ) {
+			$recorder->quietly( $work );
+		} else {
+			$work();
+		}
 	}
 
 	/**
