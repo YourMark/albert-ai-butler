@@ -918,11 +918,16 @@ code.albert-flyin__card-value {
 		animation: albert-row-leave 180ms cubic-bezier(0.4, 0, 1, 1) both;
 	}
 
+	/* Towards the start of the line, which is the right in right-to-left. */
 	@keyframes albert-row-leave {
 
 		to {
 			opacity: 0;
-			transform: translateX(-24px);
+			transform: translateX(var(--albert-row-leave-shift, -24px));
 		}
+	}
+
+	html[dir="rtl"] {
+		--albert-row-leave-shift: 24px;
 	}
 }
