@@ -81,6 +81,15 @@ final class UsersQuerySearch implements CoreAbilityExtension {
 	/**
 	 * {@inheritDoc}
 	 *
+	 * @since 1.7.0
+	 */
+	public function item_properties(): array {
+		return [];
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
 	 * @param list<string> $properties The extra input properties offered.
 	 *
 	 * @since 1.7.0
@@ -170,5 +179,28 @@ final class UsersQuerySearch implements CoreAbilityExtension {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @param array<string, mixed>             $extra The extra input.
+	 * @param array<int, array<string, mixed>> $items Core's items.
+	 *
+	 * @since 1.7.0
+	 */
+	public function apply_items( array $extra, array $items ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Interface signature.
+		return [];
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @param array<string, mixed> $extra The extra input.
+	 *
+	 * @since 1.7.0
+	 */
+	public function recover( array $extra ): ?array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Interface signature.
+		return null;
 	}
 }

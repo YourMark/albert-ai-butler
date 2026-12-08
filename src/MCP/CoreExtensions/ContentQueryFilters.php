@@ -115,6 +115,15 @@ final class ContentQueryFilters implements CoreAbilityExtension {
 	/**
 	 * {@inheritDoc}
 	 *
+	 * @since 1.7.0
+	 */
+	public function item_properties(): array {
+		return [];
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
 	 * @param list<string> $properties The extra input properties offered.
 	 *
 	 * @since 1.7.0
@@ -122,7 +131,7 @@ final class ContentQueryFilters implements CoreAbilityExtension {
 	public function description( array $properties ): string {
 		$names = array_map( static fn( string $name ): string => in_array( $name, [ 'search', 'terms' ], true ) ? 'where.' . $name : $name, $properties );
 
-		return sprintf( 'Through this connection it also takes %s. To read or edit a post\'s blocks, use albert/view-post or albert/view-page.', implode( ', ', $names ) );
+		return sprintf( 'Through this connection it also takes %s.', implode( ', ', $names ) );
 	}
 
 	/**
@@ -314,5 +323,28 @@ final class ContentQueryFilters implements CoreAbilityExtension {
 	 */
 	public function apply( array $extra, array $result ): array {
 		return $result;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @param array<string, mixed>             $extra The extra input.
+	 * @param array<int, array<string, mixed>> $items Core's items.
+	 *
+	 * @since 1.7.0
+	 */
+	public function apply_items( array $extra, array $items ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Interface signature.
+		return [];
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @param array<string, mixed> $extra The extra input.
+	 *
+	 * @since 1.7.0
+	 */
+	public function recover( array $extra ): ?array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Interface signature.
+		return null;
 	}
 }
