@@ -32,6 +32,39 @@
 	cursor: pointer;
 }
 
+/* A line of the title is 22px, room for an 18px pill plus the 4px row gap,
+   so a pill that wraps sits as far from the line above as pills in a group
+   sit from each other. The 2px pulled back at either end keep the first
+   line's text where the other cells' text is. */
+.albert-data-views__title-button {
+	margin-block: -2px;
+	line-height: 22px;
+}
+
+/* What follows the name (badges, the grid's operation) is a group of pills
+   right after its last word, sharing its baseline. A group that does not fit
+   starts the next line at the name's own start. 8px between the name and a
+   group, between groups and between pills: each gap is the end margin or the
+   gap of what comes before, so a wrapped group has no indent. */
+.albert-data-views__title-button > :not(:last-child) {
+	margin-inline-end: var(--albert-space-200);
+}
+
+.albert-data-views__title-button :is(.albert-badges, .albert-data-grid__badges) {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--albert-space-100) var(--albert-space-200);
+	margin-inline-start: 0;
+	vertical-align: baseline;
+}
+
+/* 18px, inside the 22px line: the pill never makes a line taller. */
+.albert-data-views__title-button :is(.albert-badge, .albert-op-badge) {
+	padding-block: 1px;
+	line-height: 16px;
+}
+
 .albert-data-views__title-button:focus-visible {
 	outline: var(--albert-focus-width) solid var(--albert-focus-color);
 	outline-offset: 2px;
@@ -235,13 +268,10 @@
 	margin-block-start: 3px;
 }
 
-/* After the card's title, on its line (see `Title`'s `after`). */
+/* After the card's title, on its line (see `Title`'s `after`); spacing and
+   wrapping come from the title button's rules above. */
 .albert-data-grid__badges {
-	display: inline-flex;
-	flex-wrap: wrap;
-	gap: var(--albert-space-100);
-	margin-inline-start: 6px;
-	vertical-align: baseline;
+	display: inline;
 }
 
 .albert-data-grid__fields {
