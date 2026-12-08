@@ -45,6 +45,10 @@ import ReviewNotice from './ReviewNotice';
 import { filterValue } from '../shared/ToolbarControls';
 import InfoPopover from '../shared/InfoPopover';
 
+// The row's open button, in DataViews and in Albert's own table.
+const TITLE_BUTTONS =
+	'.dataviews-title-field--clickable, .albert-data-views__title-button';
+
 const DEFAULT_VIEW = {
 	type: 'table',
 	search: '',
@@ -114,6 +118,19 @@ export default function AbilitiesApp() {
 	// 'enable' | 'disable' | null — drives the bulk "all" confirm dialog.
 	const [ bulkConfirm, setBulkConfirm ] = useState( null );
 
+	/*
+	 * A review can remove the control that had focus: the row's menu, the
+	 * notice's buttons. Set before the update, read after it: a row index (the
+	 * title button now in that place) or 'summary' (the counts line).
+	 */
+	const focusAfterReview = useRef( null );
+	// A review's own message is in the snackbar; a count said after it would
+	// replace it in the screen reader's queue.
+	const reviewing = useRef( false );
+	const cardRef = useRef( null );
+	const summaryRef = useRef( null );
+	const dataRef = useRef( [] );
+
 	// Move focus to the error banner when one appears so it isn't missed.
 	const errorRef = useRef( null );
 	useEffect( () => {
@@ -150,15 +167,6 @@ export default function AbilitiesApp() {
 			active = false;
 		};
 	}, [] );
-
-	// explicitDismiss turns off the snackbar's own timeout, so it lives here.
-	useEffect( () => {
-		if ( ! undo ) {
-			return;
-		}
-		const timer = setTimeout( () => setUndo( null ), 10000 );
-		return () => clearTimeout( timer );
-	}, [ undo ] );
 
 	const failed = useCallback( () => {
 		setError(
@@ -330,13 +338,15 @@ export default function AbilitiesApp() {
 
 	// Keeps the abilities switched off: reviewing is choosing, and off is a choice.
 	const markReviewed = useCallback(
-		( selectedItems ) => {
+		( selectedItems, focusTo = null ) => {
 			setError( null );
 			const reviewed = selectedItems.filter( ( item ) => item.isNew );
 			if ( reviewed.length === 0 ) {
 				return;
 			}
 			const ids = reviewed.map( ( item ) => item.id );
+			focusAfterReview.current = focusTo;
+			reviewing.current = true;
 			setItems( ( prev ) =>
 				prev.map( ( row ) =>
 					ids.includes( row.id ) ? { ...row, isNew: false } : row
@@ -371,6 +381,7 @@ export default function AbilitiesApp() {
 
 	// The notice's button is gone once it is dismissed, so say what happened.
 	const onDismissReviewNotice = useCallback( () => {
+		focusAfterReview.current = 'summary';
 		setReviewNoticeDismissed( true );
 		speak( __( 'Notice dismissed.', 'albert-ai-butler' ) );
 		dismissReviewNotice().catch( () => {} );
@@ -451,7 +462,13 @@ export default function AbilitiesApp() {
 				sources,
 				badges,
 				onToggle,
-				onMarkReviewed: ( item ) => markReviewed( [ item ] ),
+				onMarkReviewed: ( item ) =>
+					markReviewed(
+						[ item ],
+						dataRef.current.findIndex(
+							( row ) => row.id === item.id
+						)
+					),
 			} ),
 		[ categories, sources, badges, onToggle, markReviewed ]
 	);
@@ -460,6 +477,30 @@ export default function AbilitiesApp() {
 		() => filterSortAndPaginate( items, view, fields ),
 		[ items, view, fields ]
 	);
+	dataRef.current = data;
+
+	// Runs a frame later, after the menu has handed focus back to a control
+	// that is gone, and only when focus did fall to the document.
+	useEffect( () => {
+		const target = focusAfterReview.current;
+		if ( target === null ) {
+			return;
+		}
+		focusAfterReview.current = null;
+		window.requestAnimationFrame( () => {
+			const active = document.activeElement;
+			if ( active && active !== document.body && active.isConnected ) {
+				return;
+			}
+			const titles =
+				cardRef.current?.querySelectorAll( TITLE_BUTTONS ) ?? [];
+			const next =
+				target === 'summary'
+					? null
+					: titles[ target ] ?? titles[ target - 1 ];
+			( next ?? summaryRef.current )?.focus();
+		} );
+	}, [ items, reviewNoticeDismissed ] );
 
 	// Search/filter/sort change the table's content without a page reload or
 	// a focus change, so nothing tells a screen-reader user the result count
@@ -472,6 +513,9 @@ export default function AbilitiesApp() {
 		}
 		if ( isFirstResult.current ) {
 			isFirstResult.current = false;
+			return;
+		}
+		if ( reviewing.current ) {
 			return;
 		}
 		speak(
@@ -487,6 +531,11 @@ export default function AbilitiesApp() {
 			)
 		);
 	}, [ paginationInfo.totalItems, isLoading ] );
+
+	// After the count above has seen the review's update, whether it changed or not.
+	useEffect( () => {
+		reviewing.current = false;
+	}, [ items ] );
 
 	const getItemId = useCallback( ( item ) => item.id, [] );
 
@@ -606,7 +655,7 @@ export default function AbilitiesApp() {
 				filterValue( view, 'review' ) === 'new' && (
 					<ReviewNotice
 						count={ newCount }
-						onReviewAll={ () => markReviewed( items ) }
+						onReviewAll={ () => markReviewed( items, 'summary' ) }
 						onDismiss={ onDismissReviewNotice }
 						hidden={ !! openItem }
 					/>
@@ -618,7 +667,12 @@ export default function AbilitiesApp() {
 					aria-hidden={ openItem ? true : undefined }
 					inert={ openItem ? '' : undefined }
 				>
-					<p className="albert-abilities__summary" aria-live="polite">
+					<p
+						className="albert-abilities__summary"
+						aria-live="polite"
+						tabIndex={ -1 }
+						ref={ summaryRef }
+					>
 						<span>
 							<strong>{ items.length }</strong>{ ' ' }
 							{ __( 'registered', 'albert-ai-butler' ) }
@@ -697,6 +751,7 @@ export default function AbilitiesApp() {
 			) : (
 				<div
 					className="albert-abilities__card"
+					ref={ cardRef }
 					aria-hidden={ openItem ? true : undefined }
 					inert={ openItem ? '' : undefined }
 				>
@@ -750,7 +805,8 @@ export default function AbilitiesApp() {
 					<Snackbar
 						key={ undo.key }
 						// Without it the whole snackbar is one button, and
-						// Undo inside it cannot be reached on its own.
+						// Undo inside it cannot be reached on its own. It also
+						// keeps Undo until closed, with no timer to race.
 						explicitDismiss
 						onRemove={ () => setUndo( null ) }
 						actions={ [

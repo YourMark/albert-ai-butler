@@ -166,6 +166,7 @@ export default function FlyInPanel( {
 	// close attempt the guard may return a confirmation descriptor; if so we show
 	// a styled dialog instead of closing immediately.
 	const closeGuardRef = useRef( null );
+	const enabledRef = useRef( null );
 	const [ closePrompt, setClosePrompt ] = useState( null );
 
 	// Panel-level save status, reported by an add-on via api.setSaveStatus and
@@ -330,7 +331,7 @@ export default function FlyInPanel( {
 				onRequestClose={ requestClose }
 				footer={ footer }
 			>
-				<div className="albert-flyin__enabled">
+				<div className="albert-flyin__enabled" ref={ enabledRef }>
 					<ToggleControl
 						__nextHasNoMarginBottom
 						label={ __( 'Enabled', 'albert-ai-butler' ) }
@@ -359,7 +360,15 @@ export default function FlyInPanel( {
 							<Button
 								variant="secondary"
 								size="compact"
-								onClick={ () => onMarkReviewed( ability ) }
+								onClick={ () => {
+									onMarkReviewed( ability );
+									// This button is about to go; the switch above it stays.
+									window.requestAnimationFrame( () =>
+										enabledRef.current
+											?.querySelector( 'input' )
+											?.focus()
+									);
+								} }
 							>
 								{ __( 'Mark as reviewed', 'albert-ai-butler' ) }
 							</Button>
