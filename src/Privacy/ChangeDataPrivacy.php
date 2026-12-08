@@ -208,7 +208,7 @@ class ChangeDataPrivacy implements Hookable {
 
 		$keys = [
 			...( $user_id > 0 ? [ 'user:' . $user_id ] : [] ),
-			...array_map( static fn( $id ): string => 'comment:' . (int) $id, $live ),
+			...array_map( static fn( $id ): string => 'comment:' . (int) $id, array_filter( $live, 'is_int' ) ),
 			...$this->repository()->comment_things_of( $email, $user_id ),
 		];
 
