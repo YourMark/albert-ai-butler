@@ -49,8 +49,11 @@ class SkillsPayload {
 	public static function build(): array {
 		$rows = [];
 
+		// Read the owner's posts once for the whole list, not per row.
+		$own      = self::own_slugs();
+		$overlays = OwnerSkills::overlays();
 		foreach ( SkillRegistry::all() as $skill ) {
-			$rows[] = self::row( $skill );
+			$rows[] = self::row( $skill, $own, $overlays );
 		}
 
 		return [
@@ -132,18 +135,20 @@ class SkillsPayload {
 	 * wrote; `updated` says the maker changed the text since the owner
 	 * replaced it.
 	 *
-	 * @param Skill $skill The skill.
+	 * @param Skill                                     $skill    The skill.
+	 * @param list<string>|null                         $own      The owner's skill slugs; read when null.
+	 * @param array<string, array<string, string>>|null $overlays {@see OwnerSkills::overlays()}; read when null.
 	 *
 	 * @return array<string, mixed> The row.
 	 * @since 1.4.0
 	 * @since 1.7.0 Adds the owner's text, links, the update notice and whether it may be edited.
 	 */
-	private static function row( Skill $skill ): array {
+	private static function row( Skill $skill, ?array $own = null, ?array $overlays = null ): array {
 		$slug     = $skill->slug();
 		$status   = $skill->status();
-		$own      = OwnerSkills::find( 'owner', $slug ) !== null;
-		$original = $own ? null : SkillRegistry::original( $slug );
-		$overlay  = $own ? [] : ( OwnerSkills::overlays()[ $slug ] ?? [] );
+		$is_own   = in_array( $slug, $own ?? self::own_slugs(), true );
+		$original = $is_own ? null : SkillRegistry::original( $slug );
+		$overlay  = $is_own ? [] : ( ( $overlays ?? OwnerSkills::overlays() )[ $slug ] ?? [] );
 
 		$replacement = (string) ( $overlay['customised'] ?? '' );
 
@@ -151,7 +156,7 @@ class SkillsPayload {
 			'slug'        => $slug,
 			'summary'     => $skill->summary(),
 			'source'      => $skill->source(),
-			'own'         => $own,
+			'own'         => $is_own,
 			'enabled'     => SkillSwitch::is_on( $slug ),
 			'available'   => $status['available'],
 			'status'      => $status['label'],
@@ -161,7 +166,7 @@ class SkillsPayload {
 			'replacement' => $replacement,
 			'updated'     => $replacement !== '' && $original instanceof Skill && ( $overlay['original'] ?? '' ) !== OwnerSkills::digest( $original->body() ),
 			'editable'    => OwnerSkills::editable( $skill ),
-			'conflict'    => $own ? SkillRegistry::shadowed_by( $slug ) : null,
+			'conflict'    => $is_own ? SkillRegistry::shadowed_by( $slug ) : null,
 			'abilities'   => array_map(
 				static fn( string $id ): array => [
 					'id'    => $id,
