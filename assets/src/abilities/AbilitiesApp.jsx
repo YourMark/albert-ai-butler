@@ -124,6 +124,9 @@ export default function AbilitiesApp() {
 	 * title button now in that place) or 'summary' (the counts line).
 	 */
 	const focusAfterReview = useRef( null );
+	// A review's own message is in the snackbar; a count said after it would
+	// replace it in the screen reader's queue.
+	const reviewing = useRef( false );
 	const cardRef = useRef( null );
 	const summaryRef = useRef( null );
 	const dataRef = useRef( [] );
@@ -343,6 +346,7 @@ export default function AbilitiesApp() {
 			}
 			const ids = reviewed.map( ( item ) => item.id );
 			focusAfterReview.current = focusTo;
+			reviewing.current = true;
 			setItems( ( prev ) =>
 				prev.map( ( row ) =>
 					ids.includes( row.id ) ? { ...row, isNew: false } : row
@@ -516,6 +520,9 @@ export default function AbilitiesApp() {
 			isFirstResult.current = false;
 			return;
 		}
+		if ( reviewing.current ) {
+			return;
+		}
 		speak(
 			sprintf(
 				/* translators: %d: number of matching abilities. */
@@ -529,6 +536,11 @@ export default function AbilitiesApp() {
 			)
 		);
 	}, [ paginationInfo.totalItems, isLoading ] );
+
+	// After the count above has seen the review's update, whether it changed or not.
+	useEffect( () => {
+		reviewing.current = false;
+	}, [ items ] );
 
 	const getItemId = useCallback( ( item ) => item.id, [] );
 
