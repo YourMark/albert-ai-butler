@@ -192,6 +192,8 @@ Website: https://yourmark.nl
 - When the endpoint address set in your site's code can't be used, Needs your attention names the address, says why (for example "it uses port 3000") and what Albert needs, and links to Connections, which gives the same reason. Assistants still connect through the site's own address, so it is now a warning you can dismiss.
 - The item about skills your assistant can't reach says which ability it switches on.
 - Problems and warnings now have one home: a bell at the end of Albert's tab bar opens a list of them on every Albert screen, problems first. The Dashboard's status card says when assistants can't connect, and Needs your attention lists the rest.
+- Every notification says how long ago it appeared, in WordPress's own words ("3 hours ago"). Albert notes when it first saw each one, and starts over when one goes and comes back.
+- Labels such as Deprecated and an ability's Read or Write follow its name on the same line, on the Abilities screen and in an ability's panel, instead of sitting above or below it.
 - Dismissing a warning now hides it for the whole site until its state changes, for example when another ability arrives, instead of for one person for 90 days. A dismissal made before this update carries over to the whole site.
 - The notice about new abilities shows on the review page only. Elsewhere on the Abilities screen, the count of new abilities links there.
 - An ability you switch on or off on the review page stays in the list, showing its new state, until the page reloads, so a slip can be seen and undone.
@@ -210,6 +212,7 @@ Website: https://yourmark.nl
 - When the server cannot create the keys that sign sign-ins at all, administrators see why on Albert's screens and the Plugins screen, and the sign-in window says so instead of showing a library error.
 - Safe mode is ready for the settings writer WordPress is planning: when it arrives, a change to your site's settings through it waits for your approval.
 - After the first admin page you opened, nothing said which new abilities still needed a decision. Albert now keeps track until each one is reviewed.
+- On a phone, Albert's tabs no longer sit under the WordPress admin bar, so every tab can be tapped.
 
 **Developer**
 
@@ -229,6 +232,7 @@ Website: https://yourmark.nl
 - Deprecated: `albert/view-user`, announced on every WordPress version. It points to `core/users-query` only where `CoreAbilityOverlap::replacement()` returns it; before 7.2 only the owner-facing texts say the replacement comes with WordPress 7.2, and only where nothing else (a network, Premium rules, the opt-out) would keep it from being used. `CoreAbilityOverlap::would_prefer_core()` answers that without asking whether core's ability is registered. No removal is scheduled.
 - On Albert's MCP server and the adapter's default server, `get-ability-info`, `discover-abilities` and `execute-ability` add `where.search` and `search_notice` to `core/users-query`, and `where.search`, `where.terms`, `orderby` and `order` to `core/content-query`. A content search or term filter finds only posts the caller may read, unless they may edit others' posts. The registry, REST and other MCP servers are unchanged, and a property the registry already has, from core or another plugin, wins. See `Albert\MCP\CoreExtensions`.
 - `albert/privacy/allow_email_search` (bool, mode, ability) returns true to search email addresses as 1.6.0 did. `albert/find-users` results may carry `notice`. `albert/abilities/invoked`, `albert/abilities/after_execute` and `albert/logging/ability_failed` receive `albert/find-users`' `search` as `[redacted]`.
+- An attention item without a `date` is dated when Albert first saw it (`Admin\Dashboard\FirstSeen`, the `albert_attention_first_seen` option, removed on uninstall). A data view's custom title render receives `after`, which the grid layout fills with its badge fields.
 
 **Credits**
 

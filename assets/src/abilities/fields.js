@@ -64,27 +64,33 @@ export function Badges( { badges } ) {
 }
 
 /**
- * The "Ability" cell: label, monospace id, a wrapping description, and any
- * add-on badges. Only the label opens the row, so it alone names the button.
+ * The "Ability" cell: label with its badges, monospace id and a wrapping
+ * description.
+ *
+ * The badges sit inside the open button, after the label: a button is one
+ * box, so only inside it can they follow the label's last word when it wraps.
+ * They become part of its name ("Find Posts Deprecated"), which says the same.
  *
  * @param {Object}   props            Render props.
  * @param {Object}   props.item       The ability row.
  * @param {Function} props.OpenButton The row's open button, from the layout.
+ * @param {Element}  props.after      What the layout shows after the title, such as the grid's operation.
  * @return {Element} The cell.
  */
-function AbilityCell( { item, OpenButton } ) {
+function AbilityCell( { item, OpenButton, after = null } ) {
 	return (
 		<div className="albert-ability-cell">
 			<OpenButton item={ item }>
 				<span className="albert-ability-cell__label">
 					{ item.label }
 				</span>
+				{ after }
+				<Badges badges={ item.badges } />
 			</OpenButton>
 			<code className="albert-ability-cell__id">{ item.id }</code>
 			<span className="albert-ability-cell__desc">
 				{ item.description }
 			</span>
-			<Badges badges={ item.badges } />
 		</div>
 	);
 }

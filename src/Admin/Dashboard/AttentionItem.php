@@ -119,31 +119,15 @@ class AttentionItem {
 	}
 
 	/**
-	 * When the condition began, relative to today in the site's time zone: "since …".
+	 * How long ago the item appeared, in WordPress's own words: "3 hours ago".
 	 *
 	 * @param int $timestamp Unix time.
 	 *
 	 * @return string
 	 */
 	private function relative_date( int $timestamp ): string {
-		$now = $this->now ?? time();
-		$day = (string) wp_date( 'Y-m-d', $timestamp );
-
-		if ( $day === wp_date( 'Y-m-d', $now ) ) {
-			$when = (string) wp_date( (string) get_option( 'time_format', 'H:i' ), $timestamp );
-		} elseif ( $day === wp_date( 'Y-m-d', $now - DAY_IN_SECONDS ) ) {
-			return __( 'since yesterday', 'albert-ai-butler' );
-		} else {
-			$format = wp_date( 'Y', $timestamp ) === wp_date( 'Y', $now )
-				/* translators: date format for this year, see https://www.php.net/manual/datetime.format.php */
-				? _x( 'j M', 'short date this year', 'albert-ai-butler' )
-				/* translators: date format for another year, see https://www.php.net/manual/datetime.format.php */
-				: _x( 'j M Y', 'short date another year', 'albert-ai-butler' );
-			$when = (string) wp_date( $format, $timestamp );
-		}
-
-		/* translators: %s: a time today or a date, e.g. 14:32 or 1 Dec */
-		return sprintf( __( 'since %s', 'albert-ai-butler' ), $when );
+		/* translators: %s: how long ago, from human_time_diff(), such as "3 hours" */
+		return sprintf( __( '%s ago', 'albert-ai-butler' ), human_time_diff( $timestamp, max( $timestamp, $this->now ?? time() ) ) );
 	}
 
 	/**
