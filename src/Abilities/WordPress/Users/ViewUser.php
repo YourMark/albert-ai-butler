@@ -56,7 +56,8 @@ class ViewUser extends BaseAbility {
 	 * Announced on every WordPress version. It points to core's query only where
 	 * {@see CoreAbilityOverlap::replacement()} does: never on a network, and not
 	 * while Albert Premium rules on this ability would not carry over. Before
-	 * WordPress 7.2 it says what brings the replacement. No removal is scheduled.
+	 * WordPress 7.2, where nothing else stands in the way, the owner is told what
+	 * brings the replacement. No removal is scheduled.
 	 *
 	 * @return Deprecation
 	 * @since 1.7.0
@@ -66,7 +67,7 @@ class ViewUser extends BaseAbility {
 			'core/users-query',
 			'1.7.0',
 			null,
-			static fn(): bool => CoreAbilityOverlap::replacement( 'albert/view-user' ) !== null,
+			static fn(): bool => CoreAbilityOverlap::would_prefer_core( 'albert/view-user' ),
 			'WordPress 7.2'
 		);
 	}

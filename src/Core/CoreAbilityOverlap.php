@@ -105,14 +105,36 @@ class CoreAbilityOverlap {
 	public static function replacement( string $albert_id ): ?string {
 		$core_id = self::SUPERSEDED[ $albert_id ] ?? null;
 
-		if ( $core_id === null || is_multisite() || ! function_exists( 'wp_has_ability' ) || ! wp_has_ability( $core_id ) ) {
+		if ( $core_id === null || ! function_exists( 'wp_has_ability' ) || ! wp_has_ability( $core_id ) ) {
 			return null;
+		}
+
+		return self::would_prefer_core( $albert_id ) ? $core_id : null;
+	}
+
+	/**
+	 * Whether core's ability would be preferred here once it is registered.
+	 *
+	 * Everything {@see self::replacement()} asks except whether core has it:
+	 * the blockers a WordPress update does not lift (a network, an Albert
+	 * Premium whose rules would not carry over, the site's own opt-out).
+	 *
+	 * @param string $albert_id Albert's ability id.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function would_prefer_core( string $albert_id ): bool {
+		$core_id = self::SUPERSEDED[ $albert_id ] ?? null;
+
+		if ( $core_id === null || is_multisite() ) {
+			return false;
 		}
 
 		// Not a filter default: a filter must not be able to bypass the owner's rules.
 		$carries_rules = class_exists( self::PREMIUM_SUPERSEDED_RULES );
 		if ( ! self::premium_allows( defined( 'ALBERT_PREMIUM_VERSION' ) ? (string) constant( 'ALBERT_PREMIUM_VERSION' ) : null, $carries_rules, self::has_premium_rules( $albert_id ) ) ) {
-			return null;
+			return false;
 		}
 
 		/**
@@ -128,11 +150,7 @@ class CoreAbilityOverlap {
 		 * @param string $albert_id   Albert's ability id, e.g. `albert/view-user`.
 		 * @param string $core_id     Core's ability id, e.g. `core/users-query`.
 		 */
-		if ( ! apply_filters( 'albert/core_overlap/prefer_core', true, $albert_id, $core_id ) ) {
-			return null;
-		}
-
-		return $core_id;
+		return (bool) apply_filters( 'albert/core_overlap/prefer_core', true, $albert_id, $core_id );
 	}
 
 	/**

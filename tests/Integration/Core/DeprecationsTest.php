@@ -95,24 +95,80 @@ class DeprecationsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_says_what_brings_the_replacement_before_core_has_it(): void {
-		wp_unregister_ability( 'core/users-query' );
-		$this->stand_in = false;
-		$this->register_view_user();
+		$this->remove_core();
 
 		$deprecation = Deprecations::get( 'albert/view-user' );
 		$this->assertNotNull( $deprecation );
 		$this->assertFalse( $deprecation->steers() );
+		$this->assertTrue( $deprecation->awaits_replacement() );
 
-		$later = 'Once the site runs WordPress 7.2 or later, use core/users-query instead.';
-		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release. ' . $later, wp_get_ability( 'albert/view-user' )->get_description() );
 		$this->assertSame( 'deprecated', AbilitiesPayload::row( 'albert/view-user' )['badges'][0]['id'] );
-		$this->assertStringContainsString( $later, $this->warning()['detail'] );
+		$this->assertStringContainsString( 'WordPress 7.2', AbilitiesPayload::row( 'albert/view-user' )['deprecated']['message'] );
+		$this->assertStringContainsString( 'WordPress 7.2', $this->warning()['detail'] );
 		$this->assertStringNotContainsString( 'change them to', $this->warning()['detail'] );
 
+		// The assistant and the tool description stay plain: nothing to use yet.
+		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release.', wp_get_ability( 'albert/view-user' )->get_description() );
 		ConnectionContext::set( 'client-1' );
-		$notice = $this->call()['notice'];
-		$this->assertStringContainsString( $later, $notice );
-		$this->assertStringNotContainsString( 'tell them to change', $notice );
+		$this->assertSame( 'albert/view-user is deprecated and will be removed in a future release.', $this->call()['notice'] );
+	}
+
+	/**
+	 * Without core's query, a blocker a WordPress update does not lift gets the plain message.
+	 *
+	 * @dataProvider blockers
+	 *
+	 * @param string $blocker Which blocker.
+	 *
+	 * @return void
+	 */
+	public function test_promises_nothing_a_blocker_would_break( string $blocker ): void {
+		if ( $blocker === 'opt-out' ) {
+			add_filter( 'albert/core_overlap/prefer_core', '__return_false' );
+		} else {
+			// An Albert Premium that is not active (or older) keeps rules on View User that would not carry over.
+			update_option(
+				\Albert\Core\CoreAbilityOverlap::PREMIUM_RULES_OPTION,
+				[
+					'albert/view-user' => [
+						'mode'  => 'custom',
+						'rules' => [],
+					],
+				]
+			);
+		}
+		$this->remove_core();
+
+		$deprecation = Deprecations::get( 'albert/view-user' );
+		$this->assertNotNull( $deprecation );
+		$this->assertFalse( $deprecation->awaits_replacement() );
+		$this->assertSame( 'It keeps working, and will be removed in a future release.', Deprecations::owner_message( $deprecation ) );
+		$this->assertStringNotContainsString( 'WordPress 7.2', $this->warning()['detail'] );
+	}
+
+	/**
+	 * Blockers a WordPress update does not lift.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function blockers(): array {
+		return [
+			'the site\'s opt-out'       => [ 'opt-out' ],
+			'Premium rules left behind' => [ 'premium-rules' ],
+		];
+	}
+
+	/**
+	 * Remove core's user query, as before WordPress 7.2, and register View User afresh.
+	 *
+	 * @return void
+	 */
+	private function remove_core(): void {
+		if ( wp_has_ability( 'core/users-query' ) ) {
+			wp_unregister_ability( 'core/users-query' );
+		}
+		$this->stand_in = false;
+		$this->register_view_user();
 	}
 
 	/**

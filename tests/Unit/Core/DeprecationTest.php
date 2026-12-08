@@ -68,7 +68,8 @@ class DeprecationTest extends TestCase {
 		$deprecation = new Deprecation( 'core/users-query', '1.7.0', null, static fn(): bool => true, 'WordPress 7.2' );
 
 		$this->assertTrue( $deprecation->applies() );
-		$this->assertSame( 'Once the site runs WordPress 7.2 or later, use core/users-query instead.', $deprecation->advice() );
+		$this->assertTrue( $deprecation->awaits_replacement() );
+		$this->assertSame( '', $deprecation->advice(), 'The assistant gets no advice it cannot follow yet.' );
 
 		$GLOBALS['albert_test_abilities'] = [ new \WP_Ability( 'core/users-query' ) ];
 		$this->assertSame( 'Use core/users-query instead.', $deprecation->advice() );
@@ -76,6 +77,9 @@ class DeprecationTest extends TestCase {
 		$held_back = new Deprecation( 'core/users-query', '1.7.0', null, static fn(): bool => false, 'WordPress 7.2' );
 		$this->assertTrue( $held_back->applies() );
 		$this->assertSame( '', $held_back->advice() );
+
+		$GLOBALS['albert_test_abilities'] = [];
+		$this->assertFalse( $held_back->awaits_replacement(), 'A blocker WordPress does not lift keeps the owner from being promised it.' );
 	}
 
 	/**
