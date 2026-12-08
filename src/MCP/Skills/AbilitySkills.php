@@ -227,13 +227,14 @@ class AbilitySkills {
 	/**
 	 * Tell listeners a skill reached an assistant.
 	 *
-	 * @param string $slug  The skill.
-	 * @param string $route `index`, `get_skill`, `ability_info`, `prompt` or `native`.
+	 * @param string      $slug   The skill.
+	 * @param string      $route  `index`, `get_skill`, `ability_info`, `prompt` or `native`.
+	 * @param string|null $served The text served when it is not the skill's body (the native SKILL.md).
 	 *
 	 * @return void
 	 * @since 1.7.0
 	 */
-	public static function served( string $slug, string $route ): void {
+	public static function served( string $slug, string $route, ?string $served = null ): void {
 		// The digest reads and hashes the body; skip it when nobody listens.
 		if ( ! has_action( 'albert/skills/served' ) ) {
 			return;
@@ -249,7 +250,7 @@ class AbilitySkills {
 		 * @param string               $slug    The skill.
 		 * @param string               $route   `index`, `get_skill`, `ability_info`, `prompt` or `native`.
 		 * @param int                  $user_id The current user.
-		 * @param array<string, mixed> $context `client_id` and `client_name`; `digest`, the sha256 of the body.
+		 * @param array<string, mixed> $context `client_id` and `client_name`; `digest`, the sha256 of the text served.
 		 */
 		do_action(
 			'albert/skills/served',
@@ -259,7 +260,7 @@ class AbilitySkills {
 			[
 				'client_id'   => ConnectionContext::client_id(),
 				'client_name' => ConnectionContext::client_name(),
-				'digest'      => hash( 'sha256', (string) SkillRegistry::get( $slug )?->body() ),
+				'digest'      => hash( 'sha256', $served ?? (string) SkillRegistry::get( $slug )?->body() ),
 			]
 		);
 	}

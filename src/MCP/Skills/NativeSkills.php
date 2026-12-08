@@ -419,7 +419,7 @@ class NativeSkills implements Hookable {
 			return self::not_served( $uri );
 		}
 
-		self::served( $skill, $document );
+		AbilitySkills::served( $skill->slug(), 'native', $document );
 
 		return self::cacheable(
 			[
@@ -520,41 +520,6 @@ class NativeSkills implements Hookable {
 			'name'        => $skill->slug(),
 			'description' => trim( $skill->summary() ),
 		];
-	}
-
-	/**
-	 * Tell listeners a skill reached an assistant natively.
-	 *
-	 * @param Skill  $skill    The skill.
-	 * @param string $document The SKILL.md served, whose sha256 the manifest's `digest` also names.
-	 *
-	 * @return void
-	 * @since 1.7.0
-	 */
-	private static function served( Skill $skill, string $document ): void {
-		/**
-		 * Fires when a skill reaches an assistant.
-		 *
-		 * For usage insight. Not fired for the Skills screen or its preview.
-		 *
-		 * @since 1.7.0
-		 *
-		 * @param string               $slug    The skill.
-		 * @param string               $route   How it reached the assistant; `native` here.
-		 * @param int                  $user_id The current user.
-		 * @param array<string, mixed> $context `client_id` and `client_name`; `digest`, the sha256 of the text served.
-		 */
-		do_action(
-			'albert/skills/served',
-			$skill->slug(),
-			'native',
-			get_current_user_id(),
-			[
-				'client_id'   => ConnectionContext::client_id(),
-				'client_name' => ConnectionContext::client_name(),
-				'digest'      => hash( 'sha256', $document ),
-			]
-		);
 	}
 
 	/**
