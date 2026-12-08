@@ -1124,6 +1124,44 @@ class ChangeJournalTest extends TestCase {
 	}
 
 	/**
+	 * A credential the call writes into a clean option, a new option or a
+	 * clean meta key is never stored as a preview, and the entry names it.
+	 * The clean before-image stays, so the change can still be reverted.
+	 *
+	 * @return void
+	 */
+	public function test_a_credential_the_call_writes_is_a_secret(): void {
+		$post_id = self::factory()->post->create();
+		update_option( 'acme_settings', [ 'enabled' => 'yes' ] );
+		update_post_meta( $post_id, 'acme_config', [ 'mode' => 'plain' ] );
+
+		$this->work = static function () use ( $post_id ): void {
+			update_option(
+				'acme_settings',
+				[
+					'enabled' => 'yes',
+					'api_key' => 'CLEAN-OPTION-SECRET',
+				]
+			);
+			add_option( 'acme_new_settings', [ 'client_secret' => 'NEW-OPTION-SECRET' ] );
+			update_post_meta( $post_id, 'acme_config', [ 'token' => 'META-SECRET' ] );
+		};
+
+		$this->call();
+
+		$entry  = $this->only_entry();
+		$items  = $this->items_by_key( (int) $entry['id'] );
+		$stored = serialize( [ $entry, $items ] ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Searching the whole record.
+
+		$this->assertSame( Recorder::REASON_SECRET, $entry['reason'] );
+		$this->assertEqualsCanonicalizing( [ 'acme_settings', 'acme_new_settings', 'acme_config' ], json_decode( (string) $entry['effects'], true )['secrets'] );
+		foreach ( [ 'CLEAN-OPTION-SECRET', 'NEW-OPTION-SECRET', 'META-SECRET' ] as $secret ) {
+			$this->assertStringNotContainsString( $secret, $stored );
+		}
+		$this->assertSame( [ 'enabled' => 'yes' ], maybe_unserialize( $items['option:acme_settings']['before']['option_value'] ) );
+	}
+
+	/**
 	 * Core writes that fire no hook are named, not assumed covered.
 	 *
 	 * @return void

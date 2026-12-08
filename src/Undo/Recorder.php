@@ -749,9 +749,16 @@ final class Recorder {
 
 			$before = $item['entity']->type === Entity::POST && is_string( $item['image'] ) ? Repository::decode( $item['image'] ) : null;
 
+			// A credential the call wrote into a clean key: no preview of the
+			// new value. The clean before-image stays, so it can still be reverted.
+			$clean = Exclusions::holds_secret( $item['entity'], $after ) === null;
+			if ( ! $clean ) {
+				$this->secrets[ $item['entity']->parts[ count( $item['entity']->parts ) - 1 ] ] = true;
+			}
+
 			$item['after']   = $hashes;
 			$item['blocks']  = self::after_blocks( $item, $after, $hashes );
-			$item['preview'] = Preview::of(
+			$item['preview'] = ! $clean ? [] : Preview::of(
 				Snapshot::comparable( $item['entity'], $after ),
 				$item['before'],
 				$hashes,
