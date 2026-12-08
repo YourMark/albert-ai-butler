@@ -116,6 +116,34 @@ class RevertCoversTest extends TestCase {
 	}
 
 	/**
+	 * A revision a database cleanup deletes with SQL, which no hook hears,
+	 * costs the restore's revert only the content: the title still comes back.
+	 *
+	 * @return void
+	 */
+	public function test_a_restore_whose_revision_was_deleted_with_sql_still_reverts_its_title(): void {
+		global $wpdb;
+
+		[ $post_id, $old ] = $this->revised_post();
+
+		$this->call( 'albert/restore-revision', [ 'revision_id' => $old ] );
+		$change = $this->only_change( 'albert/restore-revision' );
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A cleanup no hook hears.
+		$revision = (int) $wpdb->get_var( $wpdb->prepare( "SELECT content_revision_id FROM %i WHERE change_id = %d AND entity_type = 'post'", Tables::change_items(), $change ) );
+		$this->assertGreaterThan( 0, $revision, 'The before content was left to a revision.' );
+		$wpdb->delete( $wpdb->posts, [ 'ID' => $revision ] );
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		$result = $this->revert( $change );
+		$parts  = array_column( $result->parts, null, 'key' );
+
+		$this->assertSame( RevertPlan::BACK, $parts['post:post_title']['outcome'] );
+		$this->assertSame( 'Pricing', get_post( $post_id )->post_title );
+		$this->assertSame( Reason::REVISION_GONE, $parts['post:post_content']['reason'] );
+	}
+
+	/**
 	 * A title a person changed after the restore stays; the content comes back.
 	 *
 	 * @return void
