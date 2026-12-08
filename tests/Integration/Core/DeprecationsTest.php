@@ -279,7 +279,7 @@ class DeprecationsTest extends TestCase {
 		$this->assertSame( [ 'albert/view-user' ], $item['fingerprint'] );
 		$this->assertSame( 'It keeps working, and will be removed in a future release. WordPress has a replacement for it.', $item['detail'] );
 		$this->assertSame( 'Review deprecated ability', $item['action']['label'] );
-		$this->assertSame( admin_url( 'admin.php?page=albert-abilities&badges=deprecated' ), $item['action']['url'] );
+		$this->assertSame( admin_url( 'admin.php?page=albert-abilities&review=deprecated' ), $item['action']['url'] );
 
 		AbilitiesState::set_enabled( 'albert/view-user', false );
 		$this->assertNull( $this->warning() );

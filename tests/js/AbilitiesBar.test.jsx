@@ -45,7 +45,13 @@ jest.mock( '@wordpress/components', () => {
 			},
 			children
 		);
-	const SelectControl = ( { label, value, options, onChange, className } ) => {
+	const SelectControl = ( {
+		label,
+		value,
+		options,
+		onChange,
+		className,
+	} ) => {
 		const id = useId();
 		return createElement(
 			'div',
@@ -114,10 +120,10 @@ let root;
 const frame = () =>
 	act( () => new Promise( ( resolve ) => requestAnimationFrame( resolve ) ) );
 
-const load = async ( search ) => {
+const load = async ( search, rows = abilities() ) => {
 	window.history.replaceState( null, '', `/wp-admin/admin.php${ search }` );
 	fetchAbilities.mockResolvedValue( {
-		abilities: abilities(),
+		abilities: rows,
 		categories: [ { value: 'content', label: 'Content' } ],
 		sources: [ { value: 'albert', label: 'Albert' } ],
 		roles: [],
@@ -145,6 +151,18 @@ const button = ( name, scope = container ) =>
 		( element ) => element.textContent === name
 	);
 const click = ( element ) => act( () => element.click() );
+const summary = () => container.querySelector( '.albert-abilities__summary' );
+const current = () => summary().querySelector( '[aria-current="true"]' );
+const links = () =>
+	[ ...summary().querySelectorAll( 'a' ) ].map( ( a ) => a.textContent );
+const link = ( text ) =>
+	[ ...summary().querySelectorAll( 'a' ) ].find(
+		( a ) => a.textContent === text
+	);
+const statusSelect = () =>
+	[ ...container.querySelectorAll( 'select' ) ].find(
+		( select ) => select.labels[ 0 ]?.textContent === 'Filter by status'
+	);
 const rowBox = ( label ) =>
 	container.querySelector( `table input[aria-label="Select ${ label }"]` );
 
@@ -167,12 +185,7 @@ test( 'the review list: the review state, then a selection, never both', async (
 	} );
 	expect( container.querySelector( '.notice-warning' ) ).toBeNull();
 	expect( container.querySelector( '.notice-dismiss' ) ).toBeNull();
-	expect(
-		container.querySelector( '.albert-abilities__review-link' )
-	).toBeNull();
-	expect(
-		container.querySelector( '.albert-abilities__summary' ).textContent
-	).toContain( '2 new, to review' );
+	expect( current().textContent ).toBe( '2 new, to review' );
 
 	click( rowBox( 'Find Plugins' ) );
 
@@ -218,7 +231,7 @@ test( 'after an action, focus goes to the bar, else a row, else the filter', asy
 	expect( document.activeElement.textContent ).toBe( 'Find Plugins' );
 } );
 
-test( 'with the list emptied, focus goes to the review filter', async () => {
+test( 'with the list emptied, focus goes to the summary line', async () => {
 	await load( '?page=albert-abilities&review=new' );
 
 	click( rowBox( 'Find Plugins' ) );
@@ -230,9 +243,7 @@ test( 'with the list emptied, focus goes to the review filter', async () => {
 		'2 abilities marked as reviewed.'
 	);
 	expect( bars() ).toHaveLength( 0 );
-	expect( document.activeElement ).toBe(
-		container.querySelector( '.albert-abilities__review-filter select' )
-	);
+	expect( document.activeElement ).toBe( summary() );
 } );
 
 test( 'a result without a review is spoken', async () => {
@@ -249,26 +260,82 @@ test( 'a result without a review is spoken', async () => {
 	expect( document.activeElement.textContent ).toBe( 'Find Plugins' );
 } );
 
-test( 'off the review list, the count is a link that sets the filter', async () => {
+test( 'every summary count is a link that selects its Status in place', async () => {
 	await load( '?page=albert-abilities' );
 
+	expect( links() ).toEqual( [ '2 enabled', '2 new, to review' ] );
+	expect( current().textContent ).toBe( '4 registered' );
 	expect( bars() ).toHaveLength( 0 );
-	const link = container.querySelector( '.albert-abilities__review-link' );
-	expect( link.textContent ).toBe( '2 new, to review' );
 
-	click( link );
+	click( link( '2 new, to review' ) );
+	await frame();
 
-	expect(
-		container.querySelector( '.albert-abilities__review-link' )
-	).toBeNull();
+	expect( current().textContent ).toBe( '2 new, to review' );
+	expect( links() ).toEqual( [ '4 registered', '2 enabled' ] );
 	expect( barText() ).toContain(
 		'2 new abilities are switched off until you review them.'
 	);
-	expect(
-		container.querySelector( '.albert-abilities__review-filter select' )
-			.value
-	).toBe( 'new' );
+	expect( statusSelect().value ).toBe( '' );
 	expect( window.location.search ).toContain( 'review=new' );
+	expect( document.activeElement ).toBe( summary() );
+	expect( speak ).toHaveBeenLastCalledWith( '2 abilities found.' );
+
+	click( link( '2 enabled' ) );
+	await frame();
+
+	expect( current().textContent ).toBe( '2 enabled' );
+	expect( statusSelect().value ).toBe( 'enabled' );
+	expect( window.location.search ).not.toContain( 'review=' );
+	expect( bars() ).toHaveLength( 0 );
+	expect( speak ).toHaveBeenLastCalledWith( '2 abilities found.' );
+
+	click( link( '4 registered' ) );
+	await frame();
+
+	expect( current().textContent ).toBe( '4 registered' );
+	expect( statusSelect().value ).toBe( '' );
+	expect( window.location.search ).not.toMatch( /status=|review=/ );
+	expect( speak ).toHaveBeenLastCalledWith( '4 abilities found.' );
+} );
+
+test( 'the Status dropdown offers states only; a list combines with it', async () => {
+	await load( '?page=albert-abilities&review=new&status=disabled' );
+
+	expect(
+		[ ...statusSelect().options ].map( ( option ) => option.textContent )
+	).toEqual( [ 'All statuses', 'Enabled', 'Disabled' ] );
+	expect(
+		[ ...container.querySelectorAll( 'select option' ) ].filter(
+			( option ) => /review|deprecated/i.test( option.textContent )
+		)
+	).toHaveLength( 0 );
+	expect( statusSelect().value ).toBe( 'disabled' );
+	expect( current().textContent ).toBe( '2 new, to review' );
+	expect( barText() ).toContain( '2 new abilities' );
+	expect( window.location.search ).toMatch( /review=new/ );
+	expect( window.location.search ).toMatch( /status=disabled/ );
+} );
+
+test( 'an empty list says why and clears its filters', async () => {
+	await load( '?page=albert-abilities&review=new&s=nothing-matches' );
+
+	const empty = container.querySelector( '.albert-abilities__empty' );
+	expect( empty.textContent ).toContain(
+		'No abilities match search “nothing-matches”; List: New, to review.'
+	);
+	expect( bars() ).toHaveLength( 0 );
+	expect( button( 'Clear filters' ).dataset ).toMatchObject( {
+		variant: 'secondary',
+		size: 'small',
+	} );
+
+	click( button( 'Clear filters' ) );
+	await frame();
+
+	expect( container.querySelector( '.albert-abilities__empty' ) ).toBeNull();
+	expect( current().textContent ).toBe( '4 registered' );
+	expect( speak ).toHaveBeenLastCalledWith( '4 abilities found.' );
+	expect( document.activeElement ).toBe( summary() );
 } );
 
 test( 'Enable all and Disable all are tertiary', async () => {
@@ -276,4 +343,48 @@ test( 'Enable all and Disable all are tertiary', async () => {
 
 	expect( button( 'Enable all' ).dataset.variant ).toBe( 'tertiary' );
 	expect( button( 'Disable all' ).dataset.variant ).toBe( 'tertiary' );
+} );
+
+const withDeprecated = () => [
+	...abilities(),
+	{
+		...row( 'albert/find-media', 'Find Media', { enabled: true } ),
+		deprecated: { replacement: 'core/find-media' },
+		badges: [ { id: 'deprecated', label: 'Deprecated', tone: 'warning' } ],
+	},
+];
+
+test( 'the deprecated count opens its list; the old links still work', async () => {
+	await load( '?page=albert-abilities&badges=deprecated', withDeprecated() );
+
+	expect( current().textContent ).toBe( '1 deprecated' );
+	expect( window.location.search ).toContain( 'review=deprecated' );
+	expect( window.location.search ).not.toContain( 'badges=' );
+	expect( container.querySelectorAll( 'tbody tr' ) ).toHaveLength( 1 );
+	expect( bars() ).toHaveLength( 0 );
+	expect(
+		[ ...container.querySelectorAll( 'select option' ) ].filter(
+			( option ) => /deprecated|review/i.test( option.textContent )
+		)
+	).toHaveLength( 0 );
+
+	click( link( '2 new, to review' ) );
+	await frame();
+
+	expect( current().textContent ).toBe( '2 new, to review' );
+	expect( links() ).toContain( '1 deprecated' );
+	expect( window.location.search ).toContain( 'review=new' );
+} );
+
+test( 'an old link asking for both lists opens the review list, not an empty one', async () => {
+	await load(
+		'?page=albert-abilities&review=new&badges=deprecated',
+		withDeprecated()
+	);
+
+	expect( current().textContent ).toBe( '2 new, to review' );
+	expect( container.querySelectorAll( 'tbody tr' ) ).toHaveLength( 2 );
+	expect( container.querySelector( '.albert-abilities__empty' ) ).toBeNull();
+	expect( barText() ).toContain( '2 new abilities' );
+	expect( window.location.search ).not.toContain( 'badges=' );
 } );

@@ -23,9 +23,33 @@ const OPERATION_ELEMENTS = [
 	{ value: 'undeclared', label: OPERATION_LABELS.undeclared },
 ];
 
-const REVIEW_ELEMENTS = [
-	{ value: 'new', label: __( 'New', 'albert-ai-butler' ) },
+/**
+ * The lists the summary line opens besides all abilities. One at a time: a
+ * row can be in several, and two together would list only rows in both.
+ *
+ * @type {Array<{value: string, label: string}>}
+ */
+export const LIST_ELEMENTS = [
+	{ value: 'new', label: __( 'New, to review', 'albert-ai-butler' ) },
+	{ value: 'deprecated', label: __( 'Deprecated', 'albert-ai-butler' ) },
 ];
+
+/**
+ * The lists a row is in, as the review filter matches them.
+ *
+ * @param {Object} item The ability row.
+ * @return {string[]} 'new' while it awaits review, 'deprecated' with that badge; on this page load, as it was at load.
+ */
+export function itemLists( item ) {
+	const lists = item.filterAs?.isNew ?? item.isNew ? [ 'new' ] : [];
+	const badges =
+		item.filterAs?.badges ??
+		( item.badges || [] ).map( ( badge ) => badge.id );
+	if ( badges.includes( 'deprecated' ) ) {
+		lists.push( 'deprecated' );
+	}
+	return lists;
+}
 
 const STATUS_ELEMENTS = [
 	{ value: 'enabled', label: __( 'Enabled', 'albert-ai-butler' ) },
@@ -359,19 +383,18 @@ export function getFields( {
 					? item.badges.map( ( badge ) => badge.id )
 					: [] ),
 		},
-		// A row switched on or off on this page load stays in the "New" list
-		// until the page reloads; one marked as reviewed leaves it. The
-		// snackbar offers to take either back.
+		// The list the summary line opens, such as "New, to review". A row
+		// switched on or off on this page load stays in the "New" list until
+		// the page reloads; one marked as reviewed leaves it. The snackbar
+		// offers to take either back.
 		{
 			id: 'review',
-			label: __( 'Review', 'albert-ai-butler' ),
+			label: __( 'List', 'albert-ai-butler' ),
 			enableHiding: false,
 			enableSorting: false,
-			elements: REVIEW_ELEMENTS,
-			filterBy: SINGLE_SELECT,
-			// Filters on the state at page load once a row was switched here.
-			getValue: ( { item } ) =>
-				item.filterAs?.isNew ?? item.isNew ? 'new' : 'reviewed',
+			elements: LIST_ELEMENTS,
+			filterBy: BADGE_FILTER,
+			getValue: ( { item } ) => itemLists( item ),
 		},
 		{
 			id: 'lastUsed',

@@ -40,27 +40,32 @@ import {
 	setAbilitiesEnabledBulk,
 } from './api';
 import { getFields } from './fields';
-import { viewFromUrl, syncViewToUrl, openIdFromUrl } from './url';
+import {
+	viewFromUrl,
+	syncViewToUrl,
+	openIdFromUrl,
+	listOf,
+	withList,
+} from './url';
 import Toolbar from './Toolbar';
 import { withRowTransition } from './rowTransition';
 import useNarrowLayout from '../shared/useNarrowLayout';
 import FlyInPanel from './FlyInPanel';
 import PolicyNotice from './PolicyNotice';
 import ReviewBar from './ReviewBar';
-import { filterValue, setFilter } from '../shared/ToolbarControls';
+import SummaryCount from './SummaryCount';
+import EmptyResults from './EmptyResults';
 import InfoPopover from '../shared/InfoPopover';
 
 // The row's open button, in DataViews and in Albert's own table.
 const TITLE_BUTTONS =
 	'.dataviews-title-field--clickable, .albert-data-views__title-button';
 
+const SUMMARY_PAGE = 'admin.php?page=albert-abilities';
+
 // Where focus goes once the bar changed: its first control, else the first
-// row, else the review filter.
-const AFTER_BAR = [
-	'.albert-abilities__bar button',
-	TITLE_BUTTONS,
-	'.albert-abilities__review-filter select, select.albert-abilities__review-filter',
-];
+// row, else (below) the summary line.
+const AFTER_BAR = [ '.albert-abilities__bar button', TITLE_BUTTONS ];
 
 const DEFAULT_VIEW = {
 	type: 'table',
@@ -150,6 +155,8 @@ export default function AbilitiesApp() {
 	);
 	// The last review, offered for undo in a snackbar: { key, message, revert }.
 	const [ undo, setUndo ] = useState( null );
+	// Bumped by a summary count, so its result is spoken even when unchanged.
+	const [ announce, setAnnounce ] = useState( 0 );
 	// Initialise from the URL so a shared/bookmarked link opens pre-filtered.
 	const [ view, setView ] = useState( () => viewFromUrl( DEFAULT_VIEW ) );
 
@@ -454,7 +461,10 @@ export default function AbilitiesApp() {
 				reviewed.length
 			);
 			if ( isAll ) {
-				message = __( 'All new abilities reviewed.', 'albert-ai-butler' );
+				message = __(
+					'All new abilities reviewed.',
+					'albert-ai-butler'
+				);
 			} else if ( reviewed.length === 1 ) {
 				message = sprintf(
 					/* translators: %s: ability label. */
@@ -469,9 +479,16 @@ export default function AbilitiesApp() {
 		[ offerUndo, failed, releaseFromView ]
 	);
 
+	// The new rows in the list as filtered now, across pages; set below.
+	const listedNewRef = useRef( [] );
 	const onReviewAll = useCallback( () => {
+		const rows = listedNewRef.current;
 		focusAfterBar.current = 'items';
-		markReviewed( items, null, true );
+		markReviewed(
+			rows,
+			null,
+			rows.length === items.filter( ( item ) => item.isNew ).length
+		);
 	}, [ items, markReviewed ] );
 
 	// Both "all" actions confirm via a styled dialog — enabling can expose
@@ -560,20 +577,32 @@ export default function AbilitiesApp() {
 		[ categories, sources, badges, onToggle, markReviewed ]
 	);
 
-	const { data, paginationInfo } = useMemo(
+	const rows = useMemo(
 		() =>
-			filterSortAndPaginate(
-				items.map( ( row ) =>
-					filterAs[ row.id ]
-						? { ...row, filterAs: filterAs[ row.id ] }
-						: row
-				),
-				view,
-				fields
+			items.map( ( row ) =>
+				filterAs[ row.id ]
+					? { ...row, filterAs: filterAs[ row.id ] }
+					: row
 			),
-		[ items, filterAs, view, fields ]
+		[ items, filterAs ]
+	);
+	const { data, paginationInfo } = useMemo(
+		() => filterSortAndPaginate( rows, view, fields ),
+		[ rows, view, fields ]
 	);
 	dataRef.current = data;
+
+	// Every row the filters let through, on any page, that still awaits review.
+	const listedNew = useMemo(
+		() =>
+			filterSortAndPaginate(
+				rows,
+				{ ...view, page: 1, perPage: Math.max( rows.length, 1 ) },
+				fields
+			).data.filter( ( row ) => row.isNew ),
+		[ rows, view, fields ]
+	);
+	listedNewRef.current = listedNew;
 
 	// Runs a frame later, after the menu has handed focus back to a control
 	// that is gone, and only when focus did fall to the document.
@@ -590,7 +619,11 @@ export default function AbilitiesApp() {
 			}
 			const titles =
 				cardRef.current?.querySelectorAll( TITLE_BUTTONS ) ?? [];
-			( titles[ target ] ?? titles[ target - 1 ] ?? summaryRef.current )?.focus();
+			(
+				titles[ target ] ??
+				titles[ target - 1 ] ??
+				summaryRef.current
+			)?.focus();
 		} );
 	}, [ items ] );
 
@@ -606,9 +639,11 @@ export default function AbilitiesApp() {
 		focusAfterBar.current = null;
 		window.requestAnimationFrame( () => {
 			const card = cardRef.current;
-			AFTER_BAR.map( ( selector ) => card?.querySelector( selector ) )
-				.find( Boolean )
-				?.focus();
+			(
+				AFTER_BAR.map( ( selector ) =>
+					card?.querySelector( selector )
+				).find( Boolean ) ?? summaryRef.current
+			)?.focus();
 		} );
 	}, [ items, selection ] );
 
@@ -645,7 +680,7 @@ export default function AbilitiesApp() {
 				paginationInfo.totalItems
 			)
 		);
-	}, [ paginationInfo.totalItems, isLoading ] );
+	}, [ paginationInfo.totalItems, isLoading, announce ] );
 
 	// After the count above has seen the review's update, whether it changed or not.
 	useEffect( () => {
@@ -692,25 +727,49 @@ export default function AbilitiesApp() {
 			items.filter( ( item ) => item.enabled && item.deprecated ).length,
 		[ items ]
 	);
-	const badgeFilter = filterValue( view, 'badges' );
-	const onDeprecated =
-		Array.isArray( badgeFilter ) && badgeFilter.includes( 'deprecated' );
 
-	const onReviewList = filterValue( view, 'review' ) === 'new';
+	// One list at a time, so the summary's counts and the bar never disagree.
+	const list = listOf( view );
+	const status = ( view.filters || [] ).find(
+		( filter ) => filter.field === 'status'
+	)?.value;
+	const onReviewList = list === 'new';
 	// The data views only count a selection on rows that are on screen.
 	const hasSelection = selection.some( ( id ) =>
 		data.some( ( item ) => item.id === id )
 	);
 
-	// Sets the filter in place; the link moves focus to the line it was in.
-	const showReviewList = useCallback(
-		( event ) => {
-			event.preventDefault();
-			setFilter( view, onChangeView, 'review', 'new' );
+	/*
+	 * A count shows its list in place: one list or Enabled, never two lists
+	 * together. Search and the other filters stay. Focus moves to the line
+	 * the link was in, and the result count is spoken even when unchanged.
+	 */
+	const showList = useCallback(
+		( value, statusValue = '' ) => {
+			const next = withList( view, value );
+			next.filters = next.filters.filter(
+				( filter ) => filter.field !== 'status'
+			);
+			if ( statusValue ) {
+				next.filters.push( {
+					field: 'status',
+					operator: 'is',
+					value: statusValue,
+				} );
+			}
+			onChangeView( next );
+			setAnnounce( ( count ) => count + 1 );
 			window.requestAnimationFrame( () => summaryRef.current?.focus() );
 		},
 		[ view, onChangeView ]
 	);
+
+	// Empty results: Clear filters resets search and every filter.
+	const clearFilters = useCallback( () => {
+		onChangeView( { ...view, search: '', filters: [], page: 1 } );
+		setAnnounce( ( count ) => count + 1 );
+		window.requestAnimationFrame( () => summaryRef.current?.focus() );
+	}, [ view, onChangeView ] );
 
 	const openItem = useMemo(
 		() => items.find( ( item ) => item.id === openId ) || null,
@@ -805,68 +864,49 @@ export default function AbilitiesApp() {
 						tabIndex={ -1 }
 						ref={ summaryRef }
 					>
-						<span>
-							<strong>{ items.length }</strong>{ ' ' }
-							{ __( 'registered', 'albert-ai-butler' ) }
-						</span>
+						<SummaryCount
+							count={ items.length }
+							label={ __( 'registered', 'albert-ai-butler' ) }
+							isActive={ list === '' && ! status }
+							href={ SUMMARY_PAGE }
+							onSelect={ () => showList( '' ) }
+						/>
 						<span aria-hidden="true">·</span>
-						<span>
-							<strong>{ enabledCount }</strong>{ ' ' }
-							{ __( 'enabled', 'albert-ai-butler' ) }
-						</span>
+						<SummaryCount
+							count={ enabledCount }
+							label={ __( 'enabled', 'albert-ai-butler' ) }
+							isActive={ list === '' && status === 'enabled' }
+							href={ `${ SUMMARY_PAGE }&status=enabled` }
+							onSelect={ () => showList( '', 'enabled' ) }
+						/>
 						{ newCount > 0 && (
 							<>
 								<span aria-hidden="true">·</span>
-								{ /*
-								 * The way into the review page, which the Dashboard
-								 * links to as well. Plain text once on it.
-								 */ }
-								{ onReviewList ? (
-									<span>
-										<strong>{ newCount }</strong>{ ' ' }
-										{ __(
-											'new, to review',
-											'albert-ai-butler'
-										) }
-									</span>
-								) : (
-									<a
-										className="albert-abilities__review-link"
-										href="admin.php?page=albert-abilities&review=new"
-										onClick={ showReviewList }
-									>
-										<strong>{ newCount }</strong>{ ' ' }
-										{ __(
-											'new, to review',
-											'albert-ai-butler'
-										) }
-									</a>
-								) }
+								<SummaryCount
+									count={ newCount }
+									label={ __(
+										'new, to review',
+										'albert-ai-butler'
+									) }
+									isActive={ list === 'new' }
+									href={ `${ SUMMARY_PAGE }&review=new` }
+									onSelect={ () => showList( 'new' ) }
+								/>
 							</>
 						) }
 						{ deprecatedCount > 0 && (
 							<>
 								<span aria-hidden="true">·</span>
-								{ onDeprecated ? (
-									<span>
-										<strong>{ deprecatedCount }</strong>{ ' ' }
-										{ __(
-											'deprecated',
-											'albert-ai-butler'
-										) }
-									</span>
-								) : (
-									<a
-										className="albert-abilities__review-link"
-										href="admin.php?page=albert-abilities&badges=deprecated"
-									>
-										<strong>{ deprecatedCount }</strong>{ ' ' }
-										{ __(
-											'deprecated',
-											'albert-ai-butler'
-										) }
-									</a>
-								) }
+								<SummaryCount
+									count={ deprecatedCount }
+									label={ __(
+										'deprecated',
+										'albert-ai-butler'
+									) }
+									isActive={ list === 'deprecated' }
+									href={ `${ SUMMARY_PAGE }&review=deprecated` }
+									onSelect={ () => showList( 'deprecated' ) }
+								/>
 							</>
 						) }
 					</p>
@@ -925,6 +965,13 @@ export default function AbilitiesApp() {
 						onClickItem={ onClickItem }
 						selection={ selection }
 						onChangeSelection={ setSelection }
+						empty={
+							<EmptyResults
+								view={ view }
+								fields={ fields }
+								onClear={ clearFilters }
+							/>
+						}
 					>
 						<Toolbar
 							view={ view }
@@ -933,7 +980,6 @@ export default function AbilitiesApp() {
 							sources={ sources }
 							badges={ badges }
 							hasUndeclared={ hasUndeclared }
-							hasNew={ newCount > 0 }
 						/>
 						{ hasSelection && (
 							<div className="albert-abilities__bar">
@@ -942,14 +988,16 @@ export default function AbilitiesApp() {
 								/>
 							</div>
 						) }
-						{ ! hasSelection && onReviewList && newCount > 0 && (
-							<div className="albert-abilities__bar">
-								<ReviewBar
-									count={ newCount }
-									onReviewAll={ onReviewAll }
-								/>
-							</div>
-						) }
+						{ ! hasSelection &&
+							onReviewList &&
+							listedNew.length > 0 && (
+								<div className="albert-abilities__bar">
+									<ReviewBar
+										count={ listedNew.length }
+										onReviewAll={ onReviewAll }
+									/>
+								</div>
+							) }
 						<DataViews.Layout />
 						<DataViews.Footer />
 					</DataViews>

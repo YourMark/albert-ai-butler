@@ -321,7 +321,7 @@ class Attention {
 				'action'      => [
 					// The count is in the title; the label names the thing.
 					'label' => _n( 'Review deprecated ability', 'Review deprecated abilities', $count, 'albert-ai-butler' ),
-					'url'   => add_query_arg( 'badges', 'deprecated', admin_url( 'admin.php?page=albert-abilities' ) ),
+					'url'   => add_query_arg( AbilityReview::FILTER_ARG, 'deprecated', admin_url( 'admin.php?page=albert-abilities' ) ),
 				],
 				'dismissible' => true,
 				'fingerprint' => array_keys( $deprecations ),

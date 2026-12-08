@@ -28,11 +28,6 @@ const OPERATION_OPTIONS = [
 	{ value: 'undeclared', label: __( 'Not declared', 'albert-ai-butler' ) },
 ];
 
-const REVIEW_OPTIONS = [
-	{ value: '', label: __( 'All abilities', 'albert-ai-butler' ) },
-	{ value: 'new', label: __( 'New, to review', 'albert-ai-butler' ) },
-];
-
 const SORT_OPTIONS = [
 	{ value: 'label', label: __( 'Sort: Name', 'albert-ai-butler' ) },
 	{ value: 'category', label: __( 'Sort: Category', 'albert-ai-butler' ) },
@@ -50,7 +45,6 @@ const SORT_OPTIONS = [
  * @param {Array}    props.sources       Source filter elements.
  * @param {Array}    props.badges        Badge filter elements.
  * @param {boolean}  props.hasUndeclared Whether any ability is "Not declared".
- * @param {boolean}  props.hasNew        Whether any ability awaits review.
  * @return {Element} The toolbar.
  */
 export default function Toolbar( {
@@ -60,7 +54,6 @@ export default function Toolbar( {
 	sources,
 	badges,
 	hasUndeclared,
-	hasNew,
 } ) {
 	// "Not declared" only when a row has it, or when it is the active filter
 	// (from the URL), so the select never loses its selected value.
@@ -98,6 +91,11 @@ export default function Toolbar( {
 		onChangeView( { ...view, filters, page: 1 } );
 	};
 
+	// Deprecated is a list the summary line opens, not a badge to filter by.
+	const filterBadges = ( badges || [] ).filter(
+		( badge ) => badge.value !== 'deprecated'
+	);
+
 	return (
 		<div className="albert-toolbar">
 			<div className="albert-toolbar__group">
@@ -126,16 +124,6 @@ export default function Toolbar( {
 					field="status"
 					options={ STATUS_OPTIONS }
 				/>
-				{ ( hasNew || filterValue( view, 'review' ) !== '' ) && (
-					<FilterSelect
-						view={ view }
-						onChangeView={ onChangeView }
-						label={ __( 'Filter by review', 'albert-ai-butler' ) }
-						field="review"
-						className="albert-abilities__review-filter"
-						options={ REVIEW_OPTIONS }
-					/>
-				) }
 				<FilterSelect
 					view={ view }
 					onChangeView={ onChangeView }
@@ -146,14 +134,14 @@ export default function Toolbar( {
 						__( 'All sources', 'albert-ai-butler' )
 					) }
 				/>
-				{ badges?.length > 0 && (
+				{ filterBadges.length > 0 && (
 					<SelectControl
 						__nextHasNoMarginBottom
 						hideLabelFromVision
 						label={ __( 'Filter by badge', 'albert-ai-butler' ) }
 						value={ badgeValue() }
 						options={ withAll(
-							badges,
+							filterBadges,
 							__( 'All badges', 'albert-ai-butler' )
 						) }
 						onChange={ setBadgeFilter }
