@@ -244,7 +244,9 @@ final class ContentQueryFilters implements CoreAbilityExtension {
 			return $guard !== null && $query instanceof WP_Query && isset( $ours[ spl_object_id( $query ) ] ) ? $guard( $clause ) : $clause;
 		};
 
-		$stop = static function () use ( &$stop, $shape, $where, $protect ): void {
+		$stop = static function () use ( &$stop, &$ours, $shape, $where, $protect ): void {
+			// A later query may reuse a freed object's id.
+			$ours = [];
 			remove_action( 'pre_get_posts', $shape, PHP_INT_MAX );
 			remove_filter( 'posts_where', $where, PHP_INT_MAX );
 			remove_filter( 'posts_search', $protect, PHP_INT_MAX );

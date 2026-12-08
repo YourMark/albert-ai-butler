@@ -504,6 +504,80 @@ class CoreExtensionsTest extends TestCase {
 	}
 
 	/**
+	 * A caller's own private post matches their search.
+	 *
+	 * @return void
+	 */
+	public function test_content_search_finds_the_callers_own_private_post(): void {
+		$contributor = self::factory()->user->create( [ 'role' => 'contributor' ] );
+		self::factory()->post->create(
+			[
+				'post_author'  => $contributor,
+				'post_status'  => 'private',
+				'post_content' => 'ownprivateword',
+			]
+		);
+		wp_set_current_user( $contributor );
+
+		$result = $this->call( 'core/content-query', $this->content_search( 'ownprivateword', 'private' ), Server::SERVER_ID );
+
+		$this->assertSame( 1, $result['data']['pagination']['total'] );
+	}
+
+	/**
+	 * Someone who may read private posts but not edit others' finds another author's private post, not their draft.
+	 *
+	 * @return void
+	 */
+	public function test_content_search_follows_read_private_posts(): void {
+		$author = self::factory()->user->create( [ 'role' => 'author' ] );
+		foreach ( [ 'private', 'draft' ] as $status ) {
+			self::factory()->post->create(
+				[
+					'post_author'  => $author,
+					'post_status'  => $status,
+					'post_content' => 'sharedword',
+				]
+			);
+		}
+		add_role(
+			'albert_reader',
+			'Reader',
+			[
+				'read'               => true,
+				'edit_posts'         => true,
+				'read_private_posts' => true,
+			]
+		);
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'albert_reader' ] ) );
+
+		$private = $this->call( 'core/content-query', $this->content_search( 'sharedword', 'private' ), Server::SERVER_ID );
+		$draft   = $this->call( 'core/content-query', $this->content_search( 'sharedword', 'draft' ), Server::SERVER_ID );
+
+		remove_role( 'albert_reader' );
+		$this->assertSame( 1, $private['data']['pagination']['total'] );
+		$this->assertSame( 0, $draft['data']['pagination']['total'] );
+	}
+
+	/**
+	 * Content-query input for a search in one status.
+	 *
+	 * @param string $term   The search term.
+	 * @param string $status The status.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function content_search( string $term, string $status ): array {
+		return [
+			'where' => [
+				'type'   => 'post',
+				'status' => [ $status ],
+				'search' => $term,
+			],
+		];
+	}
+
+	/**
 	 * A search that sanitises to nothing is refused instead of listing everything.
 	 *
 	 * @return void
