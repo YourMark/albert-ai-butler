@@ -24,7 +24,9 @@ use WP_Post;
  * What Albert's Find Posts, Find Pages, View Post and View Page return beyond
  * core: the block tree with the paths the block-edit abilities take, the
  * content as markup, plain text, Markdown or HTML, the editor, terms, and the
- * post's details. Built by the same code those abilities use. Only for the
+ * post's details. The content and block tree come from the same builder
+ * (ContentFormatter), the terms and editor from the same helpers; the details
+ * read the same WordPress functions View Post does. Only for the
  * items core returned, so core's read check decides which posts get them;
  * a password-protected post's content stays withheld from a caller who
  * cannot edit it, as in those abilities.
