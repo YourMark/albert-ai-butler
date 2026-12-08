@@ -253,6 +253,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 * `KeyManager::get_private_key()` and `get_public_key()` throw `Albert\OAuth\Server\KeyGenerationFailed` when the keys cannot be created, instead of returning an empty string. Albert's own callers catch it. Code that calls them directly should catch it too.
 * Restoring a revision says up front what comes back (the title, content, excerpt and any fields the site keeps in revisions) and what stays as it is, so your assistant does not promise more.
+* `albert/safe_mode/held` passes the stored hold, a `PendingAction` or null, as a second argument. Listeners that take one argument are unaffected.
 
 = 1.6.0 =
 Your assistant can now manage menus, comments and revisions, search your whole site and report Site Health. Requires WordPress 7.1 and PHP 8.2.
