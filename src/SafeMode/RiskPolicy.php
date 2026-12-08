@@ -56,6 +56,9 @@ class RiskPolicy {
 		'albert/moderate-comment',
 		// Replaces live content in one call. Released by Gate::revert_covers() while the journal records.
 		'albert/restore-revision',
+		// Core's settings writer (7.3). Held by name: its settings sit under `data`,
+		// which the option-key scan does not read.
+		'core/settings-update',
 	];
 
 	/**
