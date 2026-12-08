@@ -35,14 +35,19 @@ use Albert\Undo\WindowContext;
 class Repository {
 
 	/**
-	 * Longest gap between two calls from one connection that still makes one session.
+	 * Longest quiet gap that still makes one session when the client sends no
+	 * MCP session id (MCP 2026-07-28 is stateless). An hour, not minutes: a
+	 * person reading the result before the next request is still in the chat.
 	 *
 	 * @var int
 	 */
-	public const RUN_GAP_SECONDS = 600;
+	public const RUN_GAP_SECONDS = HOUR_IN_SECONDS;
 
 	/**
-	 * Longest a session may run before the next call starts a new one.
+	 * Longest a session may run before the next call starts a new one, also
+	 * when the client sends a session id. A client that reuses one id across
+	 * chats would otherwise make one endless session that no age limit reaches.
+	 * A day, as long as the MCP adapter keeps an idle session id.
 	 *
 	 * @var int
 	 */
@@ -172,11 +177,11 @@ class Repository {
 	/**
 	 * The session a new entry joins, or 0 to start one.
 	 *
-	 * Same connection, user, blog and MCP session (two chats on one connection
-	 * are two sessions), the last call under {@see self::RUN_GAP_SECONDS} ago,
-	 * and the session started under {@see self::RUN_MAX_SECONDS} ago, so an
-	 * always-busy connection cannot keep old before-images alive by never
-	 * pausing.
+	 * Same connection, user, blog and MCP session id, so a session is one chat
+	 * (two chats on one connection are two sessions), however long the person
+	 * pauses within it. Without a session id, calls group while the last one
+	 * was under {@see self::RUN_GAP_SECONDS} ago. Either way a session started
+	 * under {@see self::RUN_MAX_SECONDS} ago.
 	 *
 	 * @param WindowContext $context The call.
 	 * @param int           $blog_id The blog.
@@ -190,7 +195,7 @@ class Repository {
 		$sql   = 'SELECT run_id FROM %i WHERE client_id = %s AND user_id = %d AND blog_id = %d AND COALESCE(finished_at, created_at) >= %s AND '
 			. ( $context->session_id === null ? 'session_id IS NULL' : 'session_id = %s' )
 			. ' ORDER BY id DESC LIMIT 1';
-		$args  = [ $table, $context->client_id, $context->user_id, $blog_id, gmdate( 'Y-m-d H:i:s', time() - self::RUN_GAP_SECONDS ) ];
+		$args  = [ $table, $context->client_id, $context->user_id, $blog_id, gmdate( 'Y-m-d H:i:s', time() - ( $context->session_id === null ? self::RUN_GAP_SECONDS : self::RUN_MAX_SECONDS ) ) ];
 		if ( $context->session_id !== null ) {
 			$args[] = $context->session_id;
 		}

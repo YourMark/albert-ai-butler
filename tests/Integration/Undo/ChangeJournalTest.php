@@ -1502,8 +1502,8 @@ class ChangeJournalTest extends TestCase {
 	}
 
 	/**
-	 * Two chats on one connection are two sessions, and a session cannot
-	 * outlast a day however busy it is.
+	 * Two chats on one connection are two sessions, a long pause inside one
+	 * chat is not, and a session cannot outlast a day however busy it is.
 	 *
 	 * @return void
 	 */
@@ -1518,6 +1518,12 @@ class ChangeJournalTest extends TestCase {
 		$this->assertSame( $first['run_id'], $again['run_id'] );
 
 		global $wpdb;
+		$pause = gmdate( 'Y-m-d H:i:s', time() - 3 * HOUR_IN_SECONDS );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Three quiet hours in the chat.
+		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET created_at = %s, finished_at = %s', Tables::changes(), $pause, $pause ) );
+
+		$this->assertSame( $first['run_id'], $this->journal->create_entry( $context( 'chat-1' ) )['run_id'], 'The same chat after a pause is the same session.' );
+
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Ages the session's first call.
 		$wpdb->update( Tables::changes(), [ 'created_at' => gmdate( 'Y-m-d H:i:s', time() - Repository::RUN_MAX_SECONDS - 60 ) ], [ 'id' => $first['id'] ] );
 
@@ -1661,7 +1667,8 @@ class ChangeJournalTest extends TestCase {
 	}
 
 	/**
-	 * Calls close together from one connection share a session; a long gap starts another.
+	 * Without an MCP session id, calls within an hour of each other share a
+	 * session; a longer gap starts another.
 	 *
 	 * @return void
 	 */
@@ -1676,8 +1683,18 @@ class ChangeJournalTest extends TestCase {
 		$this->assertCount( 2, $rows );
 		$this->assertSame( $rows[0]['run_id'], $rows[1]['run_id'] );
 
+		$pause = gmdate( 'Y-m-d H:i:s', time() - Repository::RUN_GAP_SECONDS + 5 * MINUTE_IN_SECONDS );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A pause inside the gap.
+		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET created_at = %s, finished_at = %s', Tables::changes(), $pause, $pause ) );
+
+		$this->call();
+
+		$last = $wpdb->get_row( $wpdb->prepare( 'SELECT id, run_id FROM %i ORDER BY id DESC LIMIT 1', Tables::changes() ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Assertion read.
+		$this->assertSame( $rows[0]['run_id'], $last['run_id'], '55 quiet minutes keep the session.' );
+
+		$pause = gmdate( 'Y-m-d H:i:s', time() - Repository::RUN_GAP_SECONDS - MINUTE_IN_SECONDS );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Age the run past the gap.
-		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET created_at = %s, finished_at = %s', Tables::changes(), gmdate( 'Y-m-d H:i:s', time() - 3600 ), gmdate( 'Y-m-d H:i:s', time() - 3600 ) ) );
+		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET created_at = %s, finished_at = %s', Tables::changes(), $pause, $pause ) );
 
 		$this->call();
 
