@@ -244,6 +244,8 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * At the start of a conversation, an administrator's assistant is told how many abilities await review and where to review them.
 * When the endpoint address set in your site's code can't be used, Needs your attention names the address, says why (for example "it uses port 3000") and what Albert needs, and links to Connections, which gives the same reason. Assistants still connect through the site's own address, so it is now a warning you can dismiss.
 * The item about skills your assistant can't reach says which ability it switches on.
+* Problems and warnings now have one home: a bell at the end of Albert's tab bar opens a list of them on every Albert screen, problems first. The Dashboard's status card says when assistants can't connect, and Needs your attention lists the rest.
+* Dismissing a warning now hides it for the whole site until its state changes, for example when another ability arrives, instead of for one person for 90 days. Dismissals made before this update are cleared once.
 
 **Fixes**
 
@@ -252,6 +254,8 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 **Developer**
 
 * Abilities screen rows carry `isNew` and `newSince`. New REST routes `abilities/reviewed`, `abilities/unreviewed` and `abilities/dismiss-review-notice`. The review list is the `albert_abilities_to_review` option, which a connection cannot write.
+* `albert/dashboard/attention` shows `danger` and `warning` items only and takes the optional keys `blocks_connections`, `fingerprint` and `date`. Items with another tone no longer show. `tone_label` is still accepted but not shown.
+* Removed: `Attention::dismiss()` and `Attention::DISMISSED_META`, with the per-user `albert_dismissed_attention` meta. `Attention::DISMISS_ACTION` moved to `NotificationCenter::DISMISS_ACTION`. Dismissals are stored for the site in `albert_ignored_attention`, which a connection cannot write.
 
 = 1.6.0 =
 Your assistant can now manage menus, comments and revisions, search your whole site and report Site Health. Requires WordPress 7.1 and PHP 8.2.
