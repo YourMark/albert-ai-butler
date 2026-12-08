@@ -341,7 +341,7 @@ class Attention {
 	/**
 	 * Why `wp_http_validate_url()` refuses an address, in words an owner can act on.
 	 *
-	 * Mirrors that function's checks in its order; it says only whether, never why.
+	 * Runs the same checks as that function, which says only whether, never why.
 	 *
 	 * @since 1.7.0
 	 *
@@ -367,9 +367,20 @@ class Attention {
 			return __( 'it contains a user name or password', 'albert-ai-butler' );
 		}
 
+		if ( str_starts_with( $host, '[' ) ) {
+			return __( 'it is an IPv6 address', 'albert-ai-butler' );
+		}
+
+		if ( strpbrk( $host, ':#?[]' ) !== false ) {
+			return __( 'its host name contains a character a host name can\'t have', 'albert-ai-butler' );
+		}
+
 		$port = (int) ( $parts['port'] ?? 0 );
 
-		if ( $port !== 0 && ! in_array( $port, [ 80, 443, 8080 ], true ) ) {
+		/** This filter is documented in wp-includes/http.php */
+		$allowed_ports = (array) apply_filters( 'http_allowed_safe_ports', [ 80, 443, 8080 ], $host, $url );
+
+		if ( $port !== 0 && ! in_array( $port, $allowed_ports, true ) ) {
 			/* translators: %d: the port number in the address. */
 			return sprintf( __( 'it uses port %d', 'albert-ai-butler' ), $port );
 		}
