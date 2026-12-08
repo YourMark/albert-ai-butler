@@ -168,7 +168,13 @@ class AbilitySkills {
 	}
 
 	/**
-	 * The text for one ability: inline bodies, then pointers, then names.
+	 * The text for one ability.
+	 *
+	 * Skills in {@see self::for_ability()} order. A body up to INLINE_MAX goes
+	 * inline until the budget runs out; a longer one, and every skill after the
+	 * budget ran out, becomes a pointer; past the budget only names follow.
+	 * Lengths are characters, not bytes, so a skill in Greek or Japanese gets
+	 * the same room as one in English.
 	 *
 	 * @param string $ability The ability id.
 	 *
@@ -177,6 +183,7 @@ class AbilitySkills {
 	 */
 	public static function render( string $ability ): string {
 		$fetchable = AbilitiesState::is_enabled( SkillIndex::FETCH_ABILITY );
+		$inline    = true;
 		$used      = 0;
 		$parts     = [];
 		$names     = [];
@@ -187,17 +194,21 @@ class AbilitySkills {
 				continue;
 			}
 
-			if ( strlen( $body ) <= self::INLINE_MAX && $used + strlen( $body ) <= self::BUDGET ) {
+			$length = mb_strlen( $body );
+			if ( $length <= self::INLINE_MAX ) {
+				$inline = $inline && $used + $length <= self::BUDGET;
+			}
+			if ( $inline && $length <= self::INLINE_MAX ) {
 				$parts[] = "## Skill: {$skill->slug()}\n\n{$body}";
-				$used   += strlen( $body );
+				$used   += $length;
 				self::served( $skill->slug(), 'ability_info' );
 				continue;
 			}
 
 			$pointer = "Read the `{$skill->slug()}` skill with " . SkillIndex::FETCH_ABILITY . ' before calling this.';
-			if ( $fetchable && $used + strlen( $pointer ) <= self::BUDGET ) {
+			if ( $fetchable && $names === [] && $used + mb_strlen( $pointer ) <= self::BUDGET ) {
 				$parts[] = $pointer;
-				$used   += strlen( $pointer );
+				$used   += mb_strlen( $pointer );
 				continue;
 			}
 

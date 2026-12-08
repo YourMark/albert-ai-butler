@@ -91,6 +91,35 @@ class AbilitySkillsTest extends TestCase {
 	}
 
 	/**
+	 * Once one skill becomes a pointer, the shorter ones after it do too.
+	 *
+	 * @return void
+	 */
+	public function test_no_inline_after_a_pointer(): void {
+		$this->link( 'a-first', str_repeat( 'a', 1900 ) );
+		$this->link( 'b-second', str_repeat( 'b', 1900 ) );
+		$this->link( 'c-third', str_repeat( 'c', 1900 ) );
+		$this->link( 'd-fourth', str_repeat( 'd', 100 ) );
+
+		$text = AbilitySkills::render( self::ABILITY );
+
+		$this->assertStringContainsString( 'Read the `c-third` skill', $text );
+		$this->assertStringContainsString( 'Read the `d-fourth` skill', $text );
+		$this->assertStringNotContainsString( '## Skill: d-fourth', $text );
+	}
+
+	/**
+	 * The limits count characters, so a skill in another script is not cut short.
+	 *
+	 * @return void
+	 */
+	public function test_limits_count_characters(): void {
+		$this->link( 'greek-guide', str_repeat( 'α', AbilitySkills::INLINE_MAX ) );
+
+		$this->assertStringContainsString( '## Skill: greek-guide', AbilitySkills::render( self::ABILITY ) );
+	}
+
+	/**
 	 * With the budget spent on inline bodies, the rest are listed by name only.
 	 *
 	 * @return void
