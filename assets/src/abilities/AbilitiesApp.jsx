@@ -57,7 +57,7 @@ const TITLE_BUTTONS =
 // Where focus goes once the bar changed: its first control, else the first
 // row, else the review filter.
 const AFTER_BAR = [
-	'.albert-abilities__bar input, .albert-abilities__bar button',
+	'.albert-abilities__bar button',
 	TITLE_BUTTONS,
 	'.albert-abilities__review-filter select, select.albert-abilities__review-filter',
 ];
