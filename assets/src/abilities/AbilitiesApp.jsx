@@ -1,17 +1,21 @@
 /**
- * Abilities (DataViews) admin app.
+ * Abilities admin app.
  *
- * Renders the registered abilities as a DataViews table/grid with search,
- * filters, sort, density, layout switch, pagination, and an in-row enabled
- * toggle. Data is loaded once over REST and filtered/sorted/paginated
+ * Renders the registered abilities as a table, grid or list (see
+ * ../shared/data-views) with search, filters, sort, density, layout switch,
+ * pagination, and an in-row enabled toggle. Data is loaded once over REST and filtered/sorted/paginated
  * client-side via filterSortAndPaginate. Clicking an ability opens the detail
  * fly-in (FlyInPanel); rows can be bulk enabled/disabled from the selection
  * toolbar, and the header offers Enable all / Disable all.
  *
- * The accent follows the site's WordPress admin color scheme — DataViews and
- * wp-components read --wp-admin-theme-color, which we do not override.
+ * The accent follows the site's WordPress admin color scheme: the data views
+ * and wp-components read --wp-admin-theme-color, which we do not override.
  */
-import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
+import {
+	DataViews,
+	filterSortAndPaginate,
+	focusItem,
+} from '../shared/data-views';
 import {
 	Button,
 	Spinner,
@@ -72,7 +76,6 @@ const DEFAULT_LAYOUTS = {
 	grid: { layout: { badgeFields: [ 'operation' ] } },
 	list: {},
 };
-
 
 export default function AbilitiesApp() {
 	const [ items, setItems ] = useState( [] );
@@ -284,14 +287,21 @@ export default function AbilitiesApp() {
 	const getItemId = useCallback( ( item ) => item.id, [] );
 
 	useEffect( () => {
-		if ( ! isLoading && openId && ! items.some( ( item ) => item.id === openId ) ) {
+		if (
+			! isLoading &&
+			openId &&
+			! items.some( ( item ) => item.id === openId )
+		) {
 			setOpenId( null );
 		}
 	}, [ isLoading, items, openId ] );
 
 	const onClickItem = useCallback( ( item ) => setOpenId( item.id ), [] );
 
-	const onCloseFlyIn = useCallback( () => setOpenId( null ), [] );
+	const onCloseFlyIn = useCallback( () => {
+		setOpenId( null );
+		focusItem( openId );
+	}, [ openId ] );
 
 	const hasUndeclared = useMemo(
 		() => items.some( ( item ) => item.operation === 'undeclared' ),
@@ -321,7 +331,7 @@ export default function AbilitiesApp() {
 			 * load-bearing. Passed as a string because this is React 18, where
 			 * `inert` is not yet a known boolean prop.
 			 */ }
-			<header
+			<div
 				className="albert-page__header albert-abilities__header"
 				aria-hidden={ openItem ? true : undefined }
 				inert={ openItem ? '' : undefined }
@@ -356,7 +366,7 @@ export default function AbilitiesApp() {
 						</InfoPopover>
 					</p>
 				</div>
-			</header>
+			</div>
 
 			{ /*
 			 * Counts and the two bulk actions, on one full-width row directly

@@ -1244,6 +1244,11 @@
 	background: var(--albert-color-surface-sunken);
 }
 
+/* The component's own grey falls short of 4.5:1 on the sunken panel. */
+.albert-flyin__enabled .components-toggle-control__help {
+	color: var(--albert-color-text-muted);
+}
+
 /* A labelled block of body content (a description, a guide's full text, …).
    Generic to any fly-in's content, not tied to what fills it. */
 .albert-flyin__section {
@@ -1272,13 +1277,12 @@
 }
 
 /* ==========================================================================
-   DataViews toolbar
+   Data views toolbar
 
    One aligned row: search and filters left, view controls (density, layout
-   switcher) right. Shared because it composes DataViews' own sub-components
-   (Search, ViewConfig, LayoutSwitcher) the same way on every screen that
-   replaces DataViews' default toolbar; only which filters appear is
-   screen-specific.
+   switcher) right. Shared because every screen composes the data views'
+   sub-components (Search, ViewConfig, LayoutSwitcher) the same way; only
+   which filters appear is screen-specific.
    ========================================================================== */
 
 .albert-toolbar {
@@ -1486,7 +1490,7 @@
 /*
  * Height comes from `--albert-control-height` (2rem / 32px), the same height
  * `@wordpress/components` gives a compact control — which is what the
- * DataViews search field on Abilities and Skills already is. Before this,
+ * data views search field on Abilities and Skills already is. Before this,
  * Albert's own inputs sat at 40px against that 32px search box on adjacent
  * screens, which is the "clunky" difference: two control heights in one admin.
  *
@@ -1898,7 +1902,7 @@ input.albert-endpoint__field {
  * ever looked at the set.
  *
  * 32px, because that is already `--albert-control-height`: what every input,
- * select and DataViews control on these screens measures. A button beside a
+ * select and data views control on these screens measures. A button beside a
  * field is the common case here, and the alternative was moving every field to
  * 40px, which is the "way too big" this started from.
  *
@@ -2055,42 +2059,4 @@ input.albert-endpoint__field {
 	margin-block-start: 7px;
 	font-size: var(--albert-font-size-sm);
 	color: var(--albert-color-text-muted);
-}
-
-/* ---------------------------------------------------------------------------
-   List layout: the shape the screen takes below 1200px.
-
-   The table cannot shrink past roughly 980px, because a column will not go
-   narrower than its own header text. Under that width the only remaining
-   behaviour is a sideways scrollbar, and what sits at the right-hand end is the
-   Enabled toggle, so the control the screen exists for is the first thing to
-   disappear. DataViews' list layout stacks each row instead: title, id and
-   description, then the same fields as a meta line underneath.
-
-   Shared: Abilities and Skills both render it.
-   --------------------------------------------------------------------------- */
-
-/* DataViews hides the field labels visually. Without them the values run
-   together into one sentence — "Content Write Albert Never" — so a separator
-   has to carry the boundary the label used to. */
-.dataviews-view-list__fields {
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 4px 10px;
-	font-size: 12.5px;
-	color: var(--albert-color-text-muted);
-}
-
-/* Each field is a column flex by default (label above value), which would put
-   the separator on a line of its own. */
-.dataviews-view-list__field {
-	display: inline-flex;
-	align-items: center;
-	flex-direction: row;
-}
-
-.dataviews-view-list__field + .dataviews-view-list__field::before {
-	content: "·";
-	margin-inline-end: 10px;
-	color: var(--albert-color-text-faint);
 }

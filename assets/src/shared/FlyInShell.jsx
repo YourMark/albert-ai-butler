@@ -86,7 +86,9 @@ export default function FlyInShell( {
 				ref={ dialogRef }
 				onKeyDown={ onKeyDown }
 			>
-				<header className="albert-flyin__header">
+				{ /* Divs, not header and footer: with no sectioning ancestor
+				    those map to banner and contentinfo landmarks. */ }
+				<div className="albert-flyin__header">
 					<div className="albert-flyin__heading">{ heading }</div>
 					<Button
 						icon={ close }
@@ -94,14 +96,12 @@ export default function FlyInShell( {
 						onClick={ onRequestClose }
 						className="albert-flyin__close"
 					/>
-				</header>
+				</div>
 
 				<div className="albert-flyin__body">{ children }</div>
 
 				{ footer && (
-					<footer className="albert-flyin__footer">
-						{ footer }
-					</footer>
+					<div className="albert-flyin__footer">{ footer }</div>
 				) }
 			</div>
 		</>

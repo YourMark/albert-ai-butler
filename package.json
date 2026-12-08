@@ -2,16 +2,18 @@
   "name": "albert-ai-butler",
   "version": "1.6.0",
   "private": true,
-  "description": "Build tooling for the Albert AI Butler admin React surfaces (Abilities DataViews screen).",
+  "description": "Build tooling for the Albert AI Butler admin React surfaces (Abilities, Skills and Context screens).",
   "license": "GPL-2.0-or-later",
   "scripts": {
     "start": "wp-scripts start",
     "build": "wp-scripts build",
+    "test:js": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/js/*.test.mjs && wp-scripts test-unit-js tests/js",
     "lint:js": "wp-scripts lint-js assets/src",
     "format:js": "wp-scripts format assets/src",
     "test:editor": "node tests/Editor/block-validity.mjs"
   },
   "devDependencies": {
+    "@wordpress/a11y": "^4.57.0",
     "@wordpress/api-fetch": "^7.48.1",
     "@wordpress/components": "^35.0.1",
     "@wordpress/compose": "^8.2.0",
@@ -21,11 +23,7 @@
     "@wordpress/icons": "^15.0.0",
     "@wordpress/prettier-config": "^4.53.0",
     "@wordpress/scripts": "^32.4.1",
-    "copy-webpack-plugin": "^10.2.4",
     "playwright": "^1.62.1"
-  },
-  "dependencies": {
-    "@wordpress/dataviews": "^16.0.1"
   },
   "prettier": "@wordpress/prettier-config"
 }
