@@ -376,6 +376,53 @@ class ReverterTest extends TestCase {
 	}
 
 	/**
+	 * A draft's date floats: WordPress fills it with the current second on
+	 * every save, the revert's own trash step included. A second that ticked
+	 * over since the change must not fail the revert's verification.
+	 *
+	 * @return void
+	 */
+	public function test_a_drafts_floating_date_does_not_fail_verification(): void {
+		$post_id = 0;
+		$created = $this->at_second(
+			'2001-01-01 10:00:00',
+			function () use ( &$post_id ): int {
+				return $this->record(
+					static function () use ( &$post_id ): void {
+						$post_id = (int) wp_insert_post(
+							[
+								'post_title'  => 'Made by Claude',
+								'post_status' => 'draft',
+							]
+						);
+					}
+				);
+			}
+		);
+		$renamed = $this->at_second(
+			'2001-01-01 10:00:01',
+			fn() => $this->record(
+				static fn() => wp_update_post(
+					[
+						'ID'         => $post_id,
+						'post_title' => 'Renamed by Claude',
+					]
+				)
+			)
+		);
+
+		// Reverted now, years of seconds later.
+		$reverter = new Reverter();
+		$result   = $reverter->execute( $reverter->plan_changes( [ $created, $renamed ] ), $this->admin );
+
+		$this->assertInstanceOf( RevertResult::class, $result );
+		$this->assertTrue( $result->verified, (string) wp_json_encode( $result->to_array() ) );
+		$this->assertSame( RevertPlan::BACK, $result->outcome() );
+		$this->assertSame( 'trash', get_post_status( $post_id ) );
+		$this->assertSame( 'Made by Claude', get_post( $post_id )->post_title );
+	}
+
+	/**
 	 * A deleted post that had a password comes back as a draft: the password
 	 * is never kept, so it must not come back public.
 	 *
@@ -681,6 +728,31 @@ class ReverterTest extends TestCase {
 		$this->assertInstanceOf( RevertResult::class, $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
 
 		return $result;
+	}
+
+	/**
+	 * Run something while every save of a draft with a floating date gets
+	 * this date, as WordPress fills it with the current second.
+	 *
+	 * @param string   $date The local date a save writes.
+	 * @param callable $run  What to run.
+	 *
+	 * @return mixed What it returned.
+	 */
+	private function at_second( string $date, callable $run ) {
+		$fill = static function ( array $data ) use ( $date ): array {
+			if ( $data['post_status'] === 'draft' && $data['post_date_gmt'] === '0000-00-00 00:00:00' ) {
+				$data['post_date'] = $date;
+			}
+			return $data;
+		};
+
+		add_filter( 'wp_insert_post_data', $fill );
+		try {
+			return $run();
+		} finally {
+			remove_filter( 'wp_insert_post_data', $fill );
+		}
 	}
 
 	/**
