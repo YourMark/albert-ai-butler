@@ -11,18 +11,16 @@ namespace Albert\Core;
 
 defined( 'ABSPATH' ) || exit;
 
-use Albert\Contracts\Interfaces\Hookable;
-
 /**
  * Gives an assistant one tool per job where WordPress 7.2's abilities overlap Albert's.
  *
  * Per pair (comparison in the 1.7.0 plan, `61-p2-overlap.md`):
- * - Where core's does everything Albert's does, core's is preferred: Albert's
- *   stays registered and callable by name, so callers, saved prompts and
- *   skills keep working, but its description points to core's, and core's
- *   inherits whether Albert's was on for connections.
- * - Where Albert's does more, both stay. Core's is off for connections by
- *   default, and its description says which of Albert's to use.
+ * - Where core's does everything Albert's does, Albert's is deprecated in
+ *   favour of core's ({@see Deprecations}) but stays registered and callable
+ *   by name, and core's inherits whether Albert's was on for connections.
+ * - Where Albert's does more, both stay. Core's content query is off for
+ *   connections by default; Albert's MCP layer extends both queries for its
+ *   own connections ({@see \Albert\MCP\CoreExtensions\Extensions}).
  *
  * Decided by whether core's ability is registered, never by version: core
  * registers `core/content-query` only when a post type opts in, and a host can
@@ -30,7 +28,7 @@ use Albert\Contracts\Interfaces\Hookable;
  *
  * @since 1.7.0
  */
-class CoreAbilityOverlap implements Hookable {
+class CoreAbilityOverlap {
 
 	/**
 	 * Albert's abilities that a core ability does the job of, when core has it.
@@ -79,16 +77,6 @@ class CoreAbilityOverlap implements Hookable {
 	 * @var string
 	 */
 	public const PREMIUM_RULES_OPTION = 'albert_premium_ability_permissions';
-
-	/**
-	 * Register the description lines.
-	 *
-	 * @return void
-	 * @since 1.7.0
-	 */
-	public function register_hooks(): void {
-		add_filter( 'wp_register_ability_args', [ $this, 'steer' ], 30, 2 );
-	}
 
 	/**
 	 * Whether the assistant is steered from Albert's ability to core's on this site.
@@ -181,31 +169,5 @@ class CoreAbilityOverlap implements Hookable {
 		$rules = get_option( self::PREMIUM_RULES_OPTION, [] );
 
 		return is_array( $rules ) && is_array( $rules[ $ability_id ] ?? null ) && ( $rules[ $ability_id ]['mode'] ?? '' ) === 'custom';
-	}
-
-	/**
-	 * Tell the assistant, and the owner on the Abilities screen, which tool to use.
-	 *
-	 * @param array<string, mixed> $args The registration arguments.
-	 * @param string               $name The ability being registered.
-	 *
-	 * @return array<string, mixed>
-	 * @since 1.7.0
-	 */
-	public function steer( array $args, string $name ): array {
-		$replacement = self::replacement( $name );
-
-		$line = match ( true ) {
-			$replacement !== null          => 'WordPress\'s ' . $replacement . ' does this too. Prefer it.',
-			$name === 'core/users-query'   => 'To search users by name or email, use albert/find-users. Ask for the fields you need: by default only the public profile is returned.',
-			$name === 'core/content-query' => 'Albert\'s albert/find-posts, albert/view-post, albert/find-pages and albert/view-page do this too, and also search, sort and read blocks and terms. Prefer them.',
-			default                        => '',
-		};
-
-		if ( $line !== '' && is_string( $args['description'] ?? null ) ) {
-			$args['description'] = rtrim( $args['description'] ) . ' ' . $line;
-		}
-
-		return $args;
 	}
 }

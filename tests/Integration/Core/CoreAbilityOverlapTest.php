@@ -16,7 +16,7 @@ use Albert\Core\CoreAbilityOverlap;
 use Albert\Tests\TestCase;
 
 /**
- * One tool per job: core's user query is preferred over `view-user`, `content-query` starts off, and each says which to use.
+ * One tool per job: core's user query replaces `view-user`, and `content-query` starts off.
  *
  * Core's abilities are unhooked in WordPress's test suite, so stand-ins with
  * their ids are registered: what is tested is how Albert treats those ids.
@@ -135,7 +135,7 @@ class CoreAbilityOverlapTest extends TestCase {
 
 		$ability = $this->register_view_user();
 		$this->assertNotNull( $ability );
-		$this->assertStringEndsWith( 'core/users-query does this too. Prefer it.', $ability->get_description() );
+		$this->assertStringEndsWith( 'Deprecated: use core/users-query instead. Albert removes albert/view-user in version 2.0.0.', $ability->get_description() );
 		$this->assertSame( [ 'id' ], $ability->get_input_schema()['required'] );
 
 		$result = wp_get_ability( 'albert/view-user' )->execute( [ 'id' => $user_id ] );
@@ -260,13 +260,13 @@ class CoreAbilityOverlapTest extends TestCase {
 	}
 
 	/**
-	 * Both core abilities say which of Albert's to use, on the Abilities screen and to the assistant.
+	 * Core's abilities keep the descriptions core gives them: Albert's lines go to its own MCP calls only.
 	 *
 	 * @return void
 	 */
-	public function test_core_descriptions_point_to_alberts(): void {
-		$this->assertStringContainsString( 'albert/find-users', wp_get_ability( 'core/users-query' )->get_description() );
-		$this->assertStringContainsString( 'albert/find-posts', wp_get_ability( 'core/content-query' )->get_description() );
+	public function test_core_descriptions_stay_as_core_ships_them(): void {
+		$this->assertSame( 'Core stand-in.', wp_get_ability( 'core/users-query' )->get_description() );
+		$this->assertSame( 'Core stand-in.', wp_get_ability( 'core/content-query' )->get_description() );
 	}
 
 	/**

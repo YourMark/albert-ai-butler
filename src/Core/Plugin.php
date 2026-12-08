@@ -421,9 +421,6 @@ class Plugin {
 		$this->abilities_manager = new AbilitiesManager();
 		$this->abilities_manager->register_hooks();
 
-		// One tool per job where WordPress 7.2's abilities overlap Albert's.
-		( new CoreAbilityOverlap() )->register_hooks();
-
 		// Abilities being phased out: badge, notification, description and a note to the assistant.
 		( new Deprecations() )->register_hooks();
 
