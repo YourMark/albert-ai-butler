@@ -429,6 +429,7 @@ class PhaseOutTest extends TestCase {
 
 		$this->assertNull( CoreAbilityOverlap::replacement( 'albert/view-user' ) );
 		$this->assertFalse( CoreAbilityOverlap::would_prefer_core( 'albert/find-users' ) );
+		$this->assertTrue( CoreAbilityOverlap::off_by_default( 'core/users-query' ), 'Core\'s query starts off until the toggles are saved.' );
 	}
 
 	/**
