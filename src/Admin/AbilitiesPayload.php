@@ -11,7 +11,6 @@
 
 namespace Albert\Admin;
 
-use Albert\Admin\Dashboard\Dismissed;
 use Albert\Core\AbilitiesRegistry;
 use Albert\Core\AbilitiesState;
 use Albert\Core\AbilityReview;
@@ -41,7 +40,6 @@ class AbilitiesPayload {
 	 *     categories: array<int, array{value: string, label: string}>,
 	 *     sources: array<int, array{value: string, label: string}>,
 	 *     counts: array{total: int, enabled: int, new: int},
-	 *     reviewNoticeDismissed: bool,
 	 *     policy: array{environment: string, policy: string, source: string}|null
 	 * }
 	 * @since 1.3.0
@@ -111,18 +109,16 @@ class AbilitiesPayload {
 		asort( $source_opts, SORT_NATURAL | SORT_FLAG_CASE );
 
 		return [
-			'abilities'             => $abilities,
-			'categories'            => self::to_options( $category_opts ),
-			'sources'               => self::to_options( $source_opts ),
-			'roles'                 => self::role_options( $roles ),
-			'counts'                => [
+			'abilities'  => $abilities,
+			'categories' => self::to_options( $category_opts ),
+			'sources'    => self::to_options( $source_opts ),
+			'roles'      => self::role_options( $roles ),
+			'counts'     => [
 				'total'   => count( $abilities ),
 				'enabled' => $enabled_count,
 				'new'     => $new_count,
 			],
-			'policy'                => EnvironmentPolicy::is_active() ? EnvironmentPolicy::current() : null,
-			// Whether the site ignored the "new abilities" notice since the latest arrival.
-			'reviewNoticeDismissed' => $new_count > 0 && Dismissed::is_dismissed( AbilityReview::screen_notice() ),
+			'policy'     => EnvironmentPolicy::is_active() ? EnvironmentPolicy::current() : null,
 		];
 	}
 

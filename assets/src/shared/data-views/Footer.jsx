@@ -5,32 +5,19 @@ import { Button } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _n, isRTL, sprintf } from '@wordpress/i18n';
 import { speak } from '@wordpress/a11y';
-import { closeSmall, next, previous } from '@wordpress/icons';
+import { next, previous } from '@wordpress/icons';
 import { useDataViews } from './context';
 import { getActionsForSelection, getSelectedItems } from './selection';
 import { SelectAllCheckbox } from './Layout';
 
 /**
- * DataViews' footer wording: the selection count, else "x of y items".
+ * The footer's item count: "x items", or "x of y items" across pages.
  *
- * @param {number} selected   Selected rows.
  * @param {number} onPage     Rows on this page.
  * @param {number} totalItems Rows across all pages.
  * @return {string} The message.
  */
-function countMessage( selected, onPage, totalItems ) {
-	if ( selected > 0 ) {
-		return sprintf(
-			/* translators: %d: number of items. */
-			_n(
-				'%d item selected',
-				'%d items selected',
-				selected,
-				'albert-ai-butler'
-			),
-			selected
-		);
-	}
+function countMessage( onPage, totalItems ) {
 	if ( totalItems <= onPage ) {
 		return sprintf(
 			/* translators: %d: number of items. */
@@ -47,6 +34,27 @@ function countMessage( selected, onPage, totalItems ) {
 			'albert-ai-butler'
 		),
 		onPage,
+		totalItems
+	);
+}
+
+/**
+ * How many rows are selected, of the rows in the filtered list.
+ *
+ * @param {number} selected   Selected rows.
+ * @param {number} totalItems Rows in the filtered list, across pages.
+ * @return {string} The message, without a full stop.
+ */
+export function selectedMessage( selected, totalItems ) {
+	return sprintf(
+		/* translators: 1: number of selected items, 2: number of items in the list. */
+		_n(
+			'%1$d of %2$d selected',
+			'%1$d of %2$d selected',
+			selected,
+			'albert-ai-butler'
+		),
+		selected,
 		totalItems
 	);
 }
@@ -139,13 +147,13 @@ function Pagination() {
 
 /**
  * The footer under the layout: item count and pagination. Hidden when there
- * is one page and nothing to select, as in DataViews.
+ * is one page and nothing to select, as in DataViews. The selection count is
+ * the bulk bar's, so it is not repeated here.
  *
  * @return {Element|null} The footer.
  */
 export function Footer() {
-	const { data, view, paginationInfo, selection, hasBulkActions } =
-		useDataViews();
+	const { data, view, paginationInfo, hasBulkActions } = useDataViews();
 	const { totalItems, totalPages } = paginationInfo;
 	const showCount =
 		hasBulkActions && [ 'table', 'grid' ].includes( view.type );
@@ -160,11 +168,7 @@ export function Footer() {
 				<p className="albert-data-views__count">
 					{ /* The table has select-all in its header; the grid has no header. */ }
 					{ view.type === 'grid' && <SelectAllCheckbox /> }
-					{ countMessage(
-						selection.length,
-						data.length,
-						totalItems
-					) }
+					{ countMessage( data.length, totalItems ) }
 				</p>
 			) }
 			<Pagination />
@@ -173,14 +177,28 @@ export function Footer() {
 }
 
 /**
- * The selection bar: count, the bulk actions that apply to at least one
- * selected row, and Cancel. Renders nothing without a selection.
+ * The selection bar: the tri-state select-all, "x of y selected", the bulk
+ * actions that apply to at least one selected row as small secondary buttons,
+ * and "Clear selection". Renders nothing without a selection.
  *
+ * Where focus goes once an action or Clear selection has run is the screen's
+ * call when it passes `onFocusAfter`; otherwise Select all in the header, as
+ * DataViews does.
+ *
+ * @param {Object}   props              Props.
+ * @param {Function} props.onFocusAfter Moves focus after an action (passed the action) or Clear selection (passed nothing).
  * @return {Element|null} The bar.
  */
-export function BulkActionToolbar() {
-	const { data, actions, selection, setSelection, getItemId, restoreFocus } =
-		useDataViews();
+export function BulkActionToolbar( { onFocusAfter } = {} ) {
+	const {
+		data,
+		actions,
+		selection,
+		setSelection,
+		getItemId,
+		paginationInfo,
+		restoreFocus,
+	} = useDataViews();
 	const selectedItems = getSelectedItems(
 		data,
 		actions,
@@ -190,6 +208,7 @@ export function BulkActionToolbar() {
 	if ( selectedItems.length === 0 ) {
 		return null;
 	}
+	const focusAfter = onFocusAfter ?? restoreFocus;
 
 	return (
 		<div
@@ -197,38 +216,45 @@ export function BulkActionToolbar() {
 			role="group"
 			aria-label={ __( 'Bulk actions', 'albert-ai-butler' ) }
 		>
-			<p className="albert-bulk-bar__count">
-				{ countMessage( selectedItems.length, 0, 0 ) }
+			<p className="albert-bulk-bar__selection">
+				<SelectAllCheckbox isFocusTarget={ false } />
+				<span className="albert-bulk-bar__count">
+					{ selectedMessage(
+						selectedItems.length,
+						paginationInfo?.totalItems ?? data.length
+					) }
+				</span>
 			</p>
-			{ getActionsForSelection( actions, selectedItems ).map(
-				( action ) => (
-					<Button
-						key={ action.id }
-						size="compact"
-						variant="tertiary"
-						className="albert-bulk-bar__action"
-						onClick={ () => {
-							action.callback( selectedItems, {
-								onActionPerformed: () => {},
-							} );
-							restoreFocus();
-						} }
-					>
-						{ action.label }
-					</Button>
-				)
-			) }
-			<Button
-				size="compact"
-				icon={ closeSmall }
-				label={ __( 'Cancel', 'albert-ai-butler' ) }
-				showTooltip
-				tooltipPosition="top"
-				onClick={ () => {
-					setSelection( [] );
-					restoreFocus();
-				} }
-			/>
+			<div className="albert-bulk-bar__actions">
+				{ getActionsForSelection( actions, selectedItems ).map(
+					( action ) => (
+						<Button
+							key={ action.id }
+							variant="secondary"
+							size="small"
+							className="albert-bulk-bar__action"
+							onClick={ () => {
+								action.callback( selectedItems, {
+									onActionPerformed: () => {},
+								} );
+								focusAfter( action );
+							} }
+						>
+							{ action.label }
+						</Button>
+					)
+				) }
+				<Button
+					size="small"
+					className="albert-bulk-bar__clear"
+					onClick={ () => {
+						setSelection( [] );
+						focusAfter();
+					} }
+				>
+					{ __( 'Clear selection', 'albert-ai-butler' ) }
+				</Button>
+			</div>
 		</div>
 	);
 }

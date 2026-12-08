@@ -106,31 +106,6 @@ class AttentionTest extends TestCase {
 	}
 
 	/**
-	 * The Abilities screen's notice is dismissed for the site until another ability arrives.
-	 *
-	 * @return void
-	 */
-	public function test_the_screen_notice_returns_for_a_new_arrival(): void {
-		update_option( AbilityReview::OPTION, [ 'albert/view-site-health' => 1000 ] );
-
-		Dismissed::dismiss( AbilityReview::screen_notice() );
-		$this->assertTrue( Dismissed::is_dismissed( AbilityReview::screen_notice() ) );
-		$this->assertTrue( AbilityReview::is_pending( 'albert/view-site-health' ), 'Dismissing the notice does not review.' );
-
-		update_option(
-			AbilityReview::OPTION,
-			[
-				'albert/view-site-health' => 1000,
-				'albert/get-skill'        => 2000,
-			]
-		);
-		$this->assertFalse( Dismissed::is_dismissed( AbilityReview::screen_notice() ) );
-
-		delete_option( Dismissed::OPTION );
-		delete_option( AbilityReview::OPTION );
-	}
-
-	/**
 	 * Add-ons can contribute, and the filter runs before dismissals are applied,
 	 * so their warnings can be dismissed too.
 	 *

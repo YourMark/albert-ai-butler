@@ -5,8 +5,9 @@
  * ../shared/data-views) with search, filters, sort, density, layout switch,
  * pagination, and an in-row enabled toggle. Data is loaded once over REST and filtered/sorted/paginated
  * client-side via filterSortAndPaginate. Clicking an ability opens the detail
- * fly-in (FlyInPanel); rows can be bulk enabled/disabled from the selection
- * toolbar, and the header offers Enable all / Disable all.
+ * fly-in (FlyInPanel). One bar between the filters and the rows holds either
+ * the review state (on the review list, nothing selected) or the bulk actions
+ * for a selection, never both; the summary line offers Enable all / Disable all.
  *
  * The accent follows the site's WordPress admin color scheme: the data views
  * and wp-components read --wp-admin-theme-color, which we do not override.
@@ -32,7 +33,6 @@ import {
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { speak } from '@wordpress/a11y';
 import {
-	dismissReviewNotice,
 	fetchAbilities,
 	markAbilitiesReviewed,
 	restoreUnreviewed,
@@ -46,13 +46,21 @@ import { withRowTransition } from './rowTransition';
 import useNarrowLayout from '../shared/useNarrowLayout';
 import FlyInPanel from './FlyInPanel';
 import PolicyNotice from './PolicyNotice';
-import ReviewNotice from './ReviewNotice';
-import { filterValue } from '../shared/ToolbarControls';
+import ReviewBar from './ReviewBar';
+import { filterValue, setFilter } from '../shared/ToolbarControls';
 import InfoPopover from '../shared/InfoPopover';
 
 // The row's open button, in DataViews and in Albert's own table.
 const TITLE_BUTTONS =
 	'.dataviews-title-field--clickable, .albert-data-views__title-button';
+
+// Where focus goes once the bar changed: its first control, else the first
+// row, else the review filter.
+const AFTER_BAR = [
+	'.albert-abilities__bar input, .albert-abilities__bar button',
+	TITLE_BUTTONS,
+	'.albert-abilities__review-filter select, select.albert-abilities__review-filter',
+];
 
 const DEFAULT_VIEW = {
 	type: 'table',
@@ -139,8 +147,6 @@ export default function AbilitiesApp() {
 	);
 	// The last review, offered for undo in a snackbar: { key, message, revert }.
 	const [ undo, setUndo ] = useState( null );
-	const [ reviewNoticeDismissed, setReviewNoticeDismissed ] =
-		useState( false );
 	// Initialise from the URL so a shared/bookmarked link opens pre-filtered.
 	const [ view, setView ] = useState( () => viewFromUrl( DEFAULT_VIEW ) );
 
@@ -157,11 +163,18 @@ export default function AbilitiesApp() {
 	const [ bulkConfirm, setBulkConfirm ] = useState( null );
 
 	/*
-	 * A review can remove the control that had focus: the row's menu, the
-	 * notice's buttons. Set before the update, read after it: a row index (the
-	 * title button now in that place) or 'summary' (the counts line).
+	 * A review can remove the control that had focus: the row's menu. Set
+	 * before the update, read after it: a row index (the title button now in
+	 * that place).
 	 */
 	const focusAfterReview = useRef( null );
+	/*
+	 * Set by an action in the bar, which may change or go with it: 'render'
+	 * for the next update, 'items' for the next change to the rows, which a
+	 * review makes after its animation.
+	 */
+	const focusAfterBar = useRef( null );
+	const lastItems = useRef( null );
 	// A review's own message is in the snackbar; a count said after it would
 	// replace it in the screen reader's queue.
 	const reviewing = useRef( false );
@@ -191,7 +204,6 @@ export default function AbilitiesApp() {
 					return;
 				}
 				setItems( payload.abilities );
-				setReviewNoticeDismissed( !! payload.reviewNoticeDismissed );
 				setCategories( payload.categories );
 				setSources( payload.sources );
 				setRoles( payload.roles || [] );
@@ -350,24 +362,38 @@ export default function AbilitiesApp() {
 			const reviewedCount = selectedItems.filter(
 				( item ) => item.isNew
 			).length;
+			const result = sprintf(
+				/* translators: %d: number of abilities. */
+				enabled
+					? _n(
+							'%d ability enabled.',
+							'%d abilities enabled.',
+							ids.length,
+							'albert-ai-butler'
+					  )
+					: _n(
+							'%d ability disabled.',
+							'%d abilities disabled.',
+							ids.length,
+							'albert-ai-butler'
+					  ),
+				ids.length
+			);
+			// The snackbar speaks its own message; without one, say the result here.
+			if ( reviewedCount === 0 ) {
+				speak( result );
+			}
 			offerUndo(
-				sprintf(
+				`${ result } ${ sprintf(
 					/* translators: %d: number of new abilities. */
-					enabled
-						? _n(
-								'Switched on. %d new ability marked as reviewed.',
-								'Switched on. %d new abilities marked as reviewed.',
-								reviewedCount,
-								'albert-ai-butler'
-						  )
-						: _n(
-								'Switched off. %d new ability marked as reviewed.',
-								'Switched off. %d new abilities marked as reviewed.',
-								reviewedCount,
-								'albert-ai-butler'
-						  ),
+					_n(
+						'%d new ability marked as reviewed.',
+						'%d new abilities marked as reviewed.',
+						reviewedCount,
+						'albert-ai-butler'
+					),
 					reviewedCount
-				),
+				) }`,
 				selectedItems,
 				true
 			);
@@ -379,7 +405,7 @@ export default function AbilitiesApp() {
 
 	// Keeps the abilities switched off: reviewing is choosing, and off is a choice.
 	const markReviewed = useCallback(
-		( selectedItems, focusTo = null ) => {
+		( selectedItems, focusTo = null, isAll = false ) => {
 			setError( null );
 			const reviewed = selectedItems.filter( ( item ) => item.isNew );
 			if ( reviewed.length === 0 ) {
@@ -398,40 +424,36 @@ export default function AbilitiesApp() {
 					)
 				);
 			} );
-			offerUndo(
-				reviewed.length === 1
-					? sprintf(
-							/* translators: %s: ability label. */
-							__(
-								'“%s” marked as reviewed.',
-								'albert-ai-butler'
-							),
-							reviewed[ 0 ].label
-					  )
-					: sprintf(
-							/* translators: %d: number of abilities. */
-							__(
-								'%d abilities marked as reviewed.',
-								'albert-ai-butler'
-							),
-							reviewed.length
-					  ),
-				reviewed,
-				false
+			let message = sprintf(
+				/* translators: %d: number of abilities. */
+				_n(
+					'%d ability marked as reviewed.',
+					'%d abilities marked as reviewed.',
+					reviewed.length,
+					'albert-ai-butler'
+				),
+				reviewed.length
 			);
+			if ( isAll ) {
+				message = __( 'All new abilities reviewed.', 'albert-ai-butler' );
+			} else if ( reviewed.length === 1 ) {
+				message = sprintf(
+					/* translators: %s: ability label. */
+					__( '“%s” marked as reviewed.', 'albert-ai-butler' ),
+					reviewed[ 0 ].label
+				);
+			}
+			offerUndo( message, reviewed, false );
 			markAbilitiesReviewed( ids ).catch( failed );
 			setSelection( [] );
 		},
 		[ offerUndo, failed, releaseFromView ]
 	);
 
-	// The notice's button is gone once it is dismissed, so say what happened.
-	const onDismissReviewNotice = useCallback( () => {
-		focusAfterReview.current = 'summary';
-		setReviewNoticeDismissed( true );
-		speak( __( 'Notice dismissed.', 'albert-ai-butler' ) );
-		dismissReviewNotice().catch( () => {} );
-	}, [] );
+	const onReviewAll = useCallback( () => {
+		focusAfterBar.current = 'items';
+		markReviewed( items, null, true );
+	}, [ items, markReviewed ] );
 
 	// Both "all" actions confirm via a styled dialog — enabling can expose
 	// write/delete abilities, and disabling all cuts off every integration.
@@ -549,13 +571,32 @@ export default function AbilitiesApp() {
 			}
 			const titles =
 				cardRef.current?.querySelectorAll( TITLE_BUTTONS ) ?? [];
-			const next =
-				target === 'summary'
-					? null
-					: titles[ target ] ?? titles[ target - 1 ];
-			( next ?? summaryRef.current )?.focus();
+			( titles[ target ] ?? titles[ target - 1 ] ?? summaryRef.current )?.focus();
 		} );
-	}, [ items, reviewNoticeDismissed ] );
+	}, [ items ] );
+
+	// After an action in the bar, once the update has rendered: the bar's
+	// first control if it is still there, else the first row, else the filter.
+	useEffect( () => {
+		const itemsChanged = lastItems.current !== items;
+		lastItems.current = items;
+		const pending = focusAfterBar.current;
+		if ( ! pending || ( pending === 'items' && ! itemsChanged ) ) {
+			return;
+		}
+		focusAfterBar.current = null;
+		window.requestAnimationFrame( () => {
+			const card = cardRef.current;
+			AFTER_BAR.map( ( selector ) => card?.querySelector( selector ) )
+				.find( Boolean )
+				?.focus();
+		} );
+	}, [ items, selection ] );
+
+	const onBarAction = useCallback( ( action ) => {
+		focusAfterBar.current =
+			action?.id === 'mark-reviewed' ? 'items' : 'render';
+	}, [] );
 
 	// Search/filter/sort change the table's content without a page reload or
 	// a focus change, so nothing tells a screen-reader user the result count
@@ -624,6 +665,22 @@ export default function AbilitiesApp() {
 	const newCount = useMemo(
 		() => items.filter( ( item ) => item.isNew ).length,
 		[ items ]
+	);
+
+	const onReviewList = filterValue( view, 'review' ) === 'new';
+	// The data views only count a selection on rows that are on screen.
+	const hasSelection = selection.some( ( id ) =>
+		data.some( ( item ) => item.id === id )
+	);
+
+	// Sets the filter in place; the link moves focus to the line it was in.
+	const showReviewList = useCallback(
+		( event ) => {
+			event.preventDefault();
+			setFilter( view, onChangeView, 'review', 'new' );
+			window.requestAnimationFrame( () => summaryRef.current?.focus() );
+		},
+		[ view, onChangeView ]
 	);
 
 	const openItem = useMemo(
@@ -707,18 +764,6 @@ export default function AbilitiesApp() {
 			 */ }
 			<PolicyNotice policy={ policy } hidden={ !! openItem } />
 
-			{ /* The notice belongs to the review page (`review=new`), where the work is. */ }
-			{ ! isLoading &&
-				! reviewNoticeDismissed &&
-				filterValue( view, 'review' ) === 'new' && (
-					<ReviewNotice
-						count={ newCount }
-						onReviewAll={ () => markReviewed( items, 'summary' ) }
-						onDismiss={ onDismissReviewNotice }
-						hidden={ !! openItem }
-					/>
-				) }
-
 			{ ! isLoading && (
 				<div
 					className="albert-abilities__summary-row"
@@ -747,7 +792,7 @@ export default function AbilitiesApp() {
 								 * The way into the review page, which the Dashboard
 								 * links to as well. Plain text once on it.
 								 */ }
-								{ filterValue( view, 'review' ) === 'new' ? (
+								{ onReviewList ? (
 									<span>
 										<strong>{ newCount }</strong>{ ' ' }
 										{ __(
@@ -759,6 +804,7 @@ export default function AbilitiesApp() {
 									<a
 										className="albert-abilities__review-link"
 										href="admin.php?page=albert-abilities&review=new"
+										onClick={ showReviewList }
 									>
 										<strong>{ newCount }</strong>{ ' ' }
 										{ __(
@@ -772,7 +818,7 @@ export default function AbilitiesApp() {
 					</p>
 					<div className="albert-abilities__bulk-all">
 						<Button
-							variant="secondary"
+							variant="tertiary"
 							size="compact"
 							disabled={ enabledCount === items.length }
 							onClick={ () => setAllEnabled( true ) }
@@ -780,7 +826,7 @@ export default function AbilitiesApp() {
 							{ __( 'Enable all', 'albert-ai-butler' ) }
 						</Button>
 						<Button
-							variant="secondary"
+							variant="tertiary"
 							size="compact"
 							disabled={ enabledCount === 0 }
 							onClick={ () => setAllEnabled( false ) }
@@ -835,9 +881,19 @@ export default function AbilitiesApp() {
 							hasUndeclared={ hasUndeclared }
 							hasNew={ newCount > 0 }
 						/>
-						{ selection.length > 0 && (
-							<div className="albert-abilities__bulkbar">
-								<DataViews.BulkActionToolbar />
+						{ hasSelection && (
+							<div className="albert-abilities__bar">
+								<DataViews.BulkActionToolbar
+									onFocusAfter={ onBarAction }
+								/>
+							</div>
+						) }
+						{ ! hasSelection && onReviewList && newCount > 0 && (
+							<div className="albert-abilities__bar">
+								<ReviewBar
+									count={ newCount }
+									onReviewAll={ onReviewAll }
+								/>
 							</div>
 						) }
 						<DataViews.Layout />

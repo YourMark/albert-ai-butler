@@ -10,12 +10,12 @@ import {
 	useState,
 } from '@wordpress/element';
 import { speak } from '@wordpress/a11y';
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import { DataViewsContext } from './context';
 import { normalizeFields } from './filterSortAndPaginate';
 import { getSelectableItems } from './selection';
 import Layout from './Layout';
-import { Footer, BulkActionToolbar } from './Footer';
+import { Footer, BulkActionToolbar, selectedMessage } from './Footer';
 import { ViewConfig, LayoutSwitcher } from './ViewConfig';
 import Search from './Search';
 
@@ -90,20 +90,14 @@ export default function DataViews( {
 		const previous = lastCount.current;
 		lastCount.current = selectedCount;
 		// No "cleared" message: it would talk over the page change that
-		// clears a selection, and Cancel moves focus to Select all.
+		// clears a selection, and Clear selection moves focus on.
 		if ( selectedCount === previous || selectedCount === 0 ) {
 			return;
 		}
-		const count = sprintf(
-			/* translators: %d: number of items. */
-			_n(
-				'%d item selected.',
-				'%d items selected.',
-				selectedCount,
-				'albert-ai-butler'
-			),
-			selectedCount
-		);
+		const count = `${ selectedMessage(
+			selectedCount,
+			paginationInfo?.totalItems ?? data.length
+		) }.`;
 		speak(
 			previous === 0
 				? `${ count } ${ __(
@@ -124,7 +118,7 @@ export default function DataViews( {
 		[ data, actions ]
 	);
 
-	// Where focus goes once a bulk action or Cancel removes the bulk bar it
+	// Where focus goes once a bulk action or Clear selection removes the bulk bar it
 	// was on: the select-all checkbox if the layout has one, else the layout.
 	const selectAllRef = useRef( null );
 	const layoutRef = useRef( null );
