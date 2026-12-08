@@ -19,7 +19,7 @@ use Albert\Undo\Storage\Repository;
  * Tells the owner when the change history grows large, and lets an
  * administrator empty it.
  *
- * Free keeps the last session per item with no size cap, so a site with many
+ * Free keeps the last three sessions per item with no size cap, so a site with many
  * items can grow the journal without bound. A notice the owner can act on,
  * rather than a silent cap that would drop changes they still expect to revert.
  *
@@ -125,7 +125,7 @@ class ChangeJournalHealth implements Hookable {
 			'description' => '<p>' . esc_html(
 				sprintf(
 					/* translators: %s: size, such as "12 MB". */
-					__( 'Albert keeps the last conversation that changed each item, so you can revert it. The history takes %s.', 'albert-ai-butler' ),
+					__( 'Albert keeps the last three conversations that changed each item, so you can revert them. The history takes %s.', 'albert-ai-butler' ),
 					size_format( $size )
 				)
 			) . '</p>',
@@ -142,7 +142,7 @@ class ChangeJournalHealth implements Hookable {
 		$result['description']    = '<p>' . esc_html(
 			sprintf(
 				/* translators: 1: size of the history, 2: the size this check allows, such as "200 MB". */
-				__( 'Albert\'s change history takes %1$s, more than %2$s. It keeps the last conversation that changed each item, without a size limit, so it grows with your site.', 'albert-ai-butler' ),
+				__( 'Albert\'s change history takes %1$s, more than %2$s. It keeps the last three conversations that changed each item, without a size limit, so it grows with your site.', 'albert-ai-butler' ),
 				size_format( $size ),
 				size_format( self::threshold() )
 			)
