@@ -98,7 +98,9 @@ class Attention {
 		 *
 		 * Each item is `[ id, tone, title, detail, action, dismissible, date, blocks_connections, fingerprint ]`
 		 * where `tone` is danger|warning|info and `action` is
-		 * `[ 'label' => string, 'url' => string ]` or null. An action may add
+		 * `[ 'label' => string, 'url' => string ]` or null. Word the label as a
+		 * verb and the thing, such as "Review the new abilities", with no count:
+		 * the count belongs in the title. An action may add
 		 * `'attributes' => [ 'data-…' => string ]` for a script to hook (1.5.0).
 		 *
 		 * The tone decides the kind and where it shows (1.7.0, {@see Placement}).
@@ -201,7 +203,7 @@ class Attention {
 				),
 				'detail'      => __( 'Fetching a skill needs the Get skill ability, which is switched off.', 'albert-ai-butler' ),
 				'action'      => [
-					'label' => __( 'Switch on Get skill', 'albert-ai-butler' ),
+					'label' => __( 'Switch on the Get skill ability', 'albert-ai-butler' ),
 					// Straight to the ability, not the list. The screen reads an
 					// `ability` query arg and opens that detail panel.
 					'url'   => add_query_arg(
@@ -337,7 +339,7 @@ class Attention {
 				'title'              => __( 'Assistants can\'t connect while permalinks are set to Plain', 'albert-ai-butler' ),
 				'detail'             => __( 'Albert\'s sign-in addresses need a permalink structure. Choose any other setting, such as Post name.', 'albert-ai-butler' ),
 				'action'             => [
-					'label' => __( 'Change permalinks', 'albert-ai-butler' ),
+					'label' => __( 'Change the permalinks', 'albert-ai-butler' ),
 					'url'   => admin_url( 'options-permalink.php' ),
 				],
 				'dismissible'        => false,
@@ -474,7 +476,7 @@ class Attention {
 					ClientRegistration::max_clients()
 				),
 				'action'             => [
-					'label' => __( 'Open Connections', 'albert-ai-butler' ),
+					'label' => __( 'Open the Connections screen', 'albert-ai-butler' ),
 					'url'   => admin_url( 'admin.php?page=albert-connections' ),
 				],
 				'dismissible'        => false,
