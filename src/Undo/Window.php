@@ -63,15 +63,37 @@ final class Window {
 	private static bool $shutdown_hooked = false;
 
 	/**
+	 * Whether assistant calls are recorded on this site.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function enabled(): bool {
+		/**
+		 * Filters whether Albert records what assistant calls change.
+		 *
+		 * Return false to keep no change history, as before 1.7.0: nothing is
+		 * recorded, including the before-images that can hold personal data,
+		 * and write abilities are not offered the `note` input. Changes already
+		 * recorded stay until they are pruned or emptied.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @param bool $enabled Whether to record. Default true.
+		 */
+		return (bool) apply_filters( 'albert/changes/enabled', true );
+	}
+
+	/**
 	 * Open a window.
 	 *
 	 * @param WindowContext $context The call.
 	 *
-	 * @return bool False when a window is already open.
+	 * @return bool False when a window is already open, or recording is off.
 	 * @since 1.7.0
 	 */
 	public static function open( WindowContext $context ): bool {
-		if ( self::$recorder !== null ) {
+		if ( self::$recorder !== null || ! self::enabled() ) {
 			return false;
 		}
 
