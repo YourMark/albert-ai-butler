@@ -92,6 +92,19 @@ final class Reverter {
 	private const ASSISTANT_THINGS = [ Thing::POST, Thing::TERM ];
 
 	/**
+	 * Post types and comment types WooCommerce keeps more records of than their
+	 * rows: lookup tables, stock, order status transitions. Writing the rows
+	 * back alone would leave them half reverted, so only a handler that claims
+	 * them puts them back.
+	 *
+	 * @var array<string, array<int, string>>
+	 */
+	private const HANDLER_ONLY = [
+		Thing::POST    => [ 'product', 'product_variation', 'shop_order', 'shop_order_placehold', 'shop_order_refund', 'shop_coupon' ],
+		Thing::COMMENT => [ 'order_note' ],
+	];
+
+	/**
 	 * Journal storage.
 	 *
 	 * @var Repository
@@ -366,12 +379,15 @@ final class Reverter {
 			$after   = $newer === [] ? [] : $this->repository->thing_items( $thing->hash(), $newer );
 			$virtual = [];
 
+			$handler_only = self::handler_only( $thing, $items );
+
 			foreach ( $ids as $id ) {
 				$of_change = array_values( array_filter( $items, static fn( $item ) => (int) $item['change_id'] === $id ) );
 				$planned   = [];
 
 				foreach ( $of_change as $item ) {
-					foreach ( $this->plan_item( $item, $entries[ $id ], $thing, $virtual, $after, $options ) as $part ) {
+					$unhandled = $handler_only ? $this->unhandled( $item, $thing ) : null;
+					foreach ( $unhandled !== null ? [ $unhandled ] : $this->plan_item( $item, $entries[ $id ], $thing, $virtual, $after, $options ) as $part ) {
 						if ( ( $part['_later'] ?? null ) !== null ) {
 							$later[ (int) $part['_later'] ] = true;
 						}
@@ -396,6 +412,49 @@ final class Reverter {
 			'later'   => array_map( fn( $id ) => $this->change_summary( (array) $this->repository->entry( (int) $id ) ), $later_ids ),
 			'parts'   => $parts,
 		];
+	}
+
+	/**
+	 * Whether a thing is one only a handler puts back: see {@see self::HANDLER_ONLY}.
+	 *
+	 * @param Thing                            $thing The thing.
+	 * @param array<int, array<string, mixed>> $items Its items, for the type of one that is gone.
+	 *
+	 * @return bool
+	 */
+	private static function handler_only( Thing $thing, array $items ): bool {
+		$types = self::HANDLER_ONLY[ $thing->type ] ?? [];
+		if ( $types === [] ) {
+			return false;
+		}
+
+		$column = $thing->type === Thing::POST ? 'post_type' : 'comment_type';
+		$found  = [ $thing->type === Thing::POST ? get_post_type( (int) $thing->id ) : get_comment( (int) $thing->id )?->comment_type ];
+		foreach ( $items as $item ) {
+			$found[] = $item['before'][ $column ] ?? $item['partial'][ $column ] ?? null;
+		}
+
+		return array_intersect( $types, $found ) !== [];
+	}
+
+	/**
+	 * The part of an item only a handler can put back, unless a handler claims it.
+	 *
+	 * @param array<string, mixed> $item  The item.
+	 * @param Thing                $thing Its thing.
+	 *
+	 * @return array<string, mixed>|null Null when a handler claims it.
+	 */
+	private function unhandled( array $item, Thing $thing ): ?array {
+		$entity = Entity::from_key( (string) $item['entity_type'], (string) $item['entity_key'], (int) $item['blog_id'] );
+		if ( $entity === null || $this->handlers->claimant( $entity ) !== null ) {
+			return null;
+		}
+
+		return array_merge(
+			$this->part( $item, $thing, $entity, null, RevertPlan::CANNOT, Reason::NO_HANDLER ),
+			[ 'detail' => __( 'WooCommerce keeps more records of this than Albert can write back, such as stock, lookup tables and order status. It needs a plugin that reverts WooCommerce data.', 'albert-ai-butler' ) ]
+		);
 	}
 
 	/**
