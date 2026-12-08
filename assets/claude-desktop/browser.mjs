@@ -14,9 +14,9 @@ import path from 'node:path';
  * paths where they are fixed: Windows looks in the working folder before
  * PATH, so a planted rundll32.exe there would run instead.
  *
- * @param {string} url        The URL.
- * @param {string} platform   A process.platform value.
- * @param {Object} [env]      Environment variables.
+ * @param {string} url      The URL.
+ * @param {string} platform A process.platform value.
+ * @param {Object} [env]    Environment variables.
  * @return {{command: string, args: string[]}} What to spawn.
  */
 export function openerFor( url, platform, env = process.env ) {

@@ -272,7 +272,9 @@ export async function discover( { fetchImpl, mcpUrl, challenge, userAgent } ) {
 	const named = resource?.authorization_servers?.[ 0 ];
 	const issuer = trimmed( typeof named === 'string' ? named : mcp.origin );
 	if ( ! onSite( issuer ) ) {
-		throw new Error( `${ mcp.host } names a sign-in server on another site.` );
+		throw new Error(
+			`${ mcp.host } names a sign-in server on another site.`
+		);
 	}
 	const issuerPath = new URL( issuer ).pathname.replace( /\/$/, '' );
 	const issuerOrigin = new URL( issuer ).origin;
@@ -583,7 +585,9 @@ export class Auth {
 					tokens.refresh_token
 				);
 			} catch ( error ) {
-				if ( ! ( error instanceof OAuthError && error.rejectsSignIn ) ) {
+				if (
+					! ( error instanceof OAuthError && error.rejectsSignIn )
+				) {
 					// Keep the sign-in: the site may answer next time. A token
 					// endpoint that moved is looked up again then.
 					if ( error instanceof OAuthError && error.status === 404 ) {

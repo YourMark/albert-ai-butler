@@ -377,11 +377,15 @@ export class Bridge {
 			if ( this.protocolVersion ) {
 				headers[ 'MCP-Protocol-Version' ] = this.protocolVersion;
 			}
-			const response = await fetchSameOrigin( this.fetchImpl, this.mcpUrl, {
-				method: 'DELETE',
-				headers,
-				signal: AbortSignal.timeout( 2000 ),
-			} );
+			const response = await fetchSameOrigin(
+				this.fetchImpl,
+				this.mcpUrl,
+				{
+					method: 'DELETE',
+					headers,
+					signal: AbortSignal.timeout( 2000 ),
+				}
+			);
 			await response.body?.cancel();
 		} catch {
 			// Nothing to tell anyone.
