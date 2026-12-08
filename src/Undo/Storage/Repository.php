@@ -55,6 +55,14 @@ class Repository {
 	public const RUN_MAX_SECONDS = DAY_IN_SECONDS;
 
 	/**
+	 * Seconds to wait for, and the age of a session that counts as started
+	 * in parallel without, the lock that serialises one chat's entries.
+	 *
+	 * @var int
+	 */
+	private const CHAT_LOCK_SECONDS = 5;
+
+	/**
 	 * What an item's `pruned` says when the revision holding its content
 	 * before the call is gone or changed.
 	 *
@@ -141,6 +149,8 @@ class Repository {
 		$table   = Tables::changes( $this->blog_id );
 		$blog_id = $this->blog_id;
 
+		// Parallel calls of one chat would each find no session and start two.
+		$lock   = $this->lock_chat( $context );
 		$run_id = $this->current_run( $context, $blog_id );
 
 		$inserted = $wpdb->insert(
@@ -163,18 +173,21 @@ class Repository {
 		);
 
 		if ( ! $inserted ) {
+			$this->unlock_chat( $lock );
 			return null;
 		}
 
 		$id = (int) $wpdb->insert_id;
 
 		if ( $run_id === 0 ) {
-			$run_id = $id;
+			$run_id = $lock === null ? $this->concurrent_run( $context, $id ) : $id;
 			if ( ! $wpdb->update( $table, [ 'run_id' => $run_id ], [ 'id' => $id ] ) ) {
 				$wpdb->delete( $table, [ 'id' => $id ] );
+				$this->unlock_chat( $lock );
 				return null;
 			}
 		}
+		$this->unlock_chat( $lock );
 
 		return [
 			'id'     => $id,
@@ -200,13 +213,17 @@ class Repository {
 		global $wpdb;
 
 		$table = Tables::changes( $this->blog_id );
-		$sql   = 'SELECT run_id FROM %i WHERE client_id = %s AND user_id = %d AND blog_id = %d AND COALESCE(finished_at, created_at) >= %s AND '
-			. ( $context->session_id === null ? 'session_id IS NULL' : 'session_id = %s' )
-			. ' ORDER BY id DESC LIMIT 1';
-		$args  = [ $table, $context->client_id, $context->user_id, $blog_id, gmdate( 'Y-m-d H:i:s', time() - ( $context->session_id === null ? self::RUN_GAP_SECONDS : self::RUN_MAX_SECONDS ) ) ];
-		if ( $context->session_id !== null ) {
-			$args[] = $context->session_id;
+
+		// No row older than a session may last can belong to one still open:
+		// bounding by id keeps the lookup on the `client_recent` index.
+		$first = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT MIN(id) FROM %i WHERE created_at >= %s', $table, gmdate( 'Y-m-d H:i:s', time() - self::RUN_MAX_SECONDS ) ) );
+		if ( $first === 0 ) {
+			return 0;
 		}
+
+		[ $chat, $args ] = $this->same_chat( $context, $blog_id );
+		$sql             = 'SELECT run_id FROM %i WHERE ' . $chat . ' AND id >= %d AND COALESCE(finished_at, created_at) >= %s ORDER BY id DESC LIMIT 1';
+		$args            = [ $table, ...$args, $first, gmdate( 'Y-m-d H:i:s', time() - ( $context->session_id === null ? self::RUN_GAP_SECONDS : self::RUN_MAX_SECONDS ) ) ];
 
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Fixed fragments; values are placeholders.
 		$run_id = (int) $wpdb->get_var( $wpdb->prepare( $sql, ...$args ) );
@@ -217,6 +234,81 @@ class Repository {
 		$started = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT created_at FROM %i WHERE id = %d', $table, $run_id ) );
 
 		return $started >= gmdate( 'Y-m-d H:i:s', time() - self::RUN_MAX_SECONDS ) ? $run_id : 0;
+	}
+
+	/**
+	 * The WHERE fragment and its values that select one chat's entries.
+	 *
+	 * @param WindowContext $context The call.
+	 * @param int           $blog_id The blog.
+	 *
+	 * @return array{0: string, 1: array<int, mixed>}
+	 */
+	private function same_chat( WindowContext $context, int $blog_id ): array {
+		$args = [ $context->client_id, $context->user_id, $blog_id ];
+		if ( $context->session_id !== null ) {
+			$args[] = $context->session_id;
+		}
+
+		return [
+			'client_id = %s AND user_id = %d AND blog_id = %d AND ' . ( $context->session_id === null ? 'session_id IS NULL' : 'session_id = %s' ),
+			$args,
+		];
+	}
+
+	/**
+	 * Take a short database lock on one chat while its entry finds its session.
+	 *
+	 * @param WindowContext $context The call.
+	 *
+	 * @return string|null The lock name, or null when the database gave none.
+	 */
+	private function lock_chat( WindowContext $context ): ?string {
+		global $wpdb;
+
+		$name = 'albert_run_' . md5( implode( '|', [ $this->blog_id, $context->client_id, $context->user_id, (string) $context->session_id ] ) );
+		$got  = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $name, self::CHAT_LOCK_SECONDS ) );
+
+		return (string) $got === '1' ? $name : null;
+	}
+
+	/**
+	 * Release a lock from {@see self::lock_chat()}.
+	 *
+	 * @param string|null $name The lock name.
+	 *
+	 * @return void
+	 */
+	private function unlock_chat( ?string $name ): void {
+		global $wpdb;
+
+		if ( $name !== null ) {
+			$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $name ) );
+		}
+	}
+
+	/**
+	 * Without a lock, the session a just-inserted entry that started one
+	 * should join: the earliest session the same chat started moments ago,
+	 * so two parallel calls still end up in one.
+	 *
+	 * @param WindowContext $context The call.
+	 * @param int           $id      The new entry.
+	 *
+	 * @return int
+	 */
+	private function concurrent_run( WindowContext $context, int $id ): int {
+		global $wpdb;
+
+		[ $chat, $args ] = $this->same_chat( $context, $this->blog_id );
+		// `run_id` 0: the other call has not set its own id as its session yet.
+		$sql  = 'SELECT id FROM %i WHERE ' . $chat . ' AND id < %d AND run_id IN (0, id) AND created_at >= %s ORDER BY id ASC LIMIT 1';
+		$args = [ Tables::changes( $this->blog_id ), ...$args, $id, gmdate( 'Y-m-d H:i:s', time() - self::CHAT_LOCK_SECONDS ) ];
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Fixed fragments; values are placeholders.
+		$earlier = (int) $wpdb->get_var( $wpdb->prepare( $sql, ...$args ) );
+
+		return $earlier > 0 ? $earlier : $id;
 	}
 
 	/**
@@ -751,25 +843,63 @@ class Repository {
 	 * Prune sessions whose last call is older than a cutoff, except their
 	 * records of items they are among Free's last sessions for.
 	 *
-	 * @param string $before UTC datetime.
+	 * Only sessions with a before-image left are looked at, in session order
+	 * from `$after_run`, so a capped run can go on where it stopped.
 	 *
-	 * @return void
+	 * @param string $before    UTC datetime.
+	 * @param int    $after_run Only sessions after this one.
+	 * @param int    $limit     Sessions to look at; 0 for all.
+	 *
+	 * @return int The last session looked at when the limit was reached, else 0.
 	 * @since 1.7.0
 	 */
-	public function prune_older_than( string $before ): void {
-		global $wpdb;
+	public function prune_older_than( string $before, int $after_run = 0, int $limit = 0 ): int {
+		$runs = $this->runs_before( $before, 'i.pruned IS NULL', false, $after_run, $limit );
 
-		$runs = $wpdb->get_col(
-			$wpdb->prepare( 'SELECT run_id FROM %i GROUP BY run_id HAVING MAX(created_at) < %s', Tables::changes( $this->blog_id ), $before )
-		);
-
-		self::check();
-
-		foreach ( array_chunk( array_map( 'intval', $runs ), 500 ) as $chunk ) {
+		foreach ( array_chunk( $runs, 500 ) as $chunk ) {
 			foreach ( $this->past_floor( $chunk ) as $run_id => $thing_hashes ) {
 				$this->prune_items( $run_id, $thing_hashes, 'age' );
 			}
 		}
+
+		return $limit > 0 && count( $runs ) === $limit ? (int) end( $runs ) : 0;
+	}
+
+	/**
+	 * Sessions whose last call is older than a cutoff and that still have an
+	 * item matching a condition: the ones a pass can still change.
+	 *
+	 * @param string $before    UTC datetime.
+	 * @param string $item_rule SQL condition on the item `i`; a fixed fragment.
+	 * @param bool   $itemless  Also sessions with no items left.
+	 * @param int    $after_run Only sessions after this one.
+	 * @param int    $limit     At most this many; 0 for all.
+	 *
+	 * @return array<int, int> Session ids, ascending.
+	 */
+	private function runs_before( string $before, string $item_rule, bool $itemless, int $after_run, int $limit ): array {
+		global $wpdb;
+
+		$items = Tables::change_items( $this->blog_id );
+		$args  = [ Tables::changes( $this->blog_id ), $after_run, $items ];
+		$none  = '';
+		if ( $itemless ) {
+			$none   = ' OR NOT EXISTS ( SELECT 1 FROM %i i WHERE i.run_id = c.run_id )';
+			$args[] = $items;
+		}
+		$args[] = $before;
+
+		$sql = "SELECT c.run_id FROM %i c WHERE c.run_id > %d AND ( EXISTS ( SELECT 1 FROM %i i WHERE i.run_id = c.run_id AND {$item_rule} ){$none} )
+			GROUP BY c.run_id HAVING MAX(c.created_at) < %s ORDER BY c.run_id" . ( $limit > 0 ? ' LIMIT %d' : '' );
+		if ( $limit > 0 ) {
+			$args[] = $limit;
+		}
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed fragments; values are placeholders.
+		$runs = $wpdb->get_col( $wpdb->prepare( $sql, ...$args ) );
+		self::check();
+
+		return array_map( 'intval', $runs );
 	}
 
 	/**
@@ -889,41 +1019,34 @@ class Repository {
 	}
 
 	/**
-	 * Delete the items of sessions whose last call is older than a cutoff,
-	 * except those Free's floor keeps, then their entries left with no items.
+	 * Delete the items of sessions whose last call is older than a cutoff
+	 * that age pruned, then their entries left with no items. What Free's
+	 * floor keeps was never pruned, so it stays.
 	 *
-	 * @param string $before UTC datetime.
+	 * @param string $before    UTC datetime.
+	 * @param int    $after_run Only sessions after this one.
+	 * @param int    $limit     Sessions to look at; 0 for all.
 	 *
-	 * @return void
+	 * @return int The last session looked at when the limit was reached, else 0.
 	 * @since 1.7.0
 	 */
-	public function delete_older_than( string $before ): void {
+	public function delete_older_than( string $before, int $after_run = 0, int $limit = 0 ): int {
 		global $wpdb;
 
 		$items = Tables::change_items( $this->blog_id );
-		$runs  = array_map(
-			'intval',
-			$wpdb->get_col( $wpdb->prepare( 'SELECT run_id FROM %i GROUP BY run_id HAVING MAX(created_at) < %s', Tables::changes( $this->blog_id ), $before ) )
-		);
-		self::check();
+		$runs  = $this->runs_before( $before, "i.pruned = 'age'", true, $after_run, $limit );
 
 		foreach ( array_chunk( $runs, 500 ) as $chunk ) {
-			foreach ( $this->past_floor( $chunk ) as $run_id => $thing_hashes ) {
-				foreach ( array_chunk( $thing_hashes, self::THING_BATCH ) as $hashes ) {
-					$in = implode( ',', array_fill( 0, count( $hashes ), '%s' ) );
-					// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Placeholders built to match the chunk.
-					$wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE run_id = %d AND thing_hash IN ($in)", $items, $run_id, ...$hashes ) );
-					// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
-					self::check();
-				}
-			}
-
 			$in = implode( ',', array_fill( 0, count( $chunk ), '%d' ) );
 			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Placeholders built to match the chunk.
+			$wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE run_id IN ($in) AND pruned = 'age'", $items, ...$chunk ) );
+			self::check();
 			$wpdb->query( $wpdb->prepare( "DELETE c FROM %i c WHERE c.run_id IN ($in) AND NOT EXISTS ( SELECT 1 FROM %i i WHERE i.change_id = c.id )", Tables::changes( $this->blog_id ), ...[ ...$chunk, $items ] ) );
 			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 			self::check();
 		}
+
+		return $limit > 0 && count( $runs ) === $limit ? (int) end( $runs ) : 0;
 	}
 
 	/**
