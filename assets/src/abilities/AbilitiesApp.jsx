@@ -539,6 +539,15 @@ export default function AbilitiesApp() {
 	);
 	dataRef.current = data;
 
+	// Rows that leave the list, as a review does, can leave this page past the
+	// end; show the last page rather than an empty one that says nothing matches.
+	const lastPage = Math.max( 1, paginationInfo.totalPages );
+	useEffect( () => {
+		if ( ! isLoading && view.page > lastPage ) {
+			setView( ( prev ) => ( { ...prev, page: lastPage } ) );
+		}
+	}, [ isLoading, view.page, lastPage ] );
+
 	// The list the summary line opened, if any, and the Status filter.
 	const filterOf = ( field ) =>
 		( view.filters || [] ).find( ( filter ) => filter.field === field )

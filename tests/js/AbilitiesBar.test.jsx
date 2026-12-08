@@ -431,6 +431,27 @@ test( 'a later change takes the Undo of an earlier review away', async () => {
 	expect( snackbar() ).toBeNull();
 } );
 
+test( 'a review that empties the last page goes back a page', async () => {
+	const rows = Array.from( { length: 21 }, ( _, index ) =>
+		row(
+			`albert/ability-${ String( index ).padStart( 2, '0' ) }`,
+			`Ability ${ String( index ).padStart( 2, '0' ) }`,
+			{ isNew: true }
+		)
+	);
+	await load( '?page=albert-abilities&review=new&paged=2', rows );
+
+	expect( container.querySelectorAll( 'tbody tr' ) ).toHaveLength( 1 );
+
+	click( rowBox( 'Ability 20' ) );
+	click( button( 'Mark as reviewed' ) );
+	await frame();
+
+	expect( container.querySelector( '.albert-abilities__empty' ) ).toBeNull();
+	expect( container.querySelectorAll( 'tbody tr' ) ).toHaveLength( 20 );
+	expect( window.location.search ).not.toContain( 'paged=' );
+} );
+
 test( 'a modified click on a summary count is left to the browser', async () => {
 	await load( '?page=albert-abilities' );
 
