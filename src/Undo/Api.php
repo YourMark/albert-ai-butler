@@ -18,8 +18,8 @@ use Albert\OAuth\Server\ConnectionContext;
  *
  * Detect support with `class_exists( \Albert\Undo\Api::class ) && \Albert\Undo\Api::VERSION >= 1`.
  * The classes marked `@api` (this one, {@see ChangeQuery}, {@see History},
- * {@see Revert\Reverter}, the retention {@see Retention\Registrar}) are the
- * only ones an add-on may use; everything else under `Albert\Undo` is internal.
+ * {@see Revert\Reverter}, the retention {@see Retention\Registrar} and
+ * {@see Retention\RetentionPolicy}) are the only ones an add-on may use; everything else under `Albert\Undo` is internal.
  *
  * @api
  * @since 1.7.0

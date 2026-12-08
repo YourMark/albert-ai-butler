@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\Undo\FailureCounter;
+use Albert\Undo\Retention\FreeRetentionPolicy;
 use Albert\Undo\Retention\Registrar;
 use Albert\Undo\Retention\RetentionPolicy;
 use Albert\Undo\Storage\Repository;
@@ -21,9 +22,10 @@ use Albert\Undo\Storage\Repository;
  * Nightly WP-Cron job that holds the change journal to its retention policy.
  *
  * Drops each session's records of the items newer sessions changed, beyond
- * what the policy keeps per item. A policy with a time limit also prunes
- * whole sessions by age: a pruned item keeps its row, so the entry can still
- * say what happened, and entries go {@see self::DELETE_AFTER_DAYS} later.
+ * what Free and the policy keep per item. A policy with a time limit also
+ * prunes sessions by age, except their records of items Free's floor keeps:
+ * a pruned item keeps its row, so the entry can still say what happened, and
+ * goes {@see self::DELETE_AFTER_DAYS} later.
  *
  * @since 1.7.0
  */
@@ -113,7 +115,7 @@ class ChangeJournalPrune implements Hookable {
 			$now    = time();
 
 			$this->repository->close_abandoned( gmdate( 'Y-m-d H:i:s', $now - self::ABANDONED_SECONDS ) );
-			$this->repository->drop_superseded( $policy->sessions_per_item() );
+			$this->repository->drop_superseded( FreeRetentionPolicy::sessions_kept( $policy ) );
 			foreach ( Repository::cutoffs( $policy ) as $cutoff ) {
 				$this->repository->prune_older_than( $cutoff );
 			}
@@ -144,7 +146,7 @@ class ChangeJournalPrune implements Hookable {
 	 */
 	public static function superseded_by( int $blog_id, int $change_id ): void {
 		try {
-			( new Repository( $blog_id ) )->drop_superseded_by( $change_id, Registrar::current()->sessions_per_item() );
+			( new Repository( $blog_id ) )->drop_superseded_by( $change_id, FreeRetentionPolicy::sessions_kept( Registrar::current() ) );
 		} catch ( \Throwable $e ) {
 			// The nightly prune retries; the call it follows must not fail for it.
 			FailureCounter::record( 1 );
