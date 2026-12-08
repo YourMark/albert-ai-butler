@@ -177,7 +177,7 @@ Website: https://yourmark.nl
 
 **Improvements**
 
-- The Claude Desktop install file is much smaller, and so is Albert: it now carries Albert's own small connector instead of a general-purpose one. After this update Claude Desktop asks you to approve the connection once more; after that it stays connected across updates and restarts.
+- The Claude Desktop install file is much smaller, and so is Albert: it now carries Albert's own small connector instead of a general-purpose one. A file you installed before keeps working as it is. To switch, download the file again from Connections and install it: Claude Desktop asks you to approve the connection once, and after that it stays connected across restarts.
 
 **Developer**
 

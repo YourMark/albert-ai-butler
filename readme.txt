@@ -200,7 +200,7 @@ Yes. Connections use OAuth 2.0, the same standard as Google and GitHub. Your ass
 
 = What is in the Claude Desktop install file? =
 
-Claude Desktop cannot reach a site that only runs on your computer through its usual connectors, so for a local site Albert offers a small install file instead. It holds your site's address and Albert's small connector, which Claude Desktop runs on its own built-in Node.js. There is no password or key inside: Claude still asks you to approve the connection in your browser, and remembers that approval on your computer. The connector is plain, readable code in `assets/claude-desktop/`.
+Claude Desktop cannot reach a site that only runs on your computer through its usual connectors, so for a local site Albert offers a small install file instead. It holds your site's address and Albert's small connector, which Claude Desktop runs on its own built-in Node.js. There is no password or key inside: Claude still asks you to approve the connection in your browser. The connector remembers that approval in the `.albert-ai-butler/claude-desktop` folder in your home folder. Revoking Claude Desktop on the Connections screen ends the connection, and deleting that folder removes what it saved. The connector is plain, readable code in `assets/claude-desktop/`.
 
 = Does it cost anything? =
 
@@ -240,7 +240,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 **Improvements**
 
-* The Claude Desktop install file is much smaller, and so is Albert: it now carries Albert's own small connector instead of a general-purpose one. After this update Claude Desktop asks you to approve the connection once more; after that it stays connected across updates and restarts.
+* The Claude Desktop install file is much smaller, and so is Albert: it now carries Albert's own small connector instead of a general-purpose one. A file you installed before keeps working as it is. To switch, download the file again from Connections and install it: Claude Desktop asks you to approve the connection once, and after that it stays connected across restarts.
 
 **Developer**
 
