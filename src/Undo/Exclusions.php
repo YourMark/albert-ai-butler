@@ -51,11 +51,12 @@ final class Exclusions {
 	public const CONTROL = 'control';
 
 	/**
-	 * Options rewritten by WordPress itself. A trailing `*` matches a prefix.
+	 * Options rewritten by WordPress itself (`post_count` on multisite, as posts
+	 * are published or deleted). A trailing `*` matches a prefix.
 	 *
 	 * @var array<int, string>
 	 */
-	private const NOISE_OPTIONS = [ '_transient_*', '_site_transient_*', 'cron', 'rewrite_rules', 'auto_updater.lock', 'core_updater.lock' ];
+	private const NOISE_OPTIONS = [ '_transient_*', '_site_transient_*', 'cron', 'rewrite_rules', 'auto_updater.lock', 'core_updater.lock', 'post_count' ];
 
 	/**
 	 * Options holding credentials.
