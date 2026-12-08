@@ -265,7 +265,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * View User is deprecated and will be removed in a future release. It keeps working until then. On WordPress 7.2 your assistant is pointed to WordPress's Query Users, which returns everything View User does (not on multisite, and not while Albert Premium before 1.2.0 is active). Before WordPress 7.2 the Abilities screen and notification say Query Users arrives with it. If your own skills or instructions name View User, change them to Query Users once your site runs WordPress 7.2.
 * On WordPress 7.2, assistants connected through Albert can search WordPress's Query Users by name or username, and Query Content by text, by category or tag, and in the order they ask. Everything else on your site sees WordPress's abilities exactly as WordPress ships them.
 * Privacy mode now decides how a user search uses email addresses, in Find Users and Query Users. On Balanced an address only matches when it is complete, so "@gmail.com" lists nobody. On Strict email addresses are never searched, and your assistant is told why. Off works as before.
-* A user search term no longer reaches the activity log.
+* A user search term no longer reaches Albert's activity log, or Albert Premium's with Premium 1.1.0 or later.
 
 **Fixes**
 
