@@ -170,7 +170,7 @@ export function registerFreeSeams() {
 											'The oldest change kept is from <time>%s</time>.',
 											'albert-ai-butler'
 										),
-										dayLabel( dayOf( oldest ) )
+										dayLabel( dayOf( oldest ), true )
 									),
 									{ time: <time dateTime={ oldest } /> }
 								) }

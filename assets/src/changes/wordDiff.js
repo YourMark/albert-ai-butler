@@ -6,13 +6,14 @@
 const MAX_WORDS = 400;
 
 /**
- * Split into words and the spaces between them, so joining gives the text back.
+ * Split into words, punctuation marks and the spaces between them, so joining
+ * gives the text back and "test," still shares "test" with "test".
  *
  * @param {string} text Text.
  * @return {string[]} Tokens.
  */
-function tokens( text ) {
-	return text.match( /\s+|[^\s]+/g ) || [];
+export function tokens( text ) {
+	return text.match( /\s+|[\p{L}\p{N}_'’-]+|[^\s\p{L}\p{N}_'’-]/gu ) || [];
 }
 
 /**
