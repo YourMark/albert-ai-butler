@@ -125,7 +125,7 @@ class AdapterNudgeTest extends TestCase {
 
 		$this->assertSame( 'warning', $item['tone'] );
 		$this->assertFalse( $item['dismissible'], 'It clears itself once the plugin is active.' );
-		$this->assertSame( 'Install and activate MCP Adapter', $item['action']['label'] );
+		$this->assertSame( 'Install and activate the MCP Adapter', $item['action']['label'] );
 		$this->assertStringContainsString( 'update.php?action=install-plugin&plugin=mcp-adapter', html_entity_decode( $item['action']['url'] ) );
 		$this->assertSame( [ 'data-albert-adapter-install' => 'install' ], $item['action']['attributes'] );
 	}
@@ -217,7 +217,7 @@ class AdapterNudgeTest extends TestCase {
 
 		remove_filter( 'file_mod_allowed', '__return_false' );
 
-		$this->assertSame( 'Activate MCP Adapter', $item['action']['label'] );
+		$this->assertSame( 'Activate the MCP Adapter', $item['action']['label'] );
 		$this->assertSame( [ 'data-albert-adapter-install' => 'activate' ], $item['action']['attributes'] );
 		$this->assertStringContainsString( 'plugins.php?action=activate&plugin=' . rawurlencode( AdapterSource::PLUGIN_FILE ), html_entity_decode( $item['action']['url'] ) );
 		$this->assertStringContainsString( 'It is installed on this site but not active.', $item['detail'] );
@@ -284,7 +284,7 @@ class AdapterNudgeTest extends TestCase {
 
 		$this->assertStringContainsString( '<tr class="plugin-update-tr active albert-adapter-row">', $row );
 		$this->assertStringContainsString( 'colspan="3"', $row );
-		$this->assertStringContainsString( 'Install and activate MCP Adapter', $row );
+		$this->assertStringContainsString( 'Install and activate the MCP Adapter', $row );
 	}
 
 	/**
@@ -318,7 +318,7 @@ class AdapterNudgeTest extends TestCase {
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
 		$for_editor = $context->add_context( [ 'abilities' => [] ], [], DiscoveryContext::DISCOVERY_ABILITY, null, $server );
 
-		$this->assertStringContainsString( 'Install and activate MCP Adapter', $for_admin['notice'] );
+		$this->assertStringContainsString( 'Install and activate the MCP Adapter', $for_admin['notice'] );
 		$this->assertArrayNotHasKey( 'notice', $for_editor );
 	}
 

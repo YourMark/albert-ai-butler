@@ -62,7 +62,7 @@ $items = [
 		'title'              => 'Assistants can\'t connect while permalinks are set to Plain',
 		'detail'             => 'Albert\'s sign-in addresses need a permalink structure. Choose any other setting, such as Post name.',
 		'action'             => [
-			'label' => 'Change permalinks',
+			'label' => 'Change the permalinks',
 			'url'   => '#permalinks',
 		],
 		'blocks_connections' => true,
@@ -73,7 +73,7 @@ $items = [
 		'title'              => 'New assistants can\'t connect: the connection limit is reached',
 		'detail'             => 'This site allows 25 connected apps, and every place is in use.',
 		'action'             => [
-			'label' => 'Open Connections',
+			'label' => 'Open the Connections screen',
 			'url'   => '#connections',
 		],
 		'blocks_connections' => true,
@@ -112,7 +112,7 @@ $items = [
 		'title'       => '3 skills apply to this site but no assistant can read them',
 		'detail'      => 'Fetching a skill needs the Get skill ability, which is switched off.',
 		'action'      => [
-			'label' => 'Switch on Get skill',
+			'label' => 'Switch on the Get skill ability',
 			'url'   => '#skills',
 		],
 		'dismissible' => true,

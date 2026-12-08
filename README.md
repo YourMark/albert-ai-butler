@@ -193,6 +193,7 @@ Website: https://yourmark.nl
 - The item about skills your assistant can't reach says which ability it switches on.
 - Problems and warnings now have one home: a bell at the end of Albert's tab bar opens a list of them on every Albert screen, problems first. The Dashboard's status card says when assistants can't connect, and Needs your attention lists the rest.
 - Every notification says how long ago it appeared, in WordPress's own words ("3 hours ago"). Albert notes when it first saw each one, and starts over when one goes and comes back.
+- Notification buttons name what they do, without a count: "Review the new abilities", "Change the permalinks", "Install and activate the MCP Adapter". The count is in the title.
 - Labels such as Deprecated and an ability's Read or Write follow its name on the same line, on the Abilities screen and in an ability's panel, instead of sitting above or below it.
 - Dismissing a warning now hides it for the whole site until its state changes, for example when another ability arrives, instead of for one person for 90 days. A dismissal made before this update carries over to the whole site.
 - The notice about new abilities shows on the review page only. Elsewhere on the Abilities screen, the count of new abilities links there.
