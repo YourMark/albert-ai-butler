@@ -134,6 +134,55 @@ final class BlockPlanner {
 	}
 
 	/**
+	 * Which of one change's block parts are still in place in some content,
+	 * given only that content's top-level block hashes: the parts
+	 * {@see self::plan()} would bring back. Keys as `plan()` gives them.
+	 *
+	 * @param string             $before      The content before the change.
+	 * @param array<int, mixed>  $after_tree  The block tree the change left.
+	 * @param array<int, string> $live_hashes Top-level block hashes of the content to check.
+	 *
+	 * @return array<string, bool> Part key => in place. Empty when the content
+	 *         was rearranged too much to tell (`blocks_unmatched`).
+	 * @since 1.7.0
+	 */
+	public static function intact( string $before, array $after_tree, array $live_hashes ): array {
+		$before_blocks = self::top_level( $before );
+		$after         = array_map( static fn( $node ): string => (string) $node[1], $after_tree );
+		$after_names   = array_map( static fn( $node ): string => (string) $node[0], $after_tree );
+		$at            = self::matches( $after, $live_hashes );
+
+		if ( $after !== [] && ( count( $after ) - count( $at ) ) * 2 > count( $after ) ) {
+			return [];
+		}
+
+		$intact = [];
+		$keys   = [];
+		foreach ( self::hunks( array_map( [ BlockTree::class, 'hash' ], $before_blocks ), $after ) as [ $b_from, $b_to, $a_from, $a_to ] ) {
+			$part = self::describe( array_slice( $before_blocks, $b_from, $b_to - $b_from ), array_slice( $after_names, $a_from, $a_to - $a_from ), array_slice( $after, $a_from, $a_to - $a_from ), $a_from > 0 ? $after[ $a_from - 1 ] : null );
+
+			$keys[ $part['key'] ] = ( $keys[ $part['key'] ] ?? 0 ) + 1;
+			$key                  = $keys[ $part['key'] ] > 1 ? $part['key'] . '-' . $keys[ $part['key'] ] : $part['key'];
+
+			$intact[ $key ] = ! is_string( self::place( $at, $a_from, $a_to, count( $after ), count( $live_hashes ) ) );
+		}
+
+		return $intact;
+	}
+
+	/**
+	 * Top-level block hashes of some content.
+	 *
+	 * @param string $content The content.
+	 *
+	 * @return array<int, string>
+	 * @since 1.7.0
+	 */
+	public static function hashes( string $content ): array {
+		return array_map( [ BlockTree::class, 'hash' ], self::top_level( $content ) );
+	}
+
+	/**
 	 * Top-level blocks of some content, without the whitespace between them.
 	 *
 	 * @param string $content The content.

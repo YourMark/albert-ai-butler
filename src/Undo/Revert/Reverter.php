@@ -141,6 +141,13 @@ final class Reverter {
 	private array $observed = [];
 
 	/**
+	 * Change sources looked up while planning, by change id.
+	 *
+	 * @var array<int, string>
+	 */
+	private array $sources = [];
+
+	/**
 	 * Whether a revert of this request holds a transaction open.
 	 *
 	 * @var bool
@@ -739,21 +746,26 @@ final class Reverter {
 			];
 		}
 
-		if ( $whole['reason'] !== Reason::CHANGED_SINCE || ! is_array( $tree ) || ! is_string( $live[ $field ] ?? null ) ) {
+		// A later change of the content may have left this change's blocks alone: per block decides.
+		if ( ! in_array( $whole['reason'], [ Reason::CHANGED_SINCE, Reason::LATER_CHANGE ], true ) || ! is_array( $tree ) || ! is_string( $live[ $field ] ?? null ) ) {
 			return [ $whole ];
 		}
 
 		$planned = BlockPlanner::plan( (string) $before[ $field ], $tree, $live[ $field ] );
 		$parts   = [];
 
-		// No block-level difference to work with: the whole-content answer stands.
-		if ( $planned['parts'] === [] ) {
+		// No block-level difference to work with, or too rearranged to tell: the whole-content answer stands.
+		if ( $planned['parts'] === [] || ( $whole['reason'] === Reason::LATER_CHANGE && in_array( Reason::BLOCKS_UNMATCHED, array_column( $planned['parts'], 'reason' ), true ) ) ) {
 			return [ $whole ];
 		}
 
+		$by_later = in_array( Reason::CHANGED_SINCE, array_column( $planned['parts'], 'reason' ), true )
+			? $this->later_blocks( $entity, (string) $before[ $field ], $tree, $after )
+			: [];
+
 		foreach ( $planned['parts'] as $block ) {
 			$part  = array_merge( $this->part( $item, $thing, $entity, $field, $block['outcome'], $block['reason'] ), $block );
-			$later = $block['reason'] === Reason::CHANGED_SINCE ? self::later_on_block( $entity, (string) $before[ $field ], $tree, (string) $block['key'], $after ) : null;
+			$later = $block['reason'] === Reason::CHANGED_SINCE ? ( $by_later[ (string) $block['key'] ] ?? null ) : null;
 			if ( $later !== null ) {
 				$part['reason'] = Reason::LATER_CHANGE;
 				$part['_later'] = $later;
@@ -824,7 +836,7 @@ final class Reverter {
 	 */
 	private function later_on( Entity $entity, ?string $field, array $after_hash, array $after ): ?int {
 		foreach ( $after as $later ) {
-			if ( $later['entity_type'] !== $entity->type || $later['entity_key'] !== $entity->key() ) {
+			if ( $later['entity_type'] !== $entity->type || $later['entity_key'] !== $entity->key() || $this->is_revert( (int) $later['change_id'] ) ) {
 				continue;
 			}
 
@@ -841,37 +853,56 @@ final class Reverter {
 	}
 
 	/**
-	 * The later assistant change that changed a block this change left, if any.
+	 * Which later assistant change changed each block this change left.
 	 *
 	 * {@see self::later_on()} needs the whole content as this change left it,
 	 * so a person's edit to another block in between would make an assistant's
 	 * later edit of this block read as someone else's. Per block instead: the
-	 * newest later change that started with the block still as this change
-	 * left it is the one that changed it.
+	 * newest later change that started with the block as this change left it,
+	 * and left it otherwise, changed it. Each later change is planned once.
 	 *
 	 * @param Entity                           $entity The post.
 	 * @param string                           $before The content before this change.
 	 * @param array<int, mixed>                $tree   The block tree this change left.
-	 * @param string                           $key    The block part's key.
 	 * @param array<int, array<string, mixed>> $after  Later items on the thing.
 	 *
-	 * @return int|null The later change's id.
+	 * @return array<string, int> Block part key => the later change's id.
 	 */
-	private static function later_on_block( Entity $entity, string $before, array $tree, string $key, array $after ): ?int {
+	private function later_blocks( Entity $entity, string $before, array $tree, array $after ): array {
+		$found = [];
+
 		foreach ( array_reverse( $after ) as $later ) {
 			$started = is_array( $later['before'] ?? null ) ? ( $later['before']['post_content'] ?? null ) : null;
-			if ( $later['entity_type'] !== $entity->type || $later['entity_key'] !== $entity->key() || ! is_string( $started ) ) {
+			$left    = is_string( $later['after_blocks'] ?? null ) ? json_decode( $later['after_blocks'], true ) : null;
+			if ( $later['entity_type'] !== $entity->type || $later['entity_key'] !== $entity->key() || ! is_string( $started ) || ! is_array( $left ) || $this->is_revert( (int) $later['change_id'] ) ) {
 				continue;
 			}
 
-			foreach ( BlockPlanner::plan( $before, $tree, $started )['parts'] as $part ) {
-				if ( $part['key'] === $key && $part['outcome'] === RevertPlan::BACK ) {
-					return (int) $later['change_id'];
+			$at_start = BlockPlanner::intact( $before, $tree, BlockPlanner::hashes( $started ) );
+			$at_end   = BlockPlanner::intact( $before, $tree, array_map( static fn( $node ): string => (string) $node[1], $left ) );
+			foreach ( $at_start as $key => $intact ) {
+				if ( $intact && ! ( $at_end[ $key ] ?? false ) && ! isset( $found[ $key ] ) ) {
+					$found[ $key ] = (int) $later['change_id'];
 				}
 			}
 		}
 
-		return null;
+		return $found;
+	}
+
+	/**
+	 * Whether a change is a revert: it takes changes back, it does not build on them.
+	 *
+	 * @param int $change_id The change.
+	 *
+	 * @return bool
+	 */
+	private function is_revert( int $change_id ): bool {
+		if ( ! array_key_exists( $change_id, $this->sources ) ) {
+			$this->sources[ $change_id ] = (string) ( $this->repository->entry( $change_id )['source'] ?? '' );
+		}
+
+		return $this->sources[ $change_id ] === WindowContext::SOURCE_REVERT;
 	}
 
 	/**
