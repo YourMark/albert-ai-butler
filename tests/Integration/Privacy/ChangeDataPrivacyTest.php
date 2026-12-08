@@ -12,6 +12,8 @@ use Albert\Database\Tables;
 use Albert\OAuth\Server\ConnectionContext;
 use Albert\Privacy\ChangeDataPrivacy;
 use Albert\Tests\TestCase;
+use Albert\Undo\ChangeQuery;
+use Albert\Undo\History;
 use Albert\Undo\Revert\Reverter;
 use Albert\Undo\Storage\Repository;
 use Albert\Undo\Window;
@@ -232,6 +234,9 @@ class ChangeDataPrivacyTest extends TestCase {
 		$this->assertGreaterThan( 0, $change );
 		$this->assertSame( [], $this->kept_with( $change, 'gone@example.test' ) );
 		$this->assertSame( [], $this->kept_with( $change, '555-0100' ) );
+
+		$listed = array_column( ( new History() )->things( new ChangeQuery() )['things'], 'label', 'key' );
+		$this->assertSame( 'A deleted account', $listed[ "user:{$gone}" ] ?? null, 'Named in words, not by its key.' );
 	}
 
 	/**

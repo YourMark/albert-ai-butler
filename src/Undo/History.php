@@ -637,7 +637,9 @@ final class History {
 		}
 
 		if ( ! $base['exists'] && $base['label'] === $key ) {
-			$base['label'] = $this->kept_name( $key ) ?? $key;
+			// A deleted account's kept versions are erased with it, so no name is left to show.
+			$fallback      = $thing->type === Thing::USER ? __( 'A deleted account', 'albert-ai-butler' ) : $key;
+			$base['label'] = $this->kept_name( $key ) ?? $fallback;
 		}
 
 		return $base;
