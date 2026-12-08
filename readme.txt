@@ -236,6 +236,23 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 == Changelog ==
 
+= 1.7.0 =
+
+**Improvements**
+
+* New abilities stay on a review list until you switch them on or off, or mark them as reviewed to keep them off. The Abilities screen can list just those, with a count and Undo, and Needs your attention links there. The notice about new abilities on every admin screen is gone.
+* At the start of a conversation, an administrator's assistant is told how many abilities await review and where to review them.
+* When the endpoint address set in your site's code can't be used, Needs your attention names the address, says why (for example "it uses port 3000") and what Albert needs, and links to Connections, which gives the same reason. Assistants still connect through the site's own address, so it is now a warning you can dismiss.
+* The item about skills your assistant can't reach says which ability it switches on.
+
+**Fixes**
+
+* After the first admin page you opened, nothing said which new abilities still needed a decision. Albert now keeps track until each one is reviewed.
+
+**Developer**
+
+* Abilities screen rows carry `isNew` and `newSince`. New REST routes `abilities/reviewed`, `abilities/unreviewed` and `abilities/dismiss-review-notice`. The review list is the `albert_abilities_to_review` option, which a connection cannot write.
+
 = 1.6.0 =
 Your assistant can now manage menus, comments and revisions, search your whole site and report Site Health. Requires WordPress 7.1 and PHP 8.2.
 

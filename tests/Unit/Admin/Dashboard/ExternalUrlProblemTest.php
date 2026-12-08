@@ -42,6 +42,7 @@ class ExternalUrlProblemTest extends TestCase {
 			'other scheme'      => [ 'ftp://tunnel.example.com', 'it doesn\'t start with http:// or https://' ],
 			'no host'           => [ 'https://', 'it has no host name' ],
 			'credentials'       => [ 'https://user:secret@tunnel.example.com', 'it contains a user name or password' ],
+			'ipv6'              => [ 'http://[::1]/', 'it is an IPv6 address' ],
 			'unsupported port'  => [ 'http://203.0.113.10:3000', 'it uses port 3000' ],
 			'private address'   => [ 'http://10.0.0.5', 'its host name points to a private or local network address' ],
 			'loopback, port 80' => [ 'http://127.0.0.1:80', 'its host name points to a private or local network address' ],

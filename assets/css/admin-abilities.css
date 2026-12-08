@@ -101,12 +101,13 @@
 	justify-content: flex-end;
 }
 
-/* The kebab column, last before DataViews' own (hidden) actions column.
-   DataViews gives every cell a 15ch minimum, which made this column as wide
-   as the rest; without it the view's 1% width holds. */
+/* The kebab column: last before DataViews' own (hidden) actions column, and
+   last in Albert's own table. Both give every cell a 15ch minimum, which made
+   this column as wide as the rest; without it the view's 1% width holds. */
 .albert-abilities__card .dataviews-view-table tr > :nth-last-child(2)
-.dataviews-view-table__cell-content-wrapper {
-	min-width: 0;
+.dataviews-view-table__cell-content-wrapper,
+.albert-abilities__card .albert-data-table td:last-child {
+	min-inline-size: 0;
 }
 
 /* Bottom centre, above the admin footer, like core's own snackbars. */
