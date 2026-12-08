@@ -245,6 +245,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 **Developer**
 
 * `albert/privacy/personal_keys` starts from the full key list for `core/users-query`, `core/content-query` and `core/get-user-info`, as for Albert's own abilities.
+* Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
 
 = 1.6.0 =
 Your assistant can now manage menus, comments and revisions, search your whole site and report Site Health. Requires WordPress 7.1 and PHP 8.2.
