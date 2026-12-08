@@ -59,6 +59,8 @@ final class SkillSwitch {
 	/**
 	 * Switch a skill on or off.
 	 *
+	 * Fires `albert/skills/changed` when the state changes.
+	 *
 	 * @param string $slug The skill.
 	 * @param bool   $on   Whether it is on.
 	 *
@@ -66,11 +68,31 @@ final class SkillSwitch {
 	 * @since 1.7.0
 	 */
 	public static function set( string $slug, bool $on ): void {
-		$off = array_values( array_diff( self::off(), [ $slug ] ) );
+		$was_on = self::is_on( $slug );
+		$off    = array_values( array_diff( self::off(), [ $slug ] ) );
 		if ( ! $on ) {
 			$off[] = $slug;
 		}
 
 		update_option( self::OPTION, $off, false );
+
+		if ( $was_on !== $on && self::is_on( $slug ) === $on ) {
+			/** This action is documented in src/MCP/Skills/OwnerSkills.php */
+			do_action( 'albert/skills/changed', $slug, $on ? 'switched_on' : 'switched_off', get_current_user_id() );
+		}
+	}
+
+	/**
+	 * Drop a deleted skill from the list, so a new skill under its name starts on.
+	 *
+	 * @param string $slug The skill.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	public static function forget( string $slug ): void {
+		if ( ! self::is_on( $slug ) ) {
+			update_option( self::OPTION, array_values( array_diff( self::off(), [ $slug ] ) ), false );
+		}
 	}
 }

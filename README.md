@@ -180,6 +180,10 @@ Website: https://yourmark.nl
 **Features**
 
 - **Plugins.** Your assistant can list the installed plugins with their versions, which are active and which have an update waiting, using what WordPress already learned at its last update check. It also knows which versions of Albert and the MCP Adapter the site runs, so a bug report no longer needs a trip to the Plugins screen.
+- Write your own skills in Albert > Skills: start blank or from a template (House style, Page recipes, Hands off), and choose the abilities each one is sent along with. Upload a skill as a single .md file in the Agent Skills format, or download any skill in the same format. A file never grants an assistant extra permissions.
+- Add your own lines under one of Albert's or an add-on's skills, and keep getting their updates. Or replace the whole text; when the maker then updates it, compare both side by side and use the new version (your text stays as your own lines) or keep yours.
+- Switch any skill on or off from the Skills list, and see a short reason when a skill cannot be used now. Each skill keeps a history of your saved versions.
+- The Abilities screen shows the skills sent along with each ability, and lets you link or unlink your own skills there.
 
 **Improvements**
 
@@ -207,6 +211,8 @@ Website: https://yourmark.nl
 - Deprecated: `albert/skills/files`. It still starts from Albert's own files, passed at their 1.6.0 paths (`skills/block-editor.md`), so removing or replacing one still works. Extra files now join the skills registry, so they are in the skills index as well as the prompts, and are offered as before, without their `requires`. Register skills through `albert/skills/registry` instead.
 - New filter `albert/skills/available` lets an add-on withhold a skill from a user or connection. It can only narrow what Albert offers.
 - Owner skills, additions and customised copies are stored in a private `albert_skill` post type with revisions, and switched-off skills in `albert_disabled_skills`. Neither, nor a skill's revisions, can be written or deleted over an assistant connection, and the revision abilities treat a skill post as not found; uninstall removes both. A refused write fires `albert/safe_mode/skill_write_blocked`.
+- New filters `albert/skills/templates` (add starting texts for new skills) and `albert/skills/editable` (refuse edits to a skill's text with a reason; never consulted by the on/off switch), and the action `albert/skills/changed` (slug, what changed, user) for every change the owner makes to a skill.
+- Abilities screen rows carry `skills`, the skills sent along with that ability; the payload carries `ownSkills`.
 
 **Credits**
 
