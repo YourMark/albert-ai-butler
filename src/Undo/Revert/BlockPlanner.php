@@ -170,6 +170,30 @@ final class BlockPlanner {
 	}
 
 	/**
+	 * Where the first block a hunk left is in some content now, so the block
+	 * editor can point at it. Always one top-level index: hunks are top-level
+	 * blocks, so a change inside a Group points at the Group. Null for a hunk
+	 * that only removed blocks, whose block is no longer there, or whose block
+	 * has identical twins: pointing at none beats pointing at the wrong one.
+	 *
+	 * @param string             $key  A hunk's key, as {@see self::diff()} gives it.
+	 * @param array<int, string> $live Top-level block hashes of the content now.
+	 *
+	 * @return array<int, int>|null
+	 * @since 1.7.0
+	 */
+	public static function path( string $key, array $live ): ?array {
+		$hash = explode( '#', $key, 2 )[1] ?? '';
+		if ( $hash === '' || str_starts_with( $hash, 'after-' ) ) {
+			return null;
+		}
+
+		$found = array_keys( $live, $hash, true );
+
+		return count( $found ) === 1 ? [ (int) $found[0] ] : null;
+	}
+
+	/**
 	 * Which of one change's block parts are still in place in some content,
 	 * given only that content's top-level block hashes: the parts
 	 * {@see self::plan()} would bring back. Keys as `plan()` gives them.

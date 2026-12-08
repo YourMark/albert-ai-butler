@@ -300,10 +300,11 @@
 	color: var(--albert-color-text-muted);
 }
 
+/* Muted, not faint: core's `code` tint under it leaves faint below 4.5:1. */
 .albert-change__ability {
 	font-family: var(--albert-font-family-mono);
 	font-size: var(--albert-font-size-mono-sm);
-	color: var(--albert-color-text-faint);
+	color: var(--albert-color-text-muted);
 }
 
 .albert-change__status {

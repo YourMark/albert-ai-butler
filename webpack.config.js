@@ -38,6 +38,10 @@ module.exports = {
 		abilities: path.resolve( __dirname, 'assets/src/abilities/index.js' ),
 		context: path.resolve( __dirname, 'assets/src/context/index.js' ),
 		changes: path.resolve( __dirname, 'assets/src/changes/index.js' ),
+		'changes-editor': path.resolve(
+			__dirname,
+			'assets/src/changes-editor/index.js'
+		),
 		skills: path.resolve( __dirname, 'assets/src/skills/index.js' ),
 	},
 	output: {
