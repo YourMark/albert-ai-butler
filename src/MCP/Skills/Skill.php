@@ -274,7 +274,7 @@ class Skill {
 		if ( $unmet === [] && ! $when_unmet && ! $this->has_usable_ability() ) {
 			return [
 				'available' => false,
-				'label'     => __( 'None of the abilities it is for is switched on.', 'albert-ai-butler' ),
+				'label'     => __( 'None of its abilities is switched on.', 'albert-ai-butler' ),
 			];
 		}
 
