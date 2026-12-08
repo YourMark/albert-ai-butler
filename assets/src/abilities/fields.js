@@ -284,12 +284,10 @@ function ReviewMenu( { item, onMarkReviewed } ) {
 	);
 }
 
-// A badge id can appear on many rows, so the badge filter matches membership in
-// the row's badge-id array. DataViews' `isAny` operator is the one that checks
-// `fieldValue.includes( … )` when getValue returns an array (scalar `is` would
-// never match an array-valued field). Its filter value is an array, so the
-// toolbar wraps the selected id as `[ id ]`.
-const BADGE_FILTER = { operators: [ 'isAny' ], isPrimary: true };
+// A row can be in several lists, so the list filter matches membership in the
+// row's array: `isAny` checks `fieldValue.includes( … )`, and its filter value
+// is an array.
+const LIST_FILTER = { operators: [ 'isAny' ], isPrimary: true };
 
 /**
  * Build the DataViews fields array.
@@ -297,18 +295,11 @@ const BADGE_FILTER = { operators: [ 'isAny' ], isPrimary: true };
  * @param {Object}   options                Options.
  * @param {Array}    options.categories     Category filter elements ({ value, label }).
  * @param {Array}    options.sources        Source filter elements ({ value, label }).
- * @param {Array}    options.badges         Badge filter elements ({ value, label }).
  * @param {Function} options.onToggle       Toggle handler (item, nextEnabled).
  * @param {Function} options.onMarkReviewed Marks one new ability as reviewed.
  * @return {Array} DataViews fields.
  */
-export function getFields( {
-	categories,
-	sources,
-	badges,
-	onToggle,
-	onMarkReviewed,
-} ) {
+export function getFields( { categories, sources, onToggle, onMarkReviewed } ) {
 	return [
 		{
 			id: 'label',
@@ -367,22 +358,6 @@ export function getFields( {
 			getValue: ( { item } ) => item.source,
 			render: ( { item } ) => item.sourceLabel,
 		},
-		// Generic add-on indicator dimension. getValue returns the row's badge
-		// ids so the `contains` operator can match rows carrying a given badge.
-		{
-			id: 'badges',
-			label: __( 'Badges', 'albert-ai-butler' ),
-			enableHiding: false,
-			enableSorting: false,
-			elements: badges,
-			filterBy: BADGE_FILTER,
-			// Filters on the badges at page load once a row was switched here.
-			getValue: ( { item } ) =>
-				item.filterAs?.badges ??
-				( Array.isArray( item.badges )
-					? item.badges.map( ( badge ) => badge.id )
-					: [] ),
-		},
 		// The list the summary line opens, such as "New, to review". A row
 		// switched on or off on this page load stays in the "New" list until
 		// the page reloads; one marked as reviewed leaves it. The snackbar
@@ -393,7 +368,7 @@ export function getFields( {
 			enableHiding: false,
 			enableSorting: false,
 			elements: LIST_ELEMENTS,
-			filterBy: BADGE_FILTER,
+			filterBy: LIST_FILTER,
 			getValue: ( { item } ) => itemLists( item ),
 		},
 		{

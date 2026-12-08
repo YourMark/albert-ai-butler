@@ -21,7 +21,6 @@ const FILTERS = {
 	operation: { multiple: false, operator: 'is' },
 	source: { multiple: false, operator: 'is' },
 	status: { multiple: false, operator: 'is' },
-	badges: { multiple: true, operator: 'isAny' },
 };
 
 const DEFAULT_SORT = { field: 'label', direction: 'asc' };
@@ -88,26 +87,7 @@ function listFromParams( params ) {
  * @return {Object} The view with URL-derived overrides applied.
  */
 export function viewFromUrl( defaultView ) {
-	const parsed = sharedViewFromUrl( defaultView, { filters: FILTERS } );
-	// Deprecated is a list, not a badge to filter by: the badge filter keeps the rest.
-	const view = {
-		...parsed,
-		filters: ( parsed.filters || [] )
-			.map( ( filter ) =>
-				filter.field === 'badges'
-					? {
-							...filter,
-							value: filter.value.filter(
-								( id ) => id !== 'deprecated'
-							),
-					  }
-					: filter
-			)
-			.filter(
-				( filter ) =>
-					filter.field !== 'badges' || filter.value.length > 0
-			),
-	};
+	const view = sharedViewFromUrl( defaultView, { filters: FILTERS } );
 	const list = listFromParams(
 		new URLSearchParams( window.location.search )
 	);
@@ -129,6 +109,8 @@ export function syncViewToUrl( view, openId = null ) {
 	} );
 	const url = new URL( window.location.href );
 	url.searchParams.delete( LIST_PARAM );
+	// There is no badge filter; an old `badges=` link is ignored, and dropped here.
+	url.searchParams.delete( 'badges' );
 	const list = listOf( view );
 	if ( list ) {
 		url.searchParams.set( LIST_PARAM, list );
