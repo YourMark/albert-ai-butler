@@ -206,7 +206,8 @@ class NativeSkills implements Hookable {
 		$frontmatter = self::frontmatter( $skill );
 
 		// A JSON string is a valid YAML double-quoted scalar, so any description survives.
-		return "---\nname: " . $frontmatter['name']
+		// Quoted too, so a name such as `no` or `123` stays a string for a YAML 1.1 reader.
+		return "---\nname: " . wp_json_encode( $frontmatter['name'] )
 			. "\ndescription: " . wp_json_encode( $frontmatter['description'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE )
 			. "\n---\n\n" . $body . "\n";
 	}

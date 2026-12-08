@@ -248,7 +248,7 @@ class NativeSkillsTest extends TestCase {
 		$this->assertSame( self::URI, $result['contents'][0]['uri'] );
 		$this->assertSame( 'text/markdown', $result['contents'][0]['mimeType'] );
 		$this->assertSame(
-			"---\nname: native-fixture\ndescription: \"Use this: when testing \\\"native\\\" skills.\"\n---\n\n" . self::BODY . "\n",
+			"---\nname: \"native-fixture\"\ndescription: \"Use this: when testing \\\"native\\\" skills.\"\n---\n\n" . self::BODY . "\n",
 			$result['contents'][0]['text']
 		);
 		$this->assertSame( [ [ 'native-fixture', 'native', hash( 'sha256', $result['contents'][0]['text'] ) ] ], $served, 'The digest covers the whole file served.' );
