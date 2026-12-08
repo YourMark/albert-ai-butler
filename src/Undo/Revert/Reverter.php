@@ -1290,9 +1290,10 @@ final class Reverter {
 					continue;
 				}
 
+				$note = [];
 				if ( $group['op'] === Writer::POST_FIELDS && array_intersect_key( (array) $group['values'], array_flip( [ 'post_title', 'post_content', 'post_excerpt' ] ) ) !== [] ) {
 					// A recovery point: the state just before the revert, as a revision.
-					$notes += self::recovery_point( (int) $entity->parts[0] );
+					$note = self::recovery_point( (int) $entity->parts[0] );
 				}
 
 				$result = $writer->write( $entity, $group['op'], $group['values'], $group['expect'] );
@@ -1300,6 +1301,7 @@ final class Reverter {
 					$failure = $result;
 					break;
 				}
+				$notes += $note;
 
 				if ( $entity->type === Entity::POST && ( $pre['post_date_gmt'] ?? null ) === self::FLOATING_DATE ) {
 					$floating[ $entity->id() ] = true;
@@ -1343,7 +1345,8 @@ final class Reverter {
 	 * undone from the revisions screen.
 	 *
 	 * When revisions are off for the post there is none, and the owner should
-	 * know: undoing the revert then needs Albert's own record of it.
+	 * know: undoing the revert then needs Albert's own record of it. The
+	 * caller keeps the note only once the write happened.
 	 *
 	 * @param int $post_id The post.
 	 *
@@ -1351,7 +1354,11 @@ final class Reverter {
 	 */
 	private static function recovery_point( int $post_id ): array {
 		$post = get_post( $post_id );
-		if ( $post !== null && wp_revisions_enabled( $post ) ) {
+		if ( $post === null ) {
+			return [];
+		}
+
+		if ( wp_revisions_enabled( $post ) ) {
 			// Null when the latest revision already holds this state: that one is the recovery point.
 			wp_save_post_revision( $post_id );
 			return [];
@@ -1360,7 +1367,7 @@ final class Reverter {
 		return [
 			RevertResult::NO_RECOVERY_REVISION => [
 				'code'    => RevertResult::NO_RECOVERY_REVISION,
-				'message' => __( 'No recovery revision: revisions are off on this site.', 'albert-ai-butler' ),
+				'message' => __( 'Revisions are off for this post, so there is no recovery revision.', 'albert-ai-butler' ),
 			],
 		];
 	}
