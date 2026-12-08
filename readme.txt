@@ -253,6 +253,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * Searching users by the administrator role no longer waits for approval in safe mode. A search only finds people; it gives nobody a role.
 * When the server cannot create the keys that sign sign-ins at all, administrators see why on Albert's screens and the Plugins screen, and the sign-in window says so instead of showing a library error.
 * Safe mode is ready for the settings writer WordPress is planning: when it arrives, a change to your site's settings through it waits for your approval.
+* On a phone, Albert's tabs no longer sit under the WordPress admin bar, so every tab can be tapped.
 
 **Developer**
 
