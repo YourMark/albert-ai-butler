@@ -250,6 +250,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 * Skills are Agent Skills folders, `skills/<name>/SKILL.md`, with Albert's own keys under `metadata`: `requires`, `abilities` (the abilities a skill belongs to) and `priority`. `albert/skills/registry` takes `abilities` and `priority` too. `SkillCheck::problems()` checks a skill file in an add-on's tests.
 * New filter `albert/skills/conditions` lets an add-on add preconditions a skill can require.
+* A skill file's summary may span several lines (`>`, `|` or an indented next line) and use escaped quotes, and a file that starts with a byte order mark is read.
 * Deprecated: `albert/skills/files`. Its files now join the skills registry, so they are in the skills index as well as the prompts and follow their `requires`. It starts from an empty list instead of Albert's own files, so removing a bundled skill through it no longer works. Register skills through `albert/skills/registry` instead.
 * New filter `albert/skills/available` lets an add-on withhold a skill from a user or connection. It can only narrow what Albert offers.
 * New filter `albert/skills/native` turns native MCP skills (the `io.modelcontextprotocol/skills` extension, for clients on protocol 2026-07-28 that declare it) off. They stand down by themselves when the MCP adapter serves the extension.
