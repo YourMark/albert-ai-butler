@@ -14,12 +14,8 @@ defined( 'ABSPATH' ) || exit;
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\Core\AbilitiesRegistry;
 use Albert\Core\AbilitiesState;
-use Albert\Core\Plugin;
 use Albert\Logging\ExecutionObserver;
 use Albert\OAuth\Server\ConnectionContext;
-use Closure;
-use ReflectionFunction;
-use ReflectionProperty;
 use Throwable;
 use WP\MCP\Abilities\AbilityNameSuggester;
 use WP\MCP\Domain\Utils\AbilityArgumentNormalizer;
@@ -141,12 +137,8 @@ class PermittedAbilities implements Hookable {
 	/**
 	 * Whether the current user may use an ability at all.
 	 *
-	 * The ability's permission check without input: may this user use it at
-	 * all. Only asked of a check that cannot read input: one whose callback
-	 * takes no parameter, and for another plugin's ability also no required
-	 * input, as a filter on the result may read it. Any other check, or one
-	 * that throws, leaves the ability shown, and execute decides with the real
-	 * input.
+	 * The ability's permission check without input. A check that throws leaves
+	 * the ability shown, and execute decides with the real input.
 	 *
 	 * An ability that is not registered is not Albert's to hide: the adapter
 	 * already answers for it.
@@ -167,15 +159,13 @@ class PermittedAbilities implements Hookable {
 			return true;
 		}
 
-		$visible = ! self::may_read_input( $ability ) && ( self::is_albert_ability( $ability_name ) || ! self::needs_input( $ability ) )
-			? self::check( $ability )
-			: true;
+		$visible = self::check( $ability );
 
 		/**
 		 * Filters whether an ability is shown to, and callable by, the connected user.
 		 *
-		 * For a third-party ability whose permission check needs input to answer
-		 * correctly. Execute still runs the ability's own check with the real input.
+		 * For an ability whose permission check needs input to answer correctly.
+		 * Execute still runs the ability's own check with the real input.
 		 *
 		 * @since 1.7.0
 		 *
@@ -211,51 +201,6 @@ class PermittedAbilities implements Hookable {
 		}
 
 		return $result === true || ( is_wp_error( $result ) && $result->get_error_code() === 'ability_callback_exception' );
-	}
-
-	/**
-	 * Whether the ability is one of Albert's (or an add-on's), whose permission check takes no input.
-	 *
-	 * @param string $ability_name The ability name.
-	 *
-	 * @return bool
-	 * @since 1.7.0
-	 */
-	private static function is_albert_ability( string $ability_name ): bool {
-		return Plugin::get_instance()->get_abilities_manager()?->get_ability( $ability_name ) !== null;
-	}
-
-	/**
-	 * Whether the ability's permission callback takes a parameter, so its answer may depend on input.
-	 *
-	 * @param WP_Ability $ability The ability.
-	 *
-	 * @return bool True when it does, or when that cannot be told.
-	 * @since 1.7.0
-	 */
-	private static function may_read_input( WP_Ability $ability ): bool {
-		try {
-			$callback = ( new ReflectionProperty( WP_Ability::class, 'permission_callback' ) )->getValue( $ability );
-
-			return ! is_callable( $callback )
-				|| ( new ReflectionFunction( Closure::fromCallable( $callback ) ) )->getNumberOfParameters() > 0;
-		} catch ( Throwable ) {
-			return true;
-		}
-	}
-
-	/**
-	 * Whether the ability's schema requires input, which its permission check may read.
-	 *
-	 * @param WP_Ability $ability The ability.
-	 *
-	 * @return bool
-	 * @since 1.7.0
-	 */
-	private static function needs_input( WP_Ability $ability ): bool {
-		$required = $ability->get_input_schema()['required'] ?? [];
-
-		return is_array( $required ) && $required !== [];
 	}
 
 	/**

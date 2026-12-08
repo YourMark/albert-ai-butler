@@ -7,6 +7,7 @@
 
 namespace Albert\Tests\Integration\MCP;
 
+use Albert\Core\Plugin;
 use Albert\Database\Installer;
 use Albert\Logging\Repository;
 use Albert\MCP\DiscoveryContext;
@@ -15,6 +16,7 @@ use Albert\MCP\Server;
 use Albert\OAuth\Server\ConnectionContext;
 use Albert\Tests\TestCase;
 use WP\MCP\Core\McpServer;
+use WP_Ability;
 use WP_Error;
 
 /**
@@ -148,7 +150,7 @@ class PermittedAbilitiesTest extends TestCase {
 	}
 
 	/**
-	 * Each role discovers what it may run, and every ability whose check reads input.
+	 * Each role discovers what it may run.
 	 *
 	 * @return void
 	 */
@@ -156,8 +158,8 @@ class PermittedAbilitiesTest extends TestCase {
 		$expected = [
 			'administrator'   => [ self::EDIT, self::PEOPLE, self::EDIT_ONE ],
 			'editor'          => [ self::EDIT, self::EDIT_ONE ],
-			self::READER_ROLE => [ self::PEOPLE, self::EDIT_ONE ],
-			'subscriber'      => [ self::EDIT_ONE ],
+			self::READER_ROLE => [ self::PEOPLE ],
+			'subscriber'      => [],
 		];
 
 		foreach ( $expected as $role => $visible ) {
@@ -263,27 +265,18 @@ class PermittedAbilitiesTest extends TestCase {
 	}
 
 	/**
-	 * A third-party check that needs required input cannot answer without it, so it stays shown.
-	 *
-	 * Execute still runs the check with the real input. A site can hide it with a filter.
+	 * A check that cannot answer without input is hidden; `albert/mcp/ability_visible` can show it.
 	 *
 	 * @return void
 	 */
-	public function test_a_check_that_needs_input_leaves_the_ability_shown(): void {
-		$this->require_meta_tool();
+	public function test_a_check_that_needs_input_can_be_shown_with_a_filter(): void {
 		$this->connect_as( 'administrator' );
-		$this->assertTrue( PermittedAbilities::permits( self::NEEDS_ID ), 'An administrator must not lose it.' );
-
-		$this->connect_as( 'subscriber' );
-		$this->assertTrue( PermittedAbilities::permits( self::NEEDS_ID ) );
-
-		$result = $this->meta( 'mcp-adapter/execute-ability', self::NEEDS_ID, [ 'id' => self::factory()->post->create() ] );
-		$this->assertNotTrue( $result, 'Execute still refuses.' );
-
-		$hide = static fn( bool $visible, string $name ): bool => $name === self::NEEDS_ID ? false : $visible;
-		add_filter( 'albert/mcp/ability_visible', $hide, 10, 2 );
 		$this->assertFalse( PermittedAbilities::permits( self::NEEDS_ID ) );
-		remove_filter( 'albert/mcp/ability_visible', $hide, 10 );
+
+		$show = static fn( bool $visible, string $name ): bool => $name === self::NEEDS_ID ? true : $visible;
+		add_filter( 'albert/mcp/ability_visible', $show, 10, 2 );
+		$this->assertTrue( PermittedAbilities::permits( self::NEEDS_ID ) );
+		remove_filter( 'albert/mcp/ability_visible', $show, 10 );
 	}
 
 	/**
@@ -301,15 +294,119 @@ class PermittedAbilitiesTest extends TestCase {
 	}
 
 	/**
-	 * A check that takes input stays shown even without required input; one that cannot read input is asked.
+	 * A check that reads input is asked without it, like any other.
 	 *
 	 * @return void
 	 */
-	public function test_only_a_check_that_cannot_read_input_hides(): void {
+	public function test_a_check_that_reads_input_is_asked_without_it(): void {
 		$this->connect_as( 'subscriber' );
+		$this->assertFalse( PermittedAbilities::permits( self::EDIT_ONE ) );
 
+		$this->connect_as( 'author' );
 		$this->assertTrue( PermittedAbilities::permits( self::EDIT_ONE ) );
-		$this->assertFalse( PermittedAbilities::permits( self::EDIT ) );
+	}
+
+	/**
+	 * Albert's permission wrapper, which every ability gets, does not keep an ability shown.
+	 *
+	 * @return void
+	 */
+	public function test_albert_permission_wrapper_does_not_keep_abilities_shown(): void {
+		$manager = Plugin::get_instance()->get_abilities_manager();
+		$this->assertNotNull( $manager );
+
+		$wrap  = [ $manager, 'wrap_permission_callback' ];
+		$added = ! has_filter( 'wp_register_ability_args', $wrap );
+		if ( $added ) {
+			add_filter( 'wp_register_ability_args', $wrap, 20, 2 );
+		}
+
+		$wrapped_edit     = 'other-plugin/wrapped-edit';
+		$wrapped_edit_one = 'other-plugin/wrapped-edit-one';
+
+		// A schema, as Albert's own abilities have, so no other wrapper replaces Albert's.
+		$schema = [
+			'type'       => 'object',
+			'properties' => [ 'id' => [ 'type' => 'integer' ] ],
+		];
+
+		try {
+			$this->during(
+				'wp_abilities_api_init',
+				static function () use ( $wrapped_edit, $wrapped_edit_one, $schema ): void {
+					wp_register_ability( $wrapped_edit, self::args( static fn(): bool => current_user_can( 'edit_posts' ), $schema ) );
+					wp_register_ability(
+						$wrapped_edit_one,
+						self::args(
+							static fn( $input = null ): bool => isset( $input['id'] )
+								? current_user_can( 'edit_post', (int) $input['id'] )
+								: current_user_can( 'edit_posts' ),
+							$schema
+						)
+					);
+				}
+			);
+
+			$this->connect_as( 'subscriber' );
+			$this->assertFalse( PermittedAbilities::permits( $wrapped_edit ) );
+			$this->assertFalse( PermittedAbilities::permits( $wrapped_edit_one ) );
+
+			$this->connect_as( 'editor' );
+			$this->assertTrue( PermittedAbilities::permits( $wrapped_edit ) );
+			$this->assertTrue( PermittedAbilities::permits( $wrapped_edit_one ) );
+		} finally {
+			foreach ( [ $wrapped_edit, $wrapped_edit_one ] as $id ) {
+				if ( wp_has_ability( $id ) ) {
+					wp_unregister_ability( $id );
+				}
+			}
+
+			if ( $added ) {
+				remove_filter( 'wp_register_ability_args', $wrap, 20 );
+			}
+		}
+	}
+
+	/**
+	 * An ability that declares only `required_capabilities` is hidden from a user without them.
+	 *
+	 * @return void
+	 */
+	public function test_required_capabilities_alone_are_asked(): void {
+		if ( ! method_exists( WP_Ability::class, 'get_required_capabilities' ) ) {
+			$this->markTestSkipped( 'Required capabilities arrived in WordPress 7.2.' );
+		}
+
+		$name = 'other-plugin/capabilities-only';
+
+		try {
+			$this->during(
+				'wp_abilities_api_init',
+				static function () use ( $name ): void {
+					$args = self::args(
+						'__return_true',
+						[
+							'type'       => 'object',
+							'properties' => [ 'fields' => [ 'type' => 'array' ] ],
+						]
+					);
+					unset( $args['permission_callback'] );
+					$args['required_capabilities'] = [ 'edit_posts' ];
+
+					wp_register_ability( $name, $args );
+				}
+			);
+
+			$this->connect_as( 'subscriber' );
+			$this->assertFalse( PermittedAbilities::permits( $name ) );
+
+			$this->connect_as( 'editor' );
+			$this->assertTrue( PermittedAbilities::permits( $name ) );
+		} finally {
+			if ( wp_has_ability( $name ) ) {
+				wp_unregister_ability( $name );
+			}
+		}
 	}
 
 	/**
