@@ -1516,6 +1516,23 @@ class ChangeJournalTest extends TestCase {
 	}
 
 	/**
+	 * The ping and enclosure flags WordPress sets on publishing are not recorded.
+	 *
+	 * @return void
+	 */
+	public function test_ping_flags_are_not_recorded(): void {
+		$post_id    = self::factory()->post->create();
+		$this->work = static function () use ( $post_id ): void {
+			add_post_meta( $post_id, '_pingme', '1' );
+			add_post_meta( $post_id, '_encloseme', '1' );
+		};
+
+		$this->call();
+
+		$this->assertSame( 0, $this->entry_count() );
+	}
+
+	/**
 	 * The journal's own queries leave wpdb's state as the caller had it: the id
 	 * add_post_meta() reads back is the row it inserted, though a capture ran
 	 * its own query first.
