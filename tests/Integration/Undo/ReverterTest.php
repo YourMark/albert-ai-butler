@@ -834,6 +834,34 @@ class ReverterTest extends TestCase {
 	}
 
 	/**
+	 * A plan made for one user does not let another run it.
+	 *
+	 * @return void
+	 */
+	public function test_a_plan_is_checked_again_for_who_runs_it(): void {
+		$post_id = self::factory()->post->create( [ 'post_title' => 'Plans' ] );
+		$change  = $this->record(
+			static fn() => wp_update_post(
+				[
+					'ID'         => $post_id,
+					'post_title' => 'Pricing',
+				]
+			)
+		);
+
+		$reverter = new Reverter();
+		$plan     = $reverter->plan( "post:{$post_id}", [ $change ] );
+		$this->assertTrue( $plan->can['revert'] );
+
+		$subscriber = self::factory()->user->create( [ 'role' => 'subscriber' ] );
+		$result     = $reverter->execute( $plan, $subscriber );
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'albert_changes_forbidden', $result->get_error_code() );
+		$this->assertSame( 'Pricing', get_post( $post_id )->post_title );
+	}
+
+	/**
 	 * Record one assistant call.
 	 *
 	 * @param callable $work What it does.

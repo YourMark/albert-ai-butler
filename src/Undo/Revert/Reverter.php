@@ -285,6 +285,10 @@ final class Reverter {
 			if ( ! hash_equals( $plan->digest(), $fresh->digest() ) ) {
 				return self::plan_changed( $fresh );
 			}
+			// The plan given may have been made for someone else; the fresh one is the actor's.
+			if ( ! $fresh->can['revert'] ) {
+				return self::error( 'albert_changes_forbidden', (string) Reason::message( Reason::NO_PERMISSION ), 403 );
+			}
 
 			$items   = array_values( array_unique( array_map( 'intval', array_column( $fresh->parts, '_item' ) ) ) );
 			$claimed = false;
