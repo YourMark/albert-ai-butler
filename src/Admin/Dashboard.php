@@ -815,7 +815,7 @@ class Dashboard implements Hookable {
 						<li><?php esc_html_e( 'See what was sent and what came back, errors included', 'albert-ai-butler' ); ?></li>
 					</ul>
 					<?php if ( $premium_installed ) { ?>
-						<a class="button button-primary albert-upsell-cta__button" href="<?php echo esc_url( AddonState::activation_url( 'Albert Premium Service' ) ); ?>">
+						<a class="button albert-upsell-cta__button" href="<?php echo esc_url( AddonState::activation_url( 'Albert Premium Service' ) ); ?>">
 							<?php esc_html_e( 'Switch it on', 'albert-ai-butler' ); ?>
 						</a>
 					<?php } else { ?>
@@ -995,7 +995,7 @@ class Dashboard implements Hookable {
 							<?php if ( ! $before_setup ) { ?>
 								<button
 									type="button"
-									class="button button-small albert-copy-button albert-suggestions__copy"
+									class="albert-button-tertiary albert-copy-button albert-suggestions__copy"
 									data-copy-target="albert-prompt-<?php echo (int) $index; ?>"
 								><?php esc_html_e( 'Copy', 'albert-ai-butler' ); ?></button>
 							<?php } ?>

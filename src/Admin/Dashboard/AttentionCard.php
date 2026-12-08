@@ -12,10 +12,11 @@ namespace Albert\Admin\Dashboard;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Draws the attention list. The card ends after its last item; the bell opens the rest.
+ * Draws every problem and warning, as the notification panel lists them.
  *
- * What qualifies as an item lives in {@see Attention}, where it shows in
- * {@see Placement}; this only draws the attention group it is handed.
+ * What qualifies as an item lives in {@see Attention}; this draws the list
+ * {@see NotificationSet::panel_items()} hands it, connection problems first,
+ * so the card and the panel never disagree.
  *
  * @since 1.7.0
  */
@@ -59,7 +60,8 @@ class AttentionCard {
 	 * @return void
 	 */
 	public function render( NotificationSet $set ): void {
-		$count    = $set->attention_count();
+		$items    = $set->panel_items();
+		$count    = count( $items );
 		$is_empty = $count === 0;
 		$renderer = new AttentionItem( $this->now );
 		?>
@@ -74,7 +76,7 @@ class AttentionCard {
 				</header>
 				<ul class="albert-attention__list">
 					<?php
-					foreach ( $set->attention as $item ) {
+					foreach ( $items as $item ) {
 						$renderer->render( $item );
 					}
 					?>
@@ -83,14 +85,8 @@ class AttentionCard {
 			<div class="albert-attention__empty"<?php echo $is_empty ? '' : ' hidden'; ?>>
 				<span class="albert-attention__empty-icon"><?php Icons::render( 'check', 16 ); ?></span>
 				<div>
-					<?php // "Everything is in order" would contradict a connection problem in the status card above. ?>
-					<?php if ( $set->status === [] ) { ?>
-						<h2 class="albert-attention__title" id="<?php echo esc_attr( self::EMPTY_TITLE_ID ); ?>" tabindex="-1"><?php esc_html_e( 'Nothing needs your attention', 'albert-ai-butler' ); ?></h2>
-						<p class="albert-attention__empty-text"><?php esc_html_e( 'Everything is in order, and I\'ll mention it here when something comes up.', 'albert-ai-butler' ); ?></p>
-					<?php } else { ?>
-						<h2 class="albert-attention__title" id="<?php echo esc_attr( self::EMPTY_TITLE_ID ); ?>" tabindex="-1"><?php esc_html_e( 'Nothing else needs your attention', 'albert-ai-butler' ); ?></h2>
-						<p class="albert-attention__empty-text"><?php esc_html_e( 'Apart from the connection problem above, everything is in order.', 'albert-ai-butler' ); ?></p>
-					<?php } ?>
+					<h2 class="albert-attention__title" id="<?php echo esc_attr( self::EMPTY_TITLE_ID ); ?>" tabindex="-1"><?php esc_html_e( 'Nothing needs your attention', 'albert-ai-butler' ); ?></h2>
+					<p class="albert-attention__empty-text"><?php esc_html_e( 'Everything is in order, and I\'ll mention it here when something comes up.', 'albert-ai-butler' ); ?></p>
 				</div>
 			</div>
 		</section>

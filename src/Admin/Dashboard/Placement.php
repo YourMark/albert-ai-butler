@@ -12,12 +12,13 @@ namespace Albert\Admin\Dashboard;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Resolves an item to one place on screen, so a message is said once.
+ * Resolves an item to its group, which decides its order and the status card.
  *
- * - `status`: a problem flagged `blocks_connections`. The status card at the
- *   top of the Dashboard, and the notification panel.
- * - `attention`: every other problem and every warning. The "Needs your
- *   attention" card and the notification panel.
+ * - `status`: a problem flagged `blocks_connections`. Listed first in the
+ *   "Needs your attention" card and the notification panel, and the status
+ *   card at the top of the Dashboard shows its title as a state.
+ * - `attention`: every other problem and every warning, in the card and the
+ *   panel after the connection problems.
  *
  * Any tone but `danger` is a warning, so an item with `info` or no tone, which
  * 1.6.0 showed, still shows. A problem has no cross: it goes when it is

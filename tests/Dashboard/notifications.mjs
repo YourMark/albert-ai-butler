@@ -187,14 +187,18 @@ const cases = {
 			'client-limit-reached',
 			'Problems first.'
 		);
-		assert.equal(
-			await count(
-				tab,
-				`${ card } [data-albert-item="client-limit-reached"]`
-			),
-			0,
-			'On the Dashboard the card leaves it to the status card.'
+		const ids = ( scope ) =>
+			tab
+				.locator( `${ scope } .albert-attention__item` )
+				.evaluateAll( ( rows ) =>
+					rows.map( ( row ) => row.dataset.albertItem )
+				);
+		assert.deepEqual(
+			await ids( card ),
+			await ids( panel ),
+			'The card lists what the panel lists, in the same order.'
 		);
+		assert.equal( await text( tab, pill( card ) ), '5' );
 		assert.equal( await count( tab, `${ panel } h3` ), 0, 'No groups.' );
 	},
 
@@ -229,11 +233,27 @@ const cases = {
 		assert.equal( crossBox.width, 28 );
 		assert.match(
 			await tab.getAttribute( `${ row } a`, 'class' ),
-			/\bbutton\b.*\bbutton-small\b/
+			/\balbert-button-tertiary\b/
+		);
+		assert.doesNotMatch(
+			await tab.getAttribute( `${ row } a`, 'class' ),
+			/(^|\s)button(\s|$)/,
+			'Tertiary, not a secondary button.'
 		);
 		assert.equal(
 			( await tab.locator( `${ row } a` ).boundingBox() ).height,
 			28
+		);
+		const textStart = ( selector ) =>
+			tab.evaluate( ( target ) => {
+				const range = document.createRange();
+				range.selectNodeContents( document.querySelector( target ) );
+				return Math.round( range.getBoundingClientRect().left );
+			}, selector );
+		assert.equal(
+			await textStart( `${ row } a` ),
+			await textStart( `${ row } .albert-attention__detail` ),
+			'The action starts where the item text starts.'
 		);
 		assert.equal( await count( tab, `${ row } a svg` ), 0, 'No arrow.' );
 		assert.equal( await text( tab, `${ row } time` ), '6 days ago' );
@@ -328,7 +348,7 @@ const cases = {
 		);
 		assert.equal( await count( tab, `${ card } ${ line } svg` ), 1 );
 		assert.equal( await focused( tab ), `Undo: ${ abilities }` );
-		assert.equal( await text( tab, pill( card ) ), '3' );
+		assert.equal( await text( tab, pill( card ) ), '4' );
 		assert.equal( await text( tab, pill( panel ) ), '4' );
 		assert.equal( await text( tab, '.albert-bell__badge' ), '4' );
 		assert.deepEqual( await spoken( tab ), [ dismissedText ] );
@@ -349,12 +369,12 @@ const cases = {
 		assert.equal(
 			await tab
 				.locator( `${ card } .albert-attention__item` )
-				.nth( 2 )
+				.nth( 3 )
 				.getAttribute( 'data-albert-item' ),
 			'abilities-to-review',
 			'Back in its own place.'
 		);
-		assert.equal( await text( tab, pill( card ) ), '4' );
+		assert.equal( await text( tab, pill( card ) ), '5' );
 		assert.equal( await text( tab, pill( panel ) ), '5' );
 		assert.equal( await text( tab, '.albert-bell__badge' ), '5' );
 		assert.equal(
@@ -518,6 +538,62 @@ try {
 			}
 		);
 	}
+
+	await run(
+		'one connection error: the status card is its title, the card lists it first',
+		{ motion: 'reduce', state: 'status' },
+		async ( tab ) => {
+			const status = '.albert-setupdone--problem';
+			assert.equal(
+				( await text( tab, `${ status } h2` ) ).trim(),
+				"New assistants can't connect: the connection limit is reached"
+			);
+			assert.equal(
+				await count( tab, `${ status } a, ${ status } button` ),
+				0,
+				'No controls.'
+			);
+			assert.equal(
+				await count( tab, `${ status } .albert-setupdone__detail` ),
+				0
+			);
+			assert.equal(
+				await tab
+					.locator( `${ card } .albert-attention__item` )
+					.first()
+					.getAttribute( 'data-albert-item' ),
+				'client-limit-reached'
+			);
+			assert.deepEqual( await spoken( tab ), [], 'Nothing on load.' );
+		}
+	);
+
+	await run(
+		"two connection errors: Assistants can't connect",
+		{ motion: 'reduce', state: 'two' },
+		async ( tab ) => {
+			assert.equal(
+				( await text( tab, '.albert-setupdone--problem h2' ) ).trim(),
+				"Assistants can't connect"
+			);
+			assert.equal( await text( tab, pill( card ) ), '5' );
+		}
+	);
+
+	await run(
+		'assistants can connect: the status card is unchanged',
+		{ motion: 'reduce', state: 'warnings' },
+		async ( tab ) => {
+			assert.equal(
+				await count( tab, '.albert-setupdone--problem' ),
+				0
+			);
+			assert.equal(
+				( await text( tab, '.albert-setupdone__title' ) ).trim(),
+				'Albert is connected and ready'
+			);
+		}
+	);
 
 	await run(
 		'reflow: no horizontal scroll at 320px',
