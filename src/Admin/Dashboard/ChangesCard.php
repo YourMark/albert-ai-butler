@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 use Albert\Admin\ChangesPage;
 use Albert\Admin\Rest\ChangesController;
+use Albert\Database\Tables;
 use Albert\Undo\ChangeQuery;
 use Albert\Undo\History;
 use Albert\Undo\Storage\Repository;
@@ -40,6 +41,10 @@ class ChangesCard {
 	 * @since 1.7.0
 	 */
 	public function render(): void {
+		if ( ! Tables::journal_exists() ) {
+			return;
+		}
+
 		try {
 			$scope = ChangesController::viewer_scope();
 			$list  = ( new ChangeQuery() )->page( 1, self::ROWS );

@@ -11,6 +11,7 @@ namespace Albert\Tests\Integration\Admin\Dashboard;
 use Albert\Admin\Dashboard\Attention;
 use Albert\Admin\Dashboard\ChangesCard;
 use Albert\Database\Installer;
+use Albert\Database\Tables;
 use Albert\OAuth\Server\ConnectionContext;
 use Albert\Tests\TestCase;
 use Albert\Undo\Storage\Repository;
@@ -22,6 +23,7 @@ use Albert\Undo\WindowContext;
  *
  * @covers \Albert\Admin\Dashboard\ChangesCard
  * @covers \Albert\Admin\Dashboard\Attention
+ * @covers \Albert\Database\Tables::journal_exists
  */
 class ChangesCardTest extends TestCase {
 
@@ -97,6 +99,41 @@ class ChangesCardTest extends TestCase {
 		$this->assertCount( 1, $items );
 		$this->assertTrue( $items[0]['dismissible'] );
 		$this->assertStringContainsString( 'page=albert-changes', $items[0]['action']['url'] );
+	}
+
+	/**
+	 * Before the 1.7.0 schema exists, neither the card nor the attention item reads the journal.
+	 *
+	 * @return void
+	 */
+	public function test_nothing_reads_a_journal_that_does_not_exist_yet(): void {
+		global $wpdb;
+
+		update_option( Installer::VERSION_OPTION, '1.6.0' );
+		$prefix            = $wpdb->base_prefix;
+		$wpdb->base_prefix = $prefix . 'missing_';
+
+		$queries = [];
+		$collect = static function ( string $query ) use ( &$queries ): string {
+			if ( str_contains( $query, 'albert_change' ) && ! str_starts_with( $query, 'SHOW TABLES' ) ) {
+				$queries[] = $query;
+			}
+
+			return $query;
+		};
+		add_filter( 'query', $collect );
+
+		try {
+			$this->assertFalse( Tables::journal_exists() );
+			$this->assertSame( '', $this->render() );
+			$this->assertNotContains( 'changes-not-recorded', $this->attention_prefixes() );
+		} finally {
+			remove_filter( 'query', $collect );
+			$wpdb->base_prefix = $prefix;
+		}
+
+		$this->assertSame( [], $queries );
+		$this->assertTrue( Tables::journal_exists() );
 	}
 
 	/**
