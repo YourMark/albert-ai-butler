@@ -32,11 +32,12 @@ const findWordPress = ( dir ) => {
 const wpRoot = process.env.WP_ROOT || findWordPress( root ) || root;
 const origin = 'http://albert.test';
 
-const fixture = ( state, dir = '' ) =>
+const fixture = ( state, dir = '', current = 'Dashboard' ) =>
 	execFileSync( 'php', [
 		join( root, 'tests/Dashboard/render-fixture.php' ),
 		state,
 		dir,
+		current,
 	] ).toString();
 
 /**
@@ -70,6 +71,7 @@ const answer = ( respond ) => {
  * @param {string|Function}              options.respond ok, fail or gone, or a function of the posted body.
  * @param {number}                       options.width   Viewport width.
  * @param {string}                       options.dir     'rtl' for right to left.
+ * @param {string}                       options.current The current tab's label.
  */
 const open = async (
 	browser,
@@ -79,6 +81,7 @@ const open = async (
 		respond = 'ok',
 		width = 1280,
 		dir = '',
+		current = 'Dashboard',
 	} = {}
 ) => {
 	const context = await browser.newContext( {
@@ -86,7 +89,7 @@ const open = async (
 		viewport: { width, height: 900 },
 	} );
 	const tab = await context.newPage();
-	const html = fixture( state, dir );
+	const html = fixture( state, dir, current );
 	tab.posted = [];
 
 	await tab.route( `${ origin }/**`, ( route ) => {
@@ -531,23 +534,125 @@ try {
 		}
 	);
 
+	const layout = ( tab ) =>
+		tab.evaluate( () => {
+			const rect = ( selector ) =>
+				document.querySelector( selector ).getBoundingClientRect();
+			const divider = window.getComputedStyle(
+				document.querySelector( '.albert-nav__notifications' ),
+				'::before'
+			);
+			return {
+				viewport: document.documentElement.clientWidth,
+				bell: rect( '.albert-bell' ),
+				tabs: rect( '.albert-nav__list' ),
+				last: rect( '.albert-nav__item:last-child' ),
+				panel: rect( '#albert-notifications' ),
+				divider: {
+					width: divider.width,
+					height: divider.height,
+					color: divider.backgroundColor,
+				},
+			};
+		} );
+
+	for ( const width of [ 1280, 2560 ] ) {
+		await run(
+			`the bell sits after Settings at ${ width }px, at the same place on every screen`,
+			{ motion: 'reduce', width },
+			async ( tab ) => {
+				const box = await layout( tab );
+				assert.equal(
+					Math.round( box.bell.left - box.last.right ),
+					28 + 1 + 20
+				);
+				assert.equal( box.divider.width, '1px' );
+				assert.equal( box.divider.height, '20px' );
+				assert.ok(
+					box.bell.left < 1000,
+					'the bell follows the tabs, not the page width'
+				);
+				await tab.context().close();
+
+				for ( const current of [
+					'Abilities',
+					'Skills',
+					'Context',
+					'Connections',
+					'Approvals',
+					'Settings',
+				] ) {
+					const other = await open( browser, {
+						width,
+						current,
+					} );
+					await other.addStyleTag( {
+						content: '.wrap { max-width: 640px; }',
+					} );
+					assert.equal(
+						( await layout( other ) ).bell.left,
+						box.bell.left,
+						current
+					);
+					await other.context().close();
+				}
+			}
+		);
+	}
+
 	await run(
-		'phone: the bell stays in the tab row and the panel is inset',
+		'the panel opens under the bell, from its start',
+		{ motion: 'reduce' },
+		async ( tab ) => {
+			await tab.click( '.albert-bell' );
+			const box = await layout( tab );
+			assert.ok( box.panel.top >= box.bell.bottom );
+			assert.equal( box.panel.left, box.bell.left );
+		}
+	);
+
+	await run(
+		'the panel keeps 12px from the viewport end when it would pass it',
+		{ motion: 'reduce', width: 900 },
+		async ( tab ) => {
+			await tab.click( '.albert-bell' );
+			const box = await layout( tab );
+			assert.ok( box.bell.left + 420 > box.viewport - 12 );
+			assert.equal( box.panel.right, box.viewport - 12 );
+		}
+	);
+
+	await run(
+		'right to left: the bell and the panel mirror',
+		{ motion: 'reduce', dir: 'rtl' },
+		async ( tab ) => {
+			await tab.click( '.albert-bell' );
+			const box = await layout( tab );
+			assert.equal(
+				Math.round( box.last.left - box.bell.right ),
+				28 + 1 + 20
+			);
+			assert.equal( box.panel.right, box.bell.right );
+		}
+	);
+
+	await run(
+		'phone: the tabs scroll, the bell stays at the end of the row',
 		{ motion: 'reduce', width: 375, state: 'two' },
 		async ( tab ) => {
 			await tab.click( '.albert-bell' );
-			const box = await tab.evaluate( () => {
-				const rect = ( selector ) =>
-					document.querySelector( selector ).getBoundingClientRect();
-				return {
-					bell: rect( '.albert-bell' ),
-					tabs: rect( '.albert-nav__list' ),
-					panel: rect( '#albert-notifications' ),
-				};
-			} );
+			const box = await layout( tab );
+			assert.ok(
+				await tab.evaluate( () => {
+					const list = document.querySelector( '.albert-nav__list' );
+					return list.scrollWidth > list.clientWidth;
+				} ),
+				'the tabs scroll'
+			);
 			assert.ok( box.bell.top < box.tabs.bottom, 'bell on the tab row' );
+			assert.ok( box.bell.right <= box.viewport, 'bell in view' );
 			assert.ok( box.panel.left >= 12, 'panel inset on the start' );
-			assert.ok( box.panel.right <= 375 - 12, 'panel inset on the end' );
+			assert.equal( box.panel.right, box.viewport - 12 );
 		}
 	);
 

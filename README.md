@@ -189,7 +189,7 @@ Website: https://yourmark.nl
 - At the start of a conversation, an administrator's assistant is told how many abilities await review and where to review them.
 - When the endpoint address set in your site's code can't be used, Needs your attention names the address, says why (for example "it uses port 3000") and what Albert needs, and links to Connections, which gives the same reason. Assistants still connect through the site's own address, so it is now a warning you can dismiss.
 - The item about skills your assistant can't reach says which ability it switches on.
-- Problems and warnings now have one home: a bell at the end of Albert's tab bar opens a list of them on every Albert screen, problems first. The Dashboard's status card says when assistants can't connect, and Needs your attention lists the rest.
+- Problems and warnings now have one home: a bell after Albert's last tab opens a list of them on every Albert screen, problems first. The Dashboard's status card says when assistants can't connect, and Needs your attention lists the rest.
 - Every notification says how long ago it appeared, in WordPress's own words ("3 hours ago"). Albert notes when it first saw each one, and starts over when one goes and comes back.
 - Notification buttons name what they do, without an article or a count: "Review new abilities", "Change permalinks", "Install and activate MCP Adapter". The count is in the title.
 - Labels such as Deprecated and an ability's Read or Write follow its name on the same line, on the Abilities screen and in an ability's panel, instead of sitting above or below it.
