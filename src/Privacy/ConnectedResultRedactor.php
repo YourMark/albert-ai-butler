@@ -14,6 +14,7 @@ defined( 'ABSPATH' ) || exit;
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\Core\AbilitiesRegistry;
 use Albert\OAuth\Server\ConnectionContext;
+use Albert\Support\OutputErrorCode;
 use WP_Error;
 
 /**
@@ -256,7 +257,7 @@ class ConnectedResultRedactor implements Hookable {
 		}
 
 		return new WP_Error(
-			'ability_invalid_output',
+			OutputErrorCode::schema_mismatch(),
 			sprintf(
 				/* translators: 1: ability name, 2: error message. */
 				__( 'Ability "%1$s" has invalid output. Reason: %2$s', 'albert-ai-butler' ),
