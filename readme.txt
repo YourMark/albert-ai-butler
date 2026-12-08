@@ -251,6 +251,8 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * When the endpoint address set in your site's code can't be used, Needs your attention names the address, says why (for example "it uses port 3000") and what Albert needs, and links to Connections, which gives the same reason. Assistants still connect through the site's own address, so it is now a warning you can dismiss.
 * The item about skills your assistant can't reach says which ability it switches on.
 * Problems and warnings now have one home: a bell at the end of Albert's tab bar opens a list of them on every Albert screen, problems first. The Dashboard's status card says when assistants can't connect, and Needs your attention lists the rest.
+* Every notification says how long ago it appeared, in WordPress's own words ("3 hours ago"). Albert notes when it first saw each one, and starts over when one goes and comes back.
+* Labels such as Deprecated and an ability's Read or Write follow its name on the same line, on the Abilities screen and in an ability's panel, instead of sitting above or below it.
 * Dismissing a warning now hides it for the whole site until its state changes, for example when another ability arrives, instead of for one person for 90 days. A dismissal made before this update carries over to the whole site.
 * The notice about new abilities shows on the review page only. Elsewhere on the Abilities screen, the count of new abilities links there.
 * An ability you switch on or off on the review page stays in the list, showing its new state, until the page reloads, so a slip can be seen and undone.
@@ -277,6 +279,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * Abilities screen rows carry `isNew` and `newSince`. New REST routes `abilities/reviewed`, `abilities/unreviewed` and `abilities/dismiss-review-notice`. The review list is the `albert_abilities_to_review` option, which a connection cannot write. `AbilitiesManager::render_new_abilities_notice()` is deprecated and does nothing.
 * `albert/dashboard/attention` takes the optional keys `blocks_connections`, `fingerprint` and `date`. An item with a tone other than `danger`, such as `info` or none, shows as a warning. `tone_label` is still accepted but not shown.
 * Deprecated: `Attention::dismiss()`, `Attention::is_dismissible()`, `Attention::DISMISSED_META`, `Attention::DISMISS_ACTION` (now `NotificationCenter::DISMISS_ACTION`) and `Dashboard::handle_dismiss_attention()`. They still work. Dismissals are stored for the site in `albert_ignored_attention`, which a connection cannot write, instead of in the per-user `albert_dismissed_attention` meta, which the upgrade moves there.
+* An attention item without a `date` is dated when Albert first saw it (`Admin\Dashboard\FirstSeen`, the `albert_attention_first_seen` option, removed on uninstall). A data view's custom title render receives `after`, which the grid layout fills with its badge fields.
 
 **Credits**
 
