@@ -99,6 +99,39 @@ export default function AbilitiesApp() {
 	const [ sources, setSources ] = useState( [] );
 	const [ roles, setRoles ] = useState( [] );
 	const [ policy, setPolicy ] = useState( null );
+	/*
+	 * Rows switched on or off on this page load, as `id => { isNew, enabled }`
+	 * before the first change. Filtering keeps using those, so a row switched
+	 * on in the review list stays there, with its new state, until the page
+	 * reloads: a row that vanishes on a slip of the mouse takes focus and the
+	 * chance to notice with it (WCAG 3.2.2). Marking as reviewed is deliberate,
+	 * so that row leaves.
+	 */
+	const [ filterAs, setFilterAs ] = useState( {} );
+	const keepInView = useCallback(
+		( rows ) =>
+			setFilterAs( ( prev ) => {
+				const next = { ...prev };
+				rows.forEach( ( row ) => {
+					next[ row.id ] ??= {
+						isNew: row.isNew,
+						enabled: row.enabled,
+					};
+				} );
+				return next;
+			} ),
+		[]
+	);
+	// Undo and Mark as reviewed are deliberate: the row filters as it is again.
+	const releaseFromView = useCallback(
+		( ids ) =>
+			setFilterAs( ( prev ) => {
+				const next = { ...prev };
+				ids.forEach( ( id ) => delete next[ id ] );
+				return next;
+			} ),
+		[]
+	);
 	// The last review, offered for undo in a snackbar: { key, message, revert }.
 	const [ undo, setUndo ] = useState( null );
 	const [ reviewNoticeDismissed, setReviewNoticeDismissed ] =
@@ -193,6 +226,7 @@ export default function AbilitiesApp() {
 				return;
 			}
 			const revert = () => {
+				releaseFromView( previous.map( ( row ) => row.id ) );
 				setItems( ( prev ) =>
 					prev.map( ( row ) => {
 						const before = previous.find(
@@ -235,12 +269,13 @@ export default function AbilitiesApp() {
 			};
 			setUndo( { key: Date.now(), message, revert } );
 		},
-		[ failed ]
+		[ failed, releaseFromView ]
 	);
 
 	const onToggle = useCallback(
 		( item, enabled ) => {
 			setError( null );
+			keepInView( [ item ] );
 			setItems( ( prev ) =>
 				prev.map( ( row ) =>
 					row.id === item.id ? { ...row, enabled, isNew: false } : row
@@ -287,7 +322,7 @@ export default function AbilitiesApp() {
 					setError( err.message || String( err ) );
 				} );
 		},
-		[ offerUndo ]
+		[ offerUndo, keepInView ]
 	);
 
 	const bulkToggle = useCallback(
@@ -297,6 +332,7 @@ export default function AbilitiesApp() {
 			if ( ids.length === 0 ) {
 				return;
 			}
+			keepInView( selectedItems );
 			// Optimistic update, then one bulk request. Only re-fetch on failure to
 			// repair the optimistic state — the happy path already matches the server.
 			setItems( ( prev ) =>
@@ -333,7 +369,7 @@ export default function AbilitiesApp() {
 			setAbilitiesEnabledBulk( ids, enabled ).catch( failed );
 			setSelection( [] );
 		},
-		[ offerUndo, failed ]
+		[ offerUndo, failed, keepInView ]
 	);
 
 	// Keeps the abilities switched off: reviewing is choosing, and off is a choice.
@@ -347,6 +383,7 @@ export default function AbilitiesApp() {
 			const ids = reviewed.map( ( item ) => item.id );
 			focusAfterReview.current = focusTo;
 			reviewing.current = true;
+			releaseFromView( ids );
 			setItems( ( prev ) =>
 				prev.map( ( row ) =>
 					ids.includes( row.id ) ? { ...row, isNew: false } : row
@@ -376,7 +413,7 @@ export default function AbilitiesApp() {
 			markAbilitiesReviewed( ids ).catch( failed );
 			setSelection( [] );
 		},
-		[ offerUndo, failed ]
+		[ offerUndo, failed, releaseFromView ]
 	);
 
 	// The notice's button is gone once it is dismissed, so say what happened.
@@ -474,8 +511,17 @@ export default function AbilitiesApp() {
 	);
 
 	const { data, paginationInfo } = useMemo(
-		() => filterSortAndPaginate( items, view, fields ),
-		[ items, view, fields ]
+		() =>
+			filterSortAndPaginate(
+				items.map( ( row ) =>
+					filterAs[ row.id ]
+						? { ...row, filterAs: filterAs[ row.id ] }
+						: row
+				),
+				view,
+				fields
+			),
+		[ items, filterAs, view, fields ]
 	);
 	dataRef.current = data;
 
