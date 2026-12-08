@@ -134,6 +134,42 @@ final class BlockPlanner {
 	}
 
 	/**
+	 * What one change did to the content, block by block, as text to show
+	 * side by side. Each hunk is a run of blocks it changed, added or removed.
+	 *
+	 * @param string                $before     The content before the change.
+	 * @param array<int, mixed>     $after_tree The block tree the change left.
+	 * @param array<string, string> $after_text Text of the blocks it left, by hash ({@see Preview}).
+	 *
+	 * @return array<int, array{key: string, label: string, block: array<string, mixed>, was: string|null, now: string|null}>
+	 * @since 1.7.0
+	 */
+	public static function diff( string $before, array $after_tree, array $after_text ): array {
+		$before_blocks = self::top_level( $before );
+		$after         = array_map( static fn( $node ): string => (string) $node[1], $after_tree );
+		$after_names   = array_map( static fn( $node ): string => (string) $node[0], $after_tree );
+		$hunks         = [];
+
+		foreach ( self::hunks( array_map( [ BlockTree::class, 'hash' ], $before_blocks ), $after ) as [ $b_from, $b_to, $a_from, $a_to ] ) {
+			$restore = array_slice( $before_blocks, $b_from, $b_to - $b_from );
+			$hashes  = array_slice( $after, $a_from, $a_to - $a_from );
+			$part    = self::describe( $restore, array_slice( $after_names, $a_from, $a_to - $a_from ), $hashes, $a_from > 0 ? $after[ $a_from - 1 ] : null );
+			$was     = array_filter( array_map( static fn( array $block ): ?string => Preview::text( serialize_block( $block ) ), $restore ) );
+			$now     = array_filter( array_map( static fn( string $hash ): ?string => $after_text[ $hash ] ?? null, $hashes ) );
+
+			$hunks[] = [
+				'key'   => $part['key'],
+				'label' => $part['label'],
+				'block' => $part['block'],
+				'was'   => $was === [] ? null : implode( "\n", $was ),
+				'now'   => $now === [] ? null : implode( "\n", $now ),
+			];
+		}
+
+		return $hunks;
+	}
+
+	/**
 	 * Which of one change's block parts are still in place in some content,
 	 * given only that content's top-level block hashes: the parts
 	 * {@see self::plan()} would bring back. Keys as `plan()` gives them.

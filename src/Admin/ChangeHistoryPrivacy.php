@@ -60,7 +60,7 @@ class ChangeHistoryPrivacy implements Hookable {
 			"\n\n",
 			[
 				__( 'When an AI assistant changes something on this site through Albert, Albert keeps a change history so the change can be reverted. For each change it stores the values before the change, and a record of what changed. These can include personal data, such as a user\'s name or email address, or a comment and its author.', 'albert-ai-butler' ),
-				__( 'By default Albert keeps the last three conversations that changed each item, with no time limit. An add-on can keep more, for example every change from a number of days. An administrator can empty the history from Site Health, and it is deleted when Albert is uninstalled.', 'albert-ai-butler' ),
+				__( 'By default Albert keeps the last three conversations that changed each item, with no time limit. An add-on can keep more, for example every change from a number of days. WordPress\'s personal data export includes the history, and its personal data eraser removes the personal data in it. An administrator can empty the history from Site Health, and it is deleted when Albert is uninstalled.', 'albert-ai-butler' ),
 			]
 		);
 	}

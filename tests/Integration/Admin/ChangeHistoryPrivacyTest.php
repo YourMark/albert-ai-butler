@@ -53,6 +53,7 @@ class ChangeHistoryPrivacyTest extends TestCase {
 		$this->assertStringContainsString( 'personal data', $text );
 		$this->assertStringContainsString( 'last three conversations', $text );
 		$this->assertStringContainsString( 'uninstalled', $text );
+		$this->assertStringContainsString( 'eraser', $text );
 	}
 
 	/**

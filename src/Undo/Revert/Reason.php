@@ -37,6 +37,7 @@ final class Reason {
 	public const NO_TRASH         = 'no_trash';
 	public const SCREEN_ONLY      = 'screen_only';
 	public const WRITE_FAILED     = 'write_failed';
+	public const OTHERS_CHANGE    = 'others_change';
 
 	/**
 	 * The plain sentence for a reason, for people and assistants alike.
@@ -64,6 +65,7 @@ final class Reason {
 			self::NO_TRASH                => __( 'This site has no trash, so reverting would delete it for good.', 'albert-ai-butler' ),
 			self::SCREEN_ONLY             => __( 'Only the site owner can revert this, in Albert > Changes.', 'albert-ai-butler' ),
 			self::WRITE_FAILED            => __( 'WordPress refused to write it back.', 'albert-ai-butler' ),
+			self::OTHERS_CHANGE           => __( 'Someone else\'s assistant changed this later. Reverting yours would take out that change too, so only an administrator can revert them, together.', 'albert-ai-butler' ),
 			Recorder::REASON_INTERRUPTED  => __( 'The request stopped halfway, so Albert cannot be sure what changed.', 'albert-ai-butler' ),
 			Recorder::REASON_RECORD_FAILED => __( 'Albert could not store how this was.', 'albert-ai-butler' ),
 			Recorder::REASON_TOO_LARGE    => __( 'This change was too large to keep.', 'albert-ai-butler' ),
