@@ -716,6 +716,20 @@
 	}
 }
 
+/* At 600px and below core makes the admin bar scroll away and moves its
+   46px from <html> to #wpbody. The strip renders before #wpbody, so it would
+   sit under the bar: the space goes above the strip instead. Padding, not the
+   strip's margin, which would collapse through and push the bar down too. */
+@media screen and (max-width: 600px) {
+	html.wp-toolbar #wpcontent:has(> .albert-nav) {
+		padding-block-start: var(--wp-admin--admin-bar--height, 46px);
+	}
+
+	html.wp-toolbar #wpcontent:has(> .albert-nav) > #wpbody {
+		padding-block-start: 0;
+	}
+}
+
 .albert-nav__inner {
 	display: flex;
 	align-items: stretch;
