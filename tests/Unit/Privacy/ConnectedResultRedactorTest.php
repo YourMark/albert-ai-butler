@@ -9,9 +9,11 @@ namespace Albert\Tests\Unit\Privacy;
 
 require_once dirname( __DIR__ ) . '/stubs/wordpress.php';
 require_once dirname( __DIR__ ) . '/stubs/WP_Ability.php';
+require_once dirname( __DIR__ ) . '/stubs/wordpress-site.php';
 
 use Albert\OAuth\Server\ConnectionContext;
 use Albert\Privacy\ConnectedResultRedactor;
+use Albert\Support\OutputErrorCode;
 use PHPUnit\Framework\TestCase;
 use WP_Error;
 
@@ -59,6 +61,7 @@ class ConnectedResultRedactorTest extends TestCase {
 	 * @return void
 	 */
 	protected function tearDown(): void {
+		unset( $GLOBALS['albert_test_site'] );
 		ConnectionContext::reset();
 		parent::tearDown();
 	}
@@ -367,7 +370,7 @@ class ConnectedResultRedactorTest extends TestCase {
 	public function test_stale_result_is_dropped_on_the_next_call(): void {
 		$this->call( 'acme/get-contact', [ 'email' => 'jane@example.com' ] );
 
-		$verdict = new WP_Error( 'ability_invalid_output', 'Real fault.' );
+		$verdict = new WP_Error( OutputErrorCode::LEGACY, 'Real fault.' );
 		$this->call( 'acme/get-contact', [ 'plan' => 'gold' ] );
 
 		$this->assertSame( $verdict, $this->redactor->validate_unredacted( $verdict, [ 'plan' => 'gold' ], 'acme/get-contact' ) );
@@ -454,7 +457,7 @@ class ConnectedResultRedactorTest extends TestCase {
 				return [ 'type' => 'object' ];
 			}
 		};
-		$masked                             = new WP_Error( 'ability_invalid_output', 'Masked email is not an email.' );
+		$masked                             = new WP_Error( OutputErrorCode::LEGACY, 'Masked email is not an email.' );
 
 		$redacted = $this->call( 'acme/get-contact', [ 'email' => 'jane@example.com' ] );
 		$this->assertTrue( $this->redactor->validate_unredacted( $masked, $redacted, 'acme/get-contact' ) );
@@ -463,7 +466,41 @@ class ConnectedResultRedactorTest extends TestCase {
 		$redacted = $this->call( 'acme/get-contact', 'jane@example.com' );
 		$verdict  = $this->redactor->validate_unredacted( true, $redacted, 'acme/get-contact' );
 		$this->assertInstanceOf( WP_Error::class, $verdict );
-		$this->assertSame( 'ability_invalid_output', $verdict->get_error_code() );
+		$this->assertSame( OutputErrorCode::LEGACY, $verdict->get_error_code() );
+	}
+
+	/**
+	 * From WordPress 7.3 a real fault carries core's schema mismatch code.
+	 *
+	 * @return void
+	 */
+	public function test_output_validation_uses_the_73_code(): void {
+		$GLOBALS['albert_test_site']['wordpress'] = '7.3-alpha-65762-src';
+		$GLOBALS['albert_test_abilities'][]       = new class() {
+			/**
+			 * Name.
+			 *
+			 * @return string
+			 */
+			public function get_name(): string {
+				return 'acme/get-contact';
+			}
+
+			/**
+			 * Output schema.
+			 *
+			 * @return array<string, mixed>
+			 */
+			public function get_output_schema(): array {
+				return [ 'type' => 'object' ];
+			}
+		};
+
+		$redacted = $this->call( 'acme/get-contact', 'jane@example.com' );
+		$verdict  = $this->redactor->validate_unredacted( true, $redacted, 'acme/get-contact' );
+
+		$this->assertInstanceOf( WP_Error::class, $verdict );
+		$this->assertSame( OutputErrorCode::SCHEMA_MISMATCH, $verdict->get_error_code() );
 	}
 
 	/**
@@ -472,7 +509,7 @@ class ConnectedResultRedactorTest extends TestCase {
 	 * @return void
 	 */
 	public function test_output_validation_untouched_without_redaction(): void {
-		$verdict = new WP_Error( 'ability_invalid_output', 'Real fault.' );
+		$verdict = new WP_Error( OutputErrorCode::LEGACY, 'Real fault.' );
 
 		$this->call( self::ABILITY, [ 'plan' => 'gold' ] );
 
