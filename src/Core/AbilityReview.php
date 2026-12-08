@@ -94,20 +94,21 @@ class AbilityReview {
 	}
 
 	/**
-	 * A key for "these abilities, as of the latest arrival", for dismissing a notice about them.
+	 * The Abilities screen's "new abilities" notice, as an item to ignore.
 	 *
-	 * Changes only when another ability arrives, so a dismissed notice comes back
+	 * The fingerprint is the latest arrival, so an ignored notice comes back
 	 * for a new arrival but not while the owner works through the list.
 	 *
-	 * @param string $place Where the notice is, so each place is dismissed on its own.
-	 *
-	 * @return string Empty when nothing awaits review.
+	 * @return array{id: string, fingerprint: string}
 	 * @since 1.7.0
 	 */
-	public static function notice_id( string $place ): string {
+	public static function screen_notice(): array {
 		$pending = self::registered();
 
-		return $pending === [] ? '' : 'abilities-to-review-' . $place . ':' . max( $pending );
+		return [
+			'id'          => 'abilities-to-review-screen',
+			'fingerprint' => $pending === [] ? '' : (string) max( $pending ),
+		];
 	}
 
 	/**

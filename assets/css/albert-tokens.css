@@ -263,6 +263,9 @@
 	--albert-shadow-sm: 0 1px 2px oklch(0 0 0 / 0.05);
 	--albert-shadow-md: 0 1px 3px oklch(0 0 0 / 0.1);
 	--albert-shadow-panel: -4px 0 16px oklch(0 0 0 / 0.1);
+
+	/* Floating panels only (the notification center): they sit above cards. */
+	--albert-shadow-overlay: 0 12px 28px oklch(0 0 0 / 0.14), 0 1px 3px oklch(0 0 0 / 0.1);
 }
 
 /**

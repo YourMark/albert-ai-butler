@@ -10,7 +10,8 @@
     "test:js": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/js/*.test.mjs && wp-scripts test-unit-js tests/js",
     "lint:js": "wp-scripts lint-js assets/src",
     "format:js": "wp-scripts format assets/src",
-    "test:editor": "node tests/Editor/block-validity.mjs"
+    "test:editor": "node tests/Editor/block-validity.mjs",
+    "test:notifications": "node tests/Dashboard/notifications.mjs"
   },
   "devDependencies": {
     "@wordpress/a11y": "^4.57.0",
