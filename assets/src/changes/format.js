@@ -7,26 +7,45 @@ const settings = window.albertChanges || {};
 const LOCALE = settings.locale || undefined;
 
 /**
- * The site's timezone for Intl: an IANA name, or a fixed offset as WordPress
- * stores "UTC+2". Intl accepts only names, so an offset falls back to the
- * browser's zone.
+ * The site's timezone for Intl. WordPress gives a fixed offset ("+00:00",
+ * the default) as such, and Intl takes only names, so an offset becomes UTC
+ * plus that shift. Without it the browser's zone would decide which day a
+ * change falls on, while the server groups by the site's day.
  *
- * @return {string|undefined} The zone.
+ * @return {{name: string|undefined, offset: number}} Zone name and shift in ms.
  */
 function zone() {
 	const tz = settings.timezone;
-	if ( ! tz || /^[+-]\d/.test( tz ) ) {
-		return undefined;
+	const fixed = /^([+-])(\d{2}):(\d{2})$/.exec( tz || '' );
+	if ( fixed ) {
+		const minutes = Number( fixed[ 2 ] ) * 60 + Number( fixed[ 3 ] );
+		return {
+			name: 'UTC',
+			offset: ( fixed[ 1 ] === '-' ? -1 : 1 ) * minutes * 60000,
+		};
+	}
+	if ( ! tz ) {
+		return { name: undefined, offset: 0 };
 	}
 	try {
 		new Intl.DateTimeFormat( 'en', { timeZone: tz } );
-		return tz;
+		return { name: tz, offset: 0 };
 	} catch {
-		return undefined;
+		return { name: undefined, offset: 0 };
 	}
 }
 
-const TZ = zone();
+const { name: TZ, offset: OFFSET } = zone();
+
+/**
+ * A moment shifted by a fixed site offset, for formatting in UTC.
+ *
+ * @param {string|Date} at ISO string or date.
+ * @return {Date} The shifted date.
+ */
+function local( at ) {
+	return new Date( new Date( at ).getTime() + OFFSET );
+}
 
 /**
  * `YYYY-MM-DD` of a moment in the site's timezone.
@@ -40,7 +59,7 @@ export function dayOf( at ) {
 		year: 'numeric',
 		month: '2-digit',
 		day: '2-digit',
-	} ).formatToParts( new Date( at ) );
+	} ).formatToParts( local( at ) );
 	const get = ( type ) => parts.find( ( p ) => p.type === type )?.value;
 	return `${ get( 'year' ) }-${ get( 'month' ) }-${ get( 'day' ) }`;
 }
@@ -56,7 +75,7 @@ export function timeOf( at ) {
 		timeZone: TZ,
 		hour: '2-digit',
 		minute: '2-digit',
-	} ).format( new Date( at ) );
+	} ).format( local( at ) );
 }
 
 /**

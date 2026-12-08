@@ -14,6 +14,7 @@ defined( 'ABSPATH' ) || exit;
 use Albert\Admin\ChangesPage;
 use Albert\Context\SkillIndex;
 use Albert\Core\AbilitiesState;
+use Albert\Database\Tables;
 use Albert\MCP\Server as McpServer;
 use Albert\MCP\Skills\SkillRegistry;
 use Albert\OAuth\Endpoints\ClientRegistration;
@@ -323,6 +324,10 @@ class Attention {
 	 * @since 1.7.0
 	 */
 	private function changes_not_recorded(): array {
+		if ( ! Tables::journal_exists() ) {
+			return [];
+		}
+
 		try {
 			$failed = ( new History() )->not_recorded( 0, 1 );
 			$days   = $failed['days'];
