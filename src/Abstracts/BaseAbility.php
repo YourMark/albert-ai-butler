@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 use Albert\Contracts\Interfaces\Ability;
 use Albert\Core\AbilitiesState;
+use Albert\Logging\UnloggedInput;
 use Albert\OAuth\Server\ConnectionContext;
 use WP_Error;
 use WP_REST_Request;
@@ -317,7 +318,7 @@ abstract class BaseAbility implements Ability {
 		// Observers are loggers; the caller is the one that needs the secrets.
 		$observed = $this->redact_sensitive_output( $result );
 
-		self::fire_after_execute_hooks( $this->id, $args, $observed, $user_id );
+		self::fire_after_execute_hooks( $this->id, UnloggedInput::mask( $this->id, $args ), $observed, $user_id );
 
 		return $result;
 	}

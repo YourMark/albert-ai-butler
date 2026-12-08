@@ -164,7 +164,7 @@ class ExecutionObserver implements Hookable {
 		}
 
 		self::$open[ $ability_name ][] = [
-			'input'    => $input,
+			'input'    => UnloggedInput::mask( $ability_name, $input ),
 			'running'  => false,
 			'reported' => false,
 		];
