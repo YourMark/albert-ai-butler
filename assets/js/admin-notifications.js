@@ -210,8 +210,31 @@
 	const setExpanded = ( expanded ) =>
 		bell?.setAttribute( 'aria-expanded', String( expanded ) );
 
+	// The panel starts at the bell. Where that would pass the viewport's end,
+	// its end goes 12px inside that edge instead, in either direction.
+	const place = () => {
+		const viewport = document.documentElement.clientWidth;
+
+		// 100vw in the stylesheet counts a classic scrollbar; this does not.
+		panel.style.maxInlineSize = `${ viewport - 24 }px`;
+		panel.style.removeProperty( 'inset-inline-start' );
+
+		const box = panel.getBoundingClientRect();
+		const overflow =
+			window.getComputedStyle( panel ).direction === 'rtl'
+				? 12 - box.left
+				: box.right - ( viewport - 12 );
+
+		if ( overflow > 0 ) {
+			panel.style.insetInlineStart = `${ -overflow }px`;
+		}
+	};
+
+	window.addEventListener( 'resize', () => panel.hidden || place() );
+
 	const open = () => {
 		panel.hidden = false;
+		place();
 		setExpanded( true );
 		panelTitle.focus();
 	};
