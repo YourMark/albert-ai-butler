@@ -41,6 +41,9 @@ export class OAuthError extends Error {
 
 const REDIRECT_STATUSES = [ 301, 302, 303, 307, 308 ];
 
+// Well under fetch's own 300 seconds: a hung endpoint holds the lock.
+const REQUEST_TIMEOUT_MS = 30 * 1000;
+
 /**
  * fetch, following a redirect only within the same origin.
  *
@@ -150,6 +153,7 @@ export function pkcePair() {
 async function getJson( fetchImpl, url, userAgent ) {
 	const response = await fetchSameOrigin( fetchImpl, url, {
 		headers: { Accept: 'application/json', 'User-Agent': userAgent },
+		signal: AbortSignal.timeout( REQUEST_TIMEOUT_MS ),
 	} );
 
 	if ( ! response.ok ) {
@@ -188,6 +192,7 @@ async function post( fetchImpl, url, body, userAgent, json = false ) {
 		body: json
 			? JSON.stringify( body )
 			: new URLSearchParams( body ).toString(),
+		signal: AbortSignal.timeout( REQUEST_TIMEOUT_MS ),
 	} );
 
 	let data = null;
