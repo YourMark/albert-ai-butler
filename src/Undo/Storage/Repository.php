@@ -93,7 +93,8 @@ class Repository {
 	public const SUPERSEDED = 'superseded';
 
 	/**
-	 * Things handled per query when dropping superseded records.
+	 * Things handled per query when dropping superseded records, and items
+	 * read per query when scanning kept comment versions.
 	 *
 	 * @var int
 	 */
@@ -574,7 +575,8 @@ class Repository {
 
 	/**
 	 * The comment things whose stored versions name a person: by address, or
-	 * by account. Reads every comment item, since images are compressed.
+	 * by account. Reads every comment item still holding a version, since
+	 * images are compressed, a batch at a time so a large journal stays in bounds.
 	 *
 	 * @param string $email   The address.
 	 * @param int    $user_id The account, or 0.
@@ -585,22 +587,34 @@ class Repository {
 	public function comment_things_of( string $email, int $user_id ): array {
 		global $wpdb;
 
-		$rows = $wpdb->get_results(
-			$wpdb->prepare( "SELECT thing_key, before_image, after_preview FROM %i WHERE entity_type = 'comment'", Tables::change_items( $this->blog_id ) ),
-			ARRAY_A
-		);
-
 		$email = strtolower( $email );
 		$keys  = [];
-		foreach ( is_array( $rows ) ? $rows : [] as $row ) {
-			foreach ( [ is_string( $row['before_image'] ) ? self::decode( $row['before_image'] ) : null, is_string( $row['after_preview'] ) ? json_decode( $row['after_preview'], true ) : null ] as $state ) {
-				$by_address = is_string( $state['comment_author_email'] ?? null ) && strtolower( $state['comment_author_email'] ) === $email;
-				$by_account = $user_id > 0 && (int) ( $state['user_id'] ?? 0 ) === $user_id;
-				if ( $by_address || $by_account ) {
-					$keys[ (string) $row['thing_key'] ] = true;
+		$after = 0;
+
+		do {
+			$rows  = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT id, thing_key, before_image, after_preview FROM %i WHERE entity_type = 'comment' AND id > %d AND ( before_image IS NOT NULL OR after_preview IS NOT NULL ) ORDER BY id LIMIT %d",
+					Tables::change_items( $this->blog_id ),
+					$after,
+					self::THING_BATCH
+				),
+				ARRAY_A
+			);
+			$rows  = is_array( $rows ) ? $rows : [];
+			$batch = count( $rows );
+
+			foreach ( $rows as $row ) {
+				$after = (int) $row['id'];
+				foreach ( [ is_string( $row['before_image'] ) ? self::decode( $row['before_image'] ) : null, is_string( $row['after_preview'] ) ? json_decode( $row['after_preview'], true ) : null ] as $state ) {
+					$by_address = is_string( $state['comment_author_email'] ?? null ) && strtolower( $state['comment_author_email'] ) === $email;
+					$by_account = $user_id > 0 && (int) ( $state['user_id'] ?? 0 ) === $user_id;
+					if ( $by_address || $by_account ) {
+						$keys[ (string) $row['thing_key'] ] = true;
+					}
 				}
 			}
-		}
+		} while ( $batch === self::THING_BATCH );
 
 		return array_keys( $keys );
 	}
