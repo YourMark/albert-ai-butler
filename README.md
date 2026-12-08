@@ -186,6 +186,7 @@ Website: https://yourmark.nl
 - The Abilities screen shows the skills sent along with each ability, and lets you link or unlink your own skills there.
 - Skills reach your assistant right before it uses the abilities they are about: a short guide comes in full, a longer one, such as the menus and block editor guides, as a pointer to read it first.
 - **Native skills.** Assistants that support MCP skills, such as Claude Code, now list and load Albert's skills as their own. Every other assistant gets the same skills as before.
+- A skill on changing a live site safely: which deletes go to the trash and which are permanent, not working around a change held for approval, and never writing a masked value back.
 
 **Improvements**
 
