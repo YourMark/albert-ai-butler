@@ -60,6 +60,25 @@ class DeprecationTest extends TestCase {
 	}
 
 	/**
+	 * Announced everywhere with `available_from`; steered only where the replacement is ready.
+	 *
+	 * @return void
+	 */
+	public function test_available_from_announces_everywhere(): void {
+		$deprecation = new Deprecation( 'core/users-query', '1.7.0', null, static fn(): bool => true, 'WordPress 7.2' );
+
+		$this->assertTrue( $deprecation->applies() );
+		$this->assertSame( 'Once the site runs WordPress 7.2 or later, use core/users-query instead.', $deprecation->advice() );
+
+		$GLOBALS['albert_test_abilities'] = [ new \WP_Ability( 'core/users-query' ) ];
+		$this->assertSame( 'Use core/users-query instead.', $deprecation->advice() );
+
+		$held_back = new Deprecation( 'core/users-query', '1.7.0', null, static fn(): bool => false, 'WordPress 7.2' );
+		$this->assertTrue( $held_back->applies() );
+		$this->assertSame( '', $held_back->advice() );
+	}
+
+	/**
 	 * A condition that does not hold keeps the ability as it was.
 	 *
 	 * @return void

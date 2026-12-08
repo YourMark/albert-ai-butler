@@ -51,11 +51,12 @@ class ViewUser extends BaseAbility {
 	}
 
 	/**
-	 * Phased out where WordPress's user query returns every field this does.
+	 * Phased out for WordPress's user query, which returns every field this does.
 	 *
-	 * Only where {@see CoreAbilityOverlap::replacement()} points there: never on
-	 * a network, and not while Albert Premium rules on this ability would not
-	 * carry over. No removal is scheduled yet.
+	 * Announced on every WordPress version. It points to core's query only where
+	 * {@see CoreAbilityOverlap::replacement()} does: never on a network, and not
+	 * while Albert Premium rules on this ability would not carry over. Before
+	 * WordPress 7.2 it says what brings the replacement. No removal is scheduled.
 	 *
 	 * @return Deprecation
 	 * @since 1.7.0
@@ -65,7 +66,8 @@ class ViewUser extends BaseAbility {
 			'core/users-query',
 			'1.7.0',
 			null,
-			static fn(): bool => CoreAbilityOverlap::replacement( 'albert/view-user' ) !== null
+			static fn(): bool => CoreAbilityOverlap::replacement( 'albert/view-user' ) !== null,
+			'WordPress 7.2'
 		);
 	}
 

@@ -104,9 +104,10 @@ class Deprecations implements Hookable {
 		 *
 		 * Keyed by ability id, each value an `Albert\Core\Deprecation`: the
 		 * ability that replaces it, the version that deprecated it, the release
-		 * that removes it (never a patch release) and an optional condition. A
-		 * deprecation applies only where its replacement is registered and its
-		 * condition holds.
+		 * that removes it (never a patch release, null while none is scheduled),
+		 * an optional condition and an optional `available_from`. It applies
+		 * where its replacement is registered and its condition holds, or
+		 * everywhere when `available_from` is set.
 		 *
 		 * @since 1.7.0
 		 *
@@ -166,7 +167,7 @@ class Deprecations implements Hookable {
 	}
 
 	/**
-	 * What the owner reads: what replaces it and when it goes.
+	 * What the owner reads: when it goes, and what to use instead where that applies.
 	 *
 	 * @param Deprecation $deprecation From {@see self::get()}.
 	 *
@@ -174,19 +175,28 @@ class Deprecations implements Hookable {
 	 * @since 1.7.0
 	 */
 	public static function owner_message( Deprecation $deprecation ): string {
-		$replacement = wp_get_ability( $deprecation->replacement );
+		$removal = $deprecation->removal === null
+			? __( 'It keeps working, and will be removed in a future release.', 'albert-ai-butler' )
+			/* translators: %s: Albert version */
+			: sprintf( __( 'It keeps working until Albert %s removes it.', 'albert-ai-butler' ), $deprecation->removal );
+
+		$replacement = wp_has_ability( $deprecation->replacement ) ? wp_get_ability( $deprecation->replacement ) : null;
 		$name        = $replacement !== null
 			/* translators: 1: ability label, 2: ability id */
 			? sprintf( __( '%1$s (%2$s)', 'albert-ai-butler' ), $replacement->get_label(), $deprecation->replacement )
 			: $deprecation->replacement;
 
-		if ( $deprecation->removal === null ) {
-			/* translators: %s: the ability that replaces it */
-			return sprintf( __( 'Replaced by %s. It keeps working, and will be removed in a future release.', 'albert-ai-butler' ), $name );
+		if ( $deprecation->steers() ) {
+			/* translators: %s: the ability to use instead */
+			return $removal . ' ' . sprintf( __( 'Use %s instead.', 'albert-ai-butler' ), $name );
 		}
 
-		/* translators: 1: the ability that replaces it, 2: Albert version */
-		return sprintf( __( 'Replaced by %1$s. It keeps working until Albert %2$s removes it.', 'albert-ai-butler' ), $name, $deprecation->removal );
+		if ( $deprecation->awaits_replacement() ) {
+			/* translators: 1: what brings the replacement, such as WordPress 7.2, 2: the ability to use instead */
+			return $removal . ' ' . sprintf( __( 'Once the site runs %1$s or later, use %2$s instead.', 'albert-ai-butler' ), (string) $deprecation->available_from, $name );
+		}
+
+		return $removal;
 	}
 
 	/**
@@ -201,7 +211,7 @@ class Deprecations implements Hookable {
 	public function describe( array $args, string $name ): array {
 		$deprecation = self::get( $name );
 		if ( $deprecation !== null && is_string( $args['description'] ?? null ) ) {
-			$args['description'] = rtrim( $args['description'] ) . sprintf( ' Deprecated: use %1$s instead. It will be removed %2$s.', $deprecation->replacement, $deprecation->removal_phrase() );
+			$args['description'] = rtrim( $args['description'] ) . rtrim( sprintf( ' Deprecated: it will be removed %1$s. %2$s', $deprecation->removal_phrase(), $deprecation->advice() ) );
 		}
 
 		if ( $name === self::EXECUTE_TOOL && is_array( $args['output_schema']['properties'] ?? null ) ) {
@@ -247,7 +257,7 @@ class Deprecations implements Hookable {
 		$this->logged[ $ability_name ] = true;
 
 		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- The deprecation notice, logged only in debug mode.
-		error_log( sprintf( 'Albert: the ability %1$s is deprecated since version %2$s. Use %3$s instead; it will be removed %4$s.', $ability_name, $deprecation->since, $deprecation->replacement, $deprecation->removal_phrase() ) );
+		error_log( sprintf( 'Albert: the ability %1$s is deprecated since version %2$s and will be removed %3$s. %4$s', $ability_name, $deprecation->since, $deprecation->removal_phrase(), $deprecation->advice() ) );
 	}
 
 	/**
@@ -283,12 +293,11 @@ class Deprecations implements Hookable {
 			return $result;
 		}
 
-		$result['notice'] = sprintf(
-			'%1$s is deprecated and will be removed %2$s. Use %3$s instead. If the user\'s own skills or instructions name %1$s, tell them to change it to %3$s.',
-			$ability_id,
-			$deprecation->removal_phrase(),
-			$deprecation->replacement
-		);
+		$notice = trim( sprintf( '%1$s is deprecated and will be removed %2$s. %3$s', $ability_id, $deprecation->removal_phrase(), $deprecation->advice() ) );
+		if ( $deprecation->steers() ) {
+			$notice .= sprintf( ' If the user\'s own skills or instructions name %1$s, tell them to change it to %2$s.', $ability_id, $deprecation->replacement );
+		}
+		$result['notice'] = $notice;
 
 		return $result;
 	}

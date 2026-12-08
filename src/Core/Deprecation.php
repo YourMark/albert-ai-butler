@@ -16,12 +16,16 @@ use Closure;
 /**
  * Which ability replaces a deprecated one, since when, until when, and where.
  *
+ * By default a deprecation applies only where the replacement is registered
+ * and the condition holds. With `$available_from` (such as "WordPress 7.2") it
+ * is announced everywhere, and only steers to the replacement where that holds.
+ *
  * @since 1.7.0
  */
 final class Deprecation {
 
 	/**
-	 * Whether the deprecation applies on this site, beyond the replacement being registered.
+	 * Whether to steer to the replacement here, beyond it being registered.
 	 *
 	 * @since 1.7.0
 	 * @var Closure|null
@@ -31,10 +35,11 @@ final class Deprecation {
 	/**
 	 * Declare a deprecation.
 	 *
-	 * @param string        $replacement The ability to use instead.
-	 * @param string        $since       The Albert version that deprecated it.
-	 * @param string|null   $removal     The release that removes it, never a patch release; null while none is scheduled.
-	 * @param callable|null $condition   Whether it applies on this site, beyond the replacement being registered.
+	 * @param string        $replacement    The ability to use instead.
+	 * @param string        $since          The Albert version that deprecated it.
+	 * @param string|null   $removal        The release that removes it, never a patch release; null while none is scheduled.
+	 * @param callable|null $condition      Whether to steer to the replacement here, beyond it being registered.
+	 * @param string|null   $available_from What brings the replacement where it is missing, such as "WordPress 7.2"; set it to announce the deprecation everywhere.
 	 *
 	 * @since 1.7.0
 	 */
@@ -42,7 +47,8 @@ final class Deprecation {
 		public readonly string $replacement,
 		public readonly string $since,
 		public readonly ?string $removal = null,
-		?callable $condition = null
+		?callable $condition = null,
+		public readonly ?string $available_from = null
 	) {
 		$this->condition = $condition !== null ? Closure::fromCallable( $condition ) : null;
 	}
@@ -58,18 +64,53 @@ final class Deprecation {
 	}
 
 	/**
-	 * Whether it applies here: the replacement is registered and the condition holds.
-	 *
-	 * Where it does not, the ability is not deprecated on this site.
+	 * Whether the ability is announced as deprecated on this site.
 	 *
 	 * @return bool
 	 * @since 1.7.0
 	 */
 	public function applies(): bool {
+		return $this->available_from !== null || $this->steers();
+	}
+
+	/**
+	 * Whether to point callers to the replacement here: it is registered and the condition holds.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public function steers(): bool {
 		if ( ! function_exists( 'wp_has_ability' ) || ! wp_has_ability( $this->replacement ) ) {
 			return false;
 		}
 
 		return $this->condition === null || (bool) ( $this->condition )();
+	}
+
+	/**
+	 * Whether the replacement is still to come here, so callers are told what brings it.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public function awaits_replacement(): bool {
+		return $this->available_from !== null && function_exists( 'wp_has_ability' ) && ! wp_has_ability( $this->replacement );
+	}
+
+	/**
+	 * What to do instead, for an English sentence; empty where nothing should be steered to.
+	 *
+	 * A replacement that is registered but not steered to (an older Albert
+	 * Premium, or a site that opted out) gets no advice: its rules would not apply.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	public function advice(): string {
+		if ( $this->steers() ) {
+			return sprintf( 'Use %s instead.', $this->replacement );
+		}
+
+		return $this->awaits_replacement() ? sprintf( 'Once the site runs %1$s or later, use %2$s instead.', $this->available_from, $this->replacement ) : '';
 	}
 }

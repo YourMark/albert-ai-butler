@@ -176,7 +176,8 @@ class AbilitiesPayload {
 		$annotations = isset( $meta['annotations'] ) && is_array( $meta['annotations'] ) ? $meta['annotations'] : [];
 		$chips       = AnnotationPresenter::chips_for( $annotations, $id );
 		$source      = AbilitiesRegistry::get_ability_source( $id );
-		$deprecation = Deprecations::get( $id );
+		// Only for a switched-on ability: a switched-off one is not in use, so nothing needs changing.
+		$deprecation = in_array( $id, $disabled, true ) ? null : Deprecations::get( $id );
 		$deprecated  = $deprecation === null ? null : [
 			'since'       => $deprecation->since,
 			'replacement' => $deprecation->replacement,

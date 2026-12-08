@@ -290,19 +290,20 @@ class Attention {
 				'tone'        => 'warning',
 				/* translators: %s: ability label */
 				'title'       => sprintf( __( '%s is being phased out', 'albert-ai-butler' ), $label ),
-				'detail'      => Deprecations::owner_message( $deprecation ) . ' ' . sprintf(
+				'detail'      => Deprecations::owner_message( $deprecation ) . ( $deprecation->steers() ? ' ' . sprintf(
 					/* translators: 1: deprecated ability id, 2: replacement ability id */
 					__( 'If your own skills or instructions name %1$s, change them to %2$s.', 'albert-ai-butler' ),
 					$id,
 					$deprecation->replacement
-				),
+				) : '' ),
 				'action'      => [
 					/* translators: %s: ability label */
 					'label' => sprintf( __( 'Open %s', 'albert-ai-butler' ), $label ),
 					'url'   => add_query_arg( 'ability', rawurlencode( $id ), admin_url( 'admin.php?page=albert-abilities' ) ),
 				],
 				'dismissible' => true,
-				'fingerprint' => md5( implode( '|', [ $id, $deprecation->replacement, $deprecation->since, (string) $deprecation->removal, $release ] ) ),
+				// The advice is part of the state: a dismissal made on 7.1 comes back once 7.2 steers.
+				'fingerprint' => md5( implode( '|', [ $id, $deprecation->replacement, $deprecation->since, (string) $deprecation->removal, $deprecation->advice(), $release ] ) ),
 			];
 		}
 

@@ -72,43 +72,80 @@ class DeprecationsTest extends TestCase {
 	}
 
 	/**
-	 * Deprecated where core's user query exists; the description says what to use and when it goes.
+	 * Where core's user query replaces it, every message points there.
 	 *
 	 * @return void
 	 */
-	public function test_view_user_is_deprecated_where_core_replaces_it(): void {
+	public function test_points_to_core_where_core_replaces_it(): void {
 		$deprecation = Deprecations::get( 'albert/view-user' );
 
 		$this->assertNotNull( $deprecation );
-		$this->assertSame( 'core/users-query', $deprecation->replacement );
+		$this->assertTrue( $deprecation->steers() );
 		$this->assertArrayHasKey( 'albert/view-user', Deprecations::active() );
-		$this->assertStringEndsWith( 'Deprecated: use core/users-query instead. It will be removed in a future release.', wp_get_ability( 'albert/view-user' )->get_description() );
+		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release. Use core/users-query instead.', wp_get_ability( 'albert/view-user' )->get_description() );
+		$this->assertStringContainsString( 'change them to core/users-query', $this->warning()['detail'] );
+
+		ConnectionContext::set( 'client-1' );
+		$this->assertStringContainsString( 'will be removed in a future release. Use core/users-query instead.', $this->call()['notice'] );
 	}
 
 	/**
-	 * Without core's user query, as on WordPress 7.1, nothing changes.
+	 * Without core's user query, as before WordPress 7.2, it is announced and says what brings the replacement.
 	 *
 	 * @return void
 	 */
-	public function test_nothing_changes_without_the_replacement(): void {
+	public function test_says_what_brings_the_replacement_before_core_has_it(): void {
 		wp_unregister_ability( 'core/users-query' );
 		$this->stand_in = false;
 		$this->register_view_user();
 
-		$this->assertNull( Deprecations::get( 'albert/view-user' ) );
-		$this->assertSame( 'Retrieve a single WordPress user by ID.', wp_get_ability( 'albert/view-user' )->get_description() );
-		$this->assertSame( [], AbilitiesPayload::row( 'albert/view-user' )['badges'] );
+		$deprecation = Deprecations::get( 'albert/view-user' );
+		$this->assertNotNull( $deprecation );
+		$this->assertFalse( $deprecation->steers() );
+
+		$later = 'Once the site runs WordPress 7.2 or later, use core/users-query instead.';
+		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release. ' . $later, wp_get_ability( 'albert/view-user' )->get_description() );
+		$this->assertSame( 'deprecated', AbilitiesPayload::row( 'albert/view-user' )['badges'][0]['id'] );
+		$this->assertStringContainsString( $later, $this->warning()['detail'] );
+		$this->assertStringNotContainsString( 'change them to', $this->warning()['detail'] );
+
+		ConnectionContext::set( 'client-1' );
+		$notice = $this->call()['notice'];
+		$this->assertStringContainsString( $later, $notice );
+		$this->assertStringNotContainsString( 'tell them to change', $notice );
 	}
 
 	/**
-	 * Kept as in 1.6.0 while Albert Premium would not carry its rules over.
+	 * Where core has it but Albert keeps View User the one to use, it is announced without pointing anywhere.
 	 *
 	 * @return void
 	 */
-	public function test_not_deprecated_while_view_user_is_preferred(): void {
+	public function test_points_nowhere_while_view_user_is_preferred(): void {
 		add_filter( 'albert/core_overlap/prefer_core', '__return_false' );
+		$this->register_view_user();
 
-		$this->assertNull( Deprecations::get( 'albert/view-user' ) );
+		$deprecation = Deprecations::get( 'albert/view-user' );
+		$this->assertNotNull( $deprecation );
+		$this->assertSame( '', $deprecation->advice() );
+		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release.', wp_get_ability( 'albert/view-user' )->get_description() );
+		$this->assertStringNotContainsString( 'core/users-query', $this->warning()['detail'] );
+
+		ConnectionContext::set( 'client-1' );
+		$this->assertSame( 'albert/view-user is deprecated and will be removed in a future release.', $this->call()['notice'] );
+	}
+
+	/**
+	 * Switched off, it shows neither badge nor warning.
+	 *
+	 * @return void
+	 */
+	public function test_nothing_shows_while_switched_off(): void {
+		AbilitiesState::set_enabled( 'albert/view-user', false );
+
+		$row = AbilitiesPayload::row( 'albert/view-user' );
+		$this->assertSame( [], $row['badges'] );
+		$this->assertNull( $row['deprecated'] );
+		$this->assertNull( $this->warning() );
 	}
 
 	/**
@@ -127,13 +164,10 @@ class DeprecationsTest extends TestCase {
 		);
 
 		$deprecated = wp_get_ability( 'albert/view-user' )->execute( [ 'id' => $user_id ] );
-
-		add_filter( 'albert/core_overlap/prefer_core', '__return_false' );
-		$this->register_view_user();
-		$before = wp_get_ability( 'albert/view-user' )->execute( [ 'id' => $user_id ] );
+		$before     = ( new ViewUser() )->execute( [ 'id' => $user_id ] );
 
 		$this->assertSame( $before, $deprecated );
-		$this->assertSame( 1, $runs, 'Developers hear about the deprecated call only.' );
+		$this->assertSame( 1, $runs, 'Developers hear about the call.' );
 	}
 
 	/**
