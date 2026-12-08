@@ -197,7 +197,7 @@ class NotificationCenter implements Hookable {
 		$set   = self::current();
 		$state = $set->bell_state();
 		$count = $set->bell_count();
-		$items = $set->panel_items();
+		$items = $set->items();
 		?>
 		<div class="albert-nav__notifications">
 			<button type="button" class="button-link albert-bell" aria-expanded="false" aria-controls="<?php echo esc_attr( self::PANEL_ID ); ?>" aria-label="<?php echo esc_attr( self::bell_label( $set->problem_count(), $set->warning_count() ) ); ?>" hidden>
@@ -228,7 +228,7 @@ class NotificationCenter implements Hookable {
 	/**
 	 * Print the panel's items.
 	 *
-	 * @param array<int, array<string, mixed>> $items Items from {@see NotificationSet::panel_items()}.
+	 * @param array<int, array<string, mixed>> $items Items from {@see NotificationSet::items()}.
 	 *
 	 * @return void
 	 */
@@ -332,7 +332,7 @@ class NotificationCenter implements Hookable {
 		$set = self::current();
 
 		ob_start();
-		self::render_items( $set->panel_items() );
+		self::render_items( $set->items() );
 
 		wp_send_json_success( [ 'html' => (string) ob_get_clean() ] );
 	}

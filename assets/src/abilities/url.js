@@ -15,87 +15,54 @@ export { openIdFromUrl };
 
 // The filterable fields and how each one's value serialises. Mirrors the
 // filterBy config in fields.js — keep the two in sync if a filter is added.
-// The list (`review`) is not here: it has its own rules, below.
+// `review` is the list the summary line opens: one value at a time, held in
+// an array because a row can be in more than one list.
 const FILTERS = {
 	category: { multiple: false, operator: 'is' },
 	operation: { multiple: false, operator: 'is' },
 	source: { multiple: false, operator: 'is' },
 	status: { multiple: false, operator: 'is' },
+	review: { multiple: true, operator: 'isAny' },
 };
 
 const DEFAULT_SORT = { field: 'label', direction: 'asc' };
 
-// The lists the summary line opens, as `review=…`. One at a time.
-const LIST_PARAM = 'review';
-export const LISTS = [ 'new', 'deprecated' ];
+// The lists `review=` can name.
+const REVIEW_LISTS = [ 'new', 'deprecated' ];
 
-/**
- * The view showing one list, or all abilities with ''. Any other list goes,
- * so two never combine into the rows that are in both.
- *
- * @param {Object} view The view.
- * @param {string} list A value of {@see LISTS}, or ''.
- * @return {Object} The new view, on page 1.
- */
-export function withList( view, list ) {
-	const filters = ( view.filters || [] ).filter(
-		( filter ) => filter.field !== 'review'
-	);
-	if ( list ) {
-		filters.push( { field: 'review', operator: 'isAny', value: [ list ] } );
-	}
-	return { ...view, filters, page: 1 };
-}
-
-/**
- * The list the view shows.
- *
- * @param {Object} view The view.
- * @return {string} A value of {@see LISTS}, or '' for all abilities.
- */
-export function listOf( view ) {
-	return (
-		view.filters?.find( ( filter ) => filter.field === 'review' )
-			?.value?.[ 0 ] ?? ''
-	);
-}
-
-/**
- * The list the URL asks for: `review=…`, else the older `badges=deprecated`
- * that notifications and add-ons link with. Asked for both, review wins, so
- * the list is never the empty mix of two.
- *
- * @param {URLSearchParams} params The query.
- * @return {string} A value of {@see LISTS}, or ''.
- */
-function listFromParams( params ) {
-	const list = params.get( LIST_PARAM );
-	if ( LISTS.includes( list ) ) {
-		return list;
-	}
-	return ( params.get( 'badges' ) || '' )
-		.split( ',' )
-		.includes( 'deprecated' )
-		? 'deprecated'
-		: '';
-}
+// `badges=` filtered by badge before 1.7.0; it is ignored and dropped now.
+const RETIRED_KEYS = [ 'badges' ];
 
 /**
  * Build the initial view by applying URL query overrides onto the default view.
+ *
+ * `review=` keeps its first known list only, so two lists never combine into
+ * the rows that are in both, and an unknown one shows all abilities.
  *
  * @param {Object} defaultView The baseline view.
  * @return {Object} The view with URL-derived overrides applied.
  */
 export function viewFromUrl( defaultView ) {
 	const view = sharedViewFromUrl( defaultView, { filters: FILTERS } );
-	const list = listFromParams(
-		new URLSearchParams( window.location.search )
-	);
-	return list ? { ...withList( view, list ), page: view.page } : view;
+	const filters = ( view.filters || [] )
+		.map( ( filter ) =>
+			filter.field === 'review'
+				? {
+						...filter,
+						value: filter.value
+							.filter( ( list ) => REVIEW_LISTS.includes( list ) )
+							.slice( 0, 1 ),
+				  }
+				: filter
+		)
+		.filter(
+			( filter ) => filter.field !== 'review' || filter.value.length > 0
+		);
+	return { ...view, filters };
 }
 
 /**
- * Mirror the meaningful parts of the view into the URL, the list as `review=`.
+ * Mirror the meaningful parts of the view into the URL.
  *
  * @param {Object}      view   The current DataViews view.
  * @param {string|null} openId The ability whose detail panel is open, if any.
@@ -106,14 +73,6 @@ export function syncViewToUrl( view, openId = null ) {
 		filters: FILTERS,
 		defaultSort: DEFAULT_SORT,
 		openId,
+		ownedKeys: RETIRED_KEYS,
 	} );
-	const url = new URL( window.location.href );
-	url.searchParams.delete( LIST_PARAM );
-	// There is no badge filter; an old `badges=` link is ignored, and dropped here.
-	url.searchParams.delete( 'badges' );
-	const list = listOf( view );
-	if ( list ) {
-		url.searchParams.set( LIST_PARAM, list );
-	}
-	window.history.replaceState( window.history.state, '', url );
 }

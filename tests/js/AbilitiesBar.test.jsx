@@ -202,7 +202,7 @@ test( 'the review list: the review state, then a selection, never both', async (
 	).not.toContain( 'selected' );
 } );
 
-test( 'after an action, focus goes to the bar, else a row, else the filter', async () => {
+test( 'after an action, focus goes to the bar, else a row, else the summary line', async () => {
 	await load( '?page=albert-abilities&review=new' );
 
 	click( rowBox( 'Find Plugins' ) );
@@ -354,12 +354,14 @@ const withDeprecated = () => [
 	},
 ];
 
-test( 'the deprecated count opens its list; the old links still work', async () => {
-	await load( '?page=albert-abilities&badges=deprecated', withDeprecated() );
+test( 'the deprecated count opens its list', async () => {
+	await load( '?page=albert-abilities', withDeprecated() );
+
+	click( link( '1 deprecated' ) );
+	await frame();
 
 	expect( current().textContent ).toBe( '1 deprecated' );
 	expect( window.location.search ).toContain( 'review=deprecated' );
-	expect( window.location.search ).not.toContain( 'badges=' );
 	expect( container.querySelectorAll( 'tbody tr' ) ).toHaveLength( 1 );
 	expect( bars() ).toHaveLength( 0 );
 	expect(
@@ -376,9 +378,9 @@ test( 'the deprecated count opens its list; the old links still work', async () 
 	expect( window.location.search ).toContain( 'review=new' );
 } );
 
-test( 'an old link asking for both lists opens the review list, not an empty one', async () => {
+test( 'a link naming both lists opens the review list; badges= is ignored', async () => {
 	await load(
-		'?page=albert-abilities&review=new&badges=deprecated',
+		'?page=albert-abilities&review=new,deprecated&badges=deprecated',
 		withDeprecated()
 	);
 
@@ -386,6 +388,14 @@ test( 'an old link asking for both lists opens the review list, not an empty one
 	expect( container.querySelectorAll( 'tbody tr' ) ).toHaveLength( 2 );
 	expect( container.querySelector( '.albert-abilities__empty' ) ).toBeNull();
 	expect( barText() ).toContain( '2 new abilities' );
+	expect( window.location.search ).toContain( 'review=new' );
+	expect( window.location.search ).not.toMatch( /deprecated|badges=/ );
+} );
+
+test( 'badges=deprecated is ignored like any other badges= value', async () => {
+	await load( '?page=albert-abilities&badges=deprecated', withDeprecated() );
+
+	expect( current().textContent ).toBe( '5 registered' );
 	expect( window.location.search ).not.toContain( 'badges=' );
 } );
 
@@ -411,4 +421,23 @@ test( 'badges label rows; there is no badge filter and an old badges= link is ig
 			'[data-item-id="albert/find-posts"] .albert-badge'
 		).textContent
 	).toBe( 'Custom access' );
+} );
+
+test( 'a modified click on a summary count is left to the browser', async () => {
+	await load( '?page=albert-abilities' );
+
+	for ( const modifier of [ 'metaKey', 'ctrlKey', 'shiftKey', 'altKey' ] ) {
+		let notPrevented;
+		act( () => {
+			notPrevented = link( '2 enabled' ).dispatchEvent(
+				new window.MouseEvent( 'click', {
+					bubbles: true,
+					cancelable: true,
+					[ modifier ]: true,
+				} )
+			);
+		} );
+		expect( notPrevented ).toBe( true );
+		expect( current().textContent ).toBe( '4 registered' );
+	}
 } );

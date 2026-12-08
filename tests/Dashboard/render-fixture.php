@@ -132,7 +132,7 @@ if ( $state === 'items' ) {
 	$set  = NotificationSet::from_items( Albert\Admin\Dashboard\FirstSeen::stamp( array_map( static fn( string $key ): array => $items[ $key ], $keys ), $now - 3 * 3600 ) );
 	$item = new Albert\Admin\Dashboard\AttentionItem( $now );
 
-	foreach ( $set->panel_items() as $one ) {
+	foreach ( $set->items() as $one ) {
 		$item->render( $one );
 	}
 

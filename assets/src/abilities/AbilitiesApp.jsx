@@ -40,13 +40,7 @@ import {
 	setAbilitiesEnabledBulk,
 } from './api';
 import { getFields } from './fields';
-import {
-	viewFromUrl,
-	syncViewToUrl,
-	openIdFromUrl,
-	listOf,
-	withList,
-} from './url';
+import { viewFromUrl, syncViewToUrl, openIdFromUrl } from './url';
 import Toolbar from './Toolbar';
 import { withRowTransition } from './rowTransition';
 import useNarrowLayout from '../shared/useNarrowLayout';
@@ -58,8 +52,7 @@ import EmptyResults from './EmptyResults';
 import InfoPopover from '../shared/InfoPopover';
 
 // The row's open button, in DataViews and in Albert's own table.
-const TITLE_BUTTONS =
-	'.dataviews-title-field--clickable, .albert-data-views__title-button';
+const TITLE_BUTTONS = '.albert-data-views__title-button';
 
 const SUMMARY_PAGE = 'admin.php?page=albert-abilities';
 
@@ -477,17 +470,15 @@ export default function AbilitiesApp() {
 		[ offerUndo, failed, releaseFromView ]
 	);
 
-	// The new rows in the list as filtered now, across pages; set below.
+	// The new rows in the list as filtered now, across pages, and all new
+	// rows; both set below.
 	const listedNewRef = useRef( [] );
+	const newCountRef = useRef( 0 );
 	const onReviewAll = useCallback( () => {
 		const rows = listedNewRef.current;
 		focusAfterBar.current = 'items';
-		markReviewed(
-			rows,
-			null,
-			rows.length === items.filter( ( item ) => item.isNew ).length
-		);
-	}, [ items, markReviewed ] );
+		markReviewed( rows, null, rows.length === newCountRef.current );
+	}, [ markReviewed ] );
 
 	// Both "all" actions confirm via a styled dialog — enabling can expose
 	// write/delete abilities, and disabling all cuts off every integration.
@@ -507,30 +498,23 @@ export default function AbilitiesApp() {
 				label: __( 'Enable', 'albert-ai-butler' ),
 				supportsBulk: true,
 				isEligible: ( item ) => ! item.enabled,
-				callback: ( selectedItems, { onActionPerformed } = {} ) => {
-					bulkToggle( selectedItems, true );
-					onActionPerformed?.( selectedItems );
-				},
+				callback: ( selectedItems ) =>
+					bulkToggle( selectedItems, true ),
 			},
 			{
 				id: 'disable',
 				label: __( 'Disable', 'albert-ai-butler' ),
 				supportsBulk: true,
 				isEligible: ( item ) => item.enabled,
-				callback: ( selectedItems, { onActionPerformed } = {} ) => {
-					bulkToggle( selectedItems, false );
-					onActionPerformed?.( selectedItems );
-				},
+				callback: ( selectedItems ) =>
+					bulkToggle( selectedItems, false ),
 			},
 			{
 				id: 'mark-reviewed',
 				label: __( 'Mark as reviewed', 'albert-ai-butler' ),
 				supportsBulk: true,
 				isEligible: ( item ) => item.isNew,
-				callback: ( selectedItems, { onActionPerformed } = {} ) => {
-					markReviewed( selectedItems );
-					onActionPerformed?.( selectedItems );
-				},
+				callback: ( selectedItems ) => markReviewed( selectedItems ),
 			},
 		],
 		[ bulkToggle, markReviewed ]
@@ -568,15 +552,29 @@ export default function AbilitiesApp() {
 	);
 	dataRef.current = data;
 
+	// The list the summary line opened, if any, and the Status filter.
+	const filterOf = ( field ) =>
+		( view.filters || [] ).find( ( filter ) => filter.field === field )
+			?.value;
+	const list = filterOf( 'review' )?.[ 0 ] ?? '';
+	const status = filterOf( 'status' );
+	const onReviewList = list === 'new';
+
 	// Every row the filters let through, on any page, that still awaits review.
 	const listedNew = useMemo(
 		() =>
-			filterSortAndPaginate(
-				rows,
-				{ ...view, page: 1, perPage: Math.max( rows.length, 1 ) },
-				fields
-			).data.filter( ( row ) => row.isNew ),
-		[ rows, view, fields ]
+			onReviewList
+				? filterSortAndPaginate(
+						rows,
+						{
+							...view,
+							page: 1,
+							perPage: Math.max( rows.length, 1 ),
+						},
+						fields
+				  ).data.filter( ( row ) => row.isNew )
+				: [],
+		[ onReviewList, rows, view, fields ]
 	);
 	listedNewRef.current = listedNew;
 
@@ -604,7 +602,7 @@ export default function AbilitiesApp() {
 	}, [ items ] );
 
 	// After an action in the bar, once the update has rendered: the bar's
-	// first control if it is still there, else the first row, else the filter.
+	// first control if it is still there, else the first row, else the summary line.
 	useEffect( () => {
 		const itemsChanged = lastItems.current !== items;
 		lastItems.current = items;
@@ -696,6 +694,7 @@ export default function AbilitiesApp() {
 		() => items.filter( ( item ) => item.isNew ).length,
 		[ items ]
 	);
+	newCountRef.current = newCount;
 
 	// The same rule as the badge and the notification: deprecated here and switched on.
 	const deprecatedCount = useMemo(
@@ -704,12 +703,6 @@ export default function AbilitiesApp() {
 		[ items ]
 	);
 
-	// One list at a time, so the summary's counts and the bar never disagree.
-	const list = listOf( view );
-	const status = ( view.filters || [] ).find(
-		( filter ) => filter.field === 'status'
-	)?.value;
-	const onReviewList = list === 'new';
 	// The data views only count a selection on rows that are on screen.
 	const hasSelection = selection.some( ( id ) =>
 		data.some( ( item ) => item.id === id )
@@ -722,18 +715,24 @@ export default function AbilitiesApp() {
 	 */
 	const showList = useCallback(
 		( value, statusValue = '' ) => {
-			const next = withList( view, value );
-			next.filters = next.filters.filter(
-				( filter ) => filter.field !== 'status'
+			const filters = ( view.filters || [] ).filter(
+				( filter ) => ! [ 'review', 'status' ].includes( filter.field )
 			);
+			if ( value ) {
+				filters.push( {
+					field: 'review',
+					operator: 'isAny',
+					value: [ value ],
+				} );
+			}
 			if ( statusValue ) {
-				next.filters.push( {
+				filters.push( {
 					field: 'status',
 					operator: 'is',
 					value: statusValue,
 				} );
 			}
-			onChangeView( next );
+			onChangeView( { ...view, filters, page: 1 } );
 			setAnnounce( ( count ) => count + 1 );
 			window.requestAnimationFrame( () => summaryRef.current?.focus() );
 		},
@@ -755,15 +754,9 @@ export default function AbilitiesApp() {
 	return (
 		<div className="albert-page albert-page--full albert-abilities">
 			{ /*
-			 * `inert` as well as `aria-hidden`, and the pair is the point.
-			 * `aria-hidden` only hides from assistive tech; it leaves the
-			 * content tabbable, which is a WCAG 4.1.2 failure the moment
-			 * anything can reach it. Today nothing can, because the fly-in traps
-			 * focus (verified: 30 tabs, focus never left the dialog), but that
-			 * makes correctness depend on a JS trap holding. `inert` is the
-			 * browser enforcing it, so the trap becomes belt rather than
-			 * load-bearing. Passed as a string because this is React 18, where
-			 * `inert` is not yet a known boolean prop.
+			 * `inert` with `aria-hidden` while the fly-in is open: hidden from
+			 * assistive tech and out of the tab order, without relying on the
+			 * fly-in's focus trap. A string, because React 18 has no boolean `inert`.
 			 */ }
 			<div
 				className="albert-page__header albert-abilities__header"
@@ -803,28 +796,9 @@ export default function AbilitiesApp() {
 			</div>
 
 			{ /*
-			 * Counts and the two bulk actions, on one full-width row directly
-			 * above the list.
-			 *
-			 * Not in `.albert-page__actions`. That slot is documented as
-			 * "primary control and/or save state" and is used for a Back link
-			 * and a save status elsewhere; WordPress puts the *create* action
-			 * beside a page title ("Add Plugin", "Add Post", "Add User", all
-			 * hugging the heading) and puts bulk operations in the tablenav
-			 * directly above the table. Enabling or disabling 118 abilities is
-			 * a bulk operation on the list below, so the header anchor is the
-			 * wrong home for it twice over: wrong kind of action, and far from
-			 * the data it changes.
-			 *
-			 * It also cannot live inside `.albert-page__text`, which is where it
-			 * started: that block is capped at the description's measure, so
-			 * the buttons right-aligned to 822px while the card, the toolbar and
-			 * the table all ended at 1380px. Aligning to an edge nothing draws
-			 * is what read as broken.
-			 *
-			 * Full width, `space-between`: the counts on the left and the
-			 * actions that change those counts on the right, sharing the list's
-			 * own measure.
+			 * Counts and Enable all / Disable all on one full-width row right
+			 * above the list they change, as WordPress puts bulk actions in the
+			 * tablenav, not beside the page title.
 			 */ }
 			<PolicyNotice policy={ policy } hidden={ !! openItem } />
 
@@ -836,7 +810,6 @@ export default function AbilitiesApp() {
 				>
 					<p
 						className="albert-abilities__summary"
-						aria-live="polite"
 						tabIndex={ -1 }
 						ref={ summaryRef }
 					>

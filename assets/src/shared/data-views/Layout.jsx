@@ -71,8 +71,9 @@ function OpenButton( { item, children } ) {
  * The title field. A field with its own render gets `OpenButton` and wraps
  * only the item's name in it, so the button is not named by the whole cell.
  *
- * `after` goes right after the name, on its line: badges follow the title's
- * last word rather than taking a row of their own.
+ * `after` goes right after the name: badges follow its last word, or start
+ * the next line when they do not fit. A field's own render must render
+ * `after` too, inside its open button, or the grid loses its badges.
  *
  * @param {Object}  props       Props.
  * @param {Object}  props.item  Row.

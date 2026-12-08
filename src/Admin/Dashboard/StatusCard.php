@@ -35,8 +35,9 @@ class StatusCard {
 	 * @return void
 	 */
 	public function render( array $problems ): void {
-		$title = count( $problems ) === 1
-			? (string) ( $problems[0]['title'] ?? '' )
+		$single = $problems[0]['title'] ?? null;
+		$title  = count( $problems ) === 1 && is_scalar( $single )
+			? (string) $single
 			: __( 'Assistants can\'t connect', 'albert-ai-butler' );
 		?>
 		<section class="albert-setupdone albert-setupdone--problem" aria-labelledby="albert-status-title">

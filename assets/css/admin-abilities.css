@@ -59,6 +59,9 @@
 /* Every count is a way into its list: the summary's own size and line, the
    link colour throughout, its number included. */
 .albert-abilities__summary-link {
+	/* A 24px target, also when the line wraps (WCAG 2.5.8). */
+	display: inline-block;
+	line-height: 24px;
 	color: var(--albert-color-accent);
 	text-underline-offset: 2px;
 }
@@ -664,7 +667,7 @@ code.albert-flyin__card-value {
 
 /* The admin theme's 2px outline, 2px off the control, in place of the
    components' own 1.5px ring, as on every other Albert control. */
-.albert-abilities__bar :is(.components-button, input):focus-visible,
+.albert-abilities__bar .components-button:focus-visible,
 .albert-abilities__summary-row .components-button:focus-visible,
 .albert-abilities__summary-link:focus-visible {
 	outline: var(--albert-focus-width) solid var(--albert-focus-color);
