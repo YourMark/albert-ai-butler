@@ -10,6 +10,7 @@ import Dialog from './Dialog';
 import Outcomes, { grouped } from './Outcomes';
 import { previewRevert, revertChange } from './api';
 import { whenOf } from './format';
+import { undoLabel } from './words';
 
 /**
  * Render the dialog.
@@ -90,13 +91,18 @@ export default function RevertDialog( {
 			titleId="albert-revert-title"
 			descId="albert-revert-desc"
 			className="albert-dialog--revert"
-			title={ __( 'Revert this change?', 'albert-ai-butler' ) }
+			title={
+				dot.kind === 'revert'
+					? __( 'Undo this revert?', 'albert-ai-butler' )
+					: __( 'Revert this change?', 'albert-ai-butler' )
+			}
 			description={ sprintf(
 				/* translators: 1: what changed, 2: the thing's name, 3: assistant, 4: when. */
 				__( '%1$s on %2$s. %3$s, %4$s.', 'albert-ai-butler' ),
 				dot.label,
 				thing.label,
 				dot.actor?.connection?.client_name ||
+					dot.actor?.name ||
 					__( 'An assistant', 'albert-ai-butler' ),
 				whenOf( dot.at )
 			) }
@@ -135,7 +141,7 @@ export default function RevertDialog( {
 									),
 									count
 							  )
-							: __( 'Revert this change', 'albert-ai-butler' ) }
+							: undoLabel( dot ) }
 					</button>
 				</>
 			}

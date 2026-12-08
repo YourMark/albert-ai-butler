@@ -90,6 +90,10 @@ class ReverterTest extends TestCase {
 		$entry = ( new \Albert\Undo\Storage\Repository() )->entry( (int) $result->revert_change_id );
 		$this->assertSame( WindowContext::SOURCE_REVERT, $entry['source'] );
 		$this->assertSame( $change, json_decode( (string) $entry['effects'], true )['reverts'][0]['change_id'] );
+
+		$actor = Reverter::actor( $entry );
+		$this->assertSame( 'person', $actor['type'], 'A revert outside a connection is the person\'s, not an assistant\'s.' );
+		$this->assertSame( $this->admin, $actor['id'] );
 	}
 
 	/**
@@ -287,6 +291,138 @@ class ReverterTest extends TestCase {
 		$this->assertTrue( $result->verified, wp_json_encode( $result->to_array() ) );
 		$this->assertSame( 'Keep me', get_post( $post_id )->post_title );
 		$this->assertSame( 'blue', get_post_meta( $post_id, 'acme_color', true ) );
+	}
+
+	/**
+	 * A post created by one call and renamed by the next, reverted together:
+	 * both writes land, and both are reported back.
+	 *
+	 * @return void
+	 */
+	public function test_a_created_then_edited_post_reverts_in_one_go(): void {
+		$post_id = 0;
+		$created = $this->record(
+			static function () use ( &$post_id ): void {
+				$post_id = (int) wp_insert_post(
+					[
+						'post_title'   => 'Made by Claude',
+						'post_status'  => 'draft',
+						'post_content' => 'Draft',
+					]
+				);
+			}
+		);
+		$renamed = $this->record(
+			static fn() => wp_update_post(
+				[
+					'ID'         => $post_id,
+					'post_title' => 'Renamed by Claude',
+				]
+			)
+		);
+
+		$reverter = new Reverter();
+		$result   = $reverter->execute( $reverter->plan_changes( [ $created, $renamed ] ), $this->admin );
+
+		$this->assertInstanceOf( RevertResult::class, $result );
+		$this->assertSame( RevertPlan::BACK, $result->outcome(), (string) wp_json_encode( $result->to_array() ) );
+		$this->assertTrue( $result->verified );
+		$this->assertSame( 'trash', get_post_status( $post_id ) );
+		$this->assertSame( 'Made by Claude', get_post( $post_id )->post_title );
+	}
+
+	/**
+	 * When the revision holding a post's old content is deleted with SQL, the
+	 * content cannot come back, but the title still does.
+	 *
+	 * @return void
+	 */
+	public function test_a_lost_revision_costs_only_the_content(): void {
+		global $wpdb;
+
+		$post_id = self::factory()->post->create(
+			[
+				'post_title'   => 'Plans',
+				'post_content' => self::paragraph( 'One' ),
+			]
+		);
+		$this->set_content( $post_id, self::paragraph( 'Two' ) );
+
+		$change = $this->record(
+			static fn() => wp_update_post(
+				wp_slash(
+					[
+						'ID'           => $post_id,
+						'post_title'   => 'Pricing',
+						'post_content' => self::paragraph( 'Three' ),
+					]
+				)
+			)
+		);
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Test fixture.
+		$revision = (int) $wpdb->get_var( $wpdb->prepare( "SELECT content_revision_id FROM %i WHERE change_id = %d AND entity_type = 'post'", Tables::change_items(), $change ) );
+		$this->assertGreaterThan( 0, $revision );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A cleanup no hook hears.
+		$wpdb->delete( $wpdb->posts, [ 'ID' => $revision ] );
+
+		$result = $this->revert( "post:{$post_id}", [ $change ] );
+		$parts  = array_column( $result->to_array()['parts'], null, 'key' );
+
+		$this->assertSame( RevertPlan::BACK, $parts['post:post_title']['outcome'] );
+		$this->assertSame( RevertPlan::CANNOT, $parts['post:post_content']['outcome'] );
+		$this->assertSame( Reason::REVISION_GONE, $parts['post:post_content']['reason'] );
+		$this->assertSame( 'Plans', get_post( $post_id )->post_title );
+	}
+
+	/**
+	 * A deleted post that had a password comes back as a draft: the password
+	 * is never kept, so it must not come back public.
+	 *
+	 * @return void
+	 */
+	public function test_a_deleted_protected_post_comes_back_as_a_draft(): void {
+		$post_id = self::factory()->post->create(
+			[
+				'post_title'    => 'Members only',
+				'post_status'   => 'publish',
+				'post_password' => 'door',
+			]
+		);
+
+		$change = $this->record( static fn() => wp_delete_post( $post_id, true ) );
+		$result = $this->revert( "post:{$post_id}", [ $change ] );
+
+		$post = get_post( $post_id );
+		$this->assertSame( 'draft', $post->post_status );
+		$this->assertSame( '', $post->post_password );
+		$this->assertTrue( $result->verified, (string) wp_json_encode( $result->to_array() ) );
+		$this->assertNotEmpty( array_filter( array_column( $result->to_array()['parts'], 'detail' ) ) );
+	}
+
+	/**
+	 * A deleted attachment is not recreated: its file went with it.
+	 *
+	 * @return void
+	 */
+	public function test_a_deleted_attachment_is_not_recreated(): void {
+		$file          = wp_upload_bits( 'revert-test.txt', null, 'hello' );
+		$attachment_id = wp_insert_attachment(
+			[
+				'post_title'     => 'Notes',
+				'post_mime_type' => 'text/plain',
+				'post_status'    => 'inherit',
+			],
+			$file['file']
+		);
+
+		$change = $this->record( static fn() => wp_delete_attachment( $attachment_id, true ) );
+		$plan   = ( new Reverter() )->plan( "post:{$attachment_id}", [ $change ] );
+
+		$post_part = array_values( array_filter( $plan->parts, static fn( $part ) => $part['key'] === "post:{$attachment_id}" ) );
+		$this->assertSame( RevertPlan::CANNOT, $post_part[0]['outcome'] );
+		$this->assertSame( \Albert\Undo\Recorder::REASON_FILES, $post_part[0]['reason'] );
+		$this->assertNull( get_post( $attachment_id ) );
 	}
 
 	/**

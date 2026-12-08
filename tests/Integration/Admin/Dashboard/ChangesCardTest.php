@@ -82,7 +82,10 @@ class ChangesCardTest extends TestCase {
 	 * @return void
 	 */
 	public function test_the_card_says_when_nothing_changed(): void {
-		$this->assertStringContainsString( 'No assistant changes to revert.', $this->render() );
+		$html = $this->render();
+
+		$this->assertStringContainsString( 'No assistant changes to revert.', $html );
+		$this->assertStringNotContainsString( 'this week', $html, 'The empty state says it once.' );
 	}
 
 	/**

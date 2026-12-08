@@ -475,8 +475,42 @@ class Repository {
 	}
 
 	/**
-	 * Erase what the journal keeps about one thing: its before-images and
-	 * previews. The rows stay, so the history still says something changed
+	 * The comment things whose stored versions name a person: by address, or
+	 * by account. Reads every comment item, since images are compressed.
+	 *
+	 * @param string $email   The address.
+	 * @param int    $user_id The account, or 0.
+	 *
+	 * @return array<int, string> Thing keys (`comment:12`).
+	 * @since 1.7.0
+	 */
+	public function comment_things_of( string $email, int $user_id ): array {
+		global $wpdb;
+
+		$rows = $wpdb->get_results(
+			$wpdb->prepare( "SELECT thing_key, before_image, after_preview FROM %i WHERE entity_type = 'comment'", Tables::change_items( $this->blog_id ) ),
+			ARRAY_A
+		);
+
+		$email = strtolower( $email );
+		$keys  = [];
+		foreach ( is_array( $rows ) ? $rows : [] as $row ) {
+			foreach ( [ is_string( $row['before_image'] ) ? self::decode( $row['before_image'] ) : null, is_string( $row['after_preview'] ) ? json_decode( $row['after_preview'], true ) : null ] as $state ) {
+				$by_address = is_string( $state['comment_author_email'] ?? null ) && strtolower( $state['comment_author_email'] ) === $email;
+				$by_account = $user_id > 0 && (int) ( $state['user_id'] ?? 0 ) === $user_id;
+				if ( $by_address || $by_account ) {
+					$keys[ (string) $row['thing_key'] ] = true;
+				}
+			}
+		}
+
+		return array_keys( $keys );
+	}
+
+	/**
+	 * Erase what the journal keeps about one thing: its before-images,
+	 * previews and hashes, since an unsalted hash still confirms a guessed
+	 * address. The rows stay, so the history still says something changed
 	 * and a revert says why it cannot.
 	 *
 	 * @param string $thing_key The thing (`user:12`).
@@ -494,7 +528,7 @@ class Repository {
 
 		$erased = $wpdb->query(
 			$wpdb->prepare(
-				'UPDATE %i SET before_image = NULL, image_bytes = 0, after_preview = NULL, pruned = %s WHERE thing_hash = %s AND ( pruned IS NULL OR pruned <> %s OR after_preview IS NOT NULL )',
+				'UPDATE %i SET before_image = NULL, image_bytes = 0, after_preview = NULL, after_hashes = NULL, after_blocks = NULL, pruned = %s WHERE thing_hash = %s AND ( pruned IS NULL OR pruned <> %s OR after_preview IS NOT NULL OR after_hashes IS NOT NULL )',
 				Tables::change_items( $this->blog_id ),
 				self::ERASED,
 				$thing->hash(),
@@ -506,17 +540,18 @@ class Repository {
 	}
 
 	/**
-	 * Drop the assistant's notes from the changes a user's connections made.
+	 * Drop the assistant's notes and add-ons' entry data from the changes a
+	 * user's connections made.
 	 *
 	 * @param int $user_id The user.
 	 *
-	 * @return int Notes dropped.
+	 * @return int Entries cleared.
 	 * @since 1.7.0
 	 */
 	public function forget_notes( int $user_id ): int {
 		global $wpdb;
 
-		$dropped = $wpdb->query( $wpdb->prepare( 'UPDATE %i SET note = NULL WHERE user_id = %d AND note IS NOT NULL', Tables::changes( $this->blog_id ), $user_id ) );
+		$dropped = $wpdb->query( $wpdb->prepare( 'UPDATE %i SET note = NULL, meta = NULL WHERE user_id = %d AND ( note IS NOT NULL OR meta IS NOT NULL )', Tables::changes( $this->blog_id ), $user_id ) );
 
 		return is_int( $dropped ) ? $dropped : 0;
 	}
@@ -637,6 +672,9 @@ class Repository {
 	 * stretches it: an item of a session past the window, or of a thing newer
 	 * sessions changed, comes back without its before-image, as if pruned.
 	 *
+	 * An item whose content revision is gone comes back with `before` null and
+	 * the rest of its image as `partial`, so its other fields can still be reverted.
+	 *
 	 * @param int $change_id Entry id.
 	 *
 	 * @return array<int, array<string, mixed>>
@@ -674,10 +712,13 @@ class Repository {
 				$row['before'] = is_string( $row['before_image'] ) ? self::decode( $row['before_image'] ) : null;
 
 				if ( $row['before'] !== null && $row['content_revision_id'] !== null ) {
-					$row['before'] = Snapshot::hydrate( $row['before'], (int) $row['content_revision_id'], (string) $row['content_hash'] );
-					if ( $row['before'] === null ) {
-						$row['pruned'] = self::REVISION_GONE;
+					$hydrated = Snapshot::hydrate( $row['before'], (int) $row['content_revision_id'], (string) $row['content_hash'] );
+					if ( $hydrated === null ) {
+						// The content is lost, the other fields are not.
+						$row['partial'] = $row['before'];
+						$row['pruned']  = self::REVISION_GONE;
 					}
+					$row['before'] = $hydrated;
 				}
 
 				return $row;

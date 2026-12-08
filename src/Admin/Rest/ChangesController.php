@@ -554,7 +554,7 @@ class ChangesController implements Hookable {
 		}
 
 		foreach ( $plan->changes as $change ) {
-			if ( in_array( (int) $change['id'], $ids, true ) && (int) ( $change['actor']['authorised_by']['id'] ?? 0 ) !== $scope ) {
+			if ( in_array( (int) $change['id'], $ids, true ) && (int) ( $change['actor']['authorised_by']['id'] ?? $change['actor']['id'] ?? 0 ) !== $scope ) {
 				return self::not_found();
 			}
 		}
@@ -582,7 +582,7 @@ class ChangesController implements Hookable {
 
 		$others = [];
 		foreach ( [ ...$plan->changes, ...$plan->later ] as $change ) {
-			if ( (int) ( $change['actor']['authorised_by']['id'] ?? 0 ) !== $scope ) {
+			if ( (int) ( $change['actor']['authorised_by']['id'] ?? $change['actor']['id'] ?? 0 ) !== $scope ) {
 				$others[ (int) $change['id'] ] = true;
 			}
 		}

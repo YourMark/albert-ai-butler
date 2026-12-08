@@ -346,6 +346,66 @@ class ChangesScreenApiTest extends TestCase {
 	}
 
 	/**
+	 * A revert made on this screen is the person's: not counted as an
+	 * assistant's change, and not credited to one.
+	 *
+	 * @return void
+	 */
+	public function test_a_persons_revert_is_theirs(): void {
+		$post_id = self::factory()->post->create( [ 'post_title' => 'Plans' ] );
+		$change  = $this->record( $post_id, [ 'post_title' => 'Pricing' ], $this->admin, 'chat-1' );
+		$reverter = new Reverter();
+		$reverter->execute( $reverter->plan( "post:{$post_id}", [ $change ] ), $this->admin );
+
+		$row = $this->get( '/albert/v1/changes' )->get_data()['things'][0];
+
+		$this->assertSame( 1, $row['changes']['assistant'] );
+		$this->assertSame( 1, $row['changes']['reverts'] );
+		$this->assertSame( 'revert', $row['latest']['kind'] );
+		$this->assertSame( 'person', $row['latest']['actor']['type'] );
+	}
+
+	/**
+	 * A deleted post keeps its name, and its history shows what would come back.
+	 *
+	 * @return void
+	 */
+	public function test_a_deleted_post_keeps_its_name(): void {
+		$post_id = self::factory()->post->create(
+			[
+				'post_title'   => 'Spring sale',
+				'post_content' => 'Ten percent off',
+			]
+		);
+		Window::open( new WindowContext( WindowContext::SOURCE_MCP, 'acme/work', $this->admin, 'client-acme', 'Acme' ) );
+		wp_delete_post( $post_id, true );
+		Window::close();
+
+		$row = $this->get( '/albert/v1/changes' )->get_data()['things'][0];
+		$this->assertSame( 'Spring sale', $row['label'] );
+
+		$dot = ( new \Albert\Undo\History() )->for_thing( "post:{$post_id}" )['dots'][0];
+		$this->assertContains( 'Spring sale', array_column( $dot['diff'], 'was' ) );
+	}
+
+	/**
+	 * A conversation longer than one page of the list is read whole.
+	 *
+	 * @return void
+	 */
+	public function test_a_long_conversation_is_not_cut_off(): void {
+		add_action( 'albert/undo/register_retention_policy', [ $this, 'keep_every_session' ] );
+		$ids = [];
+		for ( $i = 0; $i <= \Albert\Undo\ChangeQuery::MAX_PER_PAGE + 4; $i++ ) {
+			$ids[] = $this->record( self::factory()->post->create(), [ 'post_title' => "Changed {$i}" ], $this->admin, 'chat-long' );
+		}
+
+		$conversation = ( new \Albert\Undo\History() )->conversation( $ids[0] );
+
+		$this->assertEqualsCanonicalizing( $ids, $conversation['change_ids'] );
+	}
+
+	/**
 	 * A token from one conversation does not revert another.
 	 *
 	 * @return void

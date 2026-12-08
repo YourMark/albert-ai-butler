@@ -94,6 +94,19 @@ final class Reverter {
 	private const ASSISTANT_THINGS = [ Thing::POST, Thing::TERM ];
 
 	/**
+	 * Post types and comment types WooCommerce keeps more records of than their
+	 * rows: lookup tables, stock, order status transitions. Writing the rows
+	 * back alone would leave them half reverted, so only a handler that claims
+	 * them puts them back.
+	 *
+	 * @var array<string, array<int, string>>
+	 */
+	private const HANDLER_ONLY = [
+		Thing::POST    => [ 'product', 'product_variation', 'shop_order', 'shop_order_placehold', 'shop_order_refund', 'shop_coupon' ],
+		Thing::COMMENT => [ 'order_note' ],
+	];
+
+	/**
 	 * Journal storage.
 	 *
 	 * @var Repository
@@ -260,14 +273,20 @@ final class Reverter {
 				return self::plan_changed( $fresh );
 			}
 
-			$items = array_values( array_unique( array_map( 'intval', array_column( $fresh->parts, '_item' ) ) ) );
-			if ( ! $this->repository->claim_items( $items, $claim ) ) {
+			$items   = array_values( array_unique( array_map( 'intval', array_column( $fresh->parts, '_item' ) ) ) );
+			$claimed = false;
+			self::quietly(
+				function () use ( $items, $claim, &$claimed ): void {
+					$claimed = $this->repository->claim_items( $items, $claim );
+				}
+			);
+			if ( ! $claimed ) {
 				return self::busy();
 			}
 
 			$result = $this->write( $fresh, $actor_id );
 		} finally {
-			$this->repository->release_items( $claim );
+			self::quietly( fn() => $this->repository->release_items( $claim ) );
 			foreach ( $locks as $lock ) {
 				self::unlock( $lock );
 			}
@@ -362,12 +381,15 @@ final class Reverter {
 			$after   = $newer === [] ? [] : $this->repository->thing_items( $thing->hash(), $newer );
 			$virtual = [];
 
+			$handler_only = self::handler_only( $thing, $items );
+
 			foreach ( $ids as $id ) {
 				$of_change = array_values( array_filter( $items, static fn( $item ) => (int) $item['change_id'] === $id ) );
 				$planned   = [];
 
 				foreach ( $of_change as $item ) {
-					foreach ( $this->plan_item( $item, $entries[ $id ], $thing, $virtual, $after, $options ) as $part ) {
+					$unhandled = $handler_only ? $this->unhandled( $item, $thing ) : null;
+					foreach ( $unhandled !== null ? [ $unhandled ] : $this->plan_item( $item, $entries[ $id ], $thing, $virtual, $after, $options ) as $part ) {
 						if ( ( $part['_later'] ?? null ) !== null ) {
 							$later[ (int) $part['_later'] ] = true;
 						}
@@ -392,6 +414,49 @@ final class Reverter {
 			'later'   => array_map( fn( $id ) => $this->change_summary( (array) $this->repository->entry( (int) $id ) ), $later_ids ),
 			'parts'   => $parts,
 		];
+	}
+
+	/**
+	 * Whether a thing is one only a handler puts back: see {@see self::HANDLER_ONLY}.
+	 *
+	 * @param Thing                            $thing The thing.
+	 * @param array<int, array<string, mixed>> $items Its items, for the type of one that is gone.
+	 *
+	 * @return bool
+	 */
+	private static function handler_only( Thing $thing, array $items ): bool {
+		$types = self::HANDLER_ONLY[ $thing->type ] ?? [];
+		if ( $types === [] ) {
+			return false;
+		}
+
+		$column = $thing->type === Thing::POST ? 'post_type' : 'comment_type';
+		$found  = [ $thing->type === Thing::POST ? get_post_type( (int) $thing->id ) : get_comment( (int) $thing->id )?->comment_type ];
+		foreach ( $items as $item ) {
+			$found[] = $item['before'][ $column ] ?? $item['partial'][ $column ] ?? null;
+		}
+
+		return array_intersect( $types, $found ) !== [];
+	}
+
+	/**
+	 * The part of an item only a handler can put back, unless a handler claims it.
+	 *
+	 * @param array<string, mixed> $item  The item.
+	 * @param Thing                $thing Its thing.
+	 *
+	 * @return array<string, mixed>|null Null when a handler claims it.
+	 */
+	private function unhandled( array $item, Thing $thing ): ?array {
+		$entity = Entity::from_key( (string) $item['entity_type'], (string) $item['entity_key'], (int) $item['blog_id'] );
+		if ( $entity === null || $this->handlers->claimant( $entity ) !== null ) {
+			return null;
+		}
+
+		return array_merge(
+			$this->part( $item, $thing, $entity, null, RevertPlan::CANNOT, Reason::NO_HANDLER ),
+			[ 'detail' => __( 'WooCommerce keeps more records of this than Albert can write back, such as stock, lookup tables and order status. It needs a plugin that reverts WooCommerce data.', 'albert-ai-butler' ) ]
+		);
 	}
 
 	/**
@@ -440,6 +505,12 @@ final class Reverter {
 			return [ $this->plan_create( $item, $thing, $entity, $virtual, $live, $live_hashes, $after_hash, $after ) ];
 		}
 
+		// The revision holding the old content is gone: the other fields can still come back.
+		$content_gone = $before === null && $operation === 'update' && is_array( $item['partial'] ?? null );
+		if ( $content_gone ) {
+			$before = $item['partial'];
+		}
+
 		if ( $before === null ) {
 			return [ $this->part( $item, $thing, $entity, null, RevertPlan::CANNOT, self::lost_reason( $item, $entry ) ) ];
 		}
@@ -447,7 +518,7 @@ final class Reverter {
 		$before_hashes = Recorder::field_hashes( Snapshot::comparable( $entity, $before ) );
 
 		if ( $operation === 'delete' ) {
-			return [ $this->plan_delete( $item, $thing, $entity, $virtual, $live, $live_hashes, $before, $before_hashes ) ];
+			return [ $this->plan_delete( $item, $thing, $entity, $virtual, $live, $live_hashes, $before, $before_hashes, in_array( 'post_password', self::secrets( $entry ), true ) ) ];
 		}
 
 		if ( ! in_array( $entity->type, [ Entity::POST, Entity::COMMENT, Entity::USER ], true ) ) {
@@ -470,6 +541,11 @@ final class Reverter {
 		foreach ( $after_hash as $field => $hash ) {
 			$field = (string) $field;
 			if ( ( $before_hashes[ $field ] ?? null ) === $hash ) {
+				continue;
+			}
+
+			if ( $field === 'post_content' && $content_gone ) {
+				$parts[] = $this->part( $item, $thing, $entity, $field, RevertPlan::CANNOT, Reason::REVISION_GONE );
 				continue;
 			}
 
@@ -543,6 +619,9 @@ final class Reverter {
 				break;
 
 			case Entity::COMMENT:
+				if ( ! EMPTY_TRASH_DAYS ) {
+					return $this->part( $item, $thing, $entity, null, RevertPlan::CANNOT, Reason::NO_TRASH );
+				}
 				$op = Writer::COMMENT_TRASH;
 				break;
 
@@ -574,12 +653,25 @@ final class Reverter {
 	 * @param array<string, string>     $live_hashes   Live field hashes.
 	 * @param array<string, mixed>      $before        Its state before.
 	 * @param array<string, string>     $before_hashes Before field hashes.
+	 * @param bool                      $password_lost Whether the change dropped a post password Albert did not keep.
 	 *
 	 * @return array<string, mixed>
 	 */
-	private function plan_delete( array $item, Thing $thing, Entity $entity, array &$virtual, ?array $live, array $live_hashes, array $before, array $before_hashes ): array {
+	private function plan_delete( array $item, Thing $thing, Entity $entity, array &$virtual, ?array $live, array $live_hashes, array $before, array $before_hashes, bool $password_lost ): array {
 		if ( $live !== null ) {
 			return $this->part( $item, $thing, $entity, null, RevertPlan::STAYS, $live_hashes === $before_hashes ? Reason::ALREADY_BACK : Reason::CHANGED_SINCE );
+		}
+
+		// The row would come back without its file.
+		if ( $entity->type === Entity::POST && ( $before['post_type'] ?? '' ) === 'attachment' ) {
+			return array_merge( $this->part( $item, $thing, $entity, null, RevertPlan::CANNOT, Recorder::REASON_FILES ), [ 'detail' => __( 'The file was deleted with it. Upload it again in Media.', 'albert-ai-butler' ) ] );
+		}
+
+		// Passwords are never kept: a protected post must not come back public.
+		$detail = null;
+		if ( $entity->type === Entity::POST && $password_lost && in_array( $before['post_status'] ?? '', [ 'publish', 'future' ], true ) ) {
+			$before['post_status'] = 'draft';
+			$detail                = __( 'Its password is never kept, so it comes back as a draft. Set a password before you publish it again.', 'albert-ai-butler' );
 		}
 
 		$op = match ( $entity->type ) {
@@ -598,6 +690,7 @@ final class Reverter {
 		return array_merge(
 			$this->part( $item, $thing, $entity, null, RevertPlan::BACK, null ),
 			[
+				'detail'  => $detail,
 				'_op'     => $op,
 				'_values' => $before,
 				'_expect' => 'absent',
@@ -758,6 +851,19 @@ final class Reverter {
 		}
 
 		return $parts;
+	}
+
+	/**
+	 * The names a change lists as secrets it did not keep.
+	 *
+	 * @param array<string, mixed> $entry The change.
+	 *
+	 * @return array<int, string>
+	 */
+	private static function secrets( array $entry ): array {
+		$effects = is_string( $entry['effects'] ?? null ) ? json_decode( $entry['effects'], true ) : null;
+
+		return array_map( 'strval', (array) ( $effects['secrets'] ?? [] ) );
 	}
 
 	/**
@@ -1091,16 +1197,20 @@ final class Reverter {
 		$failure = null;
 		$done    = [];
 		$moved   = [];
+		$written = [];
 		$atomic  = self::begin();
 
 		try {
 			foreach ( $groups as $group ) {
 				$entity = $group['entity'];
-				$pre    = $this->snapshot->read( $entity );
+				// Locked inside a transaction: a plain read would see the
+				// transaction's snapshot and miss another request's save.
+				$pre = $this->snapshot->read( $entity, $atomic );
 
-				// Compare and set: a person who saved since the plan keeps their edit.
-				if ( Recorder::field_hashes( Snapshot::comparable( $entity, $pre ) ) !== $group['expect'] ) {
-					$moved[ $entity->id() ] = true;
+				// Compare and set: a person who saved since the plan keeps their
+				// edit. An earlier write of this revert is what is expected now.
+				if ( Recorder::field_hashes( Snapshot::comparable( $entity, $pre ) ) !== ( $written[ $entity->id() ] ?? $group['expect'] ) ) {
+					$moved[ self::group_key( $entity, $group['op'] ) ] = true;
 					continue;
 				}
 
@@ -1109,13 +1219,14 @@ final class Reverter {
 					wp_save_post_revision( (int) $entity->parts[0] );
 				}
 
-				$written = $writer->write( $entity, $group['op'], $group['values'], $group['expect'] );
-				if ( is_wp_error( $written ) ) {
-					$failure = $written;
+				$result = $writer->write( $entity, $group['op'], $group['values'], $group['expect'] );
+				if ( is_wp_error( $result ) ) {
+					$failure = $result;
 					break;
 				}
 
-				$done[] = [ $entity, $group['op'], $pre, $group['values'] ];
+				$done[]                   = [ $entity, $group['op'], $pre, $group['values'] ];
+				$written[ $entity->id() ] = Recorder::field_hashes( Snapshot::comparable( $entity, $this->snapshot->read( $entity, $atomic ) ) );
 			}
 		} catch ( \Throwable $e ) {
 			$failure = new WP_Error( 'albert_changes_write_failed', $e->getMessage() );
@@ -1140,7 +1251,7 @@ final class Reverter {
 			return self::failed( $plan, $parts, $stayed, $failure, $change_id );
 		}
 
-		$groups = array_values( array_filter( $groups, static fn( array $group ): bool => ! isset( $moved[ $group['entity']->id() ] ) ) );
+		$groups = array_values( array_filter( $groups, static fn( array $group ): bool => ! isset( $moved[ self::group_key( $group['entity'], $group['op'] ) ] ) ) );
 
 		[ $parts, $differences ] = $this->verify( $parts, $groups );
 
@@ -1148,16 +1259,28 @@ final class Reverter {
 	}
 
 	/**
-	 * Parts of entities that changed between planning and writing stay.
+	 * Parts whose write found its entity changed between planning and writing stay.
 	 *
 	 * @param array<int, array<string, mixed>> $parts The parts.
-	 * @param array<string, true>              $moved Entity ids that moved.
+	 * @param array<string, true>              $moved Group keys of the writes skipped.
 	 *
 	 * @return array<int, array<string, mixed>>
 	 */
 	private static function moved( array $parts, array $moved ): array {
+		if ( $moved === [] ) {
+			return $parts;
+		}
+
+		$entities = array_fill_keys( array_map( static fn( string $key ): string => substr( $key, 0, (int) strrpos( $key, '|' ) ), array_keys( $moved ) ), true );
+
 		foreach ( $parts as $i => $part ) {
-			if ( $part['outcome'] === RevertPlan::BACK && $part['_entity'] instanceof Entity && isset( $moved[ $part['_entity']->id() ] ) ) {
+			if ( $part['outcome'] !== RevertPlan::BACK || ! ( $part['_entity'] instanceof Entity ) ) {
+				continue;
+			}
+
+			// A part without a write of its own goes with its entity.
+			$skipped = is_string( $part['_op'] ?? null ) ? isset( $moved[ self::group_key( $part['_entity'], $part['_op'] ) ] ) : isset( $entities[ $part['_entity']->id() ] );
+			if ( $skipped ) {
 				$parts[ $i ]['outcome'] = RevertPlan::STAYS;
 				$parts[ $i ]['reason']  = Reason::CHANGED_SINCE;
 				$parts[ $i ]['detail']  = __( 'Changed while reverting, so it stays as it is now.', 'albert-ai-butler' );
@@ -1343,7 +1466,7 @@ final class Reverter {
 				continue;
 			}
 
-			$key = $part['_entity']->id() . '|' . $part['_op'];
+			$key = self::group_key( $part['_entity'], $part['_op'] );
 			if ( ! isset( $groups[ $key ] ) ) {
 				$groups[ $key ] = [
 					'entity' => $part['_entity'],
@@ -1364,6 +1487,18 @@ final class Reverter {
 		usort( $groups, static fn( $a, $b ) => self::ORDER[ $a['op'] ] <=> self::ORDER[ $b['op'] ] );
 
 		return $groups;
+	}
+
+	/**
+	 * One write's key: an entity and what is written to it.
+	 *
+	 * @param Entity $entity The entity.
+	 * @param string $op     One of the Writer constants.
+	 *
+	 * @return string
+	 */
+	private static function group_key( Entity $entity, string $op ): string {
+		return $entity->id() . '|' . $op;
 	}
 
 	/**
@@ -1410,7 +1545,8 @@ final class Reverter {
 	}
 
 	/**
-	 * Who made a change, as the screen shows it.
+	 * Who made a change, as the screen shows it: an assistant through a
+	 * connection, or a person who reverted outside any connection.
 	 *
 	 * @param array<string, mixed> $entry The change.
 	 *
@@ -1420,6 +1556,15 @@ final class Reverter {
 	public static function actor( array $entry ): array {
 		$user     = get_userdata( (int) ( $entry['user_id'] ?? 0 ) );
 		$approver = (int) ( $entry['approved_by'] ?? 0 ) > 0 ? get_userdata( (int) $entry['approved_by'] ) : false;
+
+		if ( ( $entry['source'] ?? '' ) === WindowContext::SOURCE_REVERT && (string) ( $entry['client_id'] ?? '' ) === '' ) {
+			return [
+				'type'   => 'person',
+				'id'     => $user ? (int) $user->ID : 0,
+				'name'   => $user ? (string) $user->display_name : '',
+				'source' => WindowContext::SOURCE_REVERT,
+			];
+		}
 
 		return [
 			'type'          => 'assistant',
@@ -1593,20 +1738,31 @@ final class Reverter {
 	 */
 	private static function query( string $sql ): bool {
 		$done = false;
-		$run  = static function () use ( $sql, &$done ): void {
-			global $wpdb;
-			$done = $wpdb->query( $sql ) !== false; // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Fixed transaction statements.
-		};
-
-		// The revert's own bookkeeping, not a write the journal should note.
-		$recorder = Window::recorder();
-		if ( $recorder !== null ) {
-			$recorder->quietly( $run );
-		} else {
-			$run();
-		}
+		self::quietly(
+			static function () use ( $sql, &$done ): void {
+				global $wpdb;
+				$done = $wpdb->query( $sql ) !== false; // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Fixed transaction statements.
+			}
+		);
 
 		return $done;
+	}
+
+	/**
+	 * Run the revert's own bookkeeping unseen by an open window's journal, so
+	 * a revert from chat is not recorded as writing the journal's tables.
+	 *
+	 * @param callable $work The work.
+	 *
+	 * @return void
+	 */
+	private static function quietly( callable $work ): void {
+		$recorder = Window::recorder();
+		if ( $recorder !== null ) {
+			$recorder->quietly( $work );
+		} else {
+			$work();
+		}
 	}
 
 	/**

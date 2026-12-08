@@ -3,7 +3,6 @@
  * the day of its latest change. Open a row for its history and Revert.
  */
 import { Spinner } from '@wordpress/components';
-import { speak } from '@wordpress/a11y';
 import {
 	Fragment,
 	useCallback,
@@ -155,8 +154,8 @@ export default function ChangesApp() {
 	const retention = list?.retention || { days: 0 };
 
 	const notify = useCallback( ( message, type = 'info' ) => {
+		// The polite live region below announces it; speak() would say it twice.
 		setNotice( { message, type } );
-		speak( message );
 	}, [] );
 
 	const baseCtx = useMemo(
@@ -331,7 +330,7 @@ export default function ChangesApp() {
 				</p>
 			) }
 			{ ! list && ! error && (
-				<p>
+				<p role="status">
 					<Spinner /> { __( 'Loading changes…', 'albert-ai-butler' ) }
 				</p>
 			) }

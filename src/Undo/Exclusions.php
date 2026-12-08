@@ -65,11 +65,13 @@ final class Exclusions {
 	private const SECRET_OPTIONS = [ 'auth_key', 'auth_salt', 'secure_auth_key', 'secure_auth_salt', 'logged_in_key', 'logged_in_salt', 'nonce_key', 'nonce_salt', 'recovery_keys', 'albert_oauth_*' ];
 
 	/**
-	 * Meta keys rewritten by WordPress itself, for every meta type.
+	 * Meta keys rewritten by WordPress itself, for every meta type. Publishing
+	 * adds `_pingme` and `_encloseme` and cron removes them, so they would make
+	 * every update of a published post read as partly reverted.
 	 *
 	 * @var array<int, string>
 	 */
-	private const NOISE_META_KEYS = [ '_edit_lock', '_edit_last' ];
+	private const NOISE_META_KEYS = [ '_edit_lock', '_edit_last', '_pingme', '_encloseme' ];
 
 	/**
 	 * Meta keys holding credentials, for every meta type.
