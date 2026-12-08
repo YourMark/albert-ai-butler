@@ -56,15 +56,27 @@
 	color: var(--albert-color-text);
 }
 
-/* The way into the review page: the summary's own size and line, the link
-   colour throughout, its number included. */
-.albert-abilities__review-link {
+/* Every count is a way into its list: the summary's own size and line, the
+   link colour throughout, its number included. */
+.albert-abilities__summary-link {
 	color: var(--albert-color-accent);
 	text-underline-offset: 2px;
 }
 
-.albert-abilities__summary .albert-abilities__review-link strong {
+.albert-abilities__summary .albert-abilities__summary-link strong {
 	color: inherit;
+}
+
+/* Nothing matches: which filters hide everything, then Clear filters. */
+.albert-abilities__empty {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--albert-space-300);
+}
+
+.albert-abilities__empty p {
+	margin: 0;
 }
 
 .albert-abilities__bulk-all {
@@ -644,7 +656,7 @@ code.albert-flyin__card-value {
    components' own 1.5px ring, as on every other Albert control. */
 .albert-abilities__bar :is(.components-button, input):focus-visible,
 .albert-abilities__summary-row .components-button:focus-visible,
-.albert-abilities__review-link:focus-visible {
+.albert-abilities__summary-link:focus-visible {
 	outline: var(--albert-focus-width) solid var(--albert-focus-color);
 	outline-offset: 2px;
 	box-shadow: none;

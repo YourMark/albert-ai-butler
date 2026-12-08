@@ -100,26 +100,19 @@ export function setSort( view, onChangeView, field ) {
  * @param {Array}    props.options      SelectControl options.
  * @param {Object}   props.view         The current DataViews view.
  * @param {Function} props.onChangeView View setter.
- * @param {string}   props.className    Optional class, for a screen that moves focus to it.
  * @return {Element} The filter select.
  */
-export function FilterSelect( {
-	label,
-	field,
-	options,
-	view,
-	onChangeView,
-	className,
-} ) {
+export function FilterSelect( { label, field, options, view, onChangeView } ) {
 	return (
 		<SelectControl
 			__nextHasNoMarginBottom
 			hideLabelFromVision
-			className={ className }
 			label={ label }
 			value={ filterValue( view, field ) }
 			options={ options }
-			onChange={ ( value ) => setFilter( view, onChangeView, field, value ) }
+			onChange={ ( value ) =>
+				setFilter( view, onChangeView, field, value )
+			}
 		/>
 	);
 }

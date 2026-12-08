@@ -158,7 +158,7 @@ add_filter(
 - **`$row`** — `{ id, label, description, category, categoryLabel, source, sourceLabel,
   operation, enabled, isNew, newSince, capability, capabilityRoles, lastUsed, badges, deprecated, inputs, output, annotations }`.
   `isNew` (since 1.7.0) is true for an ability added after the toggles were saved that the owner
-  has not reviewed yet; the screen offers it in its review filter and row menu, not as a pill.
+  has not reviewed yet; the screen lists it from the summary line's "new, to review" count and offers it in the row menu, not as a pill.
   `newSince` is the Unix time it was first seen, or `null`.
   `capability` and `capabilityRoles` are always `''` and `[]` since 1.6.0: a permission check is
   code, so no capability can be read from it. Both keys are deprecated and will be removed.
