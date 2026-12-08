@@ -235,10 +235,13 @@
 	margin-block-start: 3px;
 }
 
+/* After the card's title, on its line (see `Title`'s `after`). */
 .albert-data-grid__badges {
-	display: flex;
+	display: inline-flex;
 	flex-wrap: wrap;
 	gap: var(--albert-space-100);
+	margin-inline-start: 6px;
+	vertical-align: baseline;
 }
 
 .albert-data-grid__fields {

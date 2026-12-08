@@ -233,7 +233,7 @@ const cases = {
 			28
 		);
 		assert.equal( await count( tab, `${ row } a svg` ), 0, 'No arrow.' );
-		assert.equal( await text( tab, `${ row } time` ), 'since 1 Dec' );
+		assert.equal( await text( tab, `${ row } time` ), '6 days ago' );
 		assert.equal(
 			await count( tab, `[data-albert-item="addon-urgent"] button` ),
 			0,
@@ -455,9 +455,14 @@ try {
 				assert.equal(
 					await count(
 						tab,
-						`${ row } .albert-attention__detail, ${ row } a, ${ row } time, ${ row } button`
+						`${ row } .albert-attention__detail, ${ row } a, ${ row } button`
 					),
 					0
+				);
+				assert.equal(
+					await text( tab, `${ row } time` ),
+					'3 hours ago',
+					'Dated when first seen, like every item.'
 				);
 			}
 		);

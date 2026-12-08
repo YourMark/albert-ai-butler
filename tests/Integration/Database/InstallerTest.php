@@ -11,6 +11,7 @@
 
 namespace Albert\Tests\Integration\Database;
 
+use Albert\Admin\Dashboard\FirstSeen;
 use Albert\Core\AbilityReview;
 use Albert\Database\Installer;
 use Albert\Database\Tables;
@@ -655,6 +656,21 @@ class InstallerTest extends TestCase {
 
 		$this->assertFalse( get_option( 'albert_site_location' ) );
 		$this->assertFalse( get_transient( 'albert_discovery_reachable' ) );
+
+		Installer::install();
+	}
+
+	/**
+	 * Uninstall removes the notification center's first-seen times.
+	 *
+	 * @return void
+	 */
+	public function test_uninstall_removes_first_seen_times(): void {
+		update_option( FirstSeen::OPTION, [ 'skills-unreachable' => time() ], false );
+
+		Installer::uninstall();
+
+		$this->assertFalse( get_option( FirstSeen::OPTION ) );
 
 		Installer::install();
 	}

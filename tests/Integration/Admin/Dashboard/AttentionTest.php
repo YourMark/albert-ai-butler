@@ -16,6 +16,7 @@ namespace Albert\Tests\Integration\Admin\Dashboard;
 
 use Albert\Admin\Dashboard\Attention;
 use Albert\Admin\Dashboard\Dismissed;
+use Albert\Admin\Dashboard\FirstSeen;
 use Albert\Admin\Dashboard\Placement;
 use Albert\Admin\NotificationCenter;
 use Albert\Core\AbilityReview;
@@ -145,6 +146,43 @@ class AttentionTest extends TestCase {
 
 		delete_option( Dismissed::OPTION );
 		remove_all_filters( 'albert/dashboard/attention' );
+	}
+
+	/**
+	 * Every item is dated: an add-on item without a date gets the time Albert first saw it, kept while it stays.
+	 *
+	 * @return void
+	 */
+	public function test_every_item_is_dated_when_first_seen(): void {
+		$this->add_item( 'addon-thing' );
+
+		$first = $this->dated( 'addon-thing' );
+		$this->assertGreaterThan( 0, $first );
+
+		update_option( FirstSeen::OPTION, [ 'addon-thing' => $first - HOUR_IN_SECONDS ], false );
+		$this->assertSame( $first - HOUR_IN_SECONDS, $this->dated( 'addon-thing' ), 'Kept across loads.' );
+
+		remove_all_filters( 'albert/dashboard/attention' );
+		( new Attention() )->items();
+		$this->assertArrayNotHasKey( 'addon-thing', FirstSeen::all(), 'Forgotten once gone.' );
+		delete_option( FirstSeen::OPTION );
+	}
+
+	/**
+	 * The date Attention gives one item.
+	 *
+	 * @param string $id Item id.
+	 *
+	 * @return int
+	 */
+	private function dated( string $id ): int {
+		foreach ( ( new Attention() )->items() as $item ) {
+			if ( $item['id'] === $id ) {
+				return (int) $item['date'];
+			}
+		}
+
+		return 0;
 	}
 
 	/**

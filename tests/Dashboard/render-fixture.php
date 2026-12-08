@@ -32,6 +32,15 @@ foreach (
 		'wp_kses'            => static fn( $html ) => $html,
 		'wp_date'            => static fn( $format, $timestamp ) => gmdate( $format, $timestamp ),
 		'get_current_screen' => static fn() => null,
+		'human_time_diff'    => static function ( $from, $to ) {
+			$seconds = abs( $to - $from );
+			foreach ( [ [ 86400, 'day' ], [ 3600, 'hour' ], [ 60, 'min' ] ] as [ $size, $unit ] ) {
+				if ( $seconds >= $size || $unit === 'min' ) {
+					$n = max( 1, (int) round( $seconds / $size ) );
+					return $n . ' ' . $unit . ( $n === 1 ? '' : 's' );
+				}
+			}
+		},
 	] as $name => $callback
 ) {
 	if ( ! function_exists( $name ) ) {
@@ -125,7 +134,8 @@ $keys  = match ( $state ) {
 	default    => [ 'limit', 'urgent', 'endpoint', 'abilities', 'skills' ],
 };
 
-$set = NotificationSet::from_items( array_map( static fn( string $key ): array => $items[ $key ], $keys ) );
+// Dated as Attention::items() dates them: the source's own date, else first seen, now.
+$set = NotificationSet::from_items( Albert\Admin\Dashboard\FirstSeen::stamp( array_map( static fn( string $key ): array => $items[ $key ], $keys ), $now - 3 * 3600 ) );
 
 ( new ReflectionProperty( NotificationCenter::class, 'current' ) )->setValue( null, $set );
 

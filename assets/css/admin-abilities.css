@@ -223,12 +223,19 @@
 }
 
 /* Generic add-on badges — appended to rows via the
-   `albert/abilities/payload_row` PHP filter. Shown in the overview cell and the
-   fly-in header. Tones: info (blue) / warning (amber) / neutral (grey). */
+   `albert/abilities/payload_row` PHP filter. Shown after the title in the
+   overview cell and the fly-in header, on the title's line: they follow its
+   last word when it wraps, on the text's baseline.
+   Tones: info (blue) / warning (amber) / neutral (grey). */
 .albert-badges {
 	display: inline-flex;
 	flex-wrap: wrap;
 	gap: 4px;
+	vertical-align: baseline;
+}
+
+.albert-ability-cell .albert-badges {
+	margin-inline-start: 6px;
 }
 
 /* The badge is a primitive. Its base, tones and sizing live in
