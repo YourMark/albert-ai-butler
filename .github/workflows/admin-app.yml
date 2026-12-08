@@ -14,6 +14,7 @@ name: Admin app
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'assets/src/**'
       - 'package.json'
@@ -31,10 +32,17 @@ on:
       - 'webpack.config.js'
       - '.github/workflows/admin-app.yml'
 
+# A newer push to the same PR cancels the older run; drafts skip CI until
+# they are marked ready for review.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     name: Lint and build
     runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
 
     steps:
       - name: Checkout code
