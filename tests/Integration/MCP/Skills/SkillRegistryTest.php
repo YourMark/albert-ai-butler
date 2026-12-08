@@ -386,6 +386,18 @@ class SkillRegistryTest extends TestCase {
 	}
 
 	/**
+	 * A loader built the 1.6.0 way, with a parser, still returns the prompts.
+	 *
+	 * @return void
+	 */
+	public function test_a_loader_built_with_a_parser_still_works(): void {
+		$prompts = ( new SkillLoader( new \Albert\MCP\Skills\SkillFileParser() ) )->prompts();
+
+		$this->assertSame( count( ( new SkillLoader() )->prompts() ), count( $prompts ) );
+		$this->assertSame( 524288, SkillLoader::MAX_SKILL_BYTES );
+	}
+
+	/**
 	 * Write a temporary skill file.
 	 *
 	 * @param string $contents File contents.
