@@ -7,6 +7,7 @@
  * comes from the reference in docs/design/notification-center.
  *
  * Usage: php tests/Dashboard/render-fixture.php busy|calm|two|warnings|addon|status
+ * Or, for what the refresh endpoint answers: php tests/Dashboard/render-fixture.php items limit,skills
  *
  * @package Albert
  */
@@ -116,7 +117,20 @@ $items = [
 ];
 
 $state = $argv[1] ?? 'busy';
-$keys  = match ( $state ) {
+
+if ( $state === 'items' ) {
+	$keys = array_filter( explode( ',', $argv[2] ?? '' ) );
+	$set  = NotificationSet::from_items( array_map( static fn( string $key ): array => $items[ $key ], $keys ) );
+	$item = new Albert\Admin\Dashboard\AttentionItem( $now );
+
+	foreach ( $set->panel_items() as $one ) {
+		$item->render( $one );
+	}
+
+	return;
+}
+
+$keys = match ( $state ) {
 	'calm'     => [],
 	'two'      => [ 'permalinks', 'limit', 'endpoint', 'abilities', 'skills' ],
 	'warnings' => [ 'endpoint', 'abilities', 'skills' ],
@@ -184,7 +198,7 @@ window.wp = {
 	a11y: { speak: ( message ) => window.spoken.push( message ) },
 };
 window.spoken = [];
-window.albertNotifications = { ajaxUrl: '/ajax', dismissAction: 'albert_dismiss_attention', dismissNonce: 'n1', undoAction: 'albert_undo_dismiss', undoNonce: 'n2' };
+window.albertNotifications = { ajaxUrl: '/ajax', dismissAction: 'albert_dismiss_attention', dismissNonce: 'n1', undoAction: 'albert_undo_dismiss', undoNonce: 'n2', refreshAction: 'albert_notifications', refreshNonce: 'n3' };
 </script>
 <script src="/assets/js/admin-notifications.js"></script>
 </body></html>

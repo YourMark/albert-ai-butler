@@ -39,13 +39,25 @@ const fixture = ( state, dir = '' ) =>
 		dir,
 	] ).toString();
 
+// What the refresh endpoint answers for these fixture items.
+const itemsHtml = ( keys ) =>
+	execFileSync( 'php', [
+		join( root, 'tests/Dashboard/render-fixture.php' ),
+		'items',
+		keys.join( ',' ),
+	] ).toString();
+
 /**
  * How the stubbed endpoint answers.
  *
- * @param {string} respond ok, fail or gone.
+ * @param {string|Object} respond ok, fail or gone, or the status and JSON themselves.
  * @return {Object} Status and JSON.
  */
 const answer = ( respond ) => {
+	if ( typeof respond === 'object' ) {
+		return respond;
+	}
+
 	if ( respond === 'fail' ) {
 		return { status: 500, json: { success: false } };
 	}
@@ -510,6 +522,182 @@ try {
 			}
 		);
 	}
+
+	// Refresh: busy is limit, urgent, endpoint, abilities, skills.
+	const refreshTo = ( keys ) => ( body ) =>
+		body.includes( 'albert_notifications' )
+			? {
+					status: 200,
+					json: { success: true, data: { html: itemsHtml( keys ) } },
+			  }
+			: 'ok';
+	const changed = ( tab ) =>
+		tab.evaluate( () =>
+			document.dispatchEvent(
+				new window.CustomEvent( 'albert:notifications-changed' )
+			)
+		);
+	const settled = ( tab, total ) =>
+		tab.waitForFunction(
+			( n ) =>
+				document.querySelectorAll(
+					'#albert-notifications .albert-attention__item'
+				).length === n,
+			total
+		);
+
+	await run(
+		'a change redraws the panel; focus moves to the row now in its place',
+		{
+			motion: 'reduce',
+			respond: refreshTo( [ 'limit', 'urgent', 'endpoint', 'skills' ] ),
+		},
+		async ( tab ) => {
+			await press( tab, '.albert-bell' );
+			await tab.focus(
+				`${ panel } [data-albert-item="abilities-to-review"] a`
+			);
+			await changed( tab );
+			await settled( tab, 4 );
+
+			assert.match( tab.posted[ 0 ], /albert_notifications[\s\S]*n3/ );
+			assert.equal(
+				await count( tab, '[data-albert-item="abilities-to-review"]' ),
+				1,
+				'Gone from the panel; the card keeps it until the page loads.'
+			);
+			assert.equal( await focused( tab ), 'Switch on Get skill' );
+			assert.ok( await tab.locator( panel ).isVisible(), 'Still open.' );
+			assert.equal( await text( tab, '.albert-bell__badge' ), '4' );
+			assert.equal(
+				await label( tab ),
+				'Notifications, 2 problems, 2 warnings'
+			);
+			assert.deepEqual( await spoken( tab ), [
+				'Notifications updated: 2 problems, 2 warnings.',
+			] );
+		}
+	);
+
+	await run(
+		'a row that stays keeps focus on the same control',
+		{
+			motion: 'reduce',
+			respond: refreshTo( [ 'limit', 'urgent', 'endpoint', 'skills' ] ),
+		},
+		async ( tab ) => {
+			await press( tab, '.albert-bell' );
+			await tab.focus( crossIn( panel, 'skills-unreachable' ) );
+			await changed( tab );
+			await settled( tab, 4 );
+			assert.equal(
+				await focused( tab ),
+				'Dismiss: 3 skills apply to this site but no assistant can read them'
+			);
+		}
+	);
+
+	await run(
+		'a reworded item is read out',
+		{
+			motion: 'reduce',
+			state: 'warnings',
+			respond: ( body ) =>
+				body.includes( 'albert_notifications' )
+					? {
+							status: 200,
+							json: {
+								success: true,
+								data: {
+									html: itemsHtml( [
+										'endpoint',
+										'abilities',
+										'skills',
+									] ).replace(
+										'5 new abilities are',
+										'4 new abilities are'
+									),
+								},
+							},
+					  }
+					: 'ok',
+		},
+		async ( tab ) => {
+			await changed( tab );
+			await tab.waitForFunction( () => window.spoken.length > 0 );
+			assert.deepEqual( await spoken( tab ), [
+				'Notifications updated: 3 warnings. 4 new abilities are switched off until you review them.',
+			] );
+		}
+	);
+
+	await run(
+		'the last item going leaves the empty panel, focus on its heading',
+		{ motion: 'reduce', state: 'status', respond: refreshTo( [] ) },
+		async ( tab ) => {
+			await press( tab, '.albert-bell' );
+			await tab.focus( `${ panel } [data-albert-item] a` );
+			await changed( tab );
+			await settled( tab, 0 );
+			assert.equal( await focused( tab ), 'albert-notifications-title' );
+			assert.ok(
+				await tab.locator( '.albert-notifications__none' ).isVisible()
+			);
+			assert.ok( await tab.locator( '.albert-bell__badge' ).isHidden() );
+			assert.deepEqual( await spoken( tab ), [
+				'Notifications updated: nothing needs your attention.',
+			] );
+		}
+	);
+
+	await run(
+		'nothing changed: nothing redrawn or said',
+		{
+			motion: 'reduce',
+			respond: refreshTo( [
+				'limit',
+				'urgent',
+				'endpoint',
+				'abilities',
+				'skills',
+			] ),
+		},
+		async ( tab ) => {
+			await tab.evaluate( () => {
+				document.querySelector(
+					'.albert-notifications__list li'
+				).dataset.mark = 'kept';
+			} );
+			await changed( tab );
+			await tab.waitForTimeout( 200 );
+			assert.equal( tab.posted.length, 1 );
+			assert.equal(
+				await count( tab, `${ panel } li[data-mark="kept"]` ),
+				1,
+				'The same rows.'
+			);
+			assert.deepEqual( await spoken( tab ), [] );
+		}
+	);
+
+	await run(
+		'a dismissed line with Undo survives a redraw',
+		{
+			motion: 'reduce',
+			respond: refreshTo( [ 'limit', 'urgent', 'endpoint' ] ),
+		},
+		async ( tab ) => {
+			await press( tab, '.albert-bell' );
+			await press( tab, crossIn( panel, 'skills-unreachable' ) );
+			await changed( tab );
+			await settled( tab, 4 );
+			assert.equal(
+				await count( tab, `${ panel } ${ line }` ),
+				1,
+				'The line stays, with its Undo.'
+			);
+		}
+	);
 
 	await run(
 		'reflow: no horizontal scroll at 320px',

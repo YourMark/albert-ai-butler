@@ -9,6 +9,10 @@
  * card and the panel, the counts drop, and the request follows. If it fails,
  * the item comes back with an error; if the item no longer applies, it goes.
  *
+ * A screen that changes what the items depend on, such as an ability's
+ * switch, fires `albert:notifications-changed` on the document. The panel then
+ * asks the server for its items and redraws them, without a page load.
+ *
  * @since 1.7.0
  */
 ( () => {
@@ -93,8 +97,9 @@
 			String( count )
 		);
 
-	const bellLabel = ( problems, warnings ) => {
-		const parts = [ __( 'Notifications', 'albert-ai-butler' ) ];
+	// "1 problem", "2 warnings", or both, as the bell's name and the refresh say them.
+	const countParts = ( problems, warnings ) => {
+		const parts = [];
 
 		if ( problems > 0 ) {
 			parts.push(
@@ -126,7 +131,11 @@
 			);
 		}
 
-		return parts.reduce( ( name, part ) =>
+		return parts;
+	};
+
+	const joinParts = ( parts ) =>
+		parts.reduce( ( name, part ) =>
 			sprintf(
 				/* translators: 1: the bell's name so far, 2: what to add, as in "Notifications, 1 problem" */
 				_x( '%1$s, %2$s', 'bell label', 'albert-ai-butler' ),
@@ -134,7 +143,12 @@
 				part
 			)
 		);
-	};
+
+	const bellLabel = ( problems, warnings ) =>
+		joinParts( [
+			__( 'Notifications', 'albert-ai-butler' ),
+			...countParts( problems, warnings ),
+		] );
 
 	const setPill = ( pill, count ) => {
 		if ( ! pill ) {
@@ -457,6 +471,134 @@
 			);
 		}
 	} );
+
+	/* Refresh, after another screen changed what the items depend on. */
+
+	const counted = () => {
+		const items = itemsIn( panelList );
+		const problems = items.filter( ( item ) =>
+			item.classList.contains( 'albert-attention__item--urgent' )
+		).length;
+
+		return [ problems, items.length - problems ];
+	};
+
+	// What a reader would notice: which item, and what it says.
+	const contentOfRow = ( row ) =>
+		`${ row.dataset.albertItem }|${ titleOf( row ) }|${
+			row.querySelector( '.albert-attention__detail' )?.textContent || ''
+		}`;
+	const contentOf = ( rows ) => rows.map( contentOfRow ).join( '\n' );
+
+	/**
+	 * Put the server's items in the panel, keeping focus and the lines with Undo.
+	 *
+	 * Focus on a row that stays goes to the same control in its new copy; on a
+	 * row that went, to the row now in its place, else the panel's heading.
+	 *
+	 * @param {string} html The panel's items, as the server renders them.
+	 */
+	const redraw = ( html ) => {
+		const template = document.createElement( 'template' );
+		template.innerHTML = html;
+		const fresh = [
+			...template.content.querySelectorAll( '.albert-attention__item' ),
+		];
+
+		const before = itemsIn( panelList ).map( contentOfRow );
+
+		if ( contentOf( fresh ) === before.join( '\n' ) ) {
+			return;
+		}
+
+		// New or reworded items are read out; one that only went is in the counts.
+		const news = fresh
+			.filter( ( row ) => ! before.includes( contentOfRow( row ) ) )
+			.map( titleOf );
+
+		const active = panelList.ownerDocument.activeElement;
+		const focusRow = panelList.contains( active )
+			? active.closest( '.albert-attention__item' )
+			: null;
+		const focusIndex = focusRow
+			? [ ...panelList.children ].indexOf( focusRow )
+			: -1;
+		const focusKind = active?.matches( '[data-albert-dismiss]' )
+			? '[data-albert-dismiss]'
+			: 'a, button';
+		const ids = fresh.map( ( row ) => row.dataset.albertItem );
+		const lines = [
+			...panelList.querySelectorAll( '.albert-attention__item--ignored' ),
+		].filter( ( row ) => ! ids.includes( row.dataset.albertItem ) );
+
+		panelList.replaceChildren( ...fresh, ...lines );
+		sync();
+
+		if ( focusRow && ! focusRow.isConnected ) {
+			const same = fresh.find(
+				( row ) =>
+					row.dataset.albertItem === focusRow.dataset.albertItem
+			);
+			const next = same
+				? null
+				: panelList.children[ focusIndex ] ||
+				  panelList.children[ focusIndex - 1 ];
+			(
+				same?.querySelector( focusKind ) ||
+				next?.querySelector( 'a, button' ) ||
+				panelTitle
+			).focus();
+		}
+
+		const [ problems, warnings ] = counted();
+		speak(
+			[
+				problems + warnings > 0
+					? sprintf(
+							/* translators: %s: what the panel lists now, as in "1 problem, 2 warnings" */
+							__(
+								'Notifications updated: %s.',
+								'albert-ai-butler'
+							),
+							joinParts( countParts( problems, warnings ) )
+					  )
+					: __(
+							'Notifications updated: nothing needs your attention.',
+							'albert-ai-butler'
+					  ),
+				...news.map( ( title ) => `${ title }.` ),
+			].join( ' ' )
+		);
+	};
+
+	// One request at a time; changes made meanwhile ask once more after it.
+	let refreshing = null;
+	let again = false;
+
+	const refresh = () => {
+		if ( refreshing ) {
+			again = true;
+			return refreshing;
+		}
+
+		refreshing = post( settings.refreshAction, settings.refreshNonce )
+			.then( ( result ) => {
+				if ( result.ok && typeof result.data.html === 'string' ) {
+					redraw( result.data.html );
+				}
+			} )
+			.finally( () => {
+				refreshing = null;
+				if ( again ) {
+					again = false;
+					refresh();
+				}
+			} );
+
+		return refreshing;
+	};
+
+	document.addEventListener( 'albert:notifications-changed', refresh );
 
 	sync();
 } )();

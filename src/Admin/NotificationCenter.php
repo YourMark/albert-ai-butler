@@ -26,7 +26,7 @@ use Albert\Contracts\Interfaces\Hookable;
  *
  * Lives only on Albert's own screens. There is deliberately no counter in the
  * WordPress admin menu or admin bar, so nothing here runs on any other page.
- * Also owns the dismiss and undo endpoints, because the card and the panel
+ * Also owns the dismiss, undo and refresh endpoints, because the card and the panel
  * share them.
  *
  * @since 1.7.0
@@ -56,6 +56,14 @@ class NotificationCenter implements Hookable {
 	 * @var string
 	 */
 	public const UNDO_ACTION = 'albert_undo_dismiss';
+
+	/**
+	 * The ajax action that returns the current notifications, which doubles as its nonce name.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
+	public const REFRESH_ACTION = 'albert_notifications';
 
 	/**
 	 * Capability to see notifications and dismiss warnings: the Dashboard's own.
@@ -90,6 +98,7 @@ class NotificationCenter implements Hookable {
 	public function register_hooks(): void {
 		add_action( 'wp_ajax_' . self::DISMISS_ACTION, [ $this, 'handle_dismiss' ] );
 		add_action( 'wp_ajax_' . self::UNDO_ACTION, [ $this, 'handle_undo' ] );
+		add_action( 'wp_ajax_' . self::REFRESH_ACTION, [ $this, 'handle_refresh' ] );
 		// After Assets registers the shared handles at priority 1.
 		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_assets' ], 3 );
 	}
@@ -159,6 +168,8 @@ class NotificationCenter implements Hookable {
 				'dismissNonce'  => wp_create_nonce( self::DISMISS_ACTION ),
 				'undoAction'    => self::UNDO_ACTION,
 				'undoNonce'     => wp_create_nonce( self::UNDO_ACTION ),
+				'refreshAction' => self::REFRESH_ACTION,
+				'refreshNonce'  => wp_create_nonce( self::REFRESH_ACTION ),
 			]
 		);
 	}
@@ -183,11 +194,10 @@ class NotificationCenter implements Hookable {
 			return;
 		}
 
-		$set      = self::current();
-		$state    = $set->bell_state();
-		$count    = $set->bell_count();
-		$items    = $set->panel_items();
-		$renderer = new AttentionItem();
+		$set   = self::current();
+		$state = $set->bell_state();
+		$count = $set->bell_count();
+		$items = $set->panel_items();
 		?>
 		<div class="albert-nav__notifications">
 			<button type="button" class="button-link albert-bell" aria-expanded="false" aria-controls="<?php echo esc_attr( self::PANEL_ID ); ?>" aria-label="<?php echo esc_attr( self::bell_label( $set->problem_count(), $set->warning_count() ) ); ?>" hidden>
@@ -206,17 +216,28 @@ class NotificationCenter implements Hookable {
 				</header>
 				<div class="albert-notifications__body">
 					<ul class="albert-notifications__list"<?php echo $items === [] ? ' hidden' : ''; ?>>
-						<?php
-						foreach ( $items as $item ) {
-							$renderer->render( $item );
-						}
-						?>
+						<?php self::render_items( $items ); ?>
 					</ul>
 					<p class="albert-notifications__none"<?php echo $items === [] ? '' : ' hidden'; ?>><?php esc_html_e( 'Nothing needs your attention.', 'albert-ai-butler' ); ?></p>
 				</div>
 			</div>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Print the panel's items.
+	 *
+	 * @param array<int, array<string, mixed>> $items Items from {@see NotificationSet::panel_items()}.
+	 *
+	 * @return void
+	 */
+	private static function render_items( array $items ): void {
+		$renderer = new AttentionItem();
+
+		foreach ( $items as $item ) {
+			$renderer->render( $item );
+		}
 	}
 
 	/**
@@ -291,6 +312,29 @@ class NotificationCenter implements Hookable {
 		}
 
 		wp_send_json_error( [ 'code' => 'gone' ], 404 );
+	}
+
+	/**
+	 * The panel's items as they are now, for a screen that changed what they depend on.
+	 *
+	 * Answers the panel's markup, so the script draws exactly what a page load
+	 * would. Read only: it changes nothing, apart from narrowing set dismissals
+	 * to what is current, as every page load does.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @return void
+	 */
+	public function handle_refresh(): void {
+		$this->guard( self::REFRESH_ACTION );
+
+		self::flush();
+		$set = self::current();
+
+		ob_start();
+		self::render_items( $set->panel_items() );
+
+		wp_send_json_success( [ 'html' => (string) ob_get_clean() ] );
 	}
 
 	/**

@@ -12,6 +12,21 @@ import apiFetch from '@wordpress/api-fetch';
 const BASE = `/${ window.albertAbilities?.restBase || 'albert/v1/abilities' }`;
 
 /**
+ * Send a change, then tell the notification center it may have changed too.
+ *
+ * @param {Object} options apiFetch options.
+ * @return {Promise<Object>} The response.
+ */
+function change( options ) {
+	return apiFetch( options ).then( ( response ) => {
+		document.dispatchEvent(
+			new window.CustomEvent( 'albert:notifications-changed' )
+		);
+		return response;
+	} );
+}
+
+/**
  * Fetch the full abilities dataset (abilities, categories, sources, counts).
  *
  * @return {Promise<Object>} The payload.
@@ -28,7 +43,7 @@ export function fetchAbilities() {
  * @return {Promise<Object>} The updated ability row.
  */
 export function setAbilityEnabled( id, enabled ) {
-	return apiFetch( {
+	return change( {
 		path: `${ BASE }/${ id }`,
 		method: 'POST',
 		data: { enabled },
@@ -42,7 +57,7 @@ export function setAbilityEnabled( id, enabled ) {
  * @return {Promise<Object>} { reviewed }.
  */
 export function markAbilitiesReviewed( ids ) {
-	return apiFetch( {
+	return change( {
 		path: `${ BASE }/reviewed`,
 		method: 'POST',
 		data: { ids },
@@ -56,7 +71,7 @@ export function markAbilitiesReviewed( ids ) {
  * @return {Promise<Object>} { restored }.
  */
 export function restoreUnreviewed( abilities ) {
-	return apiFetch( {
+	return change( {
 		path: `${ BASE }/unreviewed`,
 		method: 'POST',
 		data: { abilities },
@@ -83,7 +98,7 @@ export function dismissReviewNotice() {
  * @return {Promise<Object>} { updated, enabled }.
  */
 export function setAbilitiesEnabledBulk( ids, enabled ) {
-	return apiFetch( {
+	return change( {
 		path: `${ BASE }/bulk`,
 		method: 'POST',
 		data: { ids, enabled },
