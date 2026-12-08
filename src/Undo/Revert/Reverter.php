@@ -1898,13 +1898,19 @@ final class Reverter {
 	/**
 	 * The lock that keeps two reverts of one thing apart.
 	 *
+	 * MySQL named locks are server-wide, so the name carries the database and
+	 * the blog's table prefix: another site on the same server never waits on
+	 * this one. 46 characters, within GET_LOCK's 64.
+	 *
 	 * @param string $thing_key The thing.
 	 *
 	 * @return string
 	 * @since 1.7.0
 	 */
 	public static function lock_name( string $thing_key ): string {
-		return 'albert_revert_' . md5( get_current_blog_id() . ':' . $thing_key );
+		global $wpdb;
+
+		return 'albert_revert_' . md5( ( defined( 'DB_NAME' ) ? DB_NAME : '' ) . ':' . $wpdb->prefix . ':' . $thing_key );
 	}
 
 	/**

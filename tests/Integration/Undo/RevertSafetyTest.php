@@ -209,6 +209,29 @@ class RevertSafetyTest extends TestCase {
 	}
 
 	/**
+	 * Named locks are server-wide: another site on the same MySQL server,
+	 * reverting a thing with the same key, takes a different lock.
+	 *
+	 * @return void
+	 */
+	public function test_another_installs_revert_takes_another_lock(): void {
+		global $wpdb;
+
+		$here         = Reverter::lock_name( 'post:5' );
+		$prefix       = $wpdb->prefix;
+		$wpdb->prefix = 'othersite_'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restored below.
+		try {
+			$there = Reverter::lock_name( 'post:5' );
+		} finally {
+			$wpdb->prefix = $prefix; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restoring.
+		}
+
+		$this->assertNotSame( $here, $there );
+		$this->assertSame( $here, Reverter::lock_name( 'post:5' ) );
+		$this->assertLessThanOrEqual( 64, strlen( $here ), 'GET_LOCK names are at most 64 characters.' );
+	}
+
+	/**
 	 * Two reverts whose things overlap block each other, whatever else they cover.
 	 *
 	 * @return void
