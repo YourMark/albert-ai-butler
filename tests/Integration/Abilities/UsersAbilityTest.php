@@ -628,6 +628,44 @@ class UsersAbilityTest extends TestCase {
 		$this->assertNotSame( 'Changed', get_userdata( $user_id )->first_name );
 	}
 
+	/**
+	 * An update that changes nothing is accepted as in 1.6.0 and says so.
+	 *
+	 * `email` may only repeat the current address, so it does not count as a change.
+	 *
+	 * @return void
+	 */
+	public function test_update_user_without_a_change_says_so(): void {
+		$ability = wp_get_ability( 'albert/update-user' );
+		if ( ! $ability ) {
+			$this->markTestSkipped( 'albert/update-user is not registered.' );
+		}
+
+		$user_id = self::factory()->user->create( [ 'user_email' => 'same@albert.test' ] );
+
+		foreach ( [
+			[ 'id' => $user_id ],
+			[
+				'id'    => $user_id,
+				'email' => 'same@albert.test',
+			],
+		] as $input ) {
+			$result = $ability->execute( $input );
+
+			$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
+			$this->assertFalse( $result['changed'] );
+			$this->assertStringStartsWith( 'Nothing changed.', $result['message'] );
+		}
+
+		$result = $ability->execute(
+			[
+				'id'          => $user_id,
+				'description' => '',
+			]
+		);
+		$this->assertArrayNotHasKey( 'changed', $result, 'Clearing one field is a change.' );
+	}
+
 	// ─── DeleteUser ─────────────────────────────────────────────────
 
 	/**
