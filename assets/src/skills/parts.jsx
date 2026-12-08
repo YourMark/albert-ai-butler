@@ -5,10 +5,21 @@ import { Button } from '@wordpress/components';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
-const KB = new Intl.NumberFormat( undefined, {
+// The admin's language, as the PHP side's number_format_i18n() uses, not the browser's.
+const KB = new Intl.NumberFormat( document.documentElement.lang || undefined, {
 	minimumFractionDigits: 1,
 	maximumFractionDigits: 1,
 } );
+
+/**
+ * A size in KB with one decimal, for every size the Skills screen shows.
+ *
+ * @param {number} bytes Bytes.
+ * @return {string} The size, without the unit.
+ */
+export function formatKb( bytes ) {
+	return KB.format( bytes / 1024 );
+}
 
 /**
  * The size of a text in bytes, as the server counts it.
@@ -70,7 +81,7 @@ export function SizeCount( { id, text, maxBytes } ) {
 				{ sprintf(
 					/* translators: 1: size of the text, 2: the limit, both in KB. */
 					__( '%1$s KB of %2$s KB', 'albert-ai-butler' ),
-					KB.format( bytes / 1024 ),
+					formatKb( bytes ),
 					Math.round( maxBytes / 1024 )
 				) }
 			</p>

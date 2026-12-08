@@ -18,6 +18,7 @@ import {
 	SizeCount,
 	byteLength,
 	errorMessage,
+	formatKb,
 } from './parts';
 import {
 	downloadSkill,
@@ -183,7 +184,7 @@ export default function RegisteredSkillPanel( {
 						'albert-ai-butler'
 					),
 					skill.source,
-					( byteLength( skill.original ) / 1024 ).toFixed( 1 )
+					formatKb( byteLength( skill.original ) )
 				) }
 			</summary>
 			<pre

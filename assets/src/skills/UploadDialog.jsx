@@ -9,9 +9,7 @@ import { Button, Modal } from '@wordpress/components';
 import { useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { uploadSkill } from './api';
-import { errorMessage } from './parts';
-
-const KB = ( bytes ) => ( bytes / 1024 ).toFixed( 1 );
+import { errorMessage, formatKb } from './parts';
 
 /**
  * Render the dialog.
@@ -52,7 +50,7 @@ export default function UploadDialog( { maxBytes, onAdded, onClose } ) {
 						'This file is %1$s KB; a skill can be at most %2$s KB.',
 						'albert-ai-butler'
 					),
-					KB( chosen.size ),
+					formatKb( chosen.size ),
 					Math.round( maxBytes / 1024 )
 				)
 			);
@@ -122,7 +120,7 @@ export default function UploadDialog( { maxBytes, onAdded, onClose } ) {
 								/* translators: 1: file name, 2: its size in KB. */
 								__( '%1$s, %2$s KB', 'albert-ai-butler' ),
 								file.name,
-								KB( file.size )
+								formatKb( file.size )
 						  )
 						: __( 'No file chosen', 'albert-ai-butler' ) }
 				</span>
@@ -149,7 +147,7 @@ export default function UploadDialog( { maxBytes, onAdded, onClose } ) {
 							{ sprintf(
 								/* translators: %s: size in KB. */
 								__( '%s KB', 'albert-ai-butler' ),
-								KB( read.bytes )
+								formatKb( read.bytes )
 							) }
 						</dd>
 						{ read.abilities.length > 0 && (
