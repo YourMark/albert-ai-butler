@@ -78,9 +78,9 @@ class UpdatePattern extends BaseAbility {
 	 */
 	protected function get_input_schema(): array {
 		return [
-			'type'          => 'object',
-			'description'   => 'Send the name and at least one of title, blocks, content, synced or categories.',
-			'properties'    => [
+			'type'        => 'object',
+			'description' => 'Send the name and at least one of title, blocks, content, synced or categories. A call without one changes nothing and returns updated: false.',
+			'properties'  => [
 				'name'       => [
 					'type'        => 'string',
 					'description' => 'The user pattern\'s name (slug), as returned by find-patterns.',
@@ -108,9 +108,7 @@ class UpdatePattern extends BaseAbility {
 					'items'       => [ 'type' => 'string' ],
 				],
 			],
-			'required'      => [ 'name' ],
-			// Every other property is a change, so this refuses a call that sends nothing but `name`.
-			'minProperties' => 2,
+			'required'    => [ 'name' ],
 		];
 	}
 
@@ -128,7 +126,11 @@ class UpdatePattern extends BaseAbility {
 				'name'         => [ 'type' => 'string' ],
 				'title'        => [ 'type' => 'string' ],
 				'syncStatus'   => [ 'type' => 'string' ],
-				'updated'      => [ 'type' => 'boolean' ],
+				'updated'      => [
+					'type'        => 'boolean',
+					'description' => 'False when the call sent nothing to change.',
+				],
+				'message'      => [ 'type' => 'string' ],
 				'block_issues' => [
 					'type'  => 'array',
 					'items' => [ 'type' => 'string' ],
@@ -164,7 +166,20 @@ class UpdatePattern extends BaseAbility {
 
 		$id           = (int) $pattern['id'];
 		$block_issues = [];
-		$request      = new WP_REST_Request( 'POST', '/wp/v2/blocks/' . $id );
+
+		// Accepted as in 1.6.0, but nothing is written and nothing claimed.
+		if ( array_intersect( [ 'title', 'blocks', 'content', 'synced', 'categories' ], array_keys( $args ) ) === [] ) {
+			return [
+				'id'           => $id,
+				'name'         => (string) get_post_field( 'post_name', $id ),
+				'title'        => (string) get_post_field( 'post_title', $id ),
+				'syncStatus'   => $pattern['syncStatus'],
+				'updated'      => false,
+				'message'      => 'Nothing changed. Send at least one of title, blocks, content, synced or categories.',
+				'block_issues' => [],
+			];
+		}
+		$request = new WP_REST_Request( 'POST', '/wp/v2/blocks/' . $id );
 
 		if ( isset( $args['title'] ) && is_string( $args['title'] ) ) {
 			$request->set_param( 'title', sanitize_text_field( $args['title'] ) );

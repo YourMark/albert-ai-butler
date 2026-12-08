@@ -24,6 +24,14 @@ use WP_REST_Request;
  * @since 1.0.0
  */
 class UpdateTerm extends BaseAbility {
+	/**
+	 * The inputs that change the term.
+	 *
+	 * @since 1.7.0
+	 * @var list<string>
+	 */
+	private const CHANGE_FIELDS = [ 'name', 'slug', 'description', 'parent' ];
+
 	use ResolvesTaxonomyRoute;
 
 	/**
@@ -58,11 +66,9 @@ class UpdateTerm extends BaseAbility {
 	 * @since 1.0.0
 	 */
 	protected function get_input_schema(): array {
-		$fields = [ 'name', 'slug', 'description', 'parent' ];
-
 		return [
 			'type'        => 'object',
-			'description' => 'Send the id and at least one of ' . implode( ', ', array_slice( $fields, 0, -1 ) ) . ' or ' . end( $fields ) . '.',
+			'description' => self::nothing_to_change_message(),
 			'properties'  => [
 				'taxonomy'    => [
 					'type'        => 'string',
@@ -92,9 +98,19 @@ class UpdateTerm extends BaseAbility {
 				],
 			],
 			'required'    => [ 'id' ],
-			// Not minProperties: `taxonomy` only selects the term, so `{ id, taxonomy }` changes nothing.
-			'anyOf'       => array_map( static fn( string $field ): array => [ 'required' => [ $field ] ], $fields ),
 		];
+	}
+
+	/**
+	 * What to send for a change. `taxonomy` only selects the term, so it is not one.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	private static function nothing_to_change_message(): string {
+		$fields = self::CHANGE_FIELDS;
+
+		return 'Send the id and at least one of ' . implode( ', ', array_slice( $fields, 0, -1 ) ) . ' or ' . end( $fields ) . '. A call without one changes nothing and returns changed: false.';
 	}
 
 	/**
@@ -113,6 +129,11 @@ class UpdateTerm extends BaseAbility {
 				'description' => [ 'type' => 'string' ],
 				'parent'      => [ 'type' => 'integer' ],
 				'count'       => [ 'type' => 'integer' ],
+				'changed'     => [
+					'type'        => 'boolean',
+					'description' => 'Only present, as false, when the call sent nothing to change.',
+				],
+				'message'     => [ 'type' => 'string' ],
 			],
 			'required'   => [ 'id', 'name', 'slug' ],
 		];
@@ -193,7 +214,7 @@ class UpdateTerm extends BaseAbility {
 		}
 
 		// Return formatted data.
-		return [
+		$result = [
 			'id'          => $data['id'] ?? 0,
 			'name'        => $data['name'] ?? '',
 			'slug'        => $data['slug'] ?? '',
@@ -201,5 +222,13 @@ class UpdateTerm extends BaseAbility {
 			'parent'      => $data['parent'] ?? 0,
 			'count'       => $data['count'] ?? 0,
 		];
+
+		// Accepted as in 1.6.0, but not reported as an update.
+		if ( array_intersect( self::CHANGE_FIELDS, array_keys( $args ) ) === [] ) {
+			$result['changed'] = false;
+			$result['message'] = 'Nothing changed. ' . self::nothing_to_change_message();
+		}
+
+		return $result;
 	}
 }

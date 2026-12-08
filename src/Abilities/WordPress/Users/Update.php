@@ -25,6 +25,14 @@ use WP_REST_Request;
  */
 class Update extends BaseAbility {
 	/**
+	 * The inputs that change the user.
+	 *
+	 * @since 1.7.0
+	 * @var list<string>
+	 */
+	private const CHANGE_FIELDS = [ 'first_name', 'last_name', 'roles', 'url', 'description' ];
+
+	/**
 	 * Constructor.
 	 *
 	 * @since 1.0.0
@@ -66,11 +74,9 @@ class Update extends BaseAbility {
 		$wp_roles   = wp_roles();
 		$role_names = array_keys( $wp_roles->roles );
 
-		$fields = [ 'first_name', 'last_name', 'roles', 'url', 'description' ];
-
 		return [
 			'type'        => 'object',
-			'description' => 'Send the id and at least one of ' . implode( ', ', array_slice( $fields, 0, -1 ) ) . ' or ' . end( $fields ) . '.',
+			'description' => self::nothing_to_change_message(),
 			'properties'  => [
 				'id'          => [
 					'type'        => 'integer',
@@ -109,9 +115,19 @@ class Update extends BaseAbility {
 				],
 			],
 			'required'    => [ 'id' ],
-			// Not minProperties: `email` may only repeat the current address, so `{ id, email }` changes nothing.
-			'anyOf'       => array_map( static fn( string $field ): array => [ 'required' => [ $field ] ], $fields ),
 		];
+	}
+
+	/**
+	 * What to send for a change. `email` may only repeat the current address, so it is not one.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	private static function nothing_to_change_message(): string {
+		$fields = self::CHANGE_FIELDS;
+
+		return 'Send the id and at least one of ' . implode( ', ', array_slice( $fields, 0, -1 ) ) . ' or ' . end( $fields ) . '. A call without one changes nothing and returns changed: false.';
 	}
 
 	/**
@@ -131,6 +147,11 @@ class Update extends BaseAbility {
 					'type'  => 'array',
 					'items' => [ 'type' => 'string' ],
 				],
+				'changed'  => [
+					'type'        => 'boolean',
+					'description' => 'Only present, as false, when the call sent nothing to change.',
+				],
+				'message'  => [ 'type' => 'string' ],
 				'edit_url' => [ 'type' => 'string' ],
 			],
 			'required'   => [ 'id', 'username', 'email' ],
@@ -259,12 +280,20 @@ class Update extends BaseAbility {
 		}
 
 		// Return formatted user data.
-		return [
+		$result = [
 			'id'       => $data['id'],
 			'username' => $data['slug'] ?? '',
 			'email'    => $data['email'] ?? '',
 			'roles'    => $data['roles'] ?? [],
 			'edit_url' => admin_url( 'user-edit.php?user_id=' . $data['id'] ),
 		];
+
+		// Accepted as in 1.6.0, but not reported as an update.
+		if ( array_intersect( self::CHANGE_FIELDS, array_keys( $args ) ) === [] ) {
+			$result['changed'] = false;
+			$result['message'] = 'Nothing changed. ' . self::nothing_to_change_message();
+		}
+
+		return $result;
 	}
 }

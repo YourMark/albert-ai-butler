@@ -483,41 +483,40 @@ class TaxonomiesAbilityTest extends TestCase {
 	}
 
 	/**
-	 * The schema refuses an update that changes nothing; `taxonomy` only selects the term.
+	 * An update that changes nothing is accepted as in 1.6.0 and says so; `taxonomy` only selects the term.
 	 *
 	 * @return void
 	 */
-	public function test_update_term_needs_a_change_besides_the_id(): void {
+	public function test_update_term_without_a_change_says_so(): void {
 		$ability = wp_get_ability( 'albert/update-term' );
 		if ( ! $ability ) {
 			$this->markTestSkipped( 'albert/update-term is not registered.' );
 		}
 
-		$term_id = self::factory()->term->create( [ 'taxonomy' => 'post_tag' ] );
+		$term_id = self::factory()->term->create( [ 'taxonomy' => 'category' ] );
 
 		foreach ( [
 			[ 'id' => $term_id ],
 			[
 				'id'       => $term_id,
-				'taxonomy' => 'post_tag',
+				'taxonomy' => 'category',
 			],
 		] as $input ) {
 			$result = $ability->execute( $input );
 
-			$this->assertInstanceOf( WP_Error::class, $result );
-			$this->assertSame( 'ability_invalid_input', $result->get_error_code() );
+			$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
+			$this->assertFalse( $result['changed'] );
+			$this->assertStringStartsWith( 'Nothing changed.', $result['message'] );
 		}
 
-		$this->assertIsArray(
-			$ability->execute(
-				[
-					'id'          => $term_id,
-					'taxonomy'    => 'post_tag',
-					'description' => '',
-				]
-			),
-			'Clearing one field is enough.'
+		$result = $ability->execute(
+			[
+				'id'          => $term_id,
+				'taxonomy'    => 'category',
+				'description' => '',
+			]
 		);
+		$this->assertArrayNotHasKey( 'changed', $result, 'Clearing one field is a change.' );
 	}
 
 	// ─── DeleteTerm ─────────────────────────────────────────────────
