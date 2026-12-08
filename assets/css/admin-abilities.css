@@ -43,8 +43,9 @@
 
 .albert-abilities__summary {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: baseline;
-	gap: 18px;
+	gap: var(--albert-space-100) 18px;
 	margin: 0;
 	font-size: var(--albert-font-size-sm);
 	color: var(--albert-color-text-muted);
