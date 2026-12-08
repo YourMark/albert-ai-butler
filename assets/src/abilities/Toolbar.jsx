@@ -30,7 +30,7 @@ const OPERATION_OPTIONS = [
 ];
 
 const REVIEW_OPTIONS = [
-	{ value: '', label: __( 'New and reviewed', 'albert-ai-butler' ) },
+	{ value: '', label: __( 'All abilities', 'albert-ai-butler' ) },
 	{ value: 'new', label: __( 'New, to review', 'albert-ai-butler' ) },
 ];
 
