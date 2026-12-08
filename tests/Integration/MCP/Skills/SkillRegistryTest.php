@@ -448,7 +448,7 @@ class SkillRegistryTest extends TestCase {
 		add_filter(
 			'albert/skills/registry',
 			static fn( array $skills ): array => [
-				'menus' => [
+				'menus'  => [
 					'body'   => 'Replaced.',
 					'source' => 'Albert',
 				],
