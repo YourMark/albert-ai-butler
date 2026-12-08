@@ -11,11 +11,13 @@ namespace Albert\Undo\Revert;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\OAuth\Repositories\ClientRepository;
 use Albert\OAuth\Server\ConnectionContext;
 use Albert\Undo\Entity;
 use Albert\Undo\FailureCounter;
 use Albert\Undo\Handlers\Registry;
 use Albert\Undo\Handlers\Reverts;
+use Albert\Undo\Masking;
 use Albert\Undo\Recorder;
 use Albert\Undo\Snapshot;
 use Albert\Undo\Storage\Repository;
@@ -1025,8 +1027,8 @@ final class Reverter {
 		$was = Snapshot::comparable( $entity, $before );
 		$now = Snapshot::comparable( $entity, $live );
 
-		$part['was'] = $was === null ? null : \Albert\Undo\Preview::text( $field === null ? self::whole_value( $was ) : ( $was[ $field ] ?? null ) );
-		$part['now'] = $now === null ? null : \Albert\Undo\Preview::text( $field === null ? self::whole_value( $now ) : ( $now[ $field ] ?? null ) );
+		$part['was'] = $was === null ? null : Masking::text( $entity, $field, \Albert\Undo\Preview::text( $field === null ? self::whole_value( $was ) : ( $was[ $field ] ?? null ) ), $options->assistant );
+		$part['now'] = $now === null ? null : Masking::text( $entity, $field, \Albert\Undo\Preview::text( $field === null ? self::whole_value( $now ) : ( $now[ $field ] ?? null ) ), $options->assistant );
 
 		return $part;
 	}
@@ -1104,6 +1106,7 @@ final class Reverter {
 		return match ( $item['pruned'] ) {
 			'age', Repository::SUPERSEDED => Reason::EXPIRED,
 			Repository::REVISION_GONE    => Reason::REVISION_GONE,
+			Repository::ERASED           => Reason::ERASED,
 			default                      => is_string( $entry['reason'] ) && $entry['reason'] !== '' ? $entry['reason'] : Recorder::REASON_RECORD_FAILED,
 		};
 	}
@@ -1691,7 +1694,7 @@ final class Reverter {
 			'connection'    => [
 				'client_id'   => (string) ( $entry['client_id'] ?? '' ),
 				'client_name' => (string) ( $entry['client_name'] ?? '' ),
-			],
+			] + self::connection_label( (string) ( $entry['client_id'] ?? '' ) ),
 			'authorised_by' => $user ? [
 				'id'   => (int) $user->ID,
 				'name' => (string) $user->display_name,
@@ -1701,6 +1704,28 @@ final class Reverter {
 				'name' => (string) $approver->display_name,
 			] : null,
 		];
+	}
+
+	/**
+	 * The owner's label on a connection and who wrote it, looked up once per
+	 * request. The app-reported name alone may say "Claude" for every desktop.
+	 *
+	 * @param string $client_id The OAuth client.
+	 *
+	 * @return array{label: string|null, label_set_by: int|null}
+	 */
+	private static function connection_label( string $client_id ): array {
+		static $labels = [];
+
+		if ( ! isset( $labels[ $client_id ] ) ) {
+			$client               = $client_id === '' ? null : ( new ClientRepository() )->getClientEntity( $client_id );
+			$labels[ $client_id ] = [
+				'label'        => $client !== null && (string) $client->getLabel() !== '' ? (string) $client->getLabel() : null,
+				'label_set_by' => $client?->getLabelSetBy(),
+			];
+		}
+
+		return $labels[ $client_id ];
 	}
 
 	/**

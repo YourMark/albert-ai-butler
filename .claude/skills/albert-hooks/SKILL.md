@@ -133,6 +133,7 @@ All hooks follow `albert/{location}/{hook_name}` convention:
 | `albert/undo/register_retention_policy` | action | Receives a `Undo\Retention\Registrar`; call `register()` with a `RetentionPolicy` (`max_age_days()`, `sessions_per_item()`, 0 for no limit) to keep more than Free's rule: the last three sessions (conversations) that changed each item, no time or size limit. A policy extends Free's rule and never shrinks it: an item always keeps its last three sessions, and a record goes only when both rules let it go, so a policy can keep more by age or count, never less. An action taking a typed class rather than a filter over numbers, so the rule cannot be changed by a one-liner |
 | `albert/changes/size_notice_bytes` | filter | `( int $bytes ): int`. Size of the change journal's tables above which Site Health recommends emptying the history (default 200 MB, `Admin\ChangeJournalHealth::NOTICE_BYTES`) |
 | `albert/changes/entry_meta` | filter | `( array $meta, array $context ): array` when a journal entry is written. Namespaced keys only (`premium/label`); 1 KB encoded, keys past it dropped last first. Refused keys are named under `albert/dropped` with `not_namespaced` or `too_large`. Stored on the entry as change data |
+| `albert/changes/enqueue_assets` | action | `( string $surface )` on the Changes screen once `albert-changes-app` is enqueued (`screen`). Enqueue scripts that fill the `albert.changes.*` JS seams, with `albert-changes-app` and `wp-hooks` as dependencies |
 | `albert/changes/recorded` | action | `( array $change, array $context )` at shutdown, outside any recording window, once per entry written. `$change` is `Storage\Repository::view()`: the entry's columns plus `things` with each item's operation and preview, no before-images. `$context` holds `blog_id` and `source` |
 | `albert/admin/submenu_pages` | filter | Add addon admin pages |
 | `albert/abilities_icons` | filter | Customize category icons |
@@ -171,7 +172,7 @@ these published handles and constants. All are part of the public contract.
 |---|---|
 | `albert-tokens` (`Admin\Assets::TOKENS_HANDLE`) | The design tokens. Colour, spacing, type, radius, motion. |
 | `albert-primitives` (`Admin\Assets::PRIMITIVES_HANDLE`) | The shared components. Depends on the tokens, so naming this one alone is enough. |
-| `albert-abilities-app`, `albert-skills-app`, `albert-context-app` | Each React screen's script. Depend on `albert-abilities-app` to run before the Abilities screen renders (the JS seams below). |
+| `albert-abilities-app`, `albert-skills-app`, `albert-context-app`, `albert-changes-app` | Each React screen's script. Depend on `albert-abilities-app` to run before the Abilities screen renders (the JS seams below). |
 | `albert-dataviews` (`Admin\Assets::DATAVIEWS_HANDLE`, 1.6.0+) | Script and stylesheet: the one shared @wordpress/dataviews build, loaded ahead of the Abilities and Skills scripts. The script is a chunk of Albert's webpack build that runs only under the `albert-runtime` script, so an add-on cannot import DataViews from it; depend on the screen script instead. The stylesheet handle predates 1.6.0. |
 | `Admin\Menu::POSITION_*` | `admin_menu` priorities that fix submenu order. Add-ons use `POSITION_ADDONS` or later so a future core screen cannot be pushed below third-party entries. |
 
@@ -206,3 +207,16 @@ JS (client-side) seams for the Abilities DataViews screen (`@wordpress/hooks` fi
 `capabilityContent` to reuse and `registerCloseGuard` to confirm before close), and
 `albert.abilities.panel_sections` appends generic sections. Full contract for every Abilities-screen
 seam: `docs/extending-the-abilities-screen.md`.
+
+JS seams for the Changes screen (`@wordpress/hooks` filters, 1.7.0). Each gets a context object
+`{ apiVersion: 1, surface: 'screen', thing, dot, history: { dots, reload }, capabilities, retention,
+api: { request( path, opts ), openRevert( dotId, { includeLater } ), notify( message, type ) }, i18n }`
+(`thing`, `dot` and `history` only on a dot; `api.request` reaches `albert/v1` and `albert-premium/v1` only).
+Entries are `{ id, priority, ... }`, sorted by priority; a repeated id replaces the earlier entry.
+
+| Filter | Value | Albert's own entry |
+|---|---|---|
+| `albert.changes.dot_actions` | `Action[]`: `{ id, label, provider, priority, variant?, disabled?, disabledReason?, onClick?( ctx ), render?( ctx ) }` | `revert` (priority 10), shown on an assistant's change or a revert unless it is reverted or cannot be; disabled with its reason when it is held |
+| `albert.changes.toolbar` | `ToolbarItem[]`: `{ id, priority, render( ctx ) }`; the context adds `query` and `setQuery( partial )`, whose keys go to `GET /changes` as they are | none |
+| `albert.changes.footer` | `FooterNode[]`: `{ id, priority, render( ctx ) }` | `retention-note` (priority 10): "Albert keeps the last conversation that changed each item." (with a time limit from a registered policy: "Changes older than N days are removed.") Free shows no other upgrade line |
+| `albert.changes.capabilities` | `string[]` | `[ 'revert' ]`; `revert_to_point` counts only when the server's `capabilities` says so too |
