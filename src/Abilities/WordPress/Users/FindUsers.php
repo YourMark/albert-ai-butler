@@ -63,39 +63,6 @@ class FindUsers extends BaseAbility {
 	}
 
 	/**
-	 * Name the tool for one user's details once core's abilities are known.
-	 *
-	 * The constructor runs before `wp_abilities_api_init`, so `core/users-query`
-	 * is not registered yet there. This runs inside it, after core's own
-	 * registration on the same hook (hooked earlier, from default-filters.php).
-	 *
-	 * @param array<string, mixed> $schema Input schema declared by the ability.
-	 *
-	 * @return array<string, mixed>
-	 * @since 1.7.0
-	 */
-	protected function prepare_input_schema( array $schema ): array {
-		$replacement = CoreAbilityOverlap::replacement( 'albert/view-user' );
-		if ( $replacement !== null && isset( $schema['properties']['id'] ) ) {
-			$schema['properties']['id']['description'] = self::id_description( $replacement );
-		}
-
-		return parent::prepare_input_schema( $schema );
-	}
-
-	/**
-	 * The `id` parameter's description.
-	 *
-	 * @param string $details_ability The ability that returns all of one user's details.
-	 *
-	 * @return string
-	 * @since 1.7.0
-	 */
-	private static function id_description( string $details_ability ): string {
-		return 'Return only the user with this ID, as a one-item list. For all of one user\'s details use ' . $details_ability . '.';
-	}
-
-	/**
 	 * Get the input schema for this ability.
 	 *
 	 * @return array<string, mixed> Input schema.
@@ -111,7 +78,7 @@ class FindUsers extends BaseAbility {
 			'properties' => [
 				'id'       => [
 					'type'        => 'integer',
-					'description' => self::id_description( 'albert/view-user' ),
+					'description' => 'Return only the user with this ID, as a one-item list. For all of one user\'s details use albert/view-user.',
 					'minimum'     => 1,
 				],
 				'page'     => [
@@ -238,13 +205,14 @@ class FindUsers extends BaseAbility {
 			$request->set_param( 'roles', sanitize_key( $args['role'] ) );
 		}
 
-		// The privacy mode's columns replace those REST chose, for this request's query only.
+		// The privacy mode's columns replace those REST chose, for this request's searches only.
 		$restrict = null;
 		if ( $plan !== null && $plan['restricted'] ) {
-			// REST runs one user query; the first one after this is it.
-			$restrict = static function ( \WP_User_Query $query ) use ( $plan, &$restrict ): void {
-				remove_action( 'pre_get_users', $restrict, PHP_INT_MAX );
-				UserSearch::apply( $query, $plan );
+			// Both REST's listing and the count it runs for an empty page, or the total would tell.
+			$restrict = static function ( \WP_User_Query $query ) use ( $plan ): void {
+				if ( (string) $query->get( 'search' ) !== '' ) {
+					UserSearch::apply( $query, $plan );
+				}
 			};
 			add_action( 'pre_get_users', $restrict, PHP_INT_MAX );
 		}

@@ -9,6 +9,7 @@ namespace Albert\Tests\Integration\Privacy;
 
 use Albert\Logging\UnloggedInput;
 use Albert\OAuth\Server\ConnectionContext;
+use Albert\Privacy\UserSearch;
 use Albert\Tests\TestCase;
 
 /**
@@ -178,5 +179,88 @@ class FindUsersEmailSearchTest extends TestCase {
 		$this->assertWPError( $refused );
 		$this->assertStringContainsString( UnloggedInput::MASK, $seen );
 		$this->assertStringNotContainsString( 'jane@albert.test', $seen );
+	}
+
+	/**
+	 * A refused call to core's user query logs no search term inside `where`.
+	 *
+	 * @return void
+	 */
+	public function test_a_refused_core_user_query_logs_no_search_term(): void {
+		add_filter(
+			'albert/abilities/disabled_list',
+			static fn( array $disabled ): array => array_merge( $disabled, [ 'core/users-query' ] )
+		);
+		$seen = '';
+		add_action(
+			'albert/abilities/after_execute',
+			static function ( $ability, $args ) use ( &$seen ): void {
+				$seen .= wp_json_encode( $args );
+			},
+			10,
+			2
+		);
+		$server = $this->createMock( \WP\MCP\Core\McpServer::class );
+		$server->method( 'get_server_id' )->willReturn( \Albert\MCP\Server::SERVER_ID );
+
+		$refused = ( new \Albert\MCP\DisabledAbilities() )->refuse(
+			[
+				'ability_name' => 'core/users-query',
+				'parameters'   => [ 'where' => [ 'search' => 'secret@person.test' ] ],
+			],
+			'mcp-adapter-execute-ability',
+			null,
+			$server
+		);
+
+		$this->assertWPError( $refused );
+		$this->assertStringContainsString( UnloggedInput::MASK, $seen );
+		$this->assertStringNotContainsString( 'secret@person.test', $seen );
+	}
+
+	/**
+	 * Under Strict a term with an `@` finds nobody, not even through an address kept in a username, and the total says nothing.
+	 *
+	 * @return void
+	 */
+	public function test_strict_finds_nobody_by_an_address(): void {
+		ConnectionContext::reset();
+		update_option( 'albert_privacy_mode', 'strict' );
+		ConnectionContext::set( 'client-1' );
+		self::factory()->user->create(
+			[
+				'user_login' => 'anna@gmail.com',
+				'user_email' => 'anna@gmail.com',
+			]
+		);
+
+		$result = wp_get_ability( 'albert/find-users' )->execute( [ 'search' => '@gmail.com' ] );
+
+		$this->assertSame( [], $result['users'] );
+		$this->assertSame( 0, $result['total'] );
+		$this->assertArrayHasKey( 'notice', $result );
+	}
+
+	/**
+	 * A restricted term with an `@` is never matched partially: Balanced, also for a caller limited to public columns.
+	 *
+	 * @return void
+	 */
+	public function test_a_restricted_address_term_is_never_partial(): void {
+		ConnectionContext::reset();
+		update_option( 'albert_privacy_mode', 'balanced' );
+		ConnectionContext::set( 'client-1' );
+
+		foreach ( [ null, UserSearch::PUBLIC_COLUMNS ] as $limited ) {
+			$plan = UserSearch::plan( '@gmail.com', $limited, 'albert/find-users' );
+			$this->assertStringNotContainsString( '*', $plan['search'] );
+		}
+
+		ConnectionContext::reset();
+		update_option( 'albert_privacy_mode', 'strict' );
+		ConnectionContext::set( 'client-1' );
+		$plan = UserSearch::plan( 'anna@', UserSearch::PUBLIC_COLUMNS, 'albert/find-users' );
+		$this->assertTrue( $plan['none'] );
+		$this->assertNotSame( '', $plan['notice'] );
 	}
 }

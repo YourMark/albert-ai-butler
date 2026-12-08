@@ -20,7 +20,10 @@ use WP_User_Query;
  * - Off: as WordPress's own search, partial email included.
  * - Balanced: an email address matches only whole (exact, case-insensitive),
  *   so a fragment such as "@gmail.com" cannot list a domain's users.
- * - Strict: never the email column; names and usernames only.
+ * - Strict: never the email column; names and usernames only, and a term
+ *   with an `@` finds nobody.
+ *
+ * A restricted term with an `@` is never matched partially, in any column.
  *
  * Applies on calls over an Albert connection, where privacy mode masks the
  * result too. Every other caller searches as WordPress does.
@@ -51,7 +54,7 @@ final class UserSearch {
 	 * @return PrivacyMode
 	 * @since 1.7.0
 	 */
-	public static function mode(): PrivacyMode {
+	private static function mode(): PrivacyMode {
 		return ConnectionContext::client_id() !== null ? PrivacyMode::resolve() : PrivacyMode::Off;
 	}
 
@@ -62,7 +65,7 @@ final class UserSearch {
 	 * @param list<string>|null $limited Columns the caller may search, or null for all.
 	 * @param string            $ability The ability searching, passed to the filter.
 	 *
-	 * @return array{search: string, search_columns: list<string>, notice: string, restricted: bool}
+	 * @return array{search: string, search_columns: list<string>, notice: string, restricted: bool, none: bool}
 	 * @since 1.7.0
 	 */
 	public static function plan( string $term, ?array $limited, string $ability ): array {
@@ -91,6 +94,7 @@ final class UserSearch {
 				'search_columns' => $limited ?? [],
 				'notice'         => '',
 				'restricted'     => false,
+				'none'           => false,
 			];
 		}
 
@@ -104,6 +108,18 @@ final class UserSearch {
 				'search_columns' => [ 'user_email' ],
 				'notice'         => is_email( $term ) ? '' : 'Email addresses only match when complete under this site\'s privacy mode.',
 				'restricted'     => true,
+				'none'           => false,
+			];
+		}
+
+		// An address, or part of one, kept in a name column must not answer for the email column.
+		if ( $mode === PrivacyMode::Strict && $has_at ) {
+			return [
+				'search'         => $term,
+				'search_columns' => self::NAME_COLUMNS,
+				'notice'         => 'Email search is off under this site\'s strict privacy mode, so nobody was searched for by an address.',
+				'restricted'     => true,
+				'none'           => true,
 			];
 		}
 
@@ -114,18 +130,20 @@ final class UserSearch {
 		}
 
 		return [
-			'search'         => '*' . $term . '*',
+			// With an `@`, whole values only, so a fragment such as "@gmail.com" lists no one.
+			'search'         => $has_at ? $term : '*' . $term . '*',
 			'search_columns' => $columns,
-			'notice'         => $mode === PrivacyMode::Strict && $has_at ? 'Email search is off under this site\'s strict privacy mode, so only names and usernames were searched.' : '',
+			'notice'         => '',
 			'restricted'     => true,
+			'none'           => false,
 		];
 	}
 
 	/**
 	 * Apply a plan to a user query.
 	 *
-	 * @param WP_User_Query                                                                         $query The query, from `pre_get_users`.
-	 * @param array{search: string, search_columns: list<string>, notice: string, restricted: bool} $plan  From {@see self::plan()}.
+	 * @param WP_User_Query                                                                                     $query The query, from `pre_get_users`.
+	 * @param array{search: string, search_columns: list<string>, notice: string, restricted: bool, none: bool} $plan  From {@see self::plan()}.
 	 *
 	 * @return void
 	 * @since 1.7.0
@@ -133,6 +151,10 @@ final class UserSearch {
 	public static function apply( WP_User_Query $query, array $plan ): void {
 		$query->set( 'search', $plan['search'] );
 		$query->set( 'search_columns', $plan['search_columns'] );
+		if ( $plan['none'] ) {
+			// No user has ID 0.
+			$query->set( 'include', [ 0 ] );
+		}
 	}
 
 	/**

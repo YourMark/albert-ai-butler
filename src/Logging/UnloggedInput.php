@@ -24,13 +24,17 @@ defined( 'ABSPATH' ) || exit;
 final class UnloggedInput {
 
 	/**
-	 * Input keys masked per ability.
+	 * Input paths masked per ability; a dot reaches into an object, as `where.search`.
+	 *
+	 * Core's user query is listed for the search Albert's MCP layer adds, and
+	 * for one core may ship itself.
 	 *
 	 * @since 1.7.0
 	 * @var array<string, list<string>>
 	 */
 	public const KEYS = [
 		'albert/find-users' => [ 'search' ],
+		'core/users-query'  => [ 'where.search' ],
 	];
 
 	/**
@@ -55,10 +59,38 @@ final class UnloggedInput {
 			return $input;
 		}
 
-		foreach ( self::KEYS[ $ability_name ] as $key ) {
-			if ( isset( $input[ $key ] ) && $input[ $key ] !== '' ) {
-				$input[ $key ] = self::MASK;
+		foreach ( self::KEYS[ $ability_name ] as $path ) {
+			$input = self::mask_path( $input, explode( '.', $path ) );
+		}
+
+		return $input;
+	}
+
+	/**
+	 * Mask the value at a path, if it is there and not empty.
+	 *
+	 * @param array<mixed> $input The input, or an object in it.
+	 * @param list<string> $keys  The path's keys.
+	 *
+	 * @return array<mixed>
+	 * @since 1.7.0
+	 */
+	private static function mask_path( array $input, array $keys ): array {
+		$key = array_shift( $keys );
+		if ( $key === null || ! isset( $input[ $key ] ) ) {
+			return $input;
+		}
+
+		if ( $keys !== [] ) {
+			if ( is_array( $input[ $key ] ) ) {
+				$input[ $key ] = self::mask_path( $input[ $key ], $keys );
 			}
+
+			return $input;
+		}
+
+		if ( $input[ $key ] !== '' ) {
+			$input[ $key ] = self::MASK;
 		}
 
 		return $input;

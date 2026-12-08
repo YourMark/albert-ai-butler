@@ -48,4 +48,32 @@ class UnloggedInputTest extends TestCase {
 		$this->assertSame( [ 'search' => '' ], UnloggedInput::mask( 'albert/find-users', [ 'search' => '' ] ) );
 		$this->assertNull( UnloggedInput::mask( 'albert/find-users', null ) );
 	}
+
+	/**
+	 * Core's user query has its search term masked inside `where`, the rest kept.
+	 *
+	 * @return void
+	 */
+	public function test_masks_a_nested_search_term(): void {
+		$this->assertSame(
+			[
+				'where'  => [
+					'search' => UnloggedInput::MASK,
+					'roles'  => [ 'editor' ],
+				],
+				'fields' => [ 'id' ],
+			],
+			UnloggedInput::mask(
+				'core/users-query',
+				[
+					'where'  => [
+						'search' => 'jane@example.com',
+						'roles'  => [ 'editor' ],
+					],
+					'fields' => [ 'id' ],
+				]
+			)
+		);
+		$this->assertSame( [ 'where' => 'x' ], UnloggedInput::mask( 'core/users-query', [ 'where' => 'x' ] ) );
+	}
 }
