@@ -178,12 +178,12 @@ Website: https://yourmark.nl
 **Fixes**
 
 - Assistants can connect on servers whose OpenSSL has no default configuration file, such as Local and many Windows setups. Before, sign-in failed with "Invalid key supplied".
+- Searching users by the administrator role no longer waits for approval in safe mode. A search only finds people; it gives nobody a role.
 - When the server cannot create the keys that sign sign-ins at all, administrators see why on Albert's screens and the Plugins screen, and the sign-in window says so instead of showing a library error.
 
 **Developer**
 
 - `KeyManager::get_private_key()` and `get_public_key()` throw `Albert\OAuth\Server\KeyGenerationFailed` when the keys cannot be created, instead of returning an empty string. Albert's own callers catch it. Code that calls them directly should catch it too.
-- Searching users by the administrator role no longer waits for approval in safe mode. A search only finds people; it gives nobody a role.
 
 ### 1.6.0
 Your assistant can now manage menus, comments and revisions, search your whole site and report Site Health. Requires WordPress 7.1 and PHP 8.2.
