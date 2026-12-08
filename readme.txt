@@ -241,7 +241,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 **Features**
 
 * Albert > Changes lists what assistants changed, one row per page, post, term or user, and keeps the last conversation that changed each one. Open one for its history with each change before and after, see a whole conversation, and revert a change or a conversation after a preview of the page. A Dashboard card shows the latest changes, and changes Albert could not record are flagged.
-* WordPress's personal data export and erase tools now include the changes made through a person's connections and the earlier versions of their account.
+* WordPress's personal data export and erase tools now include the changes made through a person's connections and the earlier versions of their account and comments, found by address for commenters without an account.
 
 **Improvements**
 
@@ -256,6 +256,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 * The Changes screen script is the public handle albert-changes-app, with the JS filters albert.changes.dot_actions, albert.changes.toolbar, albert.changes.footer and albert.changes.capabilities, and the action albert/changes/enqueue_assets.
 * New: the `albert/safe_mode/revert_covers` filter. Return false to keep holding a call safe mode would let through because it can be reverted.
+* Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
 
 = 1.6.0 =
 Your assistant can now manage menus, comments and revisions, search your whole site and report Site Health. Requires WordPress 7.1 and PHP 8.2.
