@@ -656,6 +656,30 @@ try {
 		}
 	);
 
+	for ( const width of [ 1440, 375 ] ) {
+		await run(
+			`opening the panel leaves the page where it is at ${ width }px`,
+			{ motion: 'reduce', width },
+			async ( tab ) => {
+				// A page that can scroll, so a focus that scrolls would show.
+				await tab.addStyleTag( {
+					content: '.fixture-content { min-block-size: 300vh; }',
+				} );
+				const where = () =>
+					tab.evaluate( () => ( {
+						scroll: window.scrollY,
+						bell: document
+							.querySelector( '.albert-bell' )
+							.getBoundingClientRect().top,
+					} ) );
+				const before = await where();
+				await tab.click( '.albert-bell' );
+				await tab.waitForTimeout( 300 );
+				assert.deepEqual( await where(), before );
+			}
+		);
+	}
+
 	if ( process.env.SCREENSHOTS ) {
 		const shots = [
 			[ '01-dashboard', {} ],
