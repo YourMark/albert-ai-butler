@@ -272,26 +272,33 @@ export default function FlyInPanel( {
 			  )
 			: inputCountLabel;
 
+	// The badges follow the title on its line, after its last word when it wraps.
 	const heading = (
 		<>
-			<span
-				className={ `albert-op-badge albert-op-badge--${ ability.operation }` }
-			>
-				<span className="albert-op-badge__dot" aria-hidden="true" />
-				{ OPERATION_LABELS[ ability.operation ] || ability.operation }
-			</span>
-			{ operationTitle( ability ) && (
-				<InfoPopover
-					inline
-					label={ __( 'About "Not declared"', 'albert-ai-butler' ) }
+			<div className="albert-flyin__title-line">
+				<h2 id="albert-flyin-title" className="albert-flyin__title">
+					{ ability.label }
+				</h2>{ ' ' }
+				<span
+					className={ `albert-op-badge albert-op-badge--${ ability.operation }` }
 				>
-					<p>{ operationTitle( ability ) }</p>
-				</InfoPopover>
-			) }
-			<Badges badges={ ability.badges } />
-			<h2 id="albert-flyin-title" className="albert-flyin__title">
-				{ ability.label }
-			</h2>
+					<span className="albert-op-badge__dot" aria-hidden="true" />
+					{ OPERATION_LABELS[ ability.operation ] ||
+						ability.operation }
+				</span>
+				{ operationTitle( ability ) && (
+					<InfoPopover
+						inline
+						label={ __(
+							'About "Not declared"',
+							'albert-ai-butler'
+						) }
+					>
+						<p>{ operationTitle( ability ) }</p>
+					</InfoPopover>
+				) }{ ' ' }
+				<Badges badges={ ability.badges } />
+			</div>
 			<code className="albert-flyin__id">{ ability.id }</code>
 			{ ability.categoryLabel && (
 				<span className="albert-flyin__category">

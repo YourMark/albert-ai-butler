@@ -1208,11 +1208,19 @@
 	border-bottom: 1px solid var(--albert-color-border);
 }
 
+/* The title, then its badges on the same line: inline, so they follow the
+   last word when the title wraps. */
+.albert-flyin__title-line {
+	margin: 0 0 2px;
+}
+
 .albert-flyin__title {
-	margin: 10px 0 2px;
+	display: inline;
+	margin: 0;
 	padding: 0;
 	font-size: 19px;
 	font-weight: 600;
+	line-height: 1.4;
 	color: var(--albert-color-text);
 }
 

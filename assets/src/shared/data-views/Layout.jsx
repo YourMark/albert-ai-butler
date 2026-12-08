@@ -71,11 +71,15 @@ function OpenButton( { item, children } ) {
  * The title field. A field with its own render gets `OpenButton` and wraps
  * only the item's name in it, so the button is not named by the whole cell.
  *
- * @param {Object} props      Props.
- * @param {Object} props.item Row.
+ * `after` goes right after the name, on its line: badges follow the title's
+ * last word rather than taking a row of their own.
+ *
+ * @param {Object}  props       Props.
+ * @param {Object}  props.item  Row.
+ * @param {Element} props.after Shown after the name, such as badges.
  * @return {Element|null} The title.
  */
-function Title( { item } ) {
+function Title( { item, after = null } ) {
 	const { fields, view } = useDataViews();
 	const field = fields.find( ( { id } ) => id === view.titleField );
 	if ( ! field ) {
@@ -83,11 +87,12 @@ function Title( { item } ) {
 	}
 	if ( field.render ) {
 		// Called, not mounted, for the reason in FieldValue.
-		return field.render( { item, field, OpenButton } );
+		return field.render( { item, field, OpenButton, after } );
 	}
 	return (
 		<OpenButton item={ item }>
 			<FieldValue field={ field } item={ item } />
+			{ after }
 		</OpenButton>
 	);
 }
@@ -401,19 +406,23 @@ function Grid() {
 										) }
 									/>
 								) }
-								<Title item={ item } />
+								<Title
+									item={ item }
+									after={
+										badges.length > 0 ? (
+											<span className="albert-data-grid__badges">
+												{ badges.map( ( field ) => (
+													<FieldValue
+														key={ field.id }
+														field={ field }
+														item={ item }
+													/>
+												) ) }
+											</span>
+										) : null
+									}
+								/>
 							</div>
-							{ badges.length > 0 && (
-								<div className="albert-data-grid__badges">
-									{ badges.map( ( field ) => (
-										<FieldValue
-											key={ field.id }
-											field={ field }
-											item={ item }
-										/>
-									) ) }
-								</div>
-							) }
 							{ regular.length > 0 && (
 								<dl className="albert-data-grid__fields">
 									{ regular.map( ( field ) => (
