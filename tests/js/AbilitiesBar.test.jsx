@@ -452,6 +452,25 @@ test( 'a review that empties the last page goes back a page', async () => {
 	expect( window.location.search ).not.toContain( 'paged=' );
 } );
 
+test( 'the row header is the name; the id and description are a cell of their own', async () => {
+	await load( '?page=albert-abilities' );
+
+	const posts = container.querySelector(
+		'[data-item-id="albert/find-posts"]'
+	);
+	expect( posts.querySelector( 'th[scope="row"]' ).textContent ).toBe(
+		'Find Posts'
+	);
+	expect(
+		posts.querySelector( 'td.albert-data-table__details' ).textContent
+	).toBe( 'albert/find-postsFind Posts.' );
+	expect(
+		[ ...container.querySelectorAll( 'thead th' ) ].map(
+			( th ) => th.textContent
+		)
+	).toContain( 'Description' );
+} );
+
 test( 'a modified click on a summary count is left to the browser', async () => {
 	await load( '?page=albert-abilities' );
 

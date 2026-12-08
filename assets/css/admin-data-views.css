@@ -169,8 +169,28 @@
 	min-inline-size: 15ch;
 }
 
-.albert-data-table__title > * {
+.albert-data-table__title > *,
+.albert-data-table__details > * {
 	max-inline-size: 80ch;
+}
+
+/* A split title (see Table in Layout.jsx): the row header and the details
+   cell are blocks, so the browser wraps both in one anonymous cell, the name
+   above its details, as one cell looked before. */
+.albert-data-table .albert-data-table__split {
+	display: block;
+}
+
+.albert-data-table tbody th.albert-data-table__split {
+	padding-block-end: 0;
+}
+
+.albert-data-table tbody td.albert-data-table__details {
+	padding-block-start: 1px;
+}
+
+.albert-data-table thead th.albert-data-table__details {
+	padding: 0;
 }
 
 /* Checkbox column: only as wide as the box, with the row's padding as its

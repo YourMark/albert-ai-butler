@@ -72,9 +72,10 @@ export function Badges( { badges } ) {
  * @param {Object}   props.item       The ability row.
  * @param {Function} props.OpenButton The row's open button, from the layout.
  * @param {Element}  props.after      What the layout shows after the title, such as the grid's operation.
+ * @param {boolean}  props.details    False when the table shows the details in a cell of their own.
  * @return {Element} The cell.
  */
-function AbilityCell( { item, OpenButton, after = null } ) {
+function AbilityCell( { item, OpenButton, after = null, details = true } ) {
 	return (
 		<div className="albert-ability-cell">
 			<OpenButton item={ item }>
@@ -84,11 +85,25 @@ function AbilityCell( { item, OpenButton, after = null } ) {
 				{ after }
 				<Badges badges={ item.badges } />
 			</OpenButton>
+			{ details && abilityDetails( item ) }
+		</div>
+	);
+}
+
+/**
+ * The ability's id and description, under its name.
+ *
+ * @param {Object} item The ability row.
+ * @return {Element} The details.
+ */
+function abilityDetails( item ) {
+	return (
+		<>
 			<code className="albert-ability-cell__id">{ item.id }</code>
 			<span className="albert-ability-cell__desc">
 				{ item.description }
 			</span>
-		</div>
+		</>
 	);
 }
 
@@ -278,6 +293,12 @@ export function getFields( { categories, sources, onToggle, onMarkReviewed } ) {
 			filterBy: false,
 			getValue: ( { item } ) => item.label,
 			render: AbilityCell,
+			renderDetails: ( { item } ) => (
+				<div className="albert-ability-cell">
+					{ abilityDetails( item ) }
+				</div>
+			),
+			detailsHeader: __( 'Description', 'albert-ai-butler' ),
 		},
 		// identifier + description are search-only: never listed in DEFAULT_VIEW.fields
 		// and have no render, so they feed global search but show no column.
