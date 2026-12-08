@@ -13,7 +13,8 @@ only label of a link in a menu. Write it per placement.
 
 ## Start with where the image is used
 
-`albert/view-media` returns `used_in`: the places that show the file, at most 20. When
+Call `albert/view-media` with `include_usage: true`. It then returns `used_in`: the places
+that show the file, at most 20. When
 `used_in_more` is true, not every placement is listed. Say so, and do not report the list as
 complete.
 

@@ -309,6 +309,15 @@ class SkillRegistryTest extends TestCase {
 	}
 
 	/**
+	 * The alt text skill asks View Media for placements, which it leaves out by default.
+	 *
+	 * @return void
+	 */
+	public function test_the_alt_text_skill_asks_for_placements(): void {
+		$this->assertStringContainsString( '`include_usage: true`', SkillRegistry::get( 'media-alt-text' )->body() );
+	}
+
+	/**
 	 * Write a temporary skill file.
 	 *
 	 * @param string $contents File contents.
