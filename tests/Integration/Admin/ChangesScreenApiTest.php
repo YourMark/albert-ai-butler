@@ -301,18 +301,24 @@ class ChangesScreenApiTest extends TestCase {
 	}
 
 	/**
-	 * Under Free a newer conversation on a post replaces the older one's
-	 * changes to it: only the newer dots are left, and the older user no
-	 * longer sees the post.
+	 * Under Free three newer conversations on a post replace the oldest
+	 * one's changes to it: only the newer dots are left, and the older user
+	 * no longer sees the post.
 	 *
 	 * @return void
 	 */
-	public function test_a_newer_conversation_replaces_the_older_one(): void {
+	public function test_three_newer_conversations_replace_the_oldest_one(): void {
 		$post_id = self::factory()->post->create( [ 'post_title' => 'Team' ] );
 		$mine    = $this->record( $post_id, [ 'post_title' => 'Our team' ], $this->editor );
-		$theirs  = $this->record( $post_id, [ 'post_title' => 'Our whole team' ], $this->admin );
+		$theirs  = [];
+		foreach ( [ 'chat-1', 'chat-2', 'chat-3' ] as $n => $chat ) {
+			$theirs[] = "c:{$this->record( $post_id, [ 'post_title' => 'Our whole team ' . $n ], $this->admin, $chat )}";
+			if ( $n === 1 ) {
+				$this->assertNotNull( ( new Repository() )->entry( $mine ), 'Two newer conversations: Free still keeps it.' );
+			}
+		}
 
-		$this->assertSame( [ "c:{$theirs}" ], array_column( array_filter( $this->dots( $post_id ), static fn( $dot ) => $dot['kind'] === 'assistant' ), 'id' ) );
+		$this->assertSame( $theirs, array_column( array_filter( $this->dots( $post_id ), static fn( $dot ) => $dot['kind'] === 'assistant' ), 'id' ) );
 		$this->assertNull( ( new Repository() )->entry( $mine ) );
 
 		wp_set_current_user( $this->editor );

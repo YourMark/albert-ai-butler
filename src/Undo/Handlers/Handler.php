@@ -53,8 +53,14 @@ interface Handler {
 	public function derived_tables(): array;
 
 	/**
-	 * Whether this handler owns an entity the core capture recorded, so it is
-	 * restored once, by the handler (an order handler claims the order's meta).
+	 * Whether this handler vouches for an entity the core capture recorded
+	 * (a product handler claims the product's meta).
+	 *
+	 * A claimed entity is planned and written back by Albert itself through
+	 * WordPress's APIs (`update_metadata`, `wp_update_post`); the handler does
+	 * not restore it, and keeps the plugin's derived data right. Unclaimed, an
+	 * entity of a handler-only type cannot be reverted. The claimant is stored
+	 * as `claimed_by` for a later handler write path.
 	 *
 	 * @param Entity $entity The entity.
 	 *

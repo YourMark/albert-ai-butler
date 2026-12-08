@@ -404,7 +404,7 @@ export default function ChangesApp() {
 										days
 								  )
 								: __(
-										'When an assistant changes a post, page, image, category, tag or user through Albert, it shows up here. You can revert it until a later conversation changes the same item.',
+										'When an assistant changes a post, page, image, category, tag or user through Albert, it shows up here. You can revert it until three later conversations have changed the same item.',
 										'albert-ai-butler'
 								  ) }
 						</p>

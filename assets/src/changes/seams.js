@@ -146,15 +146,15 @@ export function registerFreeSeams() {
 							? sprintf(
 									/* translators: %d: number of days. */
 									_n(
-										'Changes older than %d day are removed.',
-										'Changes older than %d days are removed.',
+										'Albert keeps the last three conversations that changed each item, and every change from the last %d day.',
+										'Albert keeps the last three conversations that changed each item, and every change from the last %d days.',
 										days,
 										'albert-ai-butler'
 									),
 									days
 							  )
 							: __(
-									'Albert keeps the last conversation that changed each item.',
+									'Albert keeps the last three conversations that changed each item.',
 									'albert-ai-butler'
 							  );
 					const oldest = ctx?.retention?.oldest_at;

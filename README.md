@@ -177,14 +177,14 @@ Website: https://yourmark.nl
 
 **Features**
 
-- Albert > Changes lists what assistants changed, one row per page, post, term or user, and keeps the last conversation that changed each one. Open one for its history with each change before and after, see a whole conversation, and revert a change or a conversation after a preview of the page. A Dashboard card shows the latest changes, and changes Albert could not record are flagged.
+- Albert > Changes lists what assistants changed, one row per page, post, term or user, and keeps the last three conversations that changed each one. Open one for its history with each change before and after, see a whole conversation, and revert a change or a conversation after a preview of the page. A Dashboard card shows the latest changes, and changes Albert could not record are flagged.
 - The block editor has a Changes sidebar with the same history for the post or page you are editing. Point at a change to see the block it touched, and revert it from there. If you have edits that are not saved, Albert asks to save them first, then loads the reverted content into the editor.
 - WordPress's personal data export and erase tools now include the changes made through a person's connections and the earlier versions of their account and comments, found by address for commenters without an account.
 
 **Improvements**
 
 - Your assistant can undo its own changes: Find Changes lists what it changed through the same connection, and Revert Change puts it back, keeping anything a person changed since. Safe mode does not hold Revert Change, as it only takes out what the same connection put in.
-- Albert keeps a history of what assistant calls change on your site, so a change can be looked up and reverted. For each change it stores the state before, which can include personal data such as a user's name or email address. Only the most recent change to each item is kept, and Site Health offers to empty the history when it grows large. A site that does not want this history can switch it off with a filter, see below.
+- Albert keeps a history of what assistant calls change on your site, so a change can be looked up and reverted. For each change it stores the state before, which can include personal data such as a user's name or email address. It keeps the last three conversations that changed each item, and Site Health offers to empty the history when it grows large. A site that does not want this history can switch it off with a filter, see below.
 
 **Fixes**
 

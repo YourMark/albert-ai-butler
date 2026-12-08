@@ -754,7 +754,12 @@ final class Reverter {
 		}
 
 		foreach ( $planned['parts'] as $block ) {
-			$part = array_merge( $this->part( $item, $thing, $entity, $field, $block['outcome'], $block['reason'] ), $block );
+			$part  = array_merge( $this->part( $item, $thing, $entity, $field, $block['outcome'], $block['reason'] ), $block );
+			$later = $block['reason'] === Reason::CHANGED_SINCE ? self::later_on_block( $entity, (string) $before[ $field ], $tree, (string) $block['key'], $after ) : null;
+			if ( $later !== null ) {
+				$part['reason'] = Reason::LATER_CHANGE;
+				$part['_later'] = $later;
+			}
 			if ( $part['outcome'] === RevertPlan::BACK && $planned['content'] !== null ) {
 				$part['_op']     = Writer::POST_FIELDS;
 				$part['_values'] = [ $field => $planned['content'] ];
@@ -831,6 +836,40 @@ final class Reverter {
 
 			if ( $then === $was ) {
 				return (int) $later['change_id'];
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * The later assistant change that changed a block this change left, if any.
+	 *
+	 * {@see self::later_on()} needs the whole content as this change left it,
+	 * so a person's edit to another block in between would make an assistant's
+	 * later edit of this block read as someone else's. Per block instead: the
+	 * newest later change that started with the block still as this change
+	 * left it is the one that changed it.
+	 *
+	 * @param Entity                           $entity The post.
+	 * @param string                           $before The content before this change.
+	 * @param array<int, mixed>                $tree   The block tree this change left.
+	 * @param string                           $key    The block part's key.
+	 * @param array<int, array<string, mixed>> $after  Later items on the thing.
+	 *
+	 * @return int|null The later change's id.
+	 */
+	private static function later_on_block( Entity $entity, string $before, array $tree, string $key, array $after ): ?int {
+		foreach ( array_reverse( $after ) as $later ) {
+			$started = is_array( $later['before'] ?? null ) ? ( $later['before']['post_content'] ?? null ) : null;
+			if ( $later['entity_type'] !== $entity->type || $later['entity_key'] !== $entity->key() || ! is_string( $started ) ) {
+				continue;
+			}
+
+			foreach ( BlockPlanner::plan( $before, $tree, $started )['parts'] as $part ) {
+				if ( $part['key'] === $key && $part['outcome'] === RevertPlan::BACK ) {
+					return (int) $later['change_id'];
+				}
 			}
 		}
 
@@ -1206,6 +1245,7 @@ final class Reverter {
 		$moved    = [];
 		$written  = [];
 		$floating = [];
+		$notes    = [];
 		$atomic   = self::begin();
 
 		try {
@@ -1224,7 +1264,7 @@ final class Reverter {
 
 				if ( $group['op'] === Writer::POST_FIELDS && array_intersect_key( (array) $group['values'], array_flip( [ 'post_title', 'post_content', 'post_excerpt' ] ) ) !== [] ) {
 					// A recovery point: the state just before the revert, as a revision.
-					wp_save_post_revision( (int) $entity->parts[0] );
+					$notes += self::recovery_point( (int) $entity->parts[0] );
 				}
 
 				$result = $writer->write( $entity, $group['op'], $group['values'], $group['expect'] );
@@ -1267,7 +1307,34 @@ final class Reverter {
 
 		[ $parts, $differences ] = $this->verify( $parts, $groups, $floating );
 
-		return new RevertResult( $plan->things, $parts, $differences === [], $change_id, array_slice( $differences, 0, self::MAX_DIFFERENCES ) );
+		return new RevertResult( $plan->things, $parts, $differences === [], $change_id, array_slice( $differences, 0, self::MAX_DIFFERENCES ), [], array_values( $notes ) );
+	}
+
+	/**
+	 * Save the post as it is now as a revision, so the revert itself can be
+	 * undone from the revisions screen.
+	 *
+	 * When revisions are off for the post there is none, and the owner should
+	 * know: undoing the revert then needs Albert's own record of it.
+	 *
+	 * @param int $post_id The post.
+	 *
+	 * @return array<string, array{code: string, message: string}> A note keyed by its code, or none.
+	 */
+	private static function recovery_point( int $post_id ): array {
+		$post = get_post( $post_id );
+		if ( $post !== null && wp_revisions_enabled( $post ) ) {
+			// Null when the latest revision already holds this state: that one is the recovery point.
+			wp_save_post_revision( $post_id );
+			return [];
+		}
+
+		return [
+			RevertResult::NO_RECOVERY_REVISION => [
+				'code'    => RevertResult::NO_RECOVERY_REVISION,
+				'message' => __( 'No recovery revision: revisions are off on this site.', 'albert-ai-butler' ),
+			],
+		];
 	}
 
 	/**

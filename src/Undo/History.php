@@ -529,8 +529,10 @@ final class History {
 	}
 
 	/**
-	 * The retention in force, as the screen is told it. `days` and
-	 * `per_item` are 0 for no limit; `since` is for an add-on to fill.
+	 * The retention in force, as the screen is told it. `days` is the
+	 * policy's age limit and `per_item` the count past which a record goes
+	 * whatever its age, 0 for none; either way an item keeps Free's last
+	 * three sessions. `since` is for an add-on to fill.
 	 *
 	 * @return array{days: int, per_item: int, since: string|null, extended: bool}
 	 * @since 1.7.0
@@ -540,7 +542,7 @@ final class History {
 
 		$retention = [
 			'days'     => $policy->max_age_days(),
-			'per_item' => $policy->sessions_per_item(),
+			'per_item' => FreeRetentionPolicy::sessions_kept( $policy ),
 			'since'    => null,
 			'extended' => ! $policy instanceof FreeRetentionPolicy,
 		];

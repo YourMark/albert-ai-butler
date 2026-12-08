@@ -70,7 +70,7 @@ class ChangesControllerTest extends TestCase {
 		$this->assertSame( 'Pricing', $list->get_data()['things'][0]['label'] );
 		$this->assertSame( [ 'Acme' ], $list->get_data()['things'][0]['changes']['last_clients'] );
 		$this->assertSame( 0, $list->get_data()['retention']['days'] );
-		$this->assertSame( 1, $list->get_data()['retention']['per_item'] );
+		$this->assertSame( 3, $list->get_data()['retention']['per_item'] );
 
 		$history = $this->get( '/albert/v1/changes/history', [ 'thing' => "post:{$post_id}" ] )->get_data();
 		$this->assertSame( "c:{$change}", $history['dots'][0]['id'] );
