@@ -142,7 +142,7 @@ final class UserSearch {
 	/**
 	 * Apply a plan to a user query.
 	 *
-	 * @param WP_User_Query                                                                                    $query The query, from `pre_get_users`.
+	 * @param WP_User_Query                                                                                     $query The query, from `pre_get_users`.
 	 * @param array{search: string, search_columns: list<string>, notice: string, restricted: bool, none: bool} $plan  From {@see self::plan()}.
 	 *
 	 * @return void
