@@ -8,10 +8,12 @@
 namespace Albert\Tests\Unit\Logging;
 
 require_once dirname( __DIR__ ) . '/stubs/wordpress.php';
+require_once dirname( __DIR__ ) . '/stubs/wordpress-site.php';
 
 use Albert\Logging\ExecutionObserver;
 use Albert\Logging\Logger;
 use Albert\OAuth\Server\ConnectionContext;
+use Albert\Support\OutputErrorCode;
 use PHPUnit\Framework\TestCase;
 use WP_Error;
 
@@ -74,6 +76,7 @@ class ExecutionObserverTest extends TestCase {
 	 * @return void
 	 */
 	protected function tearDown(): void {
+		unset( $GLOBALS['albert_test_site'] );
 		ConnectionContext::reset();
 		ExecutionObserver::reset();
 		parent::tearDown();
@@ -166,7 +169,41 @@ class ExecutionObserverTest extends TestCase {
 		$this->observer->on_validate_output( false, [ 'ok' => true ], self::ABILITY );
 
 		$this->assertCount( 1, $this->records );
-		$this->assertSame( 'ability_invalid_output', $this->records[0][2]->get_error_code() );
+		$this->assertSame( OutputErrorCode::LEGACY, $this->records[0][2]->get_error_code() );
+		$this->assertSame( 'output', $this->records[0][4] );
+	}
+
+	/**
+	 * From WordPress 7.3 a rejected output is logged with core's new code.
+	 *
+	 * @return void
+	 */
+	public function test_records_rejected_output_with_the_73_code(): void {
+		$GLOBALS['albert_test_site']['wordpress'] = '7.3-alpha-65762-src';
+
+		$this->observer->open( self::ABILITY );
+		$this->observer->on_execute_result( [ 'ok' => true ], self::ABILITY );
+		$this->observer->on_validate_output( false, [ 'ok' => true ], self::ABILITY );
+
+		$this->assertSame( OutputErrorCode::REJECTED, $this->records[0][2]->get_error_code() );
+		$this->assertSame( 'output', $this->records[0][4] );
+	}
+
+	/**
+	 * Core's 7.3 schema mismatch is logged as an output error with its own code.
+	 *
+	 * @return void
+	 */
+	public function test_records_the_73_schema_mismatch(): void {
+		$GLOBALS['albert_test_site']['wordpress'] = '7.3-alpha-65762-src';
+		$mismatch                                 = new WP_Error( OutputErrorCode::SCHEMA_MISMATCH, 'Not an integer.' );
+
+		$this->observer->open( self::ABILITY );
+		$this->observer->on_execute_result( [ 'count' => 'many' ], self::ABILITY );
+		$this->observer->on_validate_output( $mismatch, [ 'count' => 'many' ], self::ABILITY );
+
+		$this->assertCount( 1, $this->records );
+		$this->assertSame( $mismatch, $this->records[0][2] );
 		$this->assertSame( 'output', $this->records[0][4] );
 	}
 
