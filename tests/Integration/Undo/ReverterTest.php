@@ -670,6 +670,48 @@ class ReverterTest extends TestCase {
 	}
 
 	/**
+	 * A later change that left a field as it found it did not change it: a
+	 * person's edit of that field is the person's, not the later change's.
+	 *
+	 * @return void
+	 */
+	public function test_a_later_change_to_another_field_is_not_blamed(): void {
+		$post_id = self::factory()->post->create(
+			[
+				'post_title'   => 'T0',
+				'post_excerpt' => 'e0',
+			]
+		);
+		$first   = $this->record(
+			static fn() => wp_update_post(
+				[
+					'ID'           => $post_id,
+					'post_excerpt' => 'e1',
+				]
+			)
+		);
+		$this->record(
+			static fn() => wp_update_post(
+				[
+					'ID'         => $post_id,
+					'post_title' => 'T2',
+				]
+			)
+		);
+		wp_update_post(
+			[
+				'ID'           => $post_id,
+				'post_excerpt' => 'person',
+			]
+		);
+
+		$plan = ( new Reverter() )->plan( "post:{$post_id}", [ $first ] );
+
+		$this->assertSame( Reason::CHANGED_SINCE, $plan->parts[0]['reason'] );
+		$this->assertSame( [], $plan->later );
+	}
+
+	/**
 	 * With revisions on, the post as it was just before the revert is saved
 	 * as a revision, and the result has nothing to note.
 	 *

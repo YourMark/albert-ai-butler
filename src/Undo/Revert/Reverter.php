@@ -827,7 +827,9 @@ final class Reverter {
 	}
 
 	/**
-	 * The later assistant change that started from what this change left, if any.
+	 * The later assistant change that started from what this change left and
+	 * changed it, if any. A before-image holds the whole entity, so starting
+	 * from it alone is true of every field the later change never touched.
 	 *
 	 * @param Entity                           $entity     The entity.
 	 * @param string|null                      $field      The field, or null for the whole entity.
@@ -845,8 +847,11 @@ final class Reverter {
 			$hashes = Recorder::field_hashes( Snapshot::comparable( $entity, is_array( $later['before'] ) ? $later['before'] : null ) );
 			$then   = $field === null ? $hashes : ( $hashes[ $field ] ?? null );
 			$was    = $field === null ? $after_hash : ( $after_hash[ $field ] ?? null );
+			$left   = is_string( $later['after_hashes'] ?? null ) ? json_decode( $later['after_hashes'], true ) : null;
+			$now    = ! is_array( $left ) ? null : ( $field === null ? $left : ( $left[ $field ] ?? null ) );
 
-			if ( $then === $was ) {
+			// Unknown after-hashes (erased) count as changed, as before.
+			if ( $then === $was && ( ! is_array( $left ) || $now !== $then ) ) {
 				return (int) $later['change_id'];
 			}
 		}
