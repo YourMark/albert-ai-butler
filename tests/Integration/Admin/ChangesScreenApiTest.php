@@ -301,6 +301,67 @@ class ChangesScreenApiTest extends TestCase {
 	}
 
 	/**
+	 * A revert whose plan moved answers 409 with the fresh plan, scoped like
+	 * a preview: another user's later change is only an id and a time.
+	 *
+	 * @return void
+	 */
+	public function test_a_moved_plan_hides_another_users_change(): void {
+		$post_id = self::factory()->post->create(
+			[
+				'post_title'   => 'Plans',
+				'post_excerpt' => 'e0',
+			]
+		);
+		$mine    = $this->record(
+			$post_id,
+			[
+				'post_title'   => 'Pricing',
+				'post_excerpt' => 'e1',
+			],
+			$this->editor
+		);
+
+		Window::open( new WindowContext( WindowContext::SOURCE_MCP, 'albert/update-post', $this->admin, 'client-admin', 'Admin tool', null, null, null, 'admin secret note' ) );
+		wp_update_post(
+			[
+				'ID'         => $post_id,
+				'post_title' => 'Secret launch',
+			]
+		);
+		Window::close();
+
+		wp_set_current_user( $this->editor );
+		$preview = $this->post( "/albert/v1/changes/{$mine}/revert/preview", [ 'thing' => "post:{$post_id}" ] )->get_data();
+		$this->assertNotEmpty( $preview['token'] );
+
+		// The editor's own edit moves the plan.
+		wp_update_post(
+			[
+				'ID'           => $post_id,
+				'post_excerpt' => 'mine now',
+			]
+		);
+
+		$response = $this->post(
+			"/albert/v1/changes/{$mine}/revert",
+			[
+				'thing' => "post:{$post_id}",
+				'token' => $preview['token'],
+			]
+		);
+
+		$this->assertSame( 409, $response->get_status() );
+		$plan = $response->get_data()['data']['plan'];
+		$this->assertSame( [ 'id', 'at' ], array_keys( $plan['later'][0] ) );
+		$this->assertFalse( $plan['can']['revert'] );
+		$this->assertSame( 'others_change', $plan['can']['reason'] );
+		$encoded = (string) wp_json_encode( $response->get_data() );
+		$this->assertStringNotContainsString( 'admin secret note', $encoded );
+		$this->assertStringNotContainsString( 'client-admin', $encoded );
+	}
+
+	/**
 	 * Under Free three newer conversations on a post replace the oldest
 	 * one's changes to it: only the newer dots are left, and the older user
 	 * no longer sees the post.

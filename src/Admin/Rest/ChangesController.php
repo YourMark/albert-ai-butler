@@ -372,7 +372,7 @@ class ChangesController implements Hookable {
 		$reverter = new Reverter();
 		$plan     = $reverter->plan_from_token( (string) $request['token'] );
 		if ( is_wp_error( $plan ) ) {
-			return $plan;
+			return self::scoped_error( $plan );
 		}
 
 		if ( ! in_array( (int) $request['id'], $plan->change_ids, true ) || $plan->things !== [ (string) $request['thing'] ] ) {
@@ -478,7 +478,7 @@ class ChangesController implements Hookable {
 		$reverter = new Reverter();
 		$plan     = $reverter->plan_from_token( (string) $request['token'] );
 		if ( is_wp_error( $plan ) ) {
-			return $plan;
+			return self::scoped_error( $plan );
 		}
 
 		$expected = $conversation['change_ids'];
@@ -512,7 +512,7 @@ class ChangesController implements Hookable {
 
 		$result = $reverter->execute( $plan, get_current_user_id() );
 		if ( is_wp_error( $result ) ) {
-			return $result;
+			return self::scoped_error( $result );
 		}
 
 		// An undone create goes to the trash; the screen says it can still be brought back.
@@ -571,7 +571,36 @@ class ChangesController implements Hookable {
 	 * @return array<string, mixed>
 	 */
 	private static function scoped( RevertPlan $plan ): array {
-		$data  = $plan->to_array();
+		return self::scope( $plan->to_array() );
+	}
+
+	/**
+	 * A plan that moved, as this user is shown it: the 409 carries the fresh
+	 * plan, which never went through {@see self::scoped()}.
+	 *
+	 * @param WP_Error $error An error from planning or reverting.
+	 *
+	 * @return WP_Error
+	 */
+	private static function scoped_error( WP_Error $error ): WP_Error {
+		$data = $error->get_error_data();
+		if ( $error->get_error_code() !== 'albert_changes_plan_changed' || ! is_array( $data ) || ! is_array( $data['plan'] ?? null ) ) {
+			return $error;
+		}
+
+		$data['plan'] = self::scope( $data['plan'] );
+
+		return new WP_Error( $error->get_error_code(), $error->get_error_message(), $data );
+	}
+
+	/**
+	 * Scope a plan's array form; see {@see self::scoped()}.
+	 *
+	 * @param array<string, mixed> $data {@see RevertPlan::to_array()}.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function scope( array $data ): array {
 		$scope = self::viewer_scope();
 
 		$data['can']['message'] = Reason::message( $data['can']['reason'] ?? null );
@@ -581,7 +610,7 @@ class ChangesController implements Hookable {
 		}
 
 		$others = [];
-		foreach ( [ ...$plan->changes, ...$plan->later ] as $change ) {
+		foreach ( [ ...$data['changes'], ...$data['later'] ] as $change ) {
 			if ( (int) ( $change['actor']['authorised_by']['id'] ?? $change['actor']['id'] ?? 0 ) !== $scope ) {
 				$others[ (int) $change['id'] ] = true;
 			}
