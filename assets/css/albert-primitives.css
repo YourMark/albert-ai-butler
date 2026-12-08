@@ -729,6 +729,14 @@
 	padding-inline-end: var(--albert-space-500);
 }
 
+/* The tabs' landmark. The notification bell sits beside it in the bar. */
+.albert-nav__menu {
+	display: flex;
+	align-items: stretch;
+	gap: var(--albert-space-400);
+	min-inline-size: 0;
+}
+
 .albert-nav__brand {
 	display: flex;
 	align-items: center;

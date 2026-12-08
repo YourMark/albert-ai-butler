@@ -142,18 +142,20 @@ $set = NotificationSet::from_items( array_map( static fn( string $key ): array =
 <link rel="stylesheet" href="/assets/css/admin-notifications.css">
 <style>body{margin:0;background:#f0f0f1;font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}.fixture-content{padding-inline:20px}.fixture-content .wrap{margin:10px 20px 0 2px}.wrap{max-width:1186px}</style>
 </head><body class="wp-admin wp-core-ui">
-<nav class="albert-nav" aria-label="Albert" style="margin-inline-start:0;padding-inline-start:20px">
+<div class="albert-nav" style="margin-inline-start:0;padding-inline-start:20px">
 	<div class="albert-nav__inner">
-		<span class="albert-nav__brand">Albert</span>
-		<ul class="albert-nav__list">
-			<li class="albert-nav__item"><a class="albert-nav__link" href="#" aria-current="page">Dashboard</a></li>
-			<li class="albert-nav__item"><a class="albert-nav__link" href="#">Abilities</a></li>
-			<li class="albert-nav__item"><a class="albert-nav__link" href="#">Skills</a></li>
-			<li class="albert-nav__item"><a class="albert-nav__link" href="#">Connections</a></li>
-		</ul>
+		<nav class="albert-nav__menu" aria-label="Albert">
+			<span class="albert-nav__brand">Albert</span>
+			<ul class="albert-nav__list">
+				<li class="albert-nav__item"><a class="albert-nav__link" href="#" aria-current="page">Dashboard</a></li>
+				<li class="albert-nav__item"><a class="albert-nav__link" href="#">Abilities</a></li>
+				<li class="albert-nav__item"><a class="albert-nav__link" href="#">Skills</a></li>
+				<li class="albert-nav__item"><a class="albert-nav__link" href="#">Connections</a></li>
+			</ul>
+		</nav>
 		<?php ( new NotificationCenter() )->render(); ?>
 	</div>
-</nav>
+</div>
 <main class="fixture-content"><div class="wrap albert-dashboard-page"><div class="albert-page">
 	<div class="albert-page__header"><div class="albert-page__text"><h1 class="albert-page__title">Albert</h1></div></div>
 	<div class="albert-page__body">
