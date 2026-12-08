@@ -40,6 +40,20 @@ use Albert\Undo\Storage\Repository;
 final class History {
 
 	/**
+	 * Fields that name a thing in its before-image, most telling first.
+	 *
+	 * @var array<int, string>
+	 */
+	private const NAME_FIELDS = [ 'post_title', 'name', 'display_name', 'comment_author' ];
+
+	/**
+	 * Fields a deleted row's history shows from its before-image.
+	 *
+	 * @var array<int, string>
+	 */
+	private const DELETED_FIELDS = [ 'post_title', 'post_excerpt', 'post_content', 'comment_author', 'comment_content', 'name', 'display_name' ];
+
+	/**
 	 * Journal storage.
 	 *
 	 * @var Repository
@@ -263,6 +277,27 @@ final class History {
 			'to'         => $times === [] ? null : max( $times ),
 			'changes'    => $changes,
 		];
+	}
+
+	/**
+	 * A thing's name from the newest before-image that has one, for a thing
+	 * that is gone. Live things overwrite it with their own name.
+	 *
+	 * @param string $thing_key The thing.
+	 *
+	 * @return string|null
+	 */
+	private function kept_name( string $thing_key ): ?string {
+		foreach ( array_reverse( $this->repository->items_of_thing( $thing_key ) ) as $item ) {
+			foreach ( self::NAME_FIELDS as $field ) {
+				$name = $item['before'][ $field ] ?? null;
+				if ( is_string( $name ) && $name !== '' ) {
+					return $name;
+				}
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -593,6 +628,10 @@ final class History {
 				$base['label']  = $thing->id;
 				$base['exists'] = get_option( $thing->id, null ) !== null;
 				break;
+		}
+
+		if ( ! $base['exists'] && $base['label'] === $key ) {
+			$base['label'] = $this->kept_name( $key ) ?? $key;
 		}
 
 		return $base;
@@ -983,6 +1022,11 @@ final class History {
 			$before  = is_array( $item['before'] ) ? $item['before'] : null;
 			$by_row  = in_array( $entity->type, [ Entity::POST, Entity::USER, Entity::COMMENT, Entity::TERM ], true );
 
+			// A deleted row has no after state: show what would come back.
+			if ( $item['operation'] === 'delete' && $by_row && $before !== null ) {
+				$preview = array_fill_keys( array_intersect( self::DELETED_FIELDS, array_keys( $before ) ), '' );
+			}
+
 			foreach ( $preview as $field => $now ) {
 				if ( $field === Preview::BLOCKS || ! is_string( $now ) ) {
 					continue;
@@ -994,6 +1038,9 @@ final class History {
 				}
 
 				$was = Masking::text( $entity, (string) $field, $was );
+				if ( ( $was === null || $was === '' ) && $now === '' ) {
+					continue;
+				}
 				$now = Masking::text( $entity, (string) $field, $now );
 
 				$noun    = $by_row ? Labels::field( (string) $field ) : Labels::noun( $entity );

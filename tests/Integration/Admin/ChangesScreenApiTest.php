@@ -366,6 +366,29 @@ class ChangesScreenApiTest extends TestCase {
 	}
 
 	/**
+	 * A deleted post keeps its name, and its history shows what would come back.
+	 *
+	 * @return void
+	 */
+	public function test_a_deleted_post_keeps_its_name(): void {
+		$post_id = self::factory()->post->create(
+			[
+				'post_title'   => 'Spring sale',
+				'post_content' => 'Ten percent off',
+			]
+		);
+		Window::open( new WindowContext( WindowContext::SOURCE_MCP, 'acme/work', $this->admin, 'client-acme', 'Acme' ) );
+		wp_delete_post( $post_id, true );
+		Window::close();
+
+		$row = $this->get( '/albert/v1/changes' )->get_data()['things'][0];
+		$this->assertSame( 'Spring sale', $row['label'] );
+
+		$dot = ( new \Albert\Undo\History() )->for_thing( "post:{$post_id}" )['dots'][0];
+		$this->assertContains( 'Spring sale', array_column( $dot['diff'], 'was' ) );
+	}
+
+	/**
 	 * A conversation longer than one page of the list is read whole.
 	 *
 	 * @return void
