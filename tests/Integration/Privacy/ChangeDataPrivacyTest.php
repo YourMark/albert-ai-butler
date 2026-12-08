@@ -13,6 +13,7 @@ use Albert\OAuth\Server\ConnectionContext;
 use Albert\Privacy\ChangeDataPrivacy;
 use Albert\Tests\TestCase;
 use Albert\Undo\Revert\Reverter;
+use Albert\Undo\Storage\Repository;
 use Albert\Undo\Window;
 use Albert\Undo\WindowContext;
 
@@ -205,6 +206,80 @@ class ChangeDataPrivacyTest extends TestCase {
 		( new ChangeDataPrivacy() )->erase( 'sam@example.com' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Reading the journal's own rows.
 		$this->assertNull( $wpdb->get_var( $wpdb->prepare( 'SELECT meta FROM %i WHERE id = %d', Tables::changes(), $change ) ) );
+	}
+
+	/**
+	 * An account an assistant deletes can never come back, so its kept
+	 * versions are erased once the call is recorded; the change stays listed.
+	 *
+	 * @return void
+	 */
+	public function test_an_account_deleted_in_a_call_is_not_kept(): void {
+		$gone = self::factory()->user->create(
+			[
+				'role'       => 'subscriber',
+				'user_email' => 'gone@example.test',
+			]
+		);
+		update_user_meta( $gone, 'acme_phone', '555-0100' );
+
+		Window::open( new WindowContext( WindowContext::SOURCE_MCP, 'albert/delete-user', $this->person->ID, 'client-sam', 'Claude' ) );
+		self::delete_user( $gone );
+		$change = (int) Window::close();
+		$this->assertNotSame( [], $this->kept_with( $change, '555-0100' ), 'Written as the call closes.' );
+		Window::announce();
+
+		$this->assertGreaterThan( 0, $change );
+		$this->assertSame( [], $this->kept_with( $change, 'gone@example.test' ) );
+		$this->assertSame( [], $this->kept_with( $change, '555-0100' ) );
+	}
+
+	/**
+	 * An account deleted later, outside any call, takes its kept versions with it.
+	 *
+	 * @return void
+	 */
+	public function test_an_account_deleted_later_takes_its_versions(): void {
+		$gone = self::factory()->user->create(
+			[
+				'role'         => 'subscriber',
+				'user_email'   => 'later@example.test',
+				'display_name' => 'Old Name',
+			]
+		);
+
+		Window::open( new WindowContext( WindowContext::SOURCE_MCP, 'albert/update-user', $this->person->ID, 'client-sam', 'Claude' ) );
+		wp_update_user(
+			[
+				'ID'           => $gone,
+				'display_name' => 'New Name',
+			]
+		);
+		$change = (int) Window::close();
+		$this->assertNotSame( [], $this->kept_with( $change, 'later@example.test' ), 'Kept while the account exists.' );
+
+		self::delete_user( $gone );
+
+		$this->assertSame( [], $this->kept_with( $change, 'later@example.test' ) );
+	}
+
+	/**
+	 * Items of a change whose kept version holds a value.
+	 *
+	 * @param int    $change The change.
+	 * @param string $value  The value.
+	 *
+	 * @return array<int, int> Item ids.
+	 */
+	private function kept_with( int $change, string $value ): array {
+		$found = [];
+		foreach ( ( new Repository() )->items( $change ) as $item ) {
+			if ( str_contains( (string) wp_json_encode( $item['before'] ), $value ) ) {
+				$found[] = (int) $item['id'];
+			}
+		}
+
+		return $found;
 	}
 
 	/**

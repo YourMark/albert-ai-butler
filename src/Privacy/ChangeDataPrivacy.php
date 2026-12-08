@@ -12,8 +12,10 @@ namespace Albert\Privacy;
 defined( 'ABSPATH' ) || exit;
 
 use Albert\Contracts\Interfaces\Hookable;
+use Albert\Database\Tables;
 use Albert\Undo\Preview;
 use Albert\Undo\Storage\Repository;
+use Albert\Undo\Window;
 
 /**
  * Exports and erases what the change journal holds about a person: the
@@ -25,6 +27,9 @@ use Albert\Undo\Storage\Repository;
  * Erasing keeps the rows: the owner still sees that something changed and
  * why it cannot be reverted any more. Which connection made a change stays
  * until the change expires, so the site can still tell whose it was.
+ *
+ * A deleted account's kept versions are erased as it goes: a deleted account
+ * is never brought back, and once it is gone the tools above cannot find it.
  *
  * @since 1.7.0
  */
@@ -52,11 +57,94 @@ class ChangeDataPrivacy implements Hookable {
 	public function __construct( private ?Repository $repository = null ) {}
 
 	/**
+	 * Deleted accounts whose kept versions are still to be erased, with the blogs to erase them on.
+	 *
+	 * @var array<int, array<int, int>>
+	 */
+	private array $departed = [];
+
+	/**
+	 * The sites each account deleted network-wide belonged to, read before core removes it from them.
+	 *
+	 * @var array<int, array<int, int>>
+	 */
+	private array $sites = [];
+
+	/**
 	 * {@inheritDoc}
 	 */
 	public function register_hooks(): void {
 		add_filter( 'wp_privacy_personal_data_exporters', [ $this, 'register_exporter' ] );
 		add_filter( 'wp_privacy_personal_data_erasers', [ $this, 'register_eraser' ] );
+		add_action( 'wpmu_delete_user', [ $this, 'note_sites' ] );
+		add_action( 'deleted_user', [ $this, 'forget_account' ] );
+		add_action( 'albert/changes/recorded', [ $this, 'forget_departed' ] );
+	}
+
+	/**
+	 * Remember the sites of an account being deleted network-wide.
+	 *
+	 * @param int $user_id The account.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	public function note_sites( $user_id ): void {
+		$this->sites[ (int) $user_id ] = array_map( 'intval', array_keys( get_blogs_of_user( (int) $user_id ) ) );
+	}
+
+	/**
+	 * Erase a deleted account's kept versions. Inside a recorded call the
+	 * call's own versions are written when it closes, so the erase waits
+	 * until the change is recorded.
+	 *
+	 * @param int $user_id The account.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	public function forget_account( $user_id ): void {
+		$user_id = (int) $user_id;
+
+		// On multisite wp_delete_user() only takes the account off a site; the privacy tools still find it.
+		if ( $user_id <= 0 || get_userdata( $user_id ) instanceof \WP_User ) {
+			return;
+		}
+
+		$this->departed[ $user_id ] = array_values( array_unique( [ get_current_blog_id(), ...( $this->sites[ $user_id ] ?? [] ) ] ) );
+		unset( $this->sites[ $user_id ] );
+
+		if ( Window::recorder() === null ) {
+			$this->forget_departed();
+		}
+	}
+
+	/**
+	 * Erase the kept versions of the accounts deleted so far.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	public function forget_departed(): void {
+		$departed       = $this->departed;
+		$this->departed = [];
+
+		foreach ( $departed as $user_id => $blog_ids ) {
+			foreach ( $blog_ids as $blog_id ) {
+				$switched = is_multisite() && $blog_id !== get_current_blog_id() && switch_to_blog( $blog_id );
+				try {
+					if ( Tables::journal_exists() ) {
+						( new Repository( $blog_id ) )->erase_thing( 'user:' . $user_id );
+					}
+				} catch ( \Throwable $e ) {
+					unset( $e );
+				} finally {
+					if ( $switched ) {
+						restore_current_blog();
+					}
+				}
+			}
+		}
 	}
 
 	/**
