@@ -30,8 +30,9 @@ const INTERACTIVE =
  */
 function FieldValue( { field, item } ) {
 	if ( field.render ) {
-		const Render = field.render;
-		return <Render item={ item } field={ field } />;
+		// Called, not mounted: screens rebuild `fields` when their rows change,
+		// and a new component type would remount the cell and drop focus.
+		return field.render( { item, field } );
 	}
 	const value = field.getValue( { item } );
 	const element = field.elements?.find( ( el ) => el.value === value );
