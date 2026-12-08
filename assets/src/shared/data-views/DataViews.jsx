@@ -2,7 +2,15 @@
  * The data-views root: holds the shared state and renders either the composed
  * children or the default toolbar, layout and footer.
  */
-import { useCallback, useMemo, useRef, useState } from '@wordpress/element';
+import {
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from '@wordpress/element';
+import { speak } from '@wordpress/a11y';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { DataViewsContext } from './context';
 import { normalizeFields } from './filterSortAndPaginate';
 import { getSelectableItems } from './selection';
@@ -73,6 +81,38 @@ export default function DataViews( {
 		},
 		[ controlledSelection, onChangeSelection ]
 	);
+
+	// The bulk bar appears above the rows, before the checkbox in reading
+	// order, so its count is spoken (WCAG 4.1.3), the first time with where.
+	const selectedCount = selection.length;
+	const lastCount = useRef( selectedCount );
+	useEffect( () => {
+		const previous = lastCount.current;
+		lastCount.current = selectedCount;
+		// No "cleared" message: it would talk over the page change that
+		// clears a selection, and Cancel moves focus to Select all.
+		if ( selectedCount === previous || selectedCount === 0 ) {
+			return;
+		}
+		const count = sprintf(
+			/* translators: %d: number of items. */
+			_n(
+				'%d item selected.',
+				'%d items selected.',
+				selectedCount,
+				'albert-ai-butler'
+			),
+			selectedCount
+		);
+		speak(
+			previous === 0
+				? `${ count } ${ __(
+						'Bulk actions are above the list.',
+						'albert-ai-butler'
+				  ) }`
+				: count
+		);
+	}, [ selectedCount ] );
 
 	const normalizedFields = useMemo(
 		() => normalizeFields( fields ),
