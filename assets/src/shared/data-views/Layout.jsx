@@ -75,12 +75,13 @@ function OpenButton( { item, children } ) {
  * the next line when they do not fit. A field's own render must render
  * `after` too, inside its open button, or the grid loses its badges.
  *
- * @param {Object}  props       Props.
- * @param {Object}  props.item  Row.
- * @param {Element} props.after Shown after the name, such as badges.
+ * @param {Object}  props         Props.
+ * @param {Object}  props.item    Row.
+ * @param {Element} props.after   Shown after the name, such as badges.
+ * @param {boolean} props.details False when the table shows the field's `renderDetails` in a cell of its own.
  * @return {Element|null} The title.
  */
-function Title( { item, after = null } ) {
+function Title( { item, after = null, details = true } ) {
 	const { fields, view } = useDataViews();
 	const field = fields.find( ( { id } ) => id === view.titleField );
 	if ( ! field ) {
@@ -88,7 +89,7 @@ function Title( { item, after = null } ) {
 	}
 	if ( field.render ) {
 		// Called, not mounted, for the reason in FieldValue.
-		return field.render( { item, field, OpenButton, after } );
+		return field.render( { item, field, OpenButton, after, details } );
 	}
 	return (
 		<OpenButton item={ item }>
@@ -199,11 +200,12 @@ function columnStyle( view, id ) {
 /**
  * A column header: a sort button when the field sorts, plain text otherwise.
  *
- * @param {Object} props       Props.
- * @param {Object} props.field Normalised field.
+ * @param {Object} props           Props.
+ * @param {Object} props.field     Normalised field.
+ * @param {string} props.className Extra class.
  * @return {Element} The header cell.
  */
-function ColumnHeader( { field } ) {
+function ColumnHeader( { field, className = '' } ) {
 	const { view, onChangeView } = useDataViews();
 	const sorted = view.sort?.field === field.id ? view.sort.direction : null;
 	let ariaSort;
@@ -215,7 +217,7 @@ function ColumnHeader( { field } ) {
 			scope="col"
 			style={ columnStyle( view, field.id ) }
 			aria-sort={ ariaSort }
-			className="albert-data-table__header"
+			className={ `albert-data-table__header ${ className }`.trim() }
 		>
 			{ field.enableSorting === false ? (
 				<span className="albert-data-table__header-label">
@@ -266,6 +268,13 @@ function Table() {
 	const columns = visibleFields( fields, view );
 	const selectable = getSelectableItems( data, actions );
 	const density = view.layout?.density || 'balanced';
+	/*
+	 * A title field with `renderDetails` keeps only the name in the row
+	 * header, which a screen reader repeats on every cell; the details get a
+	 * cell of their own. Both are blocks, so the browser wraps them in one
+	 * anonymous cell and they look like the single cell they replace.
+	 */
+	const splitTitle = Boolean( titleField?.renderDetails );
 
 	return (
 		<div className="albert-data-table__scroll">
@@ -282,7 +291,27 @@ function Table() {
 								<SelectAllCheckbox />
 							</th>
 						) }
-						{ titleField && <ColumnHeader field={ titleField } /> }
+						{ titleField && (
+							<ColumnHeader
+								field={ titleField }
+								className={
+									splitTitle
+										? 'albert-data-table__split'
+										: ''
+								}
+							/>
+						) }
+						{ splitTitle && (
+							<th
+								scope="col"
+								className="albert-data-table__split albert-data-table__details"
+							>
+								<span className="screen-reader-text">
+									{ titleField.detailsHeader ??
+										__( 'Details', 'albert-ai-butler' ) }
+								</span>
+							</th>
+						) }
 						{ columns.map( ( field ) => (
 							<ColumnHeader key={ field.id } field={ field } />
 						) ) }
@@ -327,14 +356,26 @@ function Table() {
 								{ titleField && (
 									<th
 										scope="row"
-										className="albert-data-table__title"
+										className={
+											splitTitle
+												? 'albert-data-table__title albert-data-table__split'
+												: 'albert-data-table__title'
+										}
 										style={ columnStyle(
 											view,
 											titleField.id
 										) }
 									>
-										<Title item={ item } />
+										<Title
+											item={ item }
+											details={ ! splitTitle }
+										/>
 									</th>
+								) }
+								{ splitTitle && (
+									<td className="albert-data-table__split albert-data-table__details">
+										{ titleField.renderDetails( { item } ) }
+									</td>
 								) }
 								{ columns.map( ( field ) => (
 									<td

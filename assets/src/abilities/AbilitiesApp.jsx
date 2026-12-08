@@ -51,7 +51,7 @@ import SummaryCount from './SummaryCount';
 import EmptyResults from './EmptyResults';
 import InfoPopover from '../shared/InfoPopover';
 
-// The row's open button, in DataViews and in Albert's own table.
+// The row's open button, in every layout.
 const TITLE_BUTTONS = '.albert-data-views__title-button';
 
 const SUMMARY_PAGE = 'admin.php?page=albert-abilities';
@@ -224,6 +224,7 @@ export default function AbilitiesApp() {
 	}, [] );
 
 	const failed = useCallback( () => {
+		setUndo( null );
 		setError(
 			__(
 				'Could not save your changes. Please try again.',
@@ -239,10 +240,12 @@ export default function AbilitiesApp() {
 	 * A reviewed row leaves the "New" list, so say what happened and offer to
 	 * take it back. `previous` are the rows as they were; when `toggled`, their
 	 * switches go back too, before they return to the review list (a toggle
-	 * reviews, so the order matters).
+	 * reviews, so the order matters). Any earlier Undo goes first: it would
+	 * restore rows this change has since moved on.
 	 */
 	const offerUndo = useCallback(
 		( message, previous, toggled ) => {
+			setUndo( null );
 			const reviewed = previous.filter( ( row ) => row.isNew );
 			if ( reviewed.length === 0 ) {
 				return;
@@ -341,7 +344,8 @@ export default function AbilitiesApp() {
 					}
 				} )
 				.catch( ( err ) => {
-					// Revert the optimistic change.
+					// Revert the optimistic change, and the Undo it offered.
+					setUndo( null );
 					setItems( ( prev ) =>
 						prev.map( ( row ) =>
 							row.id === item.id
@@ -551,6 +555,15 @@ export default function AbilitiesApp() {
 		[ rows, view, fields ]
 	);
 	dataRef.current = data;
+
+	// Rows that leave the list, as a review does, can leave this page past the
+	// end; show the last page rather than an empty one that says nothing matches.
+	const lastPage = Math.max( 1, paginationInfo.totalPages );
+	useEffect( () => {
+		if ( ! isLoading && view.page > lastPage ) {
+			setView( ( prev ) => ( { ...prev, page: lastPage } ) );
+		}
+	}, [ isLoading, view.page, lastPage ] );
 
 	// The list the summary line opened, if any, and the Status filter.
 	const filterOf = ( field ) =>

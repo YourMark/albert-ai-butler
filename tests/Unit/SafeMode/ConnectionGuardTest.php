@@ -188,5 +188,7 @@ class ConnectionGuardTest extends TestCase {
 	 */
 	public function test_protects_the_dismissed_warnings(): void {
 		$this->assertContains( 'albert_ignored_attention', ConnectionGuard::protected_names() );
+		// Adopted into the dismissals on the next admin page load.
+		$this->assertContains( 'albert_ignored_attention_legacy', ConnectionGuard::protected_names() );
 	}
 }

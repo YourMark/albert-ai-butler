@@ -266,6 +266,8 @@ abstract class AbstractReactPage implements Hookable {
 		if ( $this->needs_dataviews_css() ) {
 			if ( $this->register_chunk( Assets::DATAVIEWS_HANDLE, 'dataviews', [ Assets::RUNTIME_HANDLE ] ) !== null ) {
 				$dependencies[] = Assets::DATAVIEWS_HANDLE;
+				// The shared UI's strings are compiled into this chunk, not the screen script.
+				wp_set_script_translations( Assets::DATAVIEWS_HANDLE, 'albert-ai-butler' );
 			}
 
 			wp_enqueue_style(
