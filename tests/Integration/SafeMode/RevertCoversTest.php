@@ -589,12 +589,12 @@ class RevertCoversTest extends TestCase {
 	}
 
 	/**
-	 * A released moderation stays revertable until a newer conversation
-	 * changes the same comment; other comments it moderated stay revertable.
+	 * A released moderation stays revertable until three newer conversations
+	 * change the same comment; other comments it moderated stay revertable.
 	 *
 	 * @return void
 	 */
-	public function test_a_released_moderation_stays_revertable_until_its_comment_changes_again(): void {
+	public function test_a_released_moderation_stays_revertable_until_its_comment_changes_three_times(): void {
 		[ $first, $second ] = $this->approved_comments();
 
 		$this->call(
@@ -617,9 +617,17 @@ class RevertCoversTest extends TestCase {
 
 		$this->assertSame( [ "comment:{$first}", "comment:{$second}" ], $this->comment_things( $change ), 'Another item changing keeps it.' );
 
-		Window::open( new WindowContext( WindowContext::SOURCE_MCP, 'albert/moderate-comment', $this->user, 'client-other', 'Other' ) );
-		wp_set_comment_status( $first, 'approve' );
-		Window::close();
+		foreach ( [
+			'client-one'   => 'approve',
+			'client-two'   => 'hold',
+			'client-three' => 'approve',
+		] as $client => $status ) {
+			$this->assertCount( 2, $this->comment_things( $change ), 'Fewer than three newer conversations keep it.' );
+
+			Window::open( new WindowContext( WindowContext::SOURCE_MCP, 'albert/moderate-comment', $this->user, $client, 'Other' ) );
+			wp_set_comment_status( $first, $status );
+			Window::close();
+		}
 
 		$this->assertSame( [ "comment:{$second}" ], $this->comment_things( $change ) );
 
