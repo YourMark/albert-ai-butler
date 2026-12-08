@@ -378,6 +378,8 @@ class SkillsController implements Hookable {
 	/**
 	 * DELETE /skills/{slug}/owner: delete an owner skill for good.
 	 *
+	 * Returns `{ deleted, slug, row }`; `row` is null unless a registered skill has the same name.
+	 *
 	 * @param WP_REST_Request<array<string, mixed>> $request The request.
 	 *
 	 * @return WP_REST_Response|WP_Error
@@ -392,10 +394,12 @@ class SkillsController implements Hookable {
 
 		OwnerSkills::delete( 'owner', $slug );
 
+		// `row`: the registered skill the owner's had shadowed, which now answers to the name.
 		return rest_ensure_response(
 			[
 				'deleted' => true,
 				'slug'    => $slug,
+				'row'     => SkillsPayload::row_for( $slug ),
 			]
 		);
 	}

@@ -39,7 +39,7 @@ const FORM_ID = 'albert-skill-form';
  * @param {Object}   [props.skill]   The skill row; absent when adding one.
  * @param {Object}   props.payload   `{ templates, abilities, maxBytes }`.
  * @param {Function} props.onSaved   Called with the saved row.
- * @param {Function} props.onDeleted Called with the deleted slug.
+ * @param {Function} props.onDeleted Called with the deleted slug and the row now answering to it, if any.
  * @param {Function} props.setDirty  Reports unsaved changes.
  * @param {Function} props.render    Called with `{ body, footer }` to place in the shell.
  * @return {Element} The rendered shell content.
@@ -223,7 +223,7 @@ export default function OwnerSkillForm( {
 	const remove = () => {
 		setBusy( true );
 		deleteOwnSkill( skill.slug )
-			.then( () => onDeleted( skill.slug ) )
+			.then( ( result ) => onDeleted( skill.slug, result?.row ) )
 			.catch( ( err ) => {
 				setError( errorMessage( err ) );
 				setBusy( false );

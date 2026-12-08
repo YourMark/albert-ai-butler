@@ -165,15 +165,19 @@ export default function SkillsApp() {
 	}, [] );
 
 	const onDeleted = useCallback(
-		( slug ) => {
-			setItems( ( prev ) =>
-				prev.filter( ( item ) => item.slug !== slug )
-			);
+		( slug, row ) => {
+			if ( row ) {
+				replaceRow( row );
+			} else {
+				setItems( ( prev ) =>
+					prev.filter( ( item ) => item.slug !== slug )
+				);
+			}
 			setOpenSlug( null );
 			speak( __( 'Skill deleted.', 'albert-ai-butler' ) );
 			returnFocus();
 		},
-		[ returnFocus ]
+		[ replaceRow, returnFocus ]
 	);
 
 	const onAdded = useCallback(

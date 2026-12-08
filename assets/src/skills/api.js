@@ -71,7 +71,7 @@ export function saveOwnSkill( slug, fields ) {
  * Delete an owner skill.
  *
  * @param {string} slug The skill.
- * @return {Promise<Object>} `{ deleted, slug }`.
+ * @return {Promise<Object>} `{ deleted, slug, row }`; `row` is the registered skill it shadowed, or null.
  */
 export function deleteOwnSkill( slug ) {
 	return remove( skillPath( slug, 'owner' ) );

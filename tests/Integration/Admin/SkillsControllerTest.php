@@ -744,9 +744,11 @@ class SkillsControllerTest extends TestCase {
 		SkillSwitch::set( 'lonely', false );
 		$this->fresh();
 
-		$this->call( 'DELETE', '/albert/v1/skills/test-guide/owner' );
-		$this->call( 'DELETE', '/albert/v1/skills/lonely/owner' );
+		$shadowed = $this->call( 'DELETE', '/albert/v1/skills/test-guide/owner' )->get_data();
+		$lonely   = $this->call( 'DELETE', '/albert/v1/skills/lonely/owner' )->get_data();
 
+		$this->assertSame( 'Test Add-on', $shadowed['row']['source'], 'The skill that now answers to the name comes back.' );
+		$this->assertNull( $lonely['row'] );
 		$this->assertSame( 'Test Add-on', SkillRegistry::get( 'test-guide' )->source() );
 		$this->assertFalse( SkillSwitch::is_on( 'test-guide' ) );
 		$this->assertTrue( SkillSwitch::is_on( 'lonely' ) );
