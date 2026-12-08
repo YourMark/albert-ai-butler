@@ -87,6 +87,13 @@ final class Reverter {
 	];
 
 	/**
+	 * A draft's `post_date_gmt` while its date floats with every save.
+	 *
+	 * @var string
+	 */
+	private const FLOATING_DATE = '0000-00-00 00:00:00';
+
+	/**
 	 * Thing types an assistant may revert from chat: content only.
 	 *
 	 * @var array<int, string>
@@ -1194,11 +1201,12 @@ final class Reverter {
 			Window::open( new WindowContext( WindowContext::SOURCE_REVERT, $plan->options->assistant ? 'albert/revert-change' : 'albert/changes', $actor_id, (string) ( ConnectionContext::client_id() ?? '' ), ConnectionContext::client_name() ) );
 		}
 
-		$failure = null;
-		$done    = [];
-		$moved   = [];
-		$written = [];
-		$atomic  = self::begin();
+		$failure  = null;
+		$done     = [];
+		$moved    = [];
+		$written  = [];
+		$floating = [];
+		$atomic   = self::begin();
 
 		try {
 			foreach ( $groups as $group ) {
@@ -1223,6 +1231,10 @@ final class Reverter {
 				if ( is_wp_error( $result ) ) {
 					$failure = $result;
 					break;
+				}
+
+				if ( $entity->type === Entity::POST && ( $pre['post_date_gmt'] ?? null ) === self::FLOATING_DATE ) {
+					$floating[ $entity->id() ] = true;
 				}
 
 				$done[]                   = [ $entity, $group['op'], $pre, $group['values'] ];
@@ -1253,7 +1265,7 @@ final class Reverter {
 
 		$groups = array_values( array_filter( $groups, static fn( array $group ): bool => ! isset( $moved[ self::group_key( $group['entity'], $group['op'] ) ] ) ) );
 
-		[ $parts, $differences ] = $this->verify( $parts, $groups );
+		[ $parts, $differences ] = $this->verify( $parts, $groups, $floating );
 
 		return new RevertResult( $plan->things, $parts, $differences === [], $change_id, array_slice( $differences, 0, self::MAX_DIFFERENCES ) );
 	}
@@ -1353,18 +1365,24 @@ final class Reverter {
 	 * Read every written entity back; a part that did not come back is
 	 * `cannot`, `verify_failed`, with the fields named.
 	 *
-	 * @param array<int, array<string, mixed>> $parts  The plan's parts.
-	 * @param array<int, array<string, mixed>> $groups The writes.
+	 * @param array<int, array<string, mixed>> $parts    The plan's parts.
+	 * @param array<int, array<string, mixed>> $groups   The writes.
+	 * @param array<string, true>              $floating Posts whose date floated when written: a draft's date is
+	 *                                                   refilled with the current second on every save, the
+	 *                                                   revert's own trash step included, so it is not checked.
 	 *
 	 * @return array{0: array<int, array<string, mixed>>, 1: array<int, string>}
 	 */
-	private function verify( array $parts, array $groups ): array {
+	private function verify( array $parts, array $groups, array $floating = [] ): array {
 		$differences = [];
 		$failed      = [];
 
 		foreach ( $groups as $group ) {
 			$entity = $group['entity'];
 			$wrong  = self::differences( $entity, $group['op'], $group['values'], $this->snapshot->read( $entity ) );
+			if ( isset( $floating[ $entity->id() ] ) ) {
+				$wrong = array_values( array_diff( $wrong, [ 'post_date', 'post_date_gmt' ] ) );
+			}
 
 			foreach ( $wrong as $field ) {
 				$differences[] = self::part_key( $entity, $field );
