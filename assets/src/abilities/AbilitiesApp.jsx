@@ -122,6 +122,16 @@ export default function AbilitiesApp() {
 			} ),
 		[]
 	);
+	// Undo and Mark as reviewed are deliberate: the row filters as it is again.
+	const releaseFromView = useCallback(
+		( ids ) =>
+			setFilterAs( ( prev ) => {
+				const next = { ...prev };
+				ids.forEach( ( id ) => delete next[ id ] );
+				return next;
+			} ),
+		[]
+	);
 	// The last review, offered for undo in a snackbar: { key, message, revert }.
 	const [ undo, setUndo ] = useState( null );
 	const [ reviewNoticeDismissed, setReviewNoticeDismissed ] =
@@ -216,6 +226,7 @@ export default function AbilitiesApp() {
 				return;
 			}
 			const revert = () => {
+				releaseFromView( previous.map( ( row ) => row.id ) );
 				setItems( ( prev ) =>
 					prev.map( ( row ) => {
 						const before = previous.find(
@@ -258,7 +269,7 @@ export default function AbilitiesApp() {
 			};
 			setUndo( { key: Date.now(), message, revert } );
 		},
-		[ failed ]
+		[ failed, releaseFromView ]
 	);
 
 	const onToggle = useCallback(
@@ -372,6 +383,7 @@ export default function AbilitiesApp() {
 			const ids = reviewed.map( ( item ) => item.id );
 			focusAfterReview.current = focusTo;
 			reviewing.current = true;
+			releaseFromView( ids );
 			setItems( ( prev ) =>
 				prev.map( ( row ) =>
 					ids.includes( row.id ) ? { ...row, isNew: false } : row
@@ -401,7 +413,7 @@ export default function AbilitiesApp() {
 			markAbilitiesReviewed( ids ).catch( failed );
 			setSelection( [] );
 		},
-		[ offerUndo, failed ]
+		[ offerUndo, failed, releaseFromView ]
 	);
 
 	// The notice's button is gone once it is dismissed, so say what happened.
