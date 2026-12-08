@@ -584,7 +584,12 @@ export class Auth {
 				);
 			} catch ( error ) {
 				if ( ! ( error instanceof OAuthError && error.rejectsSignIn ) ) {
-					// Keep the sign-in: the site may answer next time.
+					// Keep the sign-in: the site may answer next time. A token
+					// endpoint that moved is looked up again then.
+					if ( error instanceof OAuthError && error.status === 404 ) {
+						this.metadata = null;
+						this.store.update( { metadata: undefined } );
+					}
 					throw error;
 				}
 				this.log(

@@ -306,6 +306,33 @@ test( 'keeps the sign-in when the site answers a refresh with 429 or 403', async
 	assert.equal( browser.calls.length, 1, 'no second approval' );
 } );
 
+test( 'looks up the endpoints again when the saved token endpoint is gone', async () => {
+	const browser = site.approvingBrowser();
+	const first = startBridge( { openBrowser: browser } );
+	await ask( first, initialize() );
+	await first.end();
+
+	const store = new Store( site.mcpUrl, { directory } );
+	const saved = store.read();
+	store.update( {
+		metadata: {
+			...saved.metadata,
+			token_endpoint: `${ site.origin }/moved`,
+		},
+		tokens: { ...saved.tokens, expires_at: 0 },
+	} );
+
+	const second = startBridge( { openBrowser: browser } );
+	const failed = await ask( second, initialize() );
+	const answer = await ask( second, initialize( 2 ) );
+	await second.end();
+
+	assert.ok( failed.error );
+	assert.ok( answer.result, JSON.stringify( answer ) );
+	assert.equal( site.refreshes, 1 );
+	assert.equal( browser.calls.length, 1, 'no second approval' );
+} );
+
 test( 'asks for approval again when the site no longer knows the client', async () => {
 	const browser = site.approvingBrowser();
 	const bridge = startBridge( { openBrowser: browser } );
