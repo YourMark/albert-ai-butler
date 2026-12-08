@@ -187,8 +187,16 @@ class Deprecations implements Hookable {
 			: $deprecation->replacement;
 
 		if ( $deprecation->steers() ) {
+			return $removal . ' ' . ( $deprecation->extended
+				/* translators: %s: the ability to use instead */
+				? sprintf( __( 'Use %s instead: through Albert\'s connection it does everything this ability does.', 'albert-ai-butler' ), $name )
+				/* translators: %s: the ability to use instead */
+				: sprintf( __( 'Use %s instead.', 'albert-ai-butler' ), $name ) );
+		}
+
+		if ( $deprecation->awaits_switch() ) {
 			/* translators: %s: the ability to use instead */
-			return $removal . ' ' . sprintf( __( 'Use %s instead.', 'albert-ai-butler' ), $name );
+			return $removal . ' ' . sprintf( __( 'Switch on %s and use it instead.', 'albert-ai-butler' ), $name );
 		}
 
 		if ( $deprecation->awaits_replacement() ) {

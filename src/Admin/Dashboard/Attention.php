@@ -303,7 +303,7 @@ class Attention {
 				],
 				'dismissible' => true,
 				// The advice is part of the state: a dismissal made on 7.1 comes back once 7.2 steers.
-				'fingerprint' => md5( implode( '|', [ $id, $deprecation->replacement, $deprecation->since, (string) $deprecation->removal, $deprecation->advice(), (string) (int) $deprecation->awaits_replacement(), $release ] ) ),
+				'fingerprint' => md5( implode( '|', [ $id, $deprecation->replacement, $deprecation->since, (string) $deprecation->removal, $deprecation->advice(), (string) (int) $deprecation->awaits_replacement(), (string) (int) $deprecation->awaits_switch(), $release ] ) ),
 			];
 		}
 

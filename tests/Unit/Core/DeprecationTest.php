@@ -10,6 +10,7 @@ namespace Albert\Tests\Unit\Core;
 require_once dirname( __DIR__ ) . '/stubs/wordpress.php';
 require_once dirname( __DIR__ ) . '/stubs/WP_Ability.php';
 
+use Albert\Core\AbilitiesState;
 use Albert\Core\Deprecation;
 use Albert\Core\Deprecations;
 use PHPUnit\Framework\TestCase;
@@ -34,6 +35,8 @@ class DeprecationTest extends TestCase {
 		$GLOBALS['albert_test_hooks']          = [];
 		$GLOBALS['albert_test_abilities']      = [];
 		$GLOBALS['albert_test_filter_returns'] = [];
+		// Saved toggles with nothing switched off.
+		$GLOBALS['albert_test_options'] = [ AbilitiesState::SAVED_OPTION => true ];
 	}
 
 	/**
@@ -111,5 +114,59 @@ class DeprecationTest extends TestCase {
 			'acme/bad' => [ 'replacement' => 'core/users-query' ],
 		];
 		$this->assertSame( [ 'acme/old' ], array_keys( Deprecations::declared() ) );
+	}
+
+	/**
+	 * Where the replacement does not do the job, nothing is deprecated, not even with `available_from`.
+	 *
+	 * @return void
+	 */
+	public function test_covers_decides_whether_it_is_deprecated_at_all(): void {
+		$covered = true;
+		$deprecation = new Deprecation( 'core/users-query', '1.7.0', null, null, 'WordPress 7.2', false, static function () use ( &$covered ): bool {
+			return $covered;
+		} );
+
+		$this->assertTrue( $deprecation->applies() );
+		$this->assertTrue( $deprecation->awaits_replacement() );
+
+		$covered = false;
+		$this->assertFalse( $deprecation->applies() );
+		$this->assertFalse( $deprecation->awaits_replacement() );
+
+		$GLOBALS['albert_test_abilities'] = [ new \WP_Ability( 'core/users-query' ) ];
+		$this->assertFalse( $deprecation->steers() );
+	}
+
+	/**
+	 * A replacement switched off for assistants is not steered to; the owner is asked to switch it on.
+	 *
+	 * @return void
+	 */
+	public function test_a_switched_off_replacement_awaits_the_switch(): void {
+		$GLOBALS['albert_test_abilities'] = [ new \WP_Ability( 'core/users-query' ) ];
+		$deprecation                      = new Deprecation( 'core/users-query', '1.7.0', null, null, 'WordPress 7.2' );
+		$this->assertTrue( $deprecation->steers() );
+		$this->assertFalse( $deprecation->awaits_switch() );
+
+		$GLOBALS['albert_test_options'][ AbilitiesState::OPTION ] = [ 'core/users-query' ];
+		$this->assertFalse( $deprecation->steers() );
+		$this->assertTrue( $deprecation->awaits_switch() );
+		$this->assertTrue( $deprecation->applies() );
+		$this->assertSame( '', $deprecation->advice() );
+	}
+
+	/**
+	 * A replacement that needs Albert's extensions says so in the advice.
+	 *
+	 * @return void
+	 */
+	public function test_an_extended_replacement_names_the_connection(): void {
+		$GLOBALS['albert_test_abilities'] = [ new \WP_Ability( 'core/content-query' ) ];
+
+		$this->assertSame(
+			'Use core/content-query instead, as Albert\'s MCP connection offers it.',
+			( new Deprecation( 'core/content-query', '1.7.0', null, null, 'WordPress 7.2', true ) )->advice()
+		);
 	}
 }

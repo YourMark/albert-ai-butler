@@ -19,6 +19,8 @@ use Closure;
  * By default a deprecation applies only where the replacement is registered
  * and the condition holds. With `$available_from` (such as "WordPress 7.2") it
  * is announced everywhere, and only steers to the replacement where that holds.
+ * Where `$covers` does not hold, it is not deprecated at all. It steers only
+ * to a replacement switched on for assistants.
  *
  * @since 1.7.0
  */
@@ -33,6 +35,14 @@ final class Deprecation {
 	private readonly ?Closure $condition;
 
 	/**
+	 * Whether the replacement does this ability's job here at all.
+	 *
+	 * @since 1.7.0
+	 * @var Closure|null
+	 */
+	private readonly ?Closure $covers;
+
+	/**
 	 * Declare a deprecation.
 	 *
 	 * @param string        $replacement    The ability to use instead.
@@ -40,6 +50,8 @@ final class Deprecation {
 	 * @param string|null   $removal        The release that removes it, never a patch release; null while none is scheduled.
 	 * @param callable|null $condition      Whether to steer to the replacement here, apart from it being registered.
 	 * @param string|null   $available_from What brings the replacement where it is missing, such as "WordPress 7.2"; set it to announce the deprecation everywhere.
+	 * @param bool          $extended       Whether the replacement does the job only as Albert's MCP connection extends it.
+	 * @param callable|null $covers         Whether the replacement does the job here, such as for this user; where not, nothing is deprecated.
 	 *
 	 * @since 1.7.0
 	 */
@@ -48,9 +60,12 @@ final class Deprecation {
 		public readonly string $since,
 		public readonly ?string $removal = null,
 		?callable $condition = null,
-		public readonly ?string $available_from = null
+		public readonly ?string $available_from = null,
+		public readonly bool $extended = false,
+		?callable $covers = null
 	) {
 		$this->condition = $condition !== null ? Closure::fromCallable( $condition ) : null;
+		$this->covers    = $covers !== null ? Closure::fromCallable( $covers ) : null;
 	}
 
 	/**
@@ -70,21 +85,17 @@ final class Deprecation {
 	 * @since 1.7.0
 	 */
 	public function applies(): bool {
-		return $this->available_from !== null || $this->steers();
+		return $this->covers() && ( $this->available_from !== null || $this->steers() );
 	}
 
 	/**
-	 * Whether to point callers to the replacement here: it is registered and the condition holds.
+	 * Whether to point callers to the replacement here: it is registered, switched on, and the conditions hold.
 	 *
 	 * @return bool
 	 * @since 1.7.0
 	 */
 	public function steers(): bool {
-		if ( ! function_exists( 'wp_has_ability' ) || ! wp_has_ability( $this->replacement ) ) {
-			return false;
-		}
-
-		return $this->condition === null || (bool) ( $this->condition )();
+		return $this->registered() && self::switched_on( $this->replacement ) && $this->holds();
 	}
 
 	/**
@@ -94,11 +105,59 @@ final class Deprecation {
 	 * @since 1.7.0
 	 */
 	public function awaits_replacement(): bool {
-		if ( $this->available_from === null || ! function_exists( 'wp_has_ability' ) || wp_has_ability( $this->replacement ) ) {
-			return false;
-		}
+		return $this->available_from !== null && function_exists( 'wp_has_ability' ) && ! $this->registered() && $this->holds();
+	}
 
-		return $this->condition === null || (bool) ( $this->condition )();
+	/**
+	 * Whether only the owner's switch keeps the assistant from the replacement.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public function awaits_switch(): bool {
+		return $this->registered() && ! self::switched_on( $this->replacement ) && $this->holds();
+	}
+
+	/**
+	 * Whether the replacement does this ability's job here.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	private function covers(): bool {
+		return $this->covers === null || (bool) ( $this->covers )();
+	}
+
+	/**
+	 * Whether the replacement covers the job and the condition holds.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	private function holds(): bool {
+		return $this->covers() && ( $this->condition === null || (bool) ( $this->condition )() );
+	}
+
+	/**
+	 * Whether the replacement is registered.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	private function registered(): bool {
+		return function_exists( 'wp_has_ability' ) && wp_has_ability( $this->replacement );
+	}
+
+	/**
+	 * Whether assistants connected through Albert may use an ability.
+	 *
+	 * @param string $ability_id The ability.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	private static function switched_on( string $ability_id ): bool {
+		return AbilitiesState::is_enabled( $ability_id );
 	}
 
 	/**
@@ -112,6 +171,12 @@ final class Deprecation {
 	 * @since 1.7.0
 	 */
 	public function advice(): string {
-		return $this->steers() ? sprintf( 'Use %s instead.', $this->replacement ) : '';
+		if ( ! $this->steers() ) {
+			return '';
+		}
+
+		return $this->extended
+			? sprintf( 'Use %s instead, as Albert\'s MCP connection offers it.', $this->replacement )
+			: sprintf( 'Use %s instead.', $this->replacement );
 	}
 }
