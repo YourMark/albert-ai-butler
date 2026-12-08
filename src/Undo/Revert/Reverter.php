@@ -444,6 +444,12 @@ final class Reverter {
 			return [ $this->plan_create( $item, $thing, $entity, $virtual, $live, $live_hashes, $after_hash, $after ) ];
 		}
 
+		// The revision holding the old content is gone: the other fields can still come back.
+		$content_gone = $before === null && $operation === 'update' && is_array( $item['partial'] ?? null );
+		if ( $content_gone ) {
+			$before = $item['partial'];
+		}
+
 		if ( $before === null ) {
 			return [ $this->part( $item, $thing, $entity, null, RevertPlan::CANNOT, self::lost_reason( $item, $entry ) ) ];
 		}
@@ -474,6 +480,11 @@ final class Reverter {
 		foreach ( $after_hash as $field => $hash ) {
 			$field = (string) $field;
 			if ( ( $before_hashes[ $field ] ?? null ) === $hash ) {
+				continue;
+			}
+
+			if ( $field === 'post_content' && $content_gone ) {
+				$parts[] = $this->part( $item, $thing, $entity, $field, RevertPlan::CANNOT, Reason::REVISION_GONE );
 				continue;
 			}
 

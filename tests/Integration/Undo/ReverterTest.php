@@ -328,6 +328,50 @@ class ReverterTest extends TestCase {
 	}
 
 	/**
+	 * When the revision holding a post's old content is deleted with SQL, the
+	 * content cannot come back, but the title still does.
+	 *
+	 * @return void
+	 */
+	public function test_a_lost_revision_costs_only_the_content(): void {
+		global $wpdb;
+
+		$post_id = self::factory()->post->create(
+			[
+				'post_title'   => 'Plans',
+				'post_content' => self::paragraph( 'One' ),
+			]
+		);
+		$this->set_content( $post_id, self::paragraph( 'Two' ) );
+
+		$change = $this->record(
+			static fn() => wp_update_post(
+				wp_slash(
+					[
+						'ID'           => $post_id,
+						'post_title'   => 'Pricing',
+						'post_content' => self::paragraph( 'Three' ),
+					]
+				)
+			)
+		);
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Test fixture.
+		$revision = (int) $wpdb->get_var( $wpdb->prepare( "SELECT content_revision_id FROM %i WHERE change_id = %d AND entity_type = 'post'", Tables::change_items(), $change ) );
+		$this->assertGreaterThan( 0, $revision );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A cleanup no hook hears.
+		$wpdb->delete( $wpdb->posts, [ 'ID' => $revision ] );
+
+		$result = $this->revert( "post:{$post_id}", [ $change ] );
+		$parts  = array_column( $result->to_array()['parts'], null, 'key' );
+
+		$this->assertSame( RevertPlan::BACK, $parts['post:post_title']['outcome'] );
+		$this->assertSame( RevertPlan::CANNOT, $parts['post:post_content']['outcome'] );
+		$this->assertSame( Reason::REVISION_GONE, $parts['post:post_content']['reason'] );
+		$this->assertSame( 'Plans', get_post( $post_id )->post_title );
+	}
+
+	/**
 	 * A plan that moved between preview and execute is refused, with the fresh plan.
 	 *
 	 * @return void
