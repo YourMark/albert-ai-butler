@@ -196,7 +196,7 @@ class AttentionCardTest extends TestCase {
 				[
 					'id'    => 'news',
 					'tone'  => 'info',
-					'title' => 'Information that is not shown',
+					'title' => 'Information, shown as a warning',
 				],
 			]
 		);
@@ -206,9 +206,9 @@ class AttentionCardTest extends TestCase {
 			$ids[] = $li instanceof DOMElement ? $li->getAttribute( 'data-albert-item' ) : '';
 		}
 
-		$this->assertSame( [ 'two', 'one' ], $ids, 'Problems first; the connection problem is in the status card, and info is not shown.' );
-		$this->assertSame( '2', $this->text( $xpath, '//*[contains(@class, "albert-attention__count-number")]' ) );
-		$this->assertSame( '2 items', $this->text( $xpath, '//*[contains(@class, "albert-attention__count-text")]' ) );
+		$this->assertSame( [ 'two', 'one', 'news' ], $ids, 'Problems first; the connection problem is in the status card, and info shows as a warning.' );
+		$this->assertSame( '3', $this->text( $xpath, '//*[contains(@class, "albert-attention__count-number")]' ) );
+		$this->assertSame( '3 items', $this->text( $xpath, '//*[contains(@class, "albert-attention__count-text")]' ) );
 	}
 
 	/**

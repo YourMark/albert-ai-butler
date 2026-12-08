@@ -163,13 +163,7 @@ class NotificationCenterTest extends TestCase {
 	 * @return void
 	 */
 	public function test_bell_with_nothing(): void {
-		$this->items = [
-			[
-				'id'    => 'news',
-				'tone'  => 'info',
-				'title' => 'Not a problem and not a warning, so not shown',
-			],
-		];
+		$this->items = [];
 
 		$xpath = $this->render();
 

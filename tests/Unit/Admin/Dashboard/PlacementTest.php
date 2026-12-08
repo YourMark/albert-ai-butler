@@ -31,14 +31,16 @@ class PlacementTest extends TestCase {
 	}
 
 	/**
-	 * Only problems and warnings are shown; any other tone is not.
+	 * Any tone but danger is a warning, so 1.6.0's info items and items with no tone still show.
 	 *
 	 * @return void
 	 */
-	public function test_other_tones_are_not_shown(): void {
-		$this->assertNull( Placement::of( [ 'tone' => 'info' ] ) );
-		$this->assertNull( Placement::of( [ 'tone' => 'bananas' ] ) );
-		$this->assertNull( Placement::of( [] ) );
+	public function test_other_tones_are_warnings(): void {
+		foreach ( [ [ 'tone' => 'info' ], [ 'tone' => 'bananas' ], [] ] as $item ) {
+			$this->assertSame( Placement::ATTENTION, Placement::of( $item + [ 'blocks_connections' => true ] ) );
+			$this->assertSame( 'attention', Placement::level( $item ) );
+			$this->assertTrue( Placement::is_dismissible( $item + [ 'dismissible' => true ] ) );
+		}
 	}
 
 	/**
@@ -63,7 +65,7 @@ class PlacementTest extends TestCase {
 	}
 
 	/**
-	 * Problems lead the attention group in arrival order; other tones are left out.
+	 * Problems lead the attention group in arrival order; an info item joins the warnings.
 	 *
 	 * @return void
 	 */
@@ -80,8 +82,8 @@ class PlacementTest extends TestCase {
 		);
 
 		$this->assertSame( [ 's1' ], array_column( $set->status, 'id' ) );
-		$this->assertSame( [ 'd1', 'd2', 'w1', 'w2' ], array_column( $set->attention, 'id' ) );
-		$this->assertSame( [ 's1', 'd1', 'd2', 'w1', 'w2' ], array_column( $set->panel_items(), 'id' ), 'The panel: connection problems first.' );
+		$this->assertSame( [ 'd1', 'd2', 'w1', 'w2', 'n1' ], array_column( $set->attention, 'id' ) );
+		$this->assertSame( [ 's1', 'd1', 'd2', 'w1', 'w2', 'n1' ], array_column( $set->panel_items(), 'id' ), 'The panel: connection problems first.' );
 	}
 
 	/**
@@ -122,7 +124,7 @@ class PlacementTest extends TestCase {
 	 * @return void
 	 */
 	public function test_bell_with_nothing(): void {
-		$set = NotificationSet::from_items( [ $this->item( 'n1', 'info' ) ] );
+		$set = NotificationSet::from_items( [] );
 
 		$this->assertSame( NotificationSet::BELL_NONE, $set->bell_state() );
 		$this->assertSame( 0, $set->bell_count() );

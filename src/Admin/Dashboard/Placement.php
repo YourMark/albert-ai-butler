@@ -19,7 +19,8 @@ defined( 'ABSPATH' ) || exit;
  * - `attention`: every other problem and every warning. The "Needs your
  *   attention" card and the notification panel.
  *
- * Any other tone is not shown. A problem has no cross: it goes when it is
+ * Any tone but `danger` is a warning, so an item with `info` or no tone, which
+ * 1.6.0 showed, still shows. A problem has no cross: it goes when it is
  * fixed. A warning may be dismissed when it says so.
  *
  * @since 1.7.0
@@ -30,20 +31,16 @@ final class Placement {
 	public const ATTENTION = 'attention';
 
 	/**
-	 * The placement of one item, or null when it is not shown.
+	 * The placement of one item.
 	 *
 	 * @since 1.7.0
 	 *
 	 * @param array<string, mixed> $item Attention item.
 	 *
-	 * @return string|null One of the class constants.
+	 * @return string One of the class constants.
 	 */
-	public static function of( array $item ): ?string {
-		return match ( $item['tone'] ?? null ) {
-			'danger'  => empty( $item['blocks_connections'] ) ? self::ATTENTION : self::STATUS,
-			'warning' => self::ATTENTION,
-			default   => null,
-		};
+	public static function of( array $item ): string {
+		return self::is_problem( $item ) && ! empty( $item['blocks_connections'] ) ? self::STATUS : self::ATTENTION;
 	}
 
 	/**
@@ -56,11 +53,11 @@ final class Placement {
 	 * @return string urgent|attention.
 	 */
 	public static function level( array $item ): string {
-		return ( $item['tone'] ?? null ) === 'danger' ? 'urgent' : 'attention';
+		return self::is_problem( $item ) ? 'urgent' : 'attention';
 	}
 
 	/**
-	 * Whether the item has a cross: a warning that declares `dismissible`.
+	 * Whether the item has a cross: a warning, of any tone but `danger`, that declares `dismissible`.
 	 *
 	 * @since 1.7.0
 	 *
@@ -69,6 +66,17 @@ final class Placement {
 	 * @return bool
 	 */
 	public static function is_dismissible( array $item ): bool {
-		return ( $item['tone'] ?? null ) === 'warning' && ! empty( $item['dismissible'] );
+		return ! self::is_problem( $item ) && ! empty( $item['dismissible'] );
+	}
+
+	/**
+	 * Whether the item is a problem rather than a warning.
+	 *
+	 * @param array<string, mixed> $item Attention item.
+	 *
+	 * @return bool
+	 */
+	private static function is_problem( array $item ): bool {
+		return ( $item['tone'] ?? null ) === 'danger';
 	}
 }

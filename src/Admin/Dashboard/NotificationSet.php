@@ -44,7 +44,7 @@ final class NotificationSet {
 	) {}
 
 	/**
-	 * Group and sort items. Items with no placement are left out.
+	 * Group and sort items.
 	 *
 	 * Arrival order holds within each level, because `usort()` is stable.
 	 *
@@ -59,11 +59,9 @@ final class NotificationSet {
 		$attention = [];
 
 		foreach ( $items as $item ) {
-			$placement = Placement::of( $item );
-
-			if ( $placement === Placement::STATUS ) {
+			if ( Placement::of( $item ) === Placement::STATUS ) {
 				$status[] = $item;
-			} elseif ( $placement === Placement::ATTENTION ) {
+			} else {
 				$attention[] = $item;
 			}
 		}

@@ -164,11 +164,11 @@ class AttentionTest extends TestCase {
 	}
 
 	/**
-	 * Only problems and warnings are listed, problems first; any other tone is left out.
+	 * Problems first; an item with info, another or no tone is listed as a warning, as 1.6.0 listed it.
 	 *
 	 * @return void
 	 */
-	public function test_only_problems_and_warnings_are_listed(): void {
+	public function test_other_tones_are_listed_as_warnings(): void {
 		add_filter(
 			'albert/dashboard/attention',
 			static function ( array $items ): array {
@@ -188,6 +188,10 @@ class AttentionTest extends TestCase {
 					'title' => 'Ordinary information',
 				];
 				$items[] = [
+					'id'    => 'no-tone',
+					'title' => 'An item from before tones were required',
+				];
+				$items[] = [
 					'id'    => 'a-problem',
 					'tone'  => 'danger',
 					'title' => 'Something broken',
@@ -199,9 +203,7 @@ class AttentionTest extends TestCase {
 
 		$ids = $this->item_ids();
 
-		$this->assertNotContains( 'mystery-tone', $ids );
-		$this->assertNotContains( 'plain-info', $ids );
-		$this->assertLessThan( array_search( 'a-warning', $ids, true ), array_search( 'a-problem', $ids, true ), 'Problems first.' );
+		$this->assertSame( [ 'a-problem', 'a-warning', 'mystery-tone', 'plain-info', 'no-tone' ], array_values( array_intersect( $ids, [ 'a-problem', 'a-warning', 'mystery-tone', 'plain-info', 'no-tone' ] ) ), 'Problems first, the rest in arrival order.' );
 
 		remove_all_filters( 'albert/dashboard/attention' );
 	}

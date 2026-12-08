@@ -76,13 +76,14 @@ class Attention {
 		 * setting the owner chose on purpose.
 		 *
 		 * Each item is `[ id, tone, title, detail, action, dismissible, date, blocks_connections, fingerprint ]`
-		 * where `tone` is danger|warning and `action` is
+		 * where `tone` is danger|warning|info and `action` is
 		 * `[ 'label' => string, 'url' => string ]` or null. An action may add
 		 * `'attributes' => [ 'data-…' => string ]` for a script to hook (1.5.0).
 		 *
 		 * The tone decides the kind and where it shows (1.7.0, {@see Placement}).
-		 * Only two kinds are shown, in the "Needs your attention" card and the
-		 * notification center; an item with any other tone is not shown.
+		 * There are two kinds, shown in the "Needs your attention" card and the
+		 * notification center. Any tone but `danger`, `info` and none included,
+		 * is a warning.
 		 *
 		 * - `danger` is a problem, with no cross: it goes when it is fixed. Set
 		 *   `blocks_connections` on one that means assistants can't connect,
@@ -97,7 +98,7 @@ class Attention {
 		 *
 		 * @since 1.4.0
 		 * @since 1.7.0 Optional `date`, `blocks_connections` and `fingerprint`
-		 *              keys; only `danger` and `warning` items are shown.
+		 *              keys; an `info` item is shown as a warning.
 		 *
 		 * @param array<int, array<string, mixed>> $items   The items so far.
 		 * @param int                              $user_id User the card is rendered for.
@@ -113,7 +114,6 @@ class Attention {
 				$items,
 				static fn( $item ): bool => is_array( $item )
 					&& isset( $item['id'], $item['title'] )
-					&& Placement::of( $item ) !== null
 					&& ! ( Placement::is_dismissible( $item ) && Dismissed::is_dismissed( $item ) )
 			)
 		);
