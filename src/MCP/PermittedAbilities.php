@@ -27,14 +27,13 @@ use WP_Ability;
 use WP_Error;
 
 /**
- * Makes an ability the connected user may not run look absent to them.
+ * Leaves abilities the connected user may not run out of what they discover.
  *
  * Albert's server lists only the adapter's meta-tools, so `discover-abilities`
  * is where an assistant learns what it can do. The adapter lists every public
  * ability there and refuses only on execute. This leaves those abilities out of
- * discovery and of "did you mean" suggestions, and answers get-info for them
- * exactly as for an unknown name. Execute keeps the ability's own refusal, as
- * in 1.6.0. Off when `albert/mcp/hide_unauthorized_tools` returns false.
+ * discovery and of "did you mean" suggestions. Get-info and execute answer by
+ * name as in 1.6.0. Off when `albert/mcp/hide_unauthorized_tools` returns false.
  *
  * @since 1.7.0
  */
@@ -64,7 +63,7 @@ class PermittedAbilities implements Hookable {
 	 */
 	public function register_hooks(): void {
 		add_filter( 'mcp_adapter_tool_call_result', [ $this, 'hide_from_discovery' ], 16, 5 );
-		add_filter( 'wp_ability_permission_result', [ $this, 'refuse_hidden' ], 10, 3 );
+		add_filter( 'wp_ability_permission_result', [ $this, 'filter_suggestions' ], 10, 3 );
 	}
 
 	/**
@@ -112,45 +111,31 @@ class PermittedAbilities implements Hookable {
 	}
 
 	/**
-	 * Answer get-info for a hidden ability as for an unknown one.
+	 * Suggest only abilities this user may run when a name is not found.
 	 *
-	 * This is the meta-tool's own permission result, which the adapter checks
-	 * before any tool filter, so it also wins over {@see DisabledAbilities}: a
-	 * switched-off ability the user may not run must not show it exists. An
-	 * unknown name gets its suggestions filtered the same way, for execute too.
-	 *
-	 * Execute keeps its own answer: a refused call returns the ability's real
-	 * permission error, as in 1.6.0, which clients and logs already handle.
+	 * This is the meta-tool's own permission result. A known name keeps the
+	 * answer it had in 1.6.0, for get-info and execute alike, so a caller that
+	 * names an ability still gets its real permission error.
 	 *
 	 * @param mixed  $permission   The meta-tool's permission result.
 	 * @param string $ability_name The ability whose permission was checked.
 	 * @param mixed  $input        The meta-tool's input: `ability_name` and `parameters`.
 	 *
-	 * @return mixed The result unchanged, or the not-found error.
+	 * @return mixed The result unchanged, or the not-found error with filtered suggestions.
 	 * @since 1.7.0
 	 */
-	public function refuse_hidden( mixed $permission, string $ability_name, mixed $input = null ): mixed {
-		$is_execute = $ability_name === self::EXECUTE_TOOL;
-
-		if ( ( ! $is_execute && $ability_name !== self::GET_INFO_TOOL ) || ConnectionContext::client_id() === null || ! self::enabled() ) {
+	public function filter_suggestions( mixed $permission, string $ability_name, mixed $input = null ): mixed {
+		if ( ( $ability_name !== self::EXECUTE_TOOL && $ability_name !== self::GET_INFO_TOOL ) || ConnectionContext::client_id() === null || ! self::enabled() ) {
 			return $permission;
 		}
 
 		$target = is_array( $input ) ? ( $input['ability_name'] ?? null ) : null;
 
-		if ( ! is_string( $target ) || $target === '' ) {
+		if ( ! is_string( $target ) || $target === '' || ! is_wp_error( $permission ) || $permission->get_error_code() !== 'ability_not_found' ) {
 			return $permission;
 		}
 
-		if ( is_wp_error( $permission ) && $permission->get_error_code() === 'ability_not_found' ) {
-			return self::not_found( $target );
-		}
-
-		if ( $is_execute ) {
-			return $permission;
-		}
-
-		return self::permits( $target ) ? $permission : self::not_found( $target );
+		return self::not_found( $target );
 	}
 
 	/**

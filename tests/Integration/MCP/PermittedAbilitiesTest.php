@@ -187,55 +187,37 @@ class PermittedAbilitiesTest extends TestCase {
 	}
 
 	/**
-	 * Get-info, through the real meta-tool, describes only what the user may run.
+	 * Get-info answers by name as in 1.6.0, even for an ability left out of this user's discovery.
 	 *
 	 * @return void
 	 */
-	public function test_get_info_does_not_describe_a_hidden_ability(): void {
+	public function test_get_info_answers_a_hidden_ability_as_before(): void {
 		$this->require_meta_tool();
 		$this->connect_as( self::READER_ROLE );
 
-		$refused = $this->meta( 'mcp-adapter/get-ability-info', self::EDIT );
+		$this->assertNotContains( self::EDIT, $this->discover() );
 
-		$this->assertInstanceOf( WP_Error::class, $refused );
-		$this->assertSame( 'ability_not_found', $refused->get_error_code() );
-		$this->assertTrue( $this->meta( 'mcp-adapter/get-ability-info', self::PEOPLE ) );
+		$hidden = $this->meta( 'mcp-adapter/get-ability-info', self::EDIT );
+		add_filter( 'albert/mcp/hide_unauthorized_tools', '__return_false' );
+		$this->assertSame( $this->meta( 'mcp-adapter/get-ability-info', self::EDIT ), $hidden );
 	}
 
 	/**
-	 * A hidden ability reads exactly like an unknown name: same wording, no hidden suggestions.
+	 * An unknown name is not answered with abilities this user may not run.
 	 *
 	 * @return void
 	 */
-	public function test_a_hidden_ability_reads_like_an_unknown_one(): void {
+	public function test_suggestions_leave_out_hidden_abilities(): void {
 		$this->require_meta_tool();
 		$this->connect_as( self::READER_ROLE );
 
-		$hidden  = $this->meta( 'mcp-adapter/get-ability-info', self::EDIT );
 		$unknown = $this->meta( 'mcp-adapter/get-ability-info', 'other-plugin/edit-thing' );
 
 		$this->assertSame( 'ability_not_found', $unknown->get_error_code() );
-		$this->assertStringStartsWith( "Ability 'other-plugin/edit-things' not found on this WordPress site", $hidden->get_error_message() );
-
-		foreach ( [ $hidden, $unknown ] as $error ) {
-			$this->assertNotContains( self::EDIT, $error->get_error_data()['suggestions'] );
-		}
+		$this->assertNotContains( self::EDIT, $unknown->get_error_data()['suggestions'] );
 
 		$this->connect_as( 'administrator' );
 		$this->assertContains( self::EDIT, $this->meta( 'mcp-adapter/get-ability-info', 'other-plugin/edit-thing' )->get_error_data()['suggestions'] );
-	}
-
-	/**
-	 * Get-info on a switched-off ability the user may not run does not give away that it exists.
-	 *
-	 * @return void
-	 */
-	public function test_a_hidden_switched_off_ability_is_not_found_not_switched_off(): void {
-		$this->require_meta_tool();
-		update_option( 'albert_disabled_abilities', [ self::EDIT ] );
-		$this->connect_as( self::READER_ROLE );
-
-		$this->assertSame( 'ability_not_found', $this->meta( 'mcp-adapter/get-ability-info', self::EDIT )->get_error_code() );
 	}
 
 	/**
@@ -305,7 +287,7 @@ class PermittedAbilitiesTest extends TestCase {
 	}
 
 	/**
-	 * The 1.3.0 opt-out filter lists every ability and leaves get-info as the adapter answers it.
+	 * The 1.3.0 opt-out filter lists every ability.
 	 *
 	 * @return void
 	 */
@@ -341,8 +323,8 @@ class PermittedAbilitiesTest extends TestCase {
 
 		$denied = new WP_Error( 'denied', 'No.' );
 
-		$this->assertSame( $denied, $this->gate->refuse_hidden( $denied, 'mcp-adapter/execute-ability', [ 'ability_name' => self::EDIT ] ) );
-		$this->assertTrue( $this->gate->refuse_hidden( true, 'mcp-adapter/get-ability-info', [ 'ability_name' => self::EDIT ] ) );
+		$this->assertSame( $denied, $this->gate->filter_suggestions( $denied, 'mcp-adapter/execute-ability', [ 'ability_name' => self::EDIT ] ) );
+		$this->assertTrue( $this->gate->filter_suggestions( true, 'mcp-adapter/get-ability-info', [ 'ability_name' => self::EDIT ] ) );
 	}
 
 	/**
