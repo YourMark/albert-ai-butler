@@ -325,7 +325,12 @@ class Gate {
 	 * @since 1.7.0
 	 */
 	public function revert_covers( WP_Ability $ability, array $input ): bool {
-		$name    = $ability->get_name();
+		$name = $ability->get_name();
+		// The list the Abilities screen shows is the one that decides.
+		if ( ! in_array( $name, self::REVERT_COVERED, true ) ) {
+			return false;
+		}
+
 		$covered = match ( $name ) {
 			// A post's title, content, excerpt and revisioned meta change, and core keeps the revision too.
 			'albert/restore-revision' => true,
