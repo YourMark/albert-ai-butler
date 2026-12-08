@@ -40,18 +40,18 @@ This may be extended later. Do not prepare for that now.
 
 | Item | Status card | "Needs your attention" card | Notification panel |
 |---|---|---|---|
-| Problem that stops assistants connecting | Yes | No | Yes |
+| Problem that stops assistants connecting | State only: its title as the heading | Yes, first | Yes, first |
 | Any other problem | No | Yes | Yes |
 | Warning | No | Yes | Yes |
 
-The panel lists problems first, then warnings.
+The card and the panel always list the same items in the same order: connection problems, other problems, then warnings. Their counts and the bell's are the same number.
 
 ## The item (card and panel use the same component)
 
 ```
 [icon]  Title ................................................ [x]
         One sentence of explanation
-        [ One action button ] ........................... since 1 Dec
+        One action ...................................... 3 days ago
 ```
 
 Take the markup from `item()` in `reference.html` and the CSS from the block headed "Albert notifications".
@@ -59,8 +59,8 @@ Take the markup from `item()` in `reference.html` and the CSS from the block hea
 - **Icon.** Filled circle with "!" for a problem (danger colour). Outlined triangle with "!" for a warning (warning colour). The title also starts with hidden text: "Problem: " or "Warning: ".
 - **Title.** One sentence, weight 600.
 - **Explanation.** Optional, always visible, muted.
-- **Action.** Optional, at most one. WordPress's small secondary button, the same one as "Copy" in "Try asking your assistant". The `.albert-attention__button` rules in the reference only mirror it. A verb phrase, no arrow, no icon.
-- **Date.** Optional. Plain faint text at the end of the button row, in a `time` element with `datetime` and the exact date in `title`.
+- **Action.** Optional, at most one. A tertiary button (`.albert-button-tertiary`, the PHP twin of `Button variant="tertiary"`): theme-colour text, weight 500, no border, a light theme-colour tint on hover, 28px high. Its text starts where the item text starts (a negative inline-start margin equal to its padding). Verb plus thing, no article, no count, no arrow, no icon: "Review new abilities".
+- **Date.** Optional. Plain faint text at the end of the action row, in a `time` element with `datetime` and the exact date and time in `title`. Relative, in WordPress's words: "3 hours ago". An item without a date of its own is dated when Albert first saw it.
 - **Cross.** Only on warnings that are dismissible. Top right of the item, 28px, `aria-label="Dismiss: {title}"`, `title="Dismiss"`. It is the only cross in the card and the panel. In the DOM it is the last element of the item, after the action.
 - Every combination must render cleanly: no explanation, no action, no date, no cross.
 - The layout is the same at every width.
@@ -78,16 +78,18 @@ Clicking the cross replaces the row in place with one line on the sunken surface
 ## The card on the Dashboard
 
 - Header: "Needs your attention" and a count pill. The pill is hidden when no items are left.
-- A list of items. No footer.
+- A list of every item, connection problems included, as the panel lists them. No footer.
 - Empty state: check icon, "Nothing needs your attention", "Everything is in order, and I'll mention it here when something comes up."
 
 ## The status card
 
-When assistants can't connect, it shows the problem's title, its explanation and its action as the same small button at the end. Otherwise it stays as it is.
+When assistants can't connect: the danger icon (aria-hidden) and the problem's title as the heading. With two or more connection problems the heading is "Assistants can't connect". No explanation, no button, no controls, and nothing announced on page load: the card below explains and acts.
+
+When assistants can connect it stays as it is: "Albert is connected and ready", the check and the facts line.
 
 ## The panel
 
-- Opens under the bell. 420px wide, never wider than the viewport minus 24px. Its height is limited to the viewport and the list scrolls.
+- Opens under the bell, from its inline start (see "The bell"). 420px wide, never wider than the viewport minus 24px. Its height is limited to the viewport and the list scrolls.
 - Header: "Notifications", a count pill, and a text button "Close".
 - One list of items. No groups, no headings inside the list.
 - Empty: "Nothing needs your attention."
@@ -95,6 +97,10 @@ When assistants can't connect, it shows the problem's title, its explanation and
 - Opening, closing, Escape, click outside and focus return stay as built.
 
 ## The bell
+
+A bordered icon button, 34 by 34px, 4px radius, white, placed directly after the last tab ("Settings"): 28px, a 1px divider 20px high (decorative), 20px, then the bell. It is a separate button outside the tab list. Its border uses the muted text colour, because Albert's border token is 1.3:1 on the tab bar and a control's edge needs 3:1. Hover and `aria-expanded="true"` use the sunken surface. The badge sits on the top end corner (-9px, -10px), 16px high, 11px/600, with a 2px ring in the tab bar's colour.
+
+The bell sits at the same place on every Albert screen, whatever the content width. At narrow widths the tabs scroll and the bell stays at the end of the row. The panel opens under it from its inline start; where it would pass the viewport, its inline end goes 12px inside the viewport edge.
 
 | Situation | Badge |
 |---|---|
@@ -110,10 +116,10 @@ The number equals the count in the panel header. Accessible name: "Notifications
 |---|---|---|
 | Text contrast | 4.5:1 | Muted text 5.5:1 on white, 5.3:1 on the sunken surface. Dates 4.9:1. Button text 5.6:1. |
 | Badge number | 4.5:1 | White on danger 6.3:1, white on warning 5.4:1. |
-| Icons, cross, button border | 3:1 | 4.9:1 to 6.3:1. |
+| Icons, cross, bell border | 3:1 | 4.9:1 to 6.3:1. The bell's border is the muted text colour, 5.5:1. |
 | Focus order | Follows meaning | Per item: action, then cross. In the panel: Close, then the items. |
 | Focus visible | Always | 2px outline in the admin theme colour, 2px offset. |
-| Target size | 24px minimum | Cross, buttons, "Close" and "Undo" are 28px. |
+| Target size | 24px minimum | Cross, actions, "Close" and "Undo" are 28px; the bell is 34px. |
 | Names | Say what they act on | "Dismiss: {title}", "Undo: {title}", "Close", the bell with its counts. |
 | Level | Never colour alone | Icon shape plus hidden text. The bell's colour is repeated in its name. |
 | Reflow | No horizontal scroll at 320px | Button labels may wrap. |
@@ -134,6 +140,8 @@ Measure contrast again in the plugin on the real tokens.
 | Where | String |
 |---|---|
 | Card | "Needs your attention", "Nothing needs your attention", "Everything is in order, and I'll mention it here when something comes up." |
+| Status card | The connection problem's title, or "Assistants can't connect" for two or more |
+| Actions | Verb plus thing, no article, no count: "Review new abilities", "Change permalinks" |
 | Panel | "Notifications", "Close", "Nothing needs your attention." |
 | Counts | "%d item" / "%d items" |
 | Cross | "Dismiss: %s" (accessible name), "Dismiss" (tooltip) |
