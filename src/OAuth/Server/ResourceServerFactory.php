@@ -36,6 +36,7 @@ class ResourceServerFactory {
 	 * Get the Resource Server instance.
 	 *
 	 * @return ResourceServer The configured resource server.
+	 * @throws KeyGenerationFailed When the key pair cannot be created. Before 1.7.0 CryptKey threw a LogicException instead.
 	 * @since 1.0.0
 	 */
 	public static function create(): ResourceServer {

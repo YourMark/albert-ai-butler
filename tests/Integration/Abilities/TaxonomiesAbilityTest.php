@@ -482,6 +482,43 @@ class TaxonomiesAbilityTest extends TestCase {
 		$this->assertSame( $new_parent, $result['parent'] );
 	}
 
+	/**
+	 * An update that changes nothing is accepted as in 1.6.0 and says so; `taxonomy` only selects the term.
+	 *
+	 * @return void
+	 */
+	public function test_update_term_without_a_change_says_so(): void {
+		$ability = wp_get_ability( 'albert/update-term' );
+		if ( ! $ability ) {
+			$this->markTestSkipped( 'albert/update-term is not registered.' );
+		}
+
+		$term_id = self::factory()->term->create( [ 'taxonomy' => 'category' ] );
+
+		foreach ( [
+			[ 'id' => $term_id ],
+			[
+				'id'       => $term_id,
+				'taxonomy' => 'category',
+			],
+		] as $input ) {
+			$result = $ability->execute( $input );
+
+			$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
+			$this->assertFalse( $result['changed'] );
+			$this->assertStringStartsWith( 'Nothing changed.', $result['message'] );
+		}
+
+		$result = $ability->execute(
+			[
+				'id'          => $term_id,
+				'taxonomy'    => 'category',
+				'description' => '',
+			]
+		);
+		$this->assertArrayNotHasKey( 'changed', $result, 'Clearing one field is a change.' );
+	}
+
 	// ─── DeleteTerm ─────────────────────────────────────────────────
 
 	/**
