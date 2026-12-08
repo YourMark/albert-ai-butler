@@ -240,6 +240,24 @@ class ChangeDataPrivacyTest extends TestCase {
 	}
 
 	/**
+	 * The erase also runs at shutdown, so a call whose recording failed, and
+	 * so is never announced, does not leave the account's earlier versions.
+	 *
+	 * @return void
+	 */
+	public function test_an_account_deleted_in_a_call_is_erased_at_shutdown_too(): void {
+		$privacy = new ChangeDataPrivacy();
+		$gone    = self::factory()->user->create( [ 'role' => 'subscriber' ] );
+
+		Window::open( new WindowContext( WindowContext::SOURCE_MCP, 'albert/delete-user', $this->person->ID, 'client-sam', 'Claude' ) );
+		self::delete_user( $gone );
+		$privacy->forget_account( $gone );
+		Window::close();
+
+		$this->assertNotFalse( has_action( 'shutdown', [ $privacy, 'forget_departed' ] ) );
+	}
+
+	/**
 	 * An account deleted later, outside any call, takes its kept versions with it.
 	 *
 	 * @return void

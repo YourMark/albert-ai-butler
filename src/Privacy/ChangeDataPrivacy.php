@@ -96,7 +96,7 @@ class ChangeDataPrivacy implements Hookable {
 	/**
 	 * Erase a deleted account's kept versions. Inside a recorded call the
 	 * call's own versions are written when it closes, so the erase waits
-	 * until the change is recorded.
+	 * until the change is recorded, or until shutdown when recording failed.
 	 *
 	 * @param int $user_id The account.
 	 *
@@ -116,7 +116,11 @@ class ChangeDataPrivacy implements Hookable {
 
 		if ( Window::recorder() === null ) {
 			$this->forget_departed();
+			return;
 		}
+
+		// After Window::announce(), which fires `albert/changes/recorded` at PHP_INT_MAX - 1.
+		add_action( 'shutdown', [ $this, 'forget_departed' ], PHP_INT_MAX );
 	}
 
 	/**
