@@ -377,6 +377,60 @@ class SkillRegistryTest extends TestCase {
 	}
 
 	/**
+	 * The server's prompts are registered before authentication; the user's filter decides at list and get time.
+	 *
+	 * @return void
+	 */
+	public function test_server_prompts_follow_the_authenticated_user(): void {
+		$user_id = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		add_filter( 'albert/skills/available', static fn( bool $available, $skill, int $user ): bool => $skill->slug() !== 'menus' || $user === 0, 10, 3 );
+		add_filter( 'albert/skills/available', static fn( bool $available, $skill, int $user ): bool => $available && ( $skill->slug() !== 'block-editor' || $user !== 0 ), 10, 3 );
+
+		wp_set_current_user( 0 );
+		$prompts = [];
+		foreach ( ( new SkillLoader() )->server_prompts() as $prompt ) {
+			$prompts[ $prompt->get_name() ] = $prompt;
+		}
+		wp_set_current_user( $user_id );
+
+		$this->assertArrayHasKey( 'block-editor', $prompts, 'Registered even though user 0 may not see it.' );
+		$this->assertTrue( $prompts['block-editor']->check_permission( [] ) );
+		$this->assertNotTrue( $prompts['menus']->check_permission( [] ) );
+
+		$schema = \WP\McpSchema\Schemas::create()->forVersion( \WP\McpSchema\Schemas::V2025_11_25 );
+		$listed = array_map(
+			static fn( $record ): string => $record->getName(),
+			SkillLoader::visible( array_map( static fn( $prompt ) => $prompt->get_protocol_record( $schema ), array_values( $prompts ) ) )
+		);
+		$this->assertContains( 'block-editor', $listed );
+		$this->assertNotContains( 'menus', $listed );
+	}
+
+	/**
+	 * A REST request for another route skips the skills; Albert's MCP route gets them.
+	 *
+	 * @return void
+	 */
+	public function test_only_the_mcp_route_builds_prompts(): void {
+		$prompts = new \ReflectionMethod( \Albert\MCP\Server::class, 'get_prompts' );
+		$prompts->setAccessible( true );
+		$wp = $GLOBALS['wp'] ?? null;
+
+		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Stands in for the parsed request.
+		$GLOBALS['wp']                           = new \WP();
+		$GLOBALS['wp']->query_vars['rest_route'] = '/wp/v2/posts';
+		$other                                   = $prompts->invoke( new \Albert\MCP\Server() );
+		$GLOBALS['wp']->query_vars['rest_route'] = '/albert/v1/mcp';
+		$albert                                  = $prompts->invoke( new \Albert\MCP\Server() );
+
+		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restores the global.
+		$GLOBALS['wp'] = $wp;
+
+		$this->assertSame( [], $other );
+		$this->assertNotEmpty( $albert );
+	}
+
+	/**
 	 * The alt text skill asks View Media for placements, which it leaves out by default.
 	 *
 	 * @return void
@@ -394,7 +448,6 @@ class SkillRegistryTest extends TestCase {
 		$prompts = ( new SkillLoader( new \Albert\MCP\Skills\SkillFileParser() ) )->prompts();
 
 		$this->assertSame( count( ( new SkillLoader() )->prompts() ), count( $prompts ) );
-		$this->assertSame( 524288, SkillLoader::MAX_SKILL_BYTES );
 	}
 
 	/**

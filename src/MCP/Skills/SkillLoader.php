@@ -14,25 +14,16 @@ defined( 'ABSPATH' ) || exit;
 use WP\MCP\Domain\Prompts\McpPrompt;
 
 /**
- * Turns every available skill into an {@see McpPrompt}.
+ * Turns skills into {@see McpPrompt}s.
  *
- * Built from {@see SkillRegistry::available()}, so the prompts list and the
- * skills index in `discover-abilities` always name the same skills. The body
- * is returned verbatim as a single user message.
+ * The prompts list and the skills index in `discover-abilities` name the same
+ * skills: both read {@see SkillRegistry::available()}. The body is returned
+ * verbatim as a single user message.
  *
  * @since 1.2.0
  * @since 1.7.0 Built from the registry instead of `albert/skills/files`.
  */
 class SkillLoader {
-
-	/**
-	 * Largest skill file read, in bytes.
-	 *
-	 * @since 1.2.0
-	 * @deprecated 1.7.0 Skills are read by {@see SkillRegistry}, which uses {@see Skill::MAX_BODY_BYTES}.
-	 * @var int
-	 */
-	public const MAX_SKILL_BYTES = 524288;
 
 	/**
 	 * Constructor.
@@ -49,7 +40,7 @@ class SkillLoader {
 	}
 
 	/**
-	 * Build the prompts.
+	 * The prompts available to the current user and connection now.
 	 *
 	 * A skill whose prompt cannot be built is skipped, so one bad skill never
 	 * breaks the prompts channel.
@@ -58,9 +49,55 @@ class SkillLoader {
 	 * @since 1.2.0
 	 */
 	public function prompts(): array {
+		return self::build_all( SkillRegistry::available() );
+	}
+
+	/**
+	 * One prompt per registered skill, for the server to register.
+	 *
+	 * The server is built on `rest_api_init`, before the request is
+	 * authenticated, so who may see a skill is decided later: by
+	 * {@see self::visible()} on `prompts/list` and by each prompt's permission
+	 * check on `prompts/get`.
+	 *
+	 * @return list<McpPrompt>
+	 * @since 1.7.0
+	 */
+	public function server_prompts(): array {
+		return self::build_all( SkillRegistry::all() );
+	}
+
+	/**
+	 * Keep the prompt records whose skill is available to the current user and connection.
+	 *
+	 * @param array<int, mixed> $prompts Prompt records about to be listed.
+	 *
+	 * @return array<int, mixed>
+	 * @since 1.7.0
+	 */
+	public static function visible( array $prompts ): array {
+		$available = SkillRegistry::available();
+
+		return array_values(
+			array_filter(
+				$prompts,
+				static fn( $prompt ): bool => ! is_object( $prompt ) || ! method_exists( $prompt, 'getName' ) || isset( $available[ $prompt->getName() ] )
+			)
+		);
+	}
+
+	/**
+	 * Build the prompts for a set of skills.
+	 *
+	 * @param array<string, Skill> $skills The skills.
+	 *
+	 * @return list<McpPrompt>
+	 * @since 1.7.0
+	 */
+	private static function build_all( array $skills ): array {
 		$prompts = [];
 
-		foreach ( SkillRegistry::available() as $skill ) {
+		foreach ( $skills as $skill ) {
 			$prompt = self::build_prompt( $skill );
 			if ( $prompt instanceof McpPrompt ) {
 				$prompts[] = $prompt;
@@ -73,14 +110,15 @@ class SkillLoader {
 	/**
 	 * Build one prompt.
 	 *
+	 * Availability and the body are read when the prompt is fetched, not when it is built.
+	 *
 	 * @param Skill $skill The skill.
 	 *
 	 * @return McpPrompt|null
 	 * @since 1.7.0
 	 */
 	private static function build_prompt( Skill $skill ): ?McpPrompt {
-		$body = $skill->body();
-		if ( $body === '' ) {
+		if ( $skill->body() === '' ) {
 			return null;
 		}
 
@@ -88,7 +126,12 @@ class SkillLoader {
 		$config = [
 			'name'        => $slug,
 			'description' => $skill->summary(),
-			'handler'     => static function () use ( $slug, $body ): array {
+			'handler'     => static function () use ( $slug ): array {
+				$current = SkillRegistry::available()[ $slug ] ?? null;
+				if ( ! $current instanceof Skill ) {
+					return [ 'messages' => [] ];
+				}
+
 				AbilitySkills::served( $slug, 'prompt' );
 
 				return [
@@ -97,14 +140,14 @@ class SkillLoader {
 							'role'    => 'user',
 							'content' => [
 								'type' => 'text',
-								'text' => $body,
+								'text' => $current->body(),
 							],
 						],
 					],
 				];
 			},
-			// Static guidance; the transport's OAuth gate already authenticates.
-			'permission'  => static fn(): bool => true,
+			// The transport's OAuth gate authenticates; this only asks whether the skill is offered to this user now.
+			'permission'  => static fn(): bool => isset( SkillRegistry::available()[ $slug ] ),
 		];
 
 		if ( $skill->arguments() !== [] ) {
