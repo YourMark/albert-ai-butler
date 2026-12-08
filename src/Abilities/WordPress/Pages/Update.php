@@ -229,7 +229,9 @@ class Update extends BaseAbility {
 		}
 
 		// Create REST request.
-		$request = new WP_REST_Request( 'POST', '/wp/v2/pages/' . $page_id );
+		// A note alone is not a change: the page is read, never written.
+		$only_note = NoteInput::only_target( $args );
+		$request   = new WP_REST_Request( $only_note ? 'GET' : 'POST', '/wp/v2/pages/' . $page_id );
 		foreach ( $request_data as $key => $value ) {
 			$request->set_param( $key, $value );
 		}
@@ -269,8 +271,7 @@ class Update extends BaseAbility {
 			$result['block_issues'] = $block_issues;
 		}
 
-		// Only a note: runs as it did in 1.6.0, but is not reported as an update.
-		if ( NoteInput::only_target( $args ) ) {
+		if ( $only_note ) {
 			$result['changed'] = false;
 			$result['message'] = NoteInput::NOTHING_CHANGED;
 		}

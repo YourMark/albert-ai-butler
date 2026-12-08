@@ -166,7 +166,9 @@ class UpdateMedia extends BaseAbility {
 			return $missing;
 		}
 
-		$request = new WP_REST_Request( 'POST', '/wp/v2/media/' . $media_id );
+		// A note alone is not a change: the file is read, never written.
+		$only_note = NoteInput::only_target( $args );
+		$request   = new WP_REST_Request( $only_note ? 'GET' : 'POST', '/wp/v2/media/' . $media_id );
 		$request->set_param( 'context', 'edit' );
 
 		foreach ( self::FIELDS as $field ) {
@@ -192,12 +194,10 @@ class UpdateMedia extends BaseAbility {
 				'mime_type'   => (string) ( $data['mime_type'] ?? '' ),
 				'url'         => (string) ( $data['source_url'] ?? '' ),
 			],
-			'updated' => true,
+			'updated' => ! $only_note,
 		];
 
-		// Only a note: runs as it did in 1.6.0, but is not reported as an update.
-		if ( NoteInput::only_target( $args ) ) {
-			$result['updated'] = false;
+		if ( $only_note ) {
 			$result['message'] = NoteInput::NOTHING_CHANGED;
 		}
 

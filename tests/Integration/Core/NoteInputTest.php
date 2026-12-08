@@ -115,34 +115,45 @@ class NoteInputTest extends TestCase {
 	}
 
 	/**
-	 * A note alone is not a change: `{id, note}` runs as in 1.6.0 and says nothing changed.
+	 * A note alone is not a change: `{id, note}` writes nothing and says so.
 	 *
 	 * @return void
 	 */
 	public function test_a_note_alone_does_not_update_a_post(): void {
 		$post_id = self::factory()->post->create( [ 'post_excerpt' => 'Kept' ] );
+		$page_id = self::factory()->post->create( [ 'post_type' => 'page' ] );
+		$this->age( $post_id );
+		$this->age( $page_id );
 
+		$writes = $this->count_writes();
 		$result = wp_get_ability( 'albert/update-post' )->execute(
 			[
 				'id'   => $post_id,
 				'note' => 'Tidy up',
 			]
 		);
-
-		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
-		$this->assertFalse( $result['changed'] );
-		$this->assertSame( NoteInput::NOTHING_CHANGED, $result['message'] );
-		$this->assertSame( 'Kept', get_post( $post_id )->post_excerpt );
-
-		$page_id = self::factory()->post->create( [ 'post_type' => 'page' ] );
-		$page    = wp_get_ability( 'albert/update-page' )->execute(
+		$page   = wp_get_ability( 'albert/update-page' )->execute(
 			[
 				'id'   => $page_id,
 				'note' => 'Tidy up',
 			]
 		);
+		$count  = $writes();
+
+		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
+		$this->assertFalse( $result['changed'] );
+		$this->assertSame( NoteInput::NOTHING_CHANGED, $result['message'] );
+		$this->assertSame( $post_id, $result['id'] );
+		$this->assertNotEmpty( $result['permalink'] );
 		$this->assertIsArray( $page, is_wp_error( $page ) ? $page->get_error_message() : '' );
 		$this->assertFalse( $page['changed'] );
+
+		$this->assertSame( 0, $count, 'Nothing is written.' );
+		foreach ( [ $post_id, $page_id ] as $id ) {
+			clean_post_cache( $id );
+			$this->assertSame( '2020-01-01 00:00:00', get_post( $id )->post_modified_gmt );
+			$this->assertSame( [], wp_get_post_revisions( $id ) );
+		}
 	}
 
 	/**
@@ -167,13 +178,15 @@ class NoteInputTest extends TestCase {
 	}
 
 	/**
-	 * Update-media takes `{id, note}` as a no-op too, and says so.
+	 * Update-media takes `{id, note}` as a no-op too: no write, and it says so.
 	 *
 	 * @return void
 	 */
 	public function test_a_note_alone_does_not_update_media(): void {
 		$attachment = self::factory()->attachment->create_object( 'acme.jpg', 0, [ 'post_mime_type' => 'image/jpeg' ] );
+		$this->age( $attachment );
 
+		$writes = $this->count_writes();
 		$result = wp_get_ability( 'albert/update-media' )->execute(
 			[
 				'id'   => $attachment,
@@ -181,9 +194,58 @@ class NoteInputTest extends TestCase {
 			]
 		);
 
+		$this->assertSame( 0, $writes() );
 		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
 		$this->assertFalse( $result['updated'] );
 		$this->assertSame( NoteInput::NOTHING_CHANGED, $result['message'] );
+		$this->assertSame( $attachment, $result['media']['id'] );
+		clean_post_cache( $attachment );
+		$this->assertSame( '2020-01-01 00:00:00', get_post( $attachment )->post_modified_gmt );
+	}
+
+	/**
+	 * Date a post back, so a write shows in its modified date.
+	 *
+	 * @param int $post_id The post.
+	 *
+	 * @return void
+	 */
+	private function age( int $post_id ): void {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Test setup.
+		$wpdb->update(
+			$wpdb->posts,
+			[
+				'post_modified'     => '2020-01-01 00:00:00',
+				'post_modified_gmt' => '2020-01-01 00:00:00',
+			],
+			[ 'ID' => $post_id ]
+		);
+		clean_post_cache( $post_id );
+	}
+
+	/**
+	 * Start counting writes to posts and their meta; Albert's own log is not the call's write.
+	 *
+	 * @return callable(): int Stops counting and returns the count.
+	 */
+	private function count_writes(): callable {
+		global $wpdb;
+
+		$writes  = 0;
+		$pattern = '/^\s*(UPDATE|INSERT|DELETE|REPLACE)\b.*`?(' . preg_quote( $wpdb->posts, '/' ) . '|' . preg_quote( $wpdb->postmeta, '/' ) . ')`?\s/is';
+		$count   = static function ( $query ) use ( &$writes, $pattern ) {
+			if ( preg_match( $pattern, (string) $query ) === 1 ) {
+				++$writes;
+			}
+			return $query;
+		};
+		add_filter( 'query', $count );
+
+		return static function () use ( $count, &$writes ): int {
+			remove_filter( 'query', $count );
+			return $writes;
+		};
 	}
 
 	/**

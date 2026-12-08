@@ -125,8 +125,8 @@ final class NoteInput {
 	/**
 	 * Whether a call names only its target, once Albert's note is taken out.
 	 *
-	 * Such a call ran as a no-op in 1.6.0, where `note` was an ignored key, so
-	 * it still runs; the ability then says nothing changed.
+	 * The schema accepts `{id, note}`, so the ability reads its target instead
+	 * of writing and says nothing changed.
 	 *
 	 * @param array<string, mixed> $args The ability's input, without Albert's note.
 	 * @param string               $key  The input that names the target.
