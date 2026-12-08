@@ -145,7 +145,7 @@ const panel = '#albert-notifications';
 const crossIn = ( scope, id ) => `${ scope } [data-albert-dismiss="${ id }"]`;
 const line = '.albert-attention__item--ignored';
 const dismissedText =
-	"Dismissed. I'll bring it up again only if something changes.";
+	'Dismissed. Albert shows it again only if something changes.';
 const abilities = '5 new abilities are switched off until you review them';
 
 const press = async ( tab, selector ) => {
@@ -523,6 +523,26 @@ try {
 						window.innerWidth
 				)
 			);
+		}
+	);
+
+	await run(
+		'phone: the bell stays in the tab row and the panel is inset',
+		{ motion: 'reduce', width: 375, state: 'two' },
+		async ( tab ) => {
+			await tab.click( '.albert-bell' );
+			const box = await tab.evaluate( () => {
+				const rect = ( selector ) =>
+					document.querySelector( selector ).getBoundingClientRect();
+				return {
+					bell: rect( '.albert-bell' ),
+					tabs: rect( '.albert-nav__list' ),
+					panel: rect( '#albert-notifications' ),
+				};
+			} );
+			assert.ok( box.bell.top < box.tabs.bottom, 'bell on the tab row' );
+			assert.ok( box.panel.left >= 12, 'panel inset on the start' );
+			assert.ok( box.panel.right <= 375 - 12, 'panel inset on the end' );
 		}
 	);
 

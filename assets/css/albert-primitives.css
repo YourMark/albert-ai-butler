@@ -720,7 +720,10 @@
 	display: flex;
 	align-items: stretch;
 	gap: var(--albert-space-400);
-	flex-wrap: wrap;
+
+	/* One row at every width: the tabs scroll and the bell stays at their end,
+	   instead of taking a row of its own on a phone. */
+	flex-wrap: nowrap;
 
 	/* As wide as the page below it, so the bell at the end lines up with the
 	   content's end edge instead of the window's. */
@@ -749,6 +752,7 @@
 
 .albert-nav__list {
 	display: flex;
+	min-inline-size: 0;
 	align-items: stretch;
 	gap: var(--albert-space-100);
 	margin: 0;

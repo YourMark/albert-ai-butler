@@ -453,6 +453,23 @@
 	box-shadow: var(--albert-shadow-overlay);
 }
 
+/* Narrow: inset from both edges of the bar rather than hanging off the bell. */
+@media screen and (max-width: 600px) {
+
+	.albert-nav {
+		position: relative;
+	}
+
+	.albert-nav__notifications {
+		position: static;
+	}
+
+	.albert-notifications {
+		inset-inline: var(--albert-space-400);
+		inline-size: auto;
+	}
+}
+
 .albert-notifications__header {
 	display: flex;
 	flex: none;
