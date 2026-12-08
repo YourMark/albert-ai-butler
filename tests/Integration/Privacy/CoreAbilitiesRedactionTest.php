@@ -87,7 +87,12 @@ class CoreAbilitiesRedactionTest extends TestCase {
 		// Off for connections by default; these tests check its masking, not its switch.
 		AbilitiesState::set_enabled( 'core/content-query', true );
 
-		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$admin = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		// On a network only a network administrator may edit, and so be shown, every user's details.
+		if ( is_multisite() ) {
+			grant_super_admin( $admin );
+		}
+		wp_set_current_user( $admin );
 		ConnectionContext::set( 'client-1' );
 	}
 
@@ -186,6 +191,9 @@ class CoreAbilitiesRedactionTest extends TestCase {
 	 * @return void
 	 */
 	public function test_settings_get_masks_the_email_only(): void {
+		if ( is_multisite() ) {
+			$this->markTestSkipped( 'WordPress registers the site address and admin email settings on a single site only.' );
+		}
 		$this->set_mode( 'strict' );
 		update_option( 'blogdescription', 'Just another site' );
 
