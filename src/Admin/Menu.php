@@ -194,6 +194,7 @@ class Menu implements Hookable {
 							<li class="albert-nav__item">
 								<a
 									class="albert-nav__link"
+									data-label="<?php echo esc_attr( $item['label'] ); ?>"
 									href="<?php echo esc_url( $item['url'] ); ?>"
 									<?php echo $is_current ? 'aria-current="page"' : ''; ?>
 								><?php echo esc_html( $item['label'] ); ?></a>

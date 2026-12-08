@@ -733,16 +733,10 @@
 .albert-nav__inner {
 	display: flex;
 	align-items: stretch;
-	gap: var(--albert-space-400);
 
 	/* One row at every width: the tabs scroll and the bell stays at their end,
 	   instead of taking a row of its own on a phone. */
 	flex-wrap: nowrap;
-
-	/* As wide as the page below it, so the bell at the end lines up with the
-	   content's end edge instead of the window's. */
-	box-sizing: content-box;
-	max-inline-size: var(--albert-page-width);
 	padding-inline-end: var(--albert-space-500);
 }
 
@@ -781,7 +775,8 @@
 
 .albert-nav__link {
 	display: flex;
-	align-items: center;
+	flex-direction: column;
+	justify-content: center;
 	/* Tall enough that the notification bell's badge, which overhangs the
 	   bell's top corner by 9px, stays inside the bar: above it, WordPress's
 	   admin bar would cover it. */
@@ -792,6 +787,16 @@
 	text-decoration: none;
 	white-space: nowrap;
 	border-bottom: 3px solid transparent;
+}
+
+/* Reserves the current tab's semibold width on every tab, so the row, and the
+   bell after it, sit at the same place on every screen. */
+.albert-nav__link::after {
+	content: attr(data-label);
+	block-size: 0;
+	overflow: hidden;
+	visibility: hidden;
+	font-weight: var(--albert-font-weight-semibold);
 }
 
 .albert-nav__link:hover,

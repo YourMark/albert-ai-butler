@@ -6,7 +6,7 @@
  * Runs without WordPress: the unit stubs stand in for core, and the state
  * comes from the reference in docs/design/notification-center.
  *
- * Usage: php tests/Dashboard/render-fixture.php busy|calm|two|warnings|addon|status
+ * Usage: php tests/Dashboard/render-fixture.php busy|calm|two|warnings|addon|status [rtl] [current tab]
  * Or, for what the refresh endpoint answers: php tests/Dashboard/render-fixture.php items limit,skills
  *
  * @package Albert
@@ -171,10 +171,9 @@ $set = NotificationSet::from_items( Albert\Admin\Dashboard\FirstSeen::stamp( arr
 		<nav class="albert-nav__menu" aria-label="Albert">
 			<span class="albert-nav__brand">Albert</span>
 			<ul class="albert-nav__list">
-				<li class="albert-nav__item"><a class="albert-nav__link" href="#" aria-current="page">Dashboard</a></li>
-				<li class="albert-nav__item"><a class="albert-nav__link" href="#">Abilities</a></li>
-				<li class="albert-nav__item"><a class="albert-nav__link" href="#">Skills</a></li>
-				<li class="albert-nav__item"><a class="albert-nav__link" href="#">Connections</a></li>
+				<?php foreach ( [ 'Dashboard', 'Abilities', 'Skills', 'Context', 'Connections', 'Approvals', 'Settings' ] as $tab_label ) : ?>
+					<li class="albert-nav__item"><a class="albert-nav__link" data-label="<?php echo $tab_label; ?>" href="#"<?php echo $tab_label === ( $argv[3] ?? 'Dashboard' ) ? ' aria-current="page"' : ''; ?>><?php echo $tab_label; ?></a></li>
+				<?php endforeach; ?>
 			</ul>
 		</nav>
 		<?php ( new NotificationCenter() )->render(); ?>

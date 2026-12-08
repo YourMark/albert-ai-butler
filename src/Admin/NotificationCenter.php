@@ -21,7 +21,7 @@ use Albert\Admin\Dashboard\Placement;
 use Albert\Contracts\Interfaces\Hookable;
 
 /**
- * The notification center: a bell at the end of Albert's tab bar that opens a
+ * The notification center: a bell after Albert's last tab that opens a
  * panel listing every problem and warning.
  *
  * Lives only on Albert's own screens. There is deliberately no counter in the
