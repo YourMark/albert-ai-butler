@@ -2,7 +2,7 @@
  * Albert → Skills screen.
  *
  * A read-only library of every skill in the doc-21 registry, on the same
- * DataViews table Abilities uses (search, filter, sort, density, a table/grid
+ * data views table Abilities uses (search, filter, sort, density, a table/grid
  * switch), so this screen matches the one it was scoped to mirror
  * (docs/features/23-skills.md's Claude Code prompt: "mirror Abilities screen
  * conventions"). Data loads once over REST and is filtered/sorted/paginated
@@ -10,7 +10,11 @@
  * opens the read-only detail fly-in; there is nothing to enable, disable, or
  * bulk-act on; 23a ships visibility only.
  */
-import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
+import {
+	DataViews,
+	filterSortAndPaginate,
+	focusItem,
+} from '../shared/data-views';
 import { Spinner } from '@wordpress/components';
 import {
 	useCallback,
@@ -97,8 +101,7 @@ export default function SkillsApp() {
 	}, [] );
 
 	// Source filter options are the deduped union of every source present in
-	// the loaded data, same reasoning as Abilities' badge filter: options
-	// reflect what's actually here rather than a hardcoded list.
+	// the loaded data, so they reflect what is here, not a hardcoded list.
 	const sources = useMemo( () => {
 		const seen = new Set();
 		items.forEach( ( item ) => seen.add( item.source ) );
@@ -143,7 +146,10 @@ export default function SkillsApp() {
 
 	const getItemId = useCallback( ( item ) => item.slug, [] );
 	const onClickItem = useCallback( ( item ) => setOpenSlug( item.slug ), [] );
-	const onCloseFlyIn = useCallback( () => setOpenSlug( null ), [] );
+	const onCloseFlyIn = useCallback( () => {
+		setOpenSlug( null );
+		focusItem( openSlug );
+	}, [ openSlug ] );
 
 	const openItem = useMemo(
 		() => items.find( ( item ) => item.slug === openSlug ) || null,
@@ -152,7 +158,7 @@ export default function SkillsApp() {
 
 	return (
 		<div className="albert-page albert-page--full albert-skills">
-			<header
+			<div
 				className="albert-page__header albert-skills__header"
 				aria-hidden={ openItem ? true : undefined }
 				inert={ openItem ? '' : undefined }
@@ -181,7 +187,7 @@ export default function SkillsApp() {
 						</div>
 					) }
 				</div>
-			</header>
+			</div>
 
 			{ error && (
 				<div
@@ -193,13 +199,13 @@ export default function SkillsApp() {
 			) }
 
 			{ /*
-			   * The list below can be complete and reach nobody: switching off
-			   * `albert/get-skill` suppresses the entire skills index, so no
-			   * assistant is ever told any of this exists. Said here because
-			   * this is the screen somebody looks at to find out whether their
-			   * skills are working — the Abilities screen shows the switch, but
-			   * not what it costs.
-			   */ }
+			 * The list below can be complete and reach nobody: switching off
+			 * `albert/get-skill` suppresses the entire skills index, so no
+			 * assistant is ever told any of this exists. Said here because
+			 * this is the screen somebody looks at to find out whether their
+			 * skills are working — the Abilities screen shows the switch, but
+			 * not what it costs.
+			 */ }
 			{ ! isLoading && ! isReachable && items.length > 0 && (
 				<p className="albert-hint albert-hint--warning">
 					{ __(

@@ -2,7 +2,7 @@
 /**
  * Abilities Payload
  *
- * Builds the normalized abilities dataset consumed by the DataViews admin app.
+ * Builds the normalized abilities dataset consumed by the Abilities admin app.
  *
  * @package Albert
  * @subpackage Admin
@@ -13,7 +13,9 @@ namespace Albert\Admin;
 
 use Albert\Core\AbilitiesRegistry;
 use Albert\Core\AbilitiesState;
+use Albert\Core\AbilityReview;
 use Albert\Core\AnnotationPresenter;
+use Albert\Core\Deprecations;
 use Albert\Core\EnvironmentPolicy;
 use Albert\Logging\Repository as LoggingRepository;
 
@@ -38,7 +40,7 @@ class AbilitiesPayload {
 	 *     abilities: array<int, array<string, mixed>>,
 	 *     categories: array<int, array{value: string, label: string}>,
 	 *     sources: array<int, array{value: string, label: string}>,
-	 *     counts: array{total: int, enabled: int},
+	 *     counts: array{total: int, enabled: int, new: int},
 	 *     policy: array{environment: string, policy: string, source: string}|null
 	 * }
 	 * @since 1.3.0
@@ -46,6 +48,7 @@ class AbilitiesPayload {
 	public static function build(): array {
 		$categories = function_exists( 'wp_get_ability_categories' ) ? wp_get_ability_categories() : [];
 		$disabled   = AbilitiesState::disabled();
+		$pending    = AbilityReview::pending();
 		$roles      = self::roles();
 
 		if ( has_filter( 'albert/abilities/required_capability' ) ) {
@@ -76,13 +79,17 @@ class AbilitiesPayload {
 		$category_opts = [];
 		$source_opts   = [];
 		$enabled_count = 0;
+		$new_count     = 0;
 
 		foreach ( $all as $ability ) {
-			$row         = self::row_from_ability( $ability, $categories, $disabled, $logs[ $ability->get_name() ] ?? null );
+			$row         = self::row_from_ability( $ability, $categories, $disabled, $pending, $logs[ $ability->get_name() ] ?? null );
 			$abilities[] = $row;
 
 			if ( $row['enabled'] ) {
 				++$enabled_count;
+			}
+			if ( $row['isNew'] ) {
+				++$new_count;
 			}
 			if ( $row['category'] !== '' && ! isset( $category_opts[ $row['category'] ] ) ) {
 				$category_opts[ $row['category'] ] = $row['categoryLabel'];
@@ -110,6 +117,7 @@ class AbilitiesPayload {
 			'counts'     => [
 				'total'   => count( $abilities ),
 				'enabled' => $enabled_count,
+				'new'     => $new_count,
 			],
 			'policy'     => EnvironmentPolicy::is_active() ? EnvironmentPolicy::current() : null,
 		];
@@ -142,7 +150,7 @@ class AbilitiesPayload {
 		$categories = function_exists( 'wp_get_ability_categories' ) ? wp_get_ability_categories() : [];
 		$log        = ( new LoggingRepository() )->latest_for_ability( $ability_id );
 
-		return self::row_from_ability( $ability, $categories, AbilitiesState::disabled(), $log );
+		return self::row_from_ability( $ability, $categories, AbilitiesState::disabled(), AbilityReview::pending(), $log );
 	}
 
 	/**
@@ -151,17 +159,27 @@ class AbilitiesPayload {
 	 * @param \WP_Ability          $ability    The ability.
 	 * @param array<string, mixed> $categories Map from wp_get_ability_categories().
 	 * @param array<int, string>   $disabled   Disabled ability IDs.
+	 * @param array<string, int>   $pending    Abilities awaiting review, from {@see AbilityReview::pending()}.
 	 * @param object|null          $log        Latest log row for this ability, or null.
 	 *
 	 * @return array<string, mixed>
 	 * @since 1.3.0
+	 * @since 1.7.0 Takes the abilities awaiting review and sets `isNew`; sets `deprecated` and its badge.
 	 */
-	private static function row_from_ability( \WP_Ability $ability, array $categories, array $disabled, ?object $log = null ): array {
+	private static function row_from_ability( \WP_Ability $ability, array $categories, array $disabled, array $pending, ?object $log = null ): array {
 		$id          = $ability->get_name();
 		$meta        = (array) $ability->get_meta();
 		$annotations = isset( $meta['annotations'] ) && is_array( $meta['annotations'] ) ? $meta['annotations'] : [];
 		$chips       = AnnotationPresenter::chips_for( $annotations, $id );
 		$source      = AbilitiesRegistry::get_ability_source( $id );
+		// Only for a switched-on ability: a switched-off one is not in use, so nothing needs changing.
+		$deprecation = in_array( $id, $disabled, true ) ? null : Deprecations::get( $id );
+		$deprecated  = $deprecation === null ? null : [
+			'since'       => $deprecation->since,
+			'replacement' => $deprecation->replacement,
+			'removal'     => $deprecation->removal,
+			'message'     => Deprecations::owner_message( $deprecation ),
+		];
 
 		$row = [
 			'id'              => $id,
@@ -179,12 +197,25 @@ class AbilitiesPayload {
 			'supplierLabel'   => $source['label'],
 			'operation'       => $chips[0]['key'] ?? 'undeclared',
 			'enabled'         => ! in_array( $id, $disabled, true ),
+			// Added since the toggles were saved and not reviewed yet.
+			'isNew'           => isset( $pending[ $id ] ),
+			// When it was first seen, so the screen can undo a review exactly.
+			'newSince'        => $pending[ $id ] ?? null,
 			// Deprecated since 1.6.0, always empty: a permission check is code, so no
 			// capability can be read from it. Kept for add-ons that read the row.
 			'capability'      => '',
 			'capabilityRoles' => [],
 			'lastUsed'        => self::last_used( $log ),
-			'badges'          => [],
+			'badges'          => $deprecated === null ? [] : [
+				[
+					'id'    => 'deprecated',
+					'label' => __( 'Deprecated', 'albert-ai-butler' ),
+					'tone'  => 'warning',
+					'title' => $deprecated['message'],
+				],
+			],
+			// Where the deprecation applies: what replaces it and when it goes.
+			'deprecated'      => $deprecated,
 			'inputs'          => self::inputs( $ability->get_input_schema() ),
 			'output'          => self::output( $ability->get_output_schema() ),
 			'annotations'     => array_map(

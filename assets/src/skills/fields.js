@@ -12,16 +12,20 @@ import { __ } from '@wordpress/i18n';
 import { SINGLE_SELECT } from '../shared/ToolbarControls';
 
 /**
- * The "Skill" cell: name and a one-line summary.
+ * The "Skill" cell: name and a one-line summary. Only the name opens the row,
+ * so it alone names the button.
  *
- * @param {Object} props      Render props.
- * @param {Object} props.item The skill row.
+ * @param {Object}   props            Render props.
+ * @param {Object}   props.item       The skill row.
+ * @param {Function} props.OpenButton The row's open button, from the layout.
  * @return {Element} The cell.
  */
-function SkillCell( { item } ) {
+function SkillCell( { item, OpenButton } ) {
 	return (
 		<div className="albert-skill-cell">
-			<span className="albert-skill-cell__slug">{ item.slug }</span>
+			<OpenButton item={ item }>
+				<span className="albert-skill-cell__slug">{ item.slug }</span>
+			</OpenButton>
 			{ item.summary && (
 				<span className="albert-skill-cell__desc">
 					{ item.summary }

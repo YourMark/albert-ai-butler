@@ -11,6 +11,10 @@ namespace Albert\Database;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Core\AbilitiesRegistry;
+use Albert\Core\AbilitiesState;
+use Albert\Core\AbilityReview;
+
 /**
  * Installer class
  *
@@ -61,6 +65,7 @@ class Installer {
 		'albert_disabled_abilities',
 		'albert_abilities_saved',
 		'albert_known_abilities',
+		'albert_abilities_to_review',
 		'albert_abilities_view_mode',
 		'albert_rewrite_version',
 		'albert_oauth_encryption_key',
@@ -77,6 +82,12 @@ class Installer {
 		'albert_context',
 		// Where the site runs, chosen in the connect guide.
 		'albert_site_location',
+		// Warnings dismissed in the notification center, for the whole site.
+		'albert_ignored_attention',
+		// Pre-1.7.0 dismissals waiting to move into albert_ignored_attention.
+		'albert_ignored_attention_legacy',
+		// When each notification first appeared.
+		'albert_attention_first_seen',
 		// Legacy options retired in earlier releases, cleared here for completeness.
 		'albert_logging_db_version',
 		'albert_oauth_db_version',
@@ -93,11 +104,11 @@ class Installer {
 	const USER_META = [
 
 		/*
-		 * Per-user dismissals of "Needs your attention" items, the literal
-		 * value of Attention::DISMISSED_META. Spelled out rather than
-		 * imported: uninstall runs without the admin bootstrapped, so this
-		 * class must not depend on one loading.
+		 * Spelled out rather than imported: uninstall runs without the admin
+		 * bootstrapped, so this class must not depend on one loading.
 		 *
+		 * `albert_dismissed_attention` held per-user dismissals before 1.7.0
+		 * and is moved on upgrade; listed for a site that skipped that.
 		 * `albert_dismissed_domain_host` used to be listed here and is gone.
 		 * Nothing in the plugin ever read or wrote it.
 		 */
@@ -192,7 +203,93 @@ class Installer {
 			}
 		}
 
+		// Abilities the previous release switched off as new lived only in a
+		// one-day transient; whatever is still in it goes on the review list.
+		if ( version_compare( $stored, '1.7.0', '<' ) ) {
+			self::migrate_new_abilities_transient();
+
+			self::migrate_attention_dismissals();
+		}
+
 		self::stamp_version();
+	}
+
+	/**
+	 * Carry the per-user attention dismissals of a pre-1.7.0 release over to the site.
+	 *
+	 * Dismissals that have not lapsed (90 days) are kept as `id => time`, the
+	 * latest per id, for {@see \Albert\Admin\Dashboard\Dismissed::adopt_legacy()}
+	 * to move into the site-wide store the first time each item is current:
+	 * the new store needs the item's fingerprint, which cannot be computed
+	 * this early. A flat list of ids predates timestamps and counts as lapsed,
+	 * as it did in 1.6.0. Then the per-user meta goes.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	private static function migrate_attention_dismissals(): void {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- One-off upgrade read across every user.
+		$rows   = $wpdb->get_col( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->usermeta} WHERE meta_key = %s", 'albert_dismissed_attention' ) );
+		$cutoff = time() - ( 90 * DAY_IN_SECONDS );
+		$kept   = [];
+
+		foreach ( $rows as $row ) {
+			$dismissals = maybe_unserialize( $row );
+
+			if ( ! is_array( $dismissals ) ) {
+				continue;
+			}
+
+			foreach ( $dismissals as $id => $when ) {
+				if ( is_string( $id ) && is_numeric( $when ) && (int) $when > $cutoff ) {
+					$kept[ $id ] = max( (int) $when, $kept[ $id ] ?? 0 );
+				}
+			}
+		}
+
+		if ( $kept !== [] ) {
+			update_option( 'albert_ignored_attention_legacy', $kept, false );
+		}
+
+		delete_metadata( 'user', 0, 'albert_dismissed_attention', '', true );
+	}
+
+	/**
+	 * Move the abilities a pre-1.7.0 release flagged as new onto the review list.
+	 *
+	 * Before 1.7.0 the only record of which abilities were new was the
+	 * `albert_new_abilities_disabled` transient: kept a day, and deleted by the
+	 * first admin page that showed its notice. It is the only reliable source,
+	 * so nothing else is guessed: a site whose transient is gone gets nothing
+	 * flagged, and what is switched off stays off. An ability switched on since
+	 * was reviewed, so it is left out.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	private static function migrate_new_abilities_transient(): void {
+		$flagged = get_transient( 'albert_new_abilities_disabled' );
+
+		if ( is_array( $flagged ) && $flagged !== [] ) {
+			// The saved list, not AbilitiesState::disabled(): its fresh-install
+			// fallback reads the registry, which must not start this early. Only
+			// a site with saved toggles ever had this transient.
+			$saved     = array_map( 'strval', (array) get_option( AbilitiesState::OPTION, [] ) );
+			$still_off = array_intersect( array_map( 'strval', $flagged ), $saved );
+
+			AbilityReview::add(
+				array_values(
+					array_filter(
+						$still_off,
+						static fn( string $id ): bool => ! AbilitiesRegistry::is_transport_ability( $id )
+					)
+				)
+			);
+		}
+
+		delete_transient( 'albert_new_abilities_disabled' );
 	}
 
 	/**

@@ -14,8 +14,10 @@ defined( 'ABSPATH' ) || exit;
 use Albert\Admin\Connections\ConnectDialog;
 use Albert\Admin\Connections\UserPickerModal;
 use Albert\Admin\Dashboard\AddonState;
+use Albert\Admin\Dashboard\AttentionCard;
 use Albert\Admin\Dashboard\Attention;
 use Albert\Admin\Dashboard\Recommendations;
+use Albert\Admin\Dashboard\StatusCard;
 use Albert\Admin\Dashboard\Suggestions;
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\Core\AbilitiesRegistry;
@@ -125,7 +127,6 @@ class Dashboard implements Hookable {
 	 * @since 1.0.0
 	 */
 	public function register_hooks(): void {
-		add_action( 'wp_ajax_' . Attention::DISMISS_ACTION, [ $this, 'handle_dismiss_attention' ] );
 		add_action( 'admin_menu', [ $this, 'add_menu_pages' ], Menu::POSITION_DASHBOARD );
 		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_assets' ] );
 	}
@@ -208,9 +209,8 @@ class Dashboard implements Hookable {
 			'albert-admin',
 			'albertAdmin',
 			[
-				'ajaxUrl'      => admin_url( 'admin-ajax.php' ),
-				'dismissNonce' => wp_create_nonce( Attention::DISMISS_ACTION ),
-				'i18n'         => [
+				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+				'i18n'    => [
 					'copied'     => __( 'Copied!', 'albert-ai-butler' ),
 					'copyFailed' => __( 'Copy failed', 'albert-ai-butler' ),
 				],
@@ -294,20 +294,15 @@ class Dashboard implements Hookable {
 	}
 
 	/**
-	 * State B: setup complete.
-	 *
-	 * Status banner, then the figures this site can actually compute, then the
-	 * two-column body: what happened recently on the left, where to point an
-	 * assistant on the right.
+	 * The status card's calm state: connected and ready.
 	 *
 	 * @param int                             $active_connections Live connection count.
 	 * @param array{enabled: int, total: int} $abilities         Ability counts.
-	 * @param string                          $mcp_endpoint       The MCP endpoint URL.
 	 *
 	 * @return void
-	 * @since 1.4.0
+	 * @since 1.7.0
 	 */
-	private function render_complete_state( int $active_connections, array $abilities, string $mcp_endpoint ): void {
+	private function render_ready_status( int $active_connections, array $abilities ): void {
 		?>
 		<section class="albert-setupdone">
 			<span class="albert-setupdone__icon dashicons dashicons-yes-alt" aria-hidden="true"></span>
@@ -333,6 +328,32 @@ class Dashboard implements Hookable {
 				</p>
 			</div>
 		</section>
+		<?php
+	}
+
+	/**
+	 * State B: setup complete.
+	 *
+	 * Status banner, then the figures this site can actually compute, then the
+	 * two-column body: what happened recently on the left, where to point an
+	 * assistant on the right.
+	 *
+	 * @param int                             $active_connections Live connection count.
+	 * @param array{enabled: int, total: int} $abilities         Ability counts.
+	 * @param string                          $mcp_endpoint       The MCP endpoint URL.
+	 *
+	 * @return void
+	 * @since 1.4.0
+	 */
+	private function render_complete_state( int $active_connections, array $abilities, string $mcp_endpoint ): void {
+		$problems = NotificationCenter::current()->status;
+
+		if ( $problems !== [] ) {
+			( new StatusCard() )->render( $problems );
+		} else {
+			$this->render_ready_status( $active_connections, $abilities );
+		}
+		?>
 
 		<?php $this->render_stat_row( $abilities, $active_connections ); ?>
 
@@ -382,6 +403,12 @@ class Dashboard implements Hookable {
 		$mine          = $this->get_my_latest_connection();
 		$done          = ( $has_allowed_users ? 1 : 0 ) + ( $mine !== null ? 1 : 0 );
 		$total         = 3;
+		$problems      = NotificationCenter::current()->status;
+
+		// Setup cannot finish while assistants can't connect, so say why first.
+		if ( $problems !== [] ) {
+			( new StatusCard() )->render( $problems );
+		}
 		?>
 		<div class="albert-dashboard__split">
 			<section class="albert-card albert-setup">
@@ -788,7 +815,7 @@ class Dashboard implements Hookable {
 						<li><?php esc_html_e( 'See what was sent and what came back, errors included', 'albert-ai-butler' ); ?></li>
 					</ul>
 					<?php if ( $premium_installed ) { ?>
-						<a class="button button-primary albert-upsell-cta__button" href="<?php echo esc_url( AddonState::activation_url( 'Albert Premium Service' ) ); ?>">
+						<a class="button albert-upsell-cta__button" href="<?php echo esc_url( AddonState::activation_url( 'Albert Premium Service' ) ); ?>">
 							<?php esc_html_e( 'Switch it on', 'albert-ai-butler' ); ?>
 						</a>
 					<?php } else { ?>
@@ -853,202 +880,14 @@ class Dashboard implements Hookable {
 	}
 
 	/**
-	 * Dismiss one attention item for the current user.
-	 *
-	 * Capability first, then the nonce, then the allow-list: only an item that
-	 * currently exists and declares itself dismissible can be dismissed, so a
-	 * crafted id cannot silence a warning the owner is not allowed to silence.
-	 * That matters because the consequential items (a connection about to be
-	 * dropped) are exactly the ones somebody might want gone.
-	 *
-	 * @return void
-	 * @since 1.4.0
-	 */
-	public function handle_dismiss_attention(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( [ 'message' => __( 'Insufficient permissions.', 'albert-ai-butler' ) ], 403 );
-		}
-
-		check_ajax_referer( Attention::DISMISS_ACTION, 'nonce' );
-
-		$id = isset( $_POST['id'] ) ? sanitize_text_field( wp_unslash( $_POST['id'] ) ) : '';
-
-		if ( $id === '' ) {
-			wp_send_json_error( [ 'message' => __( 'Nothing to dismiss.', 'albert-ai-butler' ) ], 400 );
-		}
-
-		$attention = new Attention();
-		$allowed   = false;
-
-		foreach ( $attention->items() as $item ) {
-			if ( (string) ( $item['id'] ?? '' ) === $id && Attention::is_dismissible( $item ) ) {
-				$allowed = true;
-				break;
-			}
-		}
-
-		if ( ! $allowed ) {
-			wp_send_json_error( [ 'message' => __( 'That item cannot be dismissed.', 'albert-ai-butler' ) ], 400 );
-		}
-
-		Attention::dismiss( $id, get_current_user_id() );
-
-		wp_send_json_success();
-	}
-
-	/**
 	 * Render "Needs your attention".
 	 *
-	 * Always rendered, never hidden when empty. A card that disappears when
-	 * there is nothing wrong is indistinguishable from one that is broken, and
-	 * the value of this card is that an owner can glance at it and trust the
-	 * absence of items.
-	 *
-	 * What qualifies as an item lives in {@see Attention}; this only draws what
-	 * it is handed.
-	 *
 	 * @return void
 	 * @since 1.4.0
+	 * @since 1.7.0 Drawn by {@see AttentionCard}.
 	 */
 	private function render_attention_card(): void {
-		$items = ( new Attention() )->items();
-		?>
-		<?php $empty_text = __( 'Nothing right now. Anything that needs a decision from you shows up here.', 'albert-ai-butler' ); ?>
-		<?php
-		/*
-		 * The count sentence and the dismissal announcement are rewritten in JS
-		 * after an item goes, so their translations have to travel with the
-		 * markup: this script is not a wp-i18n consumer, and hardcoding English
-		 * in it would leave every non-English site with a stale count in one
-		 * language and a heading in another.
-		 */
-
-		/* translators: %d: how many things need attention */
-		$count_one = __( '%d thing Albert noticed on this site.', 'albert-ai-butler' );
-
-		/* translators: %d: how many things need attention */
-		$count_many = __( '%d things Albert noticed on this site.', 'albert-ai-butler' );
-
-		$dismissed_text = __( 'Item dismissed.', 'albert-ai-butler' );
-		?>
-		<section
-			class="albert-card albert-attention"
-			data-empty-text="<?php echo esc_attr( $empty_text ); ?>"
-			data-count-one="<?php echo esc_attr( $count_one ); ?>"
-			data-count-many="<?php echo esc_attr( $count_many ); ?>"
-			data-dismissed-text="<?php echo esc_attr( $dismissed_text ); ?>"
-		>
-			<div class="albert-card__header">
-				<div class="albert-card__text">
-					<h2 class="albert-card__title"><?php esc_html_e( 'Needs your attention', 'albert-ai-butler' ); ?></h2>
-					<?php if ( $items !== [] ) { ?>
-						<p class="albert-card__description">
-							<?php
-							printf(
-								esc_html(
-									/* translators: %d: how many things need attention */
-									_n(
-										'%d thing Albert noticed on this site.',
-										'%d things Albert noticed on this site.',
-										count( $items ),
-										'albert-ai-butler'
-									)
-								),
-								(int) count( $items )
-							);
-							?>
-						</p>
-					<?php } ?>
-				</div>
-			</div>
-			<?php if ( $items === [] ) { ?>
-				<div class="albert-card__body albert-attention__empty">
-					<span class="dashicons dashicons-yes-alt" aria-hidden="true"></span>
-					<p><?php echo esc_html( $empty_text ); ?></p>
-				</div>
-			<?php } else { ?>
-				<div class="albert-card__body albert-card__body--flush">
-					<ul class="albert-attention__list">
-						<?php
-						foreach ( $items as $item ) {
-							$this->render_attention_item( $item );
-						}
-						?>
-					</ul>
-				</div>
-			<?php } ?>
-		</section>
-		<?php
-	}
-
-	/**
-	 * Render one attention item.
-	 *
-	 * The tone is carried by a word as well as a colour, so the severity
-	 * survives for anyone who cannot see the stripe (WCAG 1.4.1).
-	 *
-	 * @param array<string, mixed> $item Attention item.
-	 *
-	 * @return void
-	 * @since 1.4.0
-	 */
-	private function render_attention_item( array $item ): void {
-		$tone = isset( $item['tone'] ) && in_array( $item['tone'], [ 'danger', 'warning', 'info' ], true )
-			? (string) $item['tone']
-			: 'info';
-
-		$action      = isset( $item['action'] ) && is_array( $item['action'] ) ? $item['action'] : null;
-		$dismissible = Attention::is_dismissible( $item );
-		?>
-		<li class="albert-attention__item albert-attention__item--<?php echo esc_attr( $tone ); ?>">
-			<span class="albert-attention__stripe" aria-hidden="true"></span>
-			<div class="albert-attention__text">
-				<?php if ( ! empty( $item['tone_label'] ) ) { ?>
-					<span class="albert-attention__tone"><?php echo esc_html( (string) $item['tone_label'] ); ?></span>
-				<?php } ?>
-				<p class="albert-attention__title"><?php echo esc_html( (string) $item['title'] ); ?></p>
-				<?php if ( ! empty( $item['detail'] ) ) { ?>
-					<p class="albert-attention__detail"><?php echo esc_html( (string) $item['detail'] ); ?></p>
-				<?php } ?>
-			</div>
-			<?php if ( $action !== null || $dismissible ) { ?>
-				<span class="albert-attention__action">
-					<?php if ( $action !== null && ! empty( $action['url'] ) && ! empty( $action['label'] ) ) { ?>
-						<a class="button button-small" href="<?php echo esc_url( (string) $action['url'] ); ?>"<?php $this->render_data_attributes( $action['attributes'] ?? [] ); ?>><?php echo esc_html( (string) $action['label'] ); ?></a>
-					<?php } ?>
-					<?php if ( $dismissible ) { ?>
-						<button
-							type="button"
-							class="albert-attention__dismiss"
-							data-albert-dismiss-attention="<?php echo esc_attr( (string) $item['id'] ); ?>"
-						><?php esc_html_e( 'Dismiss', 'albert-ai-butler' ); ?></button>
-					<?php } ?>
-				</span>
-			<?php } ?>
-		</li>
-		<?php
-	}
-
-	/**
-	 * Print an action's `data-*` attributes, ignoring anything else.
-	 *
-	 * @param mixed $attributes Attribute name => value.
-	 *
-	 * @return void
-	 * @since 1.5.0
-	 */
-	private function render_data_attributes( $attributes ): void {
-		if ( ! is_array( $attributes ) ) {
-			return;
-		}
-
-		foreach ( $attributes as $name => $value ) {
-			if ( ! is_string( $name ) || ! preg_match( '/^data-[a-z0-9-]+$/', $name ) || ! is_scalar( $value ) ) {
-				continue;
-			}
-
-			printf( ' %1$s="%2$s"', esc_attr( $name ), esc_attr( (string) $value ) );
-		}
+		( new AttentionCard() )->render( NotificationCenter::current() );
 	}
 
 	/**
@@ -1156,7 +995,7 @@ class Dashboard implements Hookable {
 							<?php if ( ! $before_setup ) { ?>
 								<button
 									type="button"
-									class="button button-small albert-copy-button albert-suggestions__copy"
+									class="albert-button-tertiary albert-copy-button albert-suggestions__copy"
 									data-copy-target="albert-prompt-<?php echo (int) $index; ?>"
 								><?php esc_html_e( 'Copy', 'albert-ai-butler' ); ?></button>
 							<?php } ?>
@@ -1709,5 +1548,21 @@ class Dashboard implements Hookable {
 			<span class="albert-status-dot__label"><?php echo esc_html( $word ); ?></span>
 		</span>
 		<?php
+	}
+
+	/**
+	 * Dismiss one attention item.
+	 *
+	 * Not hooked: {@see NotificationCenter} answers the same ajax action.
+	 *
+	 * @since 1.4.0
+	 * @deprecated 1.7.0 Use {@see NotificationCenter::handle_dismiss()}.
+	 *
+	 * @return void
+	 */
+	public function handle_dismiss_attention(): void {
+		_deprecated_function( __METHOD__, '1.7.0', NotificationCenter::class . '::handle_dismiss' );
+
+		( new NotificationCenter() )->handle_dismiss();
 	}
 }

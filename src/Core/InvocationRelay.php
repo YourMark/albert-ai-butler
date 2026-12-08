@@ -11,6 +11,7 @@ namespace Albert\Core;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Logging\UnloggedInput;
 use WP_Ability;
 
 /**
@@ -50,9 +51,10 @@ class InvocationRelay {
 	/**
 	 * Re-emit a core invocation as `albert/abilities/invoked`.
 	 *
-	 * Passes core's arguments through untouched, in core's order, so the Albert
-	 * hook stays a faithful mirror: renaming or reshaping them here would mean
-	 * subscribers have to learn two vocabularies for one event.
+	 * Passes core's arguments through in core's order, so the Albert hook stays
+	 * a faithful mirror: renaming or reshaping them here would mean subscribers
+	 * have to learn two vocabularies for one event. Only input that must never
+	 * be logged is masked ({@see UnloggedInput}).
 	 *
 	 * @param string     $ability_name The ability being invoked.
 	 * @param mixed      $input        Raw input, before normalisation. May be null.
@@ -60,6 +62,7 @@ class InvocationRelay {
 	 *
 	 * @return void
 	 * @since 1.4.0
+	 * @since 1.7.0 Masks input that must never be logged.
 	 */
 	public function relay( string $ability_name, $input, WP_Ability $ability ): void {
 		// Wrapped for the same reason BaseAbility::guarded_execute() wraps its own
@@ -90,7 +93,7 @@ class InvocationRelay {
 			 * @param mixed      $input        Raw input, before normalisation.
 			 * @param WP_Ability $ability      The ability instance.
 			 */
-			do_action( 'albert/abilities/invoked', $ability_name, $input, $ability );
+			do_action( 'albert/abilities/invoked', $ability_name, UnloggedInput::mask( $ability_name, $input ), $ability );
 		} catch ( \Throwable $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
 			// An observer must never break the ability it observes.
 		}

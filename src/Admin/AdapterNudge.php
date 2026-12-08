@@ -97,7 +97,6 @@ class AdapterNudge implements Hookable {
 		$items[] = [
 			'id'          => 'mcp-adapter-plugin',
 			'tone'        => 'warning',
-			'tone_label'  => __( 'Needed soon', 'albert-ai-butler' ),
 			'title'       => AdapterPlugin::title(),
 			'detail'      => $can_fix
 				? AdapterPlugin::explanation()

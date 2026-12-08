@@ -1,8 +1,9 @@
 /**
  * Albert → Skills screen.
  *
- * DataViews + wp-components supply the table/grid/toolbar chrome (see
- * assets/src/skills/), themed to the site's WordPress admin color scheme.
+ * admin-data-views.css and wp-components supply the table/grid/toolbar
+ * chrome (see assets/src/shared/data-views/), themed to the site's
+ * WordPress admin color scheme.
  * The fly-in dialog shell (backdrop, frame, header, close, body scroll,
  * footer, the section/section-head/section-title pattern) lives in
  * albert-primitives.css, shared with Abilities. This file holds only what's
@@ -53,7 +54,7 @@
 	margin: 0 0 var(--albert-space-300);
 }
 
-/* White card framing the DataViews component, same shape as Abilities'. */
+/* White card framing the data views, same shape as Abilities'. */
 .albert-skills__card {
 	background: var(--albert-color-surface);
 	border: 1px solid var(--albert-color-border);
@@ -77,7 +78,7 @@
 	color: var(--albert-color-accent);
 }
 
-.albert-skill-cell:hover .albert-skill-cell__slug {
+.albert-data-views__title-button:hover .albert-skill-cell__slug {
 	text-decoration: underline;
 }
 
@@ -99,8 +100,8 @@
 
 /* The grid card and the list row both have the full width, so both afford a
    third line. */
-.dataviews-view-grid .albert-skill-cell__desc,
-.dataviews-view-list .albert-skill-cell__desc {
+.albert-data-grid .albert-skill-cell__desc,
+.albert-data-list .albert-skill-cell__desc {
 	-webkit-line-clamp: 3;
 	line-clamp: 3;
 }

@@ -97,6 +97,7 @@ use Albert\Admin\ConnectPage;
 use Albert\Admin\ContextPage;
 use Albert\Admin\Menu;
 use Albert\Admin\Dashboard;
+use Albert\Admin\NotificationCenter;
 use Albert\Admin\Settings;
 use Albert\Settings\Overrides as SettingsOverrides;
 use Albert\Settings\Storage as SettingsStorage;
@@ -309,6 +310,9 @@ class Plugin {
 			// Dashboard page (creates top-level menu and first submenu).
 			( new Dashboard( $logging_repository ) )->register_hooks();
 
+			// Bell, notification panel and the dismiss endpoints they share with the Dashboard.
+			( new NotificationCenter() )->register_hooks();
+
 			// Asks the owner to install the MCP Adapter plugin, wherever they look.
 			( new AdapterNudge() )->register_hooks();
 
@@ -416,6 +420,9 @@ class Plugin {
 	public function register_abilities(): void {
 		$this->abilities_manager = new AbilitiesManager();
 		$this->abilities_manager->register_hooks();
+
+		// Abilities being phased out: badge, notification, description and a note to the assistant.
+		( new Deprecations() )->register_hooks();
 
 		// Something read the registry earlier in `init`. WordPress no longer
 		// accepts registrations, but the manager still needs its instances
