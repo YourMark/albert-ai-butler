@@ -184,6 +184,7 @@ Website: https://yourmark.nl
 **Improvements**
 
 - Updating a user, term or pattern without changing anything no longer reports a success: the result says nothing changed. For these and for posts and pages, your assistant is told up front which fields count as a change.
+- Every skill your assistant can read as a prompt is also in its skills list, and a skill about abilities that are all switched off is no longer offered.
 
 **Fixes**
 
@@ -200,6 +201,11 @@ Website: https://yourmark.nl
 - `albert/safe_mode/held` passes the stored hold, a `PendingAction` or null, as a second argument. Listeners that take one argument are unaffected.
 - When your assistant looks at a media file, it can now also ask where the file is used: each post or page, the alt text there, whether the image is a link, its caption and the text around it. Good alt text depends on that place, not on the file alone.
 - Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
+- Skills are Agent Skills folders, `skills/<name>/SKILL.md`, with Albert's own keys under `metadata`: `requires`, `abilities` (the abilities a skill belongs to) and `priority`. `albert/skills/registry` takes `abilities` and `priority` too. `SkillCheck::problems()` checks a skill file in an add-on's tests.
+- New filter `albert/skills/conditions` lets an add-on add preconditions a skill can require.
+- A skill file's summary may span several lines (`>`, `|` or an indented next line) and use escaped quotes, and a file that starts with a byte order mark is read.
+- Deprecated: `albert/skills/files`. It still starts from Albert's own files, passed at their 1.6.0 paths (`skills/block-editor.md`), so removing or replacing one still works. Extra files now join the skills registry, so they are in the skills index as well as the prompts, and are offered as before, without their `requires`. Register skills through `albert/skills/registry` instead.
+- New filter `albert/skills/available` lets an add-on withhold a skill from a user or connection. It can only narrow what Albert offers.
 
 **Credits**
 
