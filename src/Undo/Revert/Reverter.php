@@ -457,7 +457,7 @@ final class Reverter {
 		$before_hashes = Recorder::field_hashes( Snapshot::comparable( $entity, $before ) );
 
 		if ( $operation === 'delete' ) {
-			return [ $this->plan_delete( $item, $thing, $entity, $virtual, $live, $live_hashes, $before, $before_hashes ) ];
+			return [ $this->plan_delete( $item, $thing, $entity, $virtual, $live, $live_hashes, $before, $before_hashes, in_array( 'post_password', self::secrets( $entry ), true ) ) ];
 		}
 
 		if ( ! in_array( $entity->type, [ Entity::POST, Entity::COMMENT, Entity::USER ], true ) ) {
@@ -592,12 +592,25 @@ final class Reverter {
 	 * @param array<string, string>     $live_hashes   Live field hashes.
 	 * @param array<string, mixed>      $before        Its state before.
 	 * @param array<string, string>     $before_hashes Before field hashes.
+	 * @param bool                      $password_lost Whether the change dropped a post password Albert did not keep.
 	 *
 	 * @return array<string, mixed>
 	 */
-	private function plan_delete( array $item, Thing $thing, Entity $entity, array &$virtual, ?array $live, array $live_hashes, array $before, array $before_hashes ): array {
+	private function plan_delete( array $item, Thing $thing, Entity $entity, array &$virtual, ?array $live, array $live_hashes, array $before, array $before_hashes, bool $password_lost ): array {
 		if ( $live !== null ) {
 			return $this->part( $item, $thing, $entity, null, RevertPlan::STAYS, $live_hashes === $before_hashes ? Reason::ALREADY_BACK : Reason::CHANGED_SINCE );
+		}
+
+		// The row would come back without its file.
+		if ( $entity->type === Entity::POST && ( $before['post_type'] ?? '' ) === 'attachment' ) {
+			return array_merge( $this->part( $item, $thing, $entity, null, RevertPlan::CANNOT, Recorder::REASON_FILES ), [ 'detail' => __( 'The file was deleted with it. Upload it again in Media.', 'albert-ai-butler' ) ] );
+		}
+
+		// Passwords are never kept: a protected post must not come back public.
+		$detail = null;
+		if ( $entity->type === Entity::POST && $password_lost && in_array( $before['post_status'] ?? '', [ 'publish', 'future' ], true ) ) {
+			$before['post_status'] = 'draft';
+			$detail                = __( 'Its password is never kept, so it comes back as a draft. Set a password before you publish it again.', 'albert-ai-butler' );
 		}
 
 		$op = match ( $entity->type ) {
@@ -616,6 +629,7 @@ final class Reverter {
 		return array_merge(
 			$this->part( $item, $thing, $entity, null, RevertPlan::BACK, null ),
 			[
+				'detail'  => $detail,
 				'_op'     => $op,
 				'_values' => $before,
 				'_expect' => 'absent',
@@ -776,6 +790,19 @@ final class Reverter {
 		}
 
 		return $parts;
+	}
+
+	/**
+	 * The names a change lists as secrets it did not keep.
+	 *
+	 * @param array<string, mixed> $entry The change.
+	 *
+	 * @return array<int, string>
+	 */
+	private static function secrets( array $entry ): array {
+		$effects = is_string( $entry['effects'] ?? null ) ? json_decode( $entry['effects'], true ) : null;
+
+		return array_map( 'strval', (array) ( $effects['secrets'] ?? [] ) );
 	}
 
 	/**

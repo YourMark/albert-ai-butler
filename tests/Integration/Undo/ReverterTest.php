@@ -372,6 +372,56 @@ class ReverterTest extends TestCase {
 	}
 
 	/**
+	 * A deleted post that had a password comes back as a draft: the password
+	 * is never kept, so it must not come back public.
+	 *
+	 * @return void
+	 */
+	public function test_a_deleted_protected_post_comes_back_as_a_draft(): void {
+		$post_id = self::factory()->post->create(
+			[
+				'post_title'    => 'Members only',
+				'post_status'   => 'publish',
+				'post_password' => 'door',
+			]
+		);
+
+		$change = $this->record( static fn() => wp_delete_post( $post_id, true ) );
+		$result = $this->revert( "post:{$post_id}", [ $change ] );
+
+		$post = get_post( $post_id );
+		$this->assertSame( 'draft', $post->post_status );
+		$this->assertSame( '', $post->post_password );
+		$this->assertTrue( $result->verified, (string) wp_json_encode( $result->to_array() ) );
+		$this->assertNotEmpty( array_filter( array_column( $result->to_array()['parts'], 'detail' ) ) );
+	}
+
+	/**
+	 * A deleted attachment is not recreated: its file went with it.
+	 *
+	 * @return void
+	 */
+	public function test_a_deleted_attachment_is_not_recreated(): void {
+		$file          = wp_upload_bits( 'revert-test.txt', null, 'hello' );
+		$attachment_id = wp_insert_attachment(
+			[
+				'post_title'     => 'Notes',
+				'post_mime_type' => 'text/plain',
+				'post_status'    => 'inherit',
+			],
+			$file['file']
+		);
+
+		$change = $this->record( static fn() => wp_delete_attachment( $attachment_id, true ) );
+		$plan   = ( new Reverter() )->plan( "post:{$attachment_id}", [ $change ] );
+
+		$post_part = array_values( array_filter( $plan->parts, static fn( $part ) => $part['key'] === "post:{$attachment_id}" ) );
+		$this->assertSame( RevertPlan::CANNOT, $post_part[0]['outcome'] );
+		$this->assertSame( \Albert\Undo\Recorder::REASON_FILES, $post_part[0]['reason'] );
+		$this->assertNull( get_post( $attachment_id ) );
+	}
+
+	/**
 	 * A plan that moved between preview and execute is refused, with the fresh plan.
 	 *
 	 * @return void
