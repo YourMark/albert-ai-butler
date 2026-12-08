@@ -243,7 +243,9 @@ class SkillGuard implements Hookable {
 	}
 
 	/**
-	 * Report the refusal as the option guard reports its own.
+	 * Report the refusal.
+	 *
+	 * Its own action: `option_write_blocked` names an option, and a skill is a post.
 	 *
 	 * @param string $operation `write` or `delete`.
 	 *
@@ -251,7 +253,13 @@ class SkillGuard implements Hookable {
 	 * @since 1.7.0
 	 */
 	private static function note( string $operation ): void {
-		/** This action is documented in src/SafeMode/ConnectionGuard.php */
-		do_action( 'albert/safe_mode/option_write_blocked', OwnerSkills::POST_TYPE, $operation );
+		/**
+		 * Fires when an assistant's write or delete of an owner skill or its revisions was refused.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @param string $operation `write` or `delete`.
+		 */
+		do_action( 'albert/safe_mode/skill_write_blocked', $operation );
 	}
 }

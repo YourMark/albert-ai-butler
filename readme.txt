@@ -249,7 +249,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * A skill file's summary may span several lines (`>`, `|` or an indented next line) and use escaped quotes, and a file that starts with a byte order mark is read.
 * Deprecated: `albert/skills/files`. Its files now join the skills registry, so they are in the skills index as well as the prompts and follow their `requires`. It starts from an empty list instead of Albert's own files, so removing a bundled skill through it no longer works. Register skills through `albert/skills/registry` instead.
 * New filter `albert/skills/available` lets an add-on withhold a skill from a user or connection. It can only narrow what Albert offers.
-* Owner skills, additions and customised copies are stored in a private `albert_skill` post type with revisions, and switched-off skills in `albert_disabled_skills`. Neither, nor a skill's revisions, can be written or deleted over an assistant connection, and the revision abilities treat a skill post as not found; uninstall removes both.
+* Owner skills, additions and customised copies are stored in a private `albert_skill` post type with revisions, and switched-off skills in `albert_disabled_skills`. Neither, nor a skill's revisions, can be written or deleted over an assistant connection, and the revision abilities treat a skill post as not found; uninstall removes both. A refused write fires `albert/safe_mode/skill_write_blocked`.
 
 = 1.6.0 =
 Your assistant can now manage menus, comments and revisions, search your whole site and report Site Health. Requires WordPress 7.1 and PHP 8.2.

@@ -211,6 +211,13 @@ class OwnerSkillsTest extends TestCase {
 	public function test_an_assistant_cannot_change_guidance(): void {
 		$id = OwnerSkills::save( 'owner', 'house-style', [ 'body' => 'Original.' ] );
 
+		$skill_blocks  = did_action( 'albert/safe_mode/skill_write_blocked' );
+		$option_blocks = [];
+		$spy           = static function ( string $option ) use ( &$option_blocks ): void {
+			$option_blocks[] = $option;
+		};
+		add_action( 'albert/safe_mode/option_write_blocked', $spy );
+
 		ConnectionContext::set( 'client-1' );
 
 		$this->assertWPError(
@@ -229,6 +236,9 @@ class OwnerSkillsTest extends TestCase {
 		update_option( SkillSwitch::OPTION, [ 'block-editor' ] );
 
 		ConnectionContext::reset();
+		remove_action( 'albert/safe_mode/option_write_blocked', $spy );
+		$this->assertGreaterThan( $skill_blocks, did_action( 'albert/safe_mode/skill_write_blocked' ) );
+		$this->assertSame( [ SkillSwitch::OPTION ], array_values( array_unique( $option_blocks ) ), 'The option action still only names options.' );
 		$this->assertSame( 'Original.', get_post( $id )->post_content );
 		$this->assertSame( 'private', get_post_status( $id ) );
 		$this->assertNull( OwnerSkills::find( 'owner', 'sneaky' ) );
