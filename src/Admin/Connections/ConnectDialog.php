@@ -210,8 +210,8 @@ class ConnectDialog {
 		<section class="albert-connect__step" data-albert-connect-step="app" data-title="<?php esc_attr_e( 'Which app do you use?', 'albert-ai-butler' ); ?>" hidden>
 			<?php self::render_context_line(); ?>
 			<?php foreach ( $guides as $location => $list ) { ?>
-				<fieldset class="albert-connect__apps" data-albert-connect-apps="<?php echo esc_attr( $location ); ?>" hidden>
-					<legend class="screen-reader-text"><?php esc_html_e( 'Which app do you use?', 'albert-ai-butler' ); ?></legend>
+				<?php // Named by the step's heading, which already asks the question: a legend would read it twice. ?>
+				<fieldset class="albert-connect__apps" data-albert-connect-apps="<?php echo esc_attr( $location ); ?>" aria-labelledby="albert-connect-title" hidden>
 					<?php
 					self::render_app_choices( $location, array_filter( $list, static fn( array $guide ): bool => ! $guide['needs_public'] ) );
 
