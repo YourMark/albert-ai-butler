@@ -874,7 +874,8 @@ final class Recorder {
 	 * exactly, so a long page is not stored twice.
 	 *
 	 * Only on the journal's own blog: a revision on another blog could be
-	 * deleted without this journal hearing of it.
+	 * deleted without this journal hearing of it. Only when the call changed
+	 * the content: a lost revision must not cost a title change its image.
 	 *
 	 * @param array<string, mixed>      $item   The captured item.
 	 * @param array<string, mixed>|null $before Its decoded before-image.
@@ -884,7 +885,9 @@ final class Recorder {
 	private function revision_backed( array $item, ?array $before ): array {
 		$content = $before['post_content'] ?? null;
 
-		if ( ! is_string( $content ) || $content === '' || $item['entity']->blog_id !== $this->repository->blog_id() ) {
+		$unchanged = ( $item['before']['post_content'] ?? null ) === ( $item['after']['post_content'] ?? null );
+
+		if ( ! is_string( $content ) || $content === '' || $unchanged || $item['entity']->blog_id !== $this->repository->blog_id() ) {
 			return [ $item['image'], null, null ];
 		}
 
