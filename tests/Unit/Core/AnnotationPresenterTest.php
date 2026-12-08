@@ -258,6 +258,20 @@ class AnnotationPresenterTest extends TestCase {
 	}
 
 	/**
+	 * An ability Revert covers says on its chip when it is not held.
+	 *
+	 * @return void
+	 */
+	public function test_a_revert_covered_ability_says_when_it_is_not_held(): void {
+		$restore = AnnotationPresenter::chips_for( Annotations::update(), 'albert/restore-revision' );
+		$reply   = AnnotationPresenter::chips_for( Annotations::update(), 'albert/reply-to-comment' );
+
+		$this->assertSame( [ 'destructive' ], array_column( $restore, 'key' ) );
+		$this->assertStringContainsString( 'so you can revert it', $restore[0]['description'] );
+		$this->assertStringNotContainsString( 'revert', $reply[0]['description'] );
+	}
+
+	/**
 	 * The destructive preset lands in the Destructive group.
 	 *
 	 * @return void

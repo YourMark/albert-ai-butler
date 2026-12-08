@@ -22,7 +22,8 @@ defined( 'ABSPATH' ) || exit;
  * Restores a post to one of its revisions through core, so the restore is itself a revision.
  *
  * Not destructive: core records the restore as a new revision, so it can be undone.
- * It still replaces the live content, so RiskPolicy holds it by name.
+ * It still replaces the live content, so RiskPolicy holds it by name unless the change
+ * journal records the call ({@see \Albert\SafeMode\Gate::revert_covers()}).
  *
  * @since 1.6.0
  */

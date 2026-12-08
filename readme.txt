@@ -249,6 +249,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 **Improvements**
 
 * Updating a user, term or pattern without changing anything no longer reports a success: the result says nothing changed. For these and for posts and pages, your assistant is told up front which fields count as a change.
+* Safe mode no longer asks you to approve restoring a revision, sending a comment back to moderation or marking it as spam, while Albert's change journal is on, so you can revert it from Albert > Changes. Approving a comment still waits for you, since it is public at once, and so does marking one as spam when Akismet is active.
 
 **Fixes**
 
@@ -271,6 +272,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * New hooks: `albert/undo/handlers`, `albert/undo/excluded_options`, `albert/undo/excluded_meta_keys`, `albert/undo/register_retention_policy`, `albert/changes/size_notice_bytes`, `albert/changes/entry_meta` and `albert/changes/recorded`.
 * `albert/safe_mode/exempt_abilities` now starts from `[ 'albert/revert-change' ]` instead of an empty list. A filter that returns its own list without it holds reverts for approval.
 * The Changes screen script is the public handle albert-changes-app, with the JS filters albert.changes.dot_actions, albert.changes.toolbar, albert.changes.footer and albert.changes.capabilities, and the action albert/changes/enqueue_assets.
+* `albert/restore-revision` and `albert/moderate-comment` (to `hold`, or to `spam` without Akismet) stay on the high-risk list but are not held while the call is recorded and can be reverted. With `albert/changes/enabled` false they are held as before. New: the `albert/safe_mode/revert_covers` filter. Return false to keep holding a call safe mode would let through because it can be reverted.
 
 **Credits**
 
