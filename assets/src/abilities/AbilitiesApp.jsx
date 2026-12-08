@@ -519,33 +519,11 @@ export default function AbilitiesApp() {
 		[ bulkToggle, markReviewed ]
 	);
 
-	// Badges are contributed per-row by add-ons (via the PHP
-	// `albert/abilities/payload_row` filter), so the filter options are the
-	// deduped union of every badge present in the loaded data.
-	const badges = useMemo( () => {
-		const seen = new Map();
-		items.forEach( ( item ) => {
-			if ( ! Array.isArray( item.badges ) ) {
-				return;
-			}
-			item.badges.forEach( ( badge ) => {
-				if ( ! seen.has( badge.id ) ) {
-					seen.set( badge.id, {
-						value: badge.id,
-						label: badge.label,
-					} );
-				}
-			} );
-		} );
-		return [ ...seen.values() ];
-	}, [ items ] );
-
 	const fields = useMemo(
 		() =>
 			getFields( {
 				categories,
 				sources,
-				badges,
 				onToggle,
 				onMarkReviewed: ( item ) =>
 					markReviewed(
@@ -555,7 +533,7 @@ export default function AbilitiesApp() {
 						)
 					),
 			} ),
-		[ categories, sources, badges, onToggle, markReviewed ]
+		[ categories, sources, onToggle, markReviewed ]
 	);
 
 	const rows = useMemo(
@@ -937,7 +915,6 @@ export default function AbilitiesApp() {
 							onChangeView={ onChangeView }
 							categories={ categories }
 							sources={ sources }
-							badges={ badges }
 							hasUndeclared={ hasUndeclared }
 						/>
 						{ hasSelection && (

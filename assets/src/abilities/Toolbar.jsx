@@ -43,7 +43,6 @@ const SORT_OPTIONS = [
  * @param {Function} props.onChangeView  View setter.
  * @param {Array}    props.categories    Category filter elements.
  * @param {Array}    props.sources       Source filter elements.
- * @param {Array}    props.badges        Badge filter elements.
  * @param {boolean}  props.hasUndeclared Whether any ability is "Not declared".
  * @return {Element} The toolbar.
  */
@@ -52,7 +51,6 @@ export default function Toolbar( {
 	onChangeView,
 	categories,
 	sources,
-	badges,
 	hasUndeclared,
 } ) {
 	// "Not declared" only when a row has it, or when it is the active filter
@@ -63,33 +61,6 @@ export default function Toolbar( {
 			: OPERATION_OPTIONS.filter(
 					( option ) => option.value !== 'undeclared'
 			  );
-
-	// Badges live in an array on each row, so they use DataViews' `isAny`
-	// operator (array filter value), unlike the single-value ("is") filters
-	// {@see FilterSelect} handles. Read back the single selected id and write
-	// it as a one-element array.
-	const badgeValue = () => {
-		const value = filterValue( view, 'badges' );
-		return Array.isArray( value ) ? value[ 0 ] ?? '' : '';
-	};
-
-	const setBadgeFilter = ( value ) => {
-		const others = ( view.filters || [] ).filter(
-			( filter ) => filter.field !== 'badges'
-		);
-		const filters =
-			value === ''
-				? others
-				: [
-						...others,
-						{
-							field: 'badges',
-							operator: 'isAny',
-							value: [ value ],
-						},
-				  ];
-		onChangeView( { ...view, filters, page: 1 } );
-	};
 
 	return (
 		<div className="albert-toolbar">
@@ -129,19 +100,6 @@ export default function Toolbar( {
 						__( 'All sources', 'albert-ai-butler' )
 					) }
 				/>
-				{ badges?.length > 0 && (
-					<SelectControl
-						__nextHasNoMarginBottom
-						hideLabelFromVision
-						label={ __( 'Filter by badge', 'albert-ai-butler' ) }
-						value={ badgeValue() }
-						options={ withAll(
-							badges,
-							__( 'All badges', 'albert-ai-butler' )
-						) }
-						onChange={ setBadgeFilter }
-					/>
-				) }
 			</div>
 			<div className="albert-toolbar__group albert-toolbar__group--end">
 				<SelectControl
