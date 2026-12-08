@@ -240,7 +240,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 **Improvements**
 
-* On WordPress 7.2, your assistant gets one tool per job. WordPress's own user lookup replaces Albert's View User and keeps whether you had it on. WordPress's new posts search starts off for connections, because Albert's post and page abilities also search, sort and read blocks. Both tell the assistant which tool to use.
+* On WordPress 7.2, your assistant gets one tool per job. WordPress's own user lookup replaces Albert's View User and keeps whether you had it on, unless you already set WordPress's lookup yourself. WordPress's new posts search starts off for connections, because Albert's post and page abilities also search, sort and read blocks. Both tell the assistant which tool to use.
 * Privacy mode covers the user and content searches WordPress 7.2 adds: people's names, usernames, email addresses and websites are masked just as in Albert's own user search, and a post's author is masked too. WordPress's own "Get User Information" ability now masks the connected user's profile in the same way.
 
 **Developer**

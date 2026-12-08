@@ -209,7 +209,7 @@ class CoreAbilityOverlapTest extends TestCase {
 	}
 
 	/**
-	 * The user query takes over view-user's switch, whichever was updated first.
+	 * The user query takes over view-user's switch when it is new to the site, and keeps a switch the owner has seen.
 	 *
 	 * @dataProvider viewUserStates
 	 *
@@ -235,13 +235,13 @@ class CoreAbilityOverlapTest extends TestCase {
 		update_option( 'albert_abilities_saved', 1 );
 		update_option( 'albert_known_abilities', array_values( array_unique( $known ) ) );
 		update_option( AbilitiesPage::DISABLED_ABILITIES_OPTION, $disabled );
-		delete_option( 'albert_superseded_carried' );
 		delete_transient( 'albert_new_abilities_disabled' );
 
 		( new AbilitiesManager() )->reconcile_new_abilities();
 
 		$after = (array) get_option( AbilitiesPage::DISABLED_ABILITIES_OPTION );
-		$this->assertSame( ! $view_user_on, in_array( 'core/users-query', $after, true ) );
+		// Already known, the owner's earlier choice (here: off) stands.
+		$this->assertSame( $core_known || ! $view_user_on, in_array( 'core/users-query', $after, true ) );
 		$this->assertContains( 'core/content-query', $after, 'A new core ability without an Albert twin still starts off.' );
 		$this->assertContains( 'core/users-query', (array) get_option( 'albert_known_abilities' ) );
 

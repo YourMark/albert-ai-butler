@@ -433,13 +433,14 @@ class AbilitiesManager implements Hookable {
 	}
 
 	/**
-	 * Give a core ability that replaces one of Albert's that ability's switch, once.
+	 * Give a core ability that replaces one of Albert's that ability's switch.
 	 *
 	 * The owner already decided about that job, so an update must not take the
-	 * tool away or hand out one they had switched off. Independent of which was
-	 * updated first: a site on WordPress 7.2 before this Albert has the core
-	 * ability known, and switched off, already. Recorded per pair in
-	 * `albert_superseded_carried`, so the owner's later choice stands.
+	 * tool away or hand out one they had switched off. Only for a core ability
+	 * the site has not seen yet: once known, the owner has seen its switch (a
+	 * site on WordPress 7.2 before this Albert had it switched off and
+	 * announced), so that choice stands. Writes the known set itself, as the
+	 * caller only writes when other abilities are new.
 	 *
 	 * @param list<string> $known Ability ids the site has accounted for.
 	 *
@@ -447,12 +448,10 @@ class AbilitiesManager implements Hookable {
 	 * @since 1.7.0
 	 */
 	private function carry_over_superseded( array $known ): array {
-		$carried = array_map( 'strval', (array) get_option( 'albert_superseded_carried', [] ) );
-		$set     = [];
+		$set = [];
 
-		foreach ( array_keys( CoreAbilityOverlap::SUPERSEDED ) as $albert_id ) {
-			$core_id = CoreAbilityOverlap::replacement( $albert_id );
-			if ( $core_id === null || in_array( $albert_id, $carried, true ) || ! in_array( $albert_id, $known, true ) ) {
+		foreach ( CoreAbilityOverlap::SUPERSEDED as $albert_id => $core_id ) {
+			if ( in_array( $core_id, $known, true ) || ! in_array( $albert_id, $known, true ) || CoreAbilityOverlap::replacement( $albert_id ) === null ) {
 				continue;
 			}
 
@@ -462,16 +461,12 @@ class AbilitiesManager implements Hookable {
 				: array_values( array_diff( $disabled, [ $core_id ] ) );
 			update_option( AbilitiesPage::DISABLED_ABILITIES_OPTION, $disabled );
 
-			$carried[] = $albert_id;
-			$set[]     = $core_id;
+			$set[] = $core_id;
 		}
 
 		if ( $set !== [] ) {
-			update_option( 'albert_superseded_carried', $carried, false );
 			update_option( 'albert_known_abilities', array_values( array_unique( array_merge( $known, $set ) ) ), false );
 		}
-
-		// The caller folds these into the known set it writes back.
 
 		return $set;
 	}
