@@ -11,8 +11,6 @@ namespace Albert\Core;
 
 defined( 'ABSPATH' ) || exit;
 
-use Albert\Contracts\Interfaces\Hookable;
-use WP_Error;
 
 /**
  * One place that knows whether an ability's `note` is Albert's: a one-line
@@ -26,7 +24,7 @@ use WP_Error;
  *
  * @since 1.7.0
  */
-final class NoteInput implements Hookable {
+final class NoteInput {
 
 	/**
 	 * The input's name.
@@ -34,6 +32,13 @@ final class NoteInput implements Hookable {
 	 * @var string
 	 */
 	public const NAME = 'note';
+
+	/**
+	 * What an update that only carried a note says.
+	 *
+	 * @var string
+	 */
+	public const NOTHING_CHANGED = 'Nothing changed: a note alone is not a change. Send at least one field to change.';
 
 	/**
 	 * Longest note, in characters.
@@ -48,16 +53,6 @@ final class NoteInput implements Hookable {
 	 * @var array<string, true>
 	 */
 	private static array $abilities = [];
-
-	/**
-	 * Register WordPress hooks.
-	 *
-	 * @return void
-	 * @since 1.7.0
-	 */
-	public function register_hooks(): void {
-		add_filter( 'wp_ability_validate_input', [ self::class, 'validate' ], 10, 3 );
-	}
 
 	/**
 	 * The schema of the input.
@@ -128,45 +123,18 @@ final class NoteInput implements Hookable {
 	}
 
 	/**
-	 * The `note` never counts towards what an ability requires: a call is
-	 * checked again without it against the schema without it, so `{id, note}`
-	 * is refused where `minProperties` or `anyOf` asks for a real change.
-	 * Bound to `wp_ability_validate_input`, so a refusal is an input error.
+	 * Whether a call names only its target, once Albert's note is taken out.
 	 *
-	 * @param true|WP_Error $is_valid     The result so far.
-	 * @param mixed         $input        The input.
-	 * @param string        $ability_name The ability.
+	 * Such a call ran as a no-op in 1.6.0, where `note` was an ignored key, so
+	 * it still runs; the ability then says nothing changed.
 	 *
-	 * @return true|WP_Error
+	 * @param array<string, mixed> $args The ability's input, without Albert's note.
+	 * @param string               $key  The input that names the target.
+	 *
+	 * @return bool
 	 * @since 1.7.0
 	 */
-	public static function validate( $is_valid, $input, $ability_name ) {
-		if ( $is_valid !== true || ! is_array( $input ) || ! array_key_exists( self::NAME, $input ) || ! self::is_albert_note( (string) $ability_name ) ) {
-			return $is_valid;
-		}
-
-		$ability = wp_get_ability( (string) $ability_name );
-		$schema  = $ability !== null ? $ability->get_input_schema() : [];
-		if ( $schema === [] ) {
-			return $is_valid;
-		}
-
-		$schema['properties'] = (array) ( $schema['properties'] ?? [] );
-		unset( $schema['properties'][ self::NAME ] );
-
-		$valid = rest_validate_value_from_schema( self::without( (string) $ability_name, $input ), $schema, 'input' );
-		if ( ! is_wp_error( $valid ) ) {
-			return $is_valid;
-		}
-
-		return new WP_Error(
-			'ability_invalid_input',
-			sprintf(
-				/* translators: 1: ability name, 2: why the input was refused. */
-				__( 'Ability "%1$s" has invalid input. Reason: %2$s A note alone is not a change.', 'albert-ai-butler' ),
-				(string) $ability_name,
-				$valid->get_error_message()
-			)
-		);
+	public static function only_target( array $args, string $key = 'id' ): bool {
+		return array_diff( array_keys( $args ), [ $key ] ) === [];
 	}
 }
