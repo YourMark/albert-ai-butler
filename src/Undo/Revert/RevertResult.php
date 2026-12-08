@@ -21,6 +21,14 @@ defined( 'ABSPATH' ) || exit;
 final class RevertResult {
 
 	/**
+	 * Note code: no revision of the post before the revert could be saved,
+	 * because revisions are off for it.
+	 *
+	 * @var string
+	 */
+	public const NO_RECOVERY_REVISION = 'no_recovery_revision';
+
+	/**
 	 * Build a result.
 	 *
 	 * @param array<int, string>                               $things           Thing keys.
@@ -29,6 +37,7 @@ final class RevertResult {
 	 * @param int|null                                         $revert_change_id The change that records the revert, when it has its own.
 	 * @param array<int, string>                               $differences      Fields that did not read back as expected, at most 20.
 	 * @param array<int, array{code: string, message: string}> $errors What went wrong.
+	 * @param array<int, array{code: string, message: string}> $notes  What the owner should know about a revert that worked.
 	 */
 	public function __construct(
 		public readonly array $things,
@@ -37,6 +46,7 @@ final class RevertResult {
 		public readonly ?int $revert_change_id,
 		public readonly array $differences = [],
 		public readonly array $errors = [],
+		public readonly array $notes = [],
 	) {}
 
 	/**
@@ -76,6 +86,7 @@ final class RevertResult {
 			'differences'      => $this->differences,
 			'revert_change_id' => $this->revert_change_id,
 			'errors'           => $this->errors,
+			'notes'            => $this->notes,
 		];
 	}
 }

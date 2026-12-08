@@ -1203,6 +1203,7 @@ final class Reverter {
 		$moved    = [];
 		$written  = [];
 		$floating = [];
+		$notes    = [];
 		$atomic   = self::begin();
 
 		try {
@@ -1221,7 +1222,7 @@ final class Reverter {
 
 				if ( $group['op'] === Writer::POST_FIELDS && array_intersect_key( (array) $group['values'], array_flip( [ 'post_title', 'post_content', 'post_excerpt' ] ) ) !== [] ) {
 					// A recovery point: the state just before the revert, as a revision.
-					wp_save_post_revision( (int) $entity->parts[0] );
+					$notes += self::recovery_point( (int) $entity->parts[0] );
 				}
 
 				$result = $writer->write( $entity, $group['op'], $group['values'], $group['expect'] );
@@ -1264,7 +1265,34 @@ final class Reverter {
 
 		[ $parts, $differences ] = $this->verify( $parts, $groups, $floating );
 
-		return new RevertResult( $plan->things, $parts, $differences === [], $change_id, array_slice( $differences, 0, self::MAX_DIFFERENCES ) );
+		return new RevertResult( $plan->things, $parts, $differences === [], $change_id, array_slice( $differences, 0, self::MAX_DIFFERENCES ), [], array_values( $notes ) );
+	}
+
+	/**
+	 * Save the post as it is now as a revision, so the revert itself can be
+	 * undone from the revisions screen.
+	 *
+	 * When revisions are off for the post there is none, and the owner should
+	 * know: undoing the revert then needs Albert's own record of it.
+	 *
+	 * @param int $post_id The post.
+	 *
+	 * @return array<string, array{code: string, message: string}> A note keyed by its code, or none.
+	 */
+	private static function recovery_point( int $post_id ): array {
+		$post = get_post( $post_id );
+		if ( $post !== null && wp_revisions_enabled( $post ) ) {
+			// Null when the latest revision already holds this state: that one is the recovery point.
+			wp_save_post_revision( $post_id );
+			return [];
+		}
+
+		return [
+			RevertResult::NO_RECOVERY_REVISION => [
+				'code'    => RevertResult::NO_RECOVERY_REVISION,
+				'message' => __( 'No recovery revision: revisions are off on this site.', 'albert-ai-butler' ),
+			],
+		];
 	}
 
 	/**
