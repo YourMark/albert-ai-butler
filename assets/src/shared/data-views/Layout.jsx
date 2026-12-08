@@ -82,10 +82,8 @@ function Title( { item } ) {
 		return null;
 	}
 	if ( field.render ) {
-		const Render = field.render;
-		return (
-			<Render item={ item } field={ field } OpenButton={ OpenButton } />
-		);
+		// Called, not mounted, for the reason in FieldValue.
+		return field.render( { item, field, OpenButton } );
 	}
 	return (
 		<OpenButton item={ item }>
