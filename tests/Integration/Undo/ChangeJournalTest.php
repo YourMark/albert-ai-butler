@@ -1531,6 +1531,38 @@ class ChangeJournalTest extends TestCase {
 	}
 
 	/**
+	 * Two calls of one chat that start at the same moment share a session,
+	 * also where the database offers no lock: the later one joins the
+	 * session the earlier one started.
+	 *
+	 * @return void
+	 */
+	public function test_parallel_calls_of_one_chat_share_a_session_without_a_lock(): void {
+		$context = new WindowContext( WindowContext::SOURCE_MCP, 'acme/work', 1, 'client-acme', null, null, 'chat-parallel' );
+		$first   = $this->journal->create_entry( $context );
+
+		// The second call looked for a session before the first was written, and got no lock.
+		$race = static function ( $query ) {
+			if ( ! is_string( $query ) ) {
+				return $query;
+			}
+			if ( str_contains( $query, 'GET_LOCK' ) ) {
+				return 'SELECT NULL';
+			}
+			return str_starts_with( $query, 'SELECT run_id FROM' ) && str_contains( $query, 'ORDER BY id DESC LIMIT 1' ) ? 'SELECT 0' : $query;
+		};
+		add_filter( 'query', $race );
+		try {
+			$second = $this->journal->create_entry( $context );
+		} finally {
+			remove_filter( 'query', $race );
+		}
+
+		$this->assertNotSame( $first['id'], $second['id'] );
+		$this->assertSame( $first['run_id'], $second['run_id'] );
+	}
+
+	/**
 	 * A handler may not declare another blog's core tables either.
 	 *
 	 * @return void
