@@ -39,6 +39,20 @@ class ConnectedRedactionTest extends TestCase {
 	private const NO_INPUT = 'other-plugin/site-settings';
 
 	/**
+	 * Another plugin's ability whose schema needs a change besides the id.
+	 *
+	 * @var string
+	 */
+	private const NEEDS_A_CHANGE = 'other-plugin/update-contact';
+
+	/**
+	 * Another plugin's ability that declares its properties as an empty object.
+	 *
+	 * @var string
+	 */
+	private const EMPTY_OBJECT = 'other-plugin/ping';
+
+	/**
 	 * What each callback was called with, per ability.
 	 *
 	 * @var array<string, array<int, mixed>>
@@ -99,6 +113,22 @@ class ConnectedRedactionTest extends TestCase {
 					)
 				);
 				wp_register_ability(
+					self::NEEDS_A_CHANGE,
+					self::args(
+						static fn( $input ): array => $input,
+						[
+							'type'                 => 'object',
+							'properties'           => [
+								'id'   => [ 'type' => 'integer' ],
+								'name' => [ 'type' => 'string' ],
+							],
+							'required'             => [ 'id' ],
+							'minProperties'        => 2,
+							'additionalProperties' => false,
+						]
+					)
+				);
+				wp_register_ability(
 					self::NO_INPUT,
 					self::args(
 						static function (): array {
@@ -109,6 +139,16 @@ class ConnectedRedactionTest extends TestCase {
 								'breakpoint'  => [ 'mobile' => 768 ],
 							];
 						}
+					)
+				);
+				wp_register_ability(
+					self::EMPTY_OBJECT,
+					self::args(
+						static fn(): array => [ 'contact' => 'jane@example.com' ],
+						[
+							'type'       => 'object',
+							'properties' => new \stdClass(),
+						]
 					)
 				);
 			}
@@ -124,7 +164,7 @@ class ConnectedRedactionTest extends TestCase {
 	 * @return void
 	 */
 	public function tear_down(): void {
-		foreach ( [ self::CLOSED, self::NO_INPUT ] as $id ) {
+		foreach ( [ self::CLOSED, self::NEEDS_A_CHANGE, self::NO_INPUT, self::EMPTY_OBJECT ] as $id ) {
 			if ( wp_has_ability( $id ) ) {
 				wp_unregister_ability( $id );
 			}
@@ -183,6 +223,51 @@ class ConnectedRedactionTest extends TestCase {
 		);
 
 		$this->assertSame( 'j***@e***.com', $result['email'] );
+	}
+
+	/**
+	 * The reveal input does not count towards `minProperties`, which judges only the ability's own input.
+	 *
+	 * @return void
+	 */
+	public function test_the_reveal_input_is_not_a_change(): void {
+		$refused = wp_get_ability( self::NEEDS_A_CHANGE )->execute(
+			[
+				'id'                   => 3,
+				'reveal_personal_data' => true,
+			]
+		);
+		$changed = wp_get_ability( self::NEEDS_A_CHANGE )->execute(
+			[
+				'id'                   => 3,
+				'name'                 => '',
+				'reveal_personal_data' => true,
+			]
+		);
+
+		$this->assertWPError( $refused );
+		$this->assertSame( 'ability_invalid_input', $refused->get_error_code() );
+		$this->assertSame(
+			[
+				'id'   => 3,
+				'name' => '',
+			],
+			$changed
+		);
+	}
+
+	/**
+	 * Properties declared as an empty object get the reveal input instead of breaking registration.
+	 *
+	 * @return void
+	 */
+	public function test_properties_declared_as_an_object(): void {
+		$ability = wp_get_ability( self::EMPTY_OBJECT );
+
+		$this->assertNotNull( $ability );
+		$this->assertSame( 'boolean', $ability->get_input_schema()['properties']['reveal_personal_data']['type'] );
+		$this->assertSame( 'j***@e***.com', $ability->execute( [] )['contact'] );
+		$this->assertSame( 'jane@example.com', $ability->execute( [ 'reveal_personal_data' => true ] )['contact'] );
 	}
 
 	/**
