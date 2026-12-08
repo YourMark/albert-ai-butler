@@ -142,7 +142,7 @@ class PhaseOutTest extends TestCase {
 		$this->assertArrayNotHasKey( 'notice', $this->call( $id ) );
 
 		// 31 days later.
-		$notified = get_option( Deprecations::NOTIFIED_OPTION );
+		$notified                    = get_option( Deprecations::NOTIFIED_OPTION );
 		$notified['client-1'][ $id ] = time() - 31 * DAY_IN_SECONDS;
 		update_option( Deprecations::NOTIFIED_OPTION, $notified, false );
 

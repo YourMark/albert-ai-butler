@@ -363,7 +363,7 @@ class Extensions implements Hookable {
 		}
 
 		// Core's result was masked as core ran; what Albert adds is masked here.
-		$masked = ConnectedResultRedactor::redact_added(
+		$masked         = ConnectedResultRedactor::redact_added(
 			[
 				'added' => $added,
 				'items' => $items,
@@ -385,7 +385,7 @@ class Extensions implements Hookable {
 	 * Core's error turned into a result, where an extension's input asked for that.
 	 *
 	 * @param array{ability: string, input: array<string, mixed>, parts: list<array{extension: CoreAbilityExtension, extra: array<string, mixed>}>, reveal: bool, stops: list<Closure>|null} $call   The call.
-	 * @param array<mixed>                                                                                                                                                                 $result The meta-tool's failed result.
+	 * @param array<mixed>                                                                                                                                                                   $result The meta-tool's failed result.
 	 *
 	 * @return array<mixed>
 	 * @since 1.7.0

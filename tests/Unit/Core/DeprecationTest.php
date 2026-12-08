@@ -122,10 +122,11 @@ class DeprecationTest extends TestCase {
 	 * @return void
 	 */
 	public function test_covers_decides_whether_it_is_deprecated_at_all(): void {
-		$covered = true;
-		$deprecation = new Deprecation( 'core/users-query', '1.7.0', null, null, 'WordPress 7.2', false, static function () use ( &$covered ): bool {
+		$covered     = true;
+		$covers      = static function () use ( &$covered ): bool {
 			return $covered;
-		} );
+		};
+		$deprecation = new Deprecation( 'core/users-query', '1.7.0', null, null, 'WordPress 7.2', false, $covers );
 
 		$this->assertTrue( $deprecation->applies() );
 		$this->assertTrue( $deprecation->awaits_replacement() );

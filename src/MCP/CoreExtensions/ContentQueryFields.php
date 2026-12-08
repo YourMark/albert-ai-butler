@@ -322,14 +322,14 @@ final class ContentQueryFields implements CoreAbilityExtension {
 	 * The post details asked for, as View Post and View Page return them.
 	 *
 	 * @param WP_Post      $post    The post.
-	 * @param list<string> $include The `include` values.
+	 * @param list<string> $wanted  The `include` values.
 	 *
 	 * @return array<string, mixed>
 	 * @since 1.7.0
 	 */
-	private static function details( WP_Post $post, array $include ): array {
+	private static function details( WP_Post $post, array $wanted ): array {
 		$out = [];
-		foreach ( $include as $name ) {
+		foreach ( $wanted as $name ) {
 			switch ( $name ) {
 				case 'editor':
 					$out = array_merge( $out, ProtectedContent::editor_signal( $post ) );
@@ -367,22 +367,22 @@ final class ContentQueryFields implements CoreAbilityExtension {
 	 * Load the terms and meta the items need in one query each, not one per post.
 	 *
 	 * @param array<int, WP_Post> $posts   The posts.
-	 * @param list<string>        $include The `include` values.
+	 * @param list<string>        $wanted  The `include` values.
 	 * @param string              $type    The post type.
 	 *
 	 * @return void
 	 * @since 1.7.0
 	 */
-	private static function prime( array $posts, array $include, string $type ): void {
+	private static function prime( array $posts, array $wanted, string $type ): void {
 		$ids = array_values( array_map( static fn( WP_Post $post ): int => $post->ID, $posts ) );
 		if ( $ids === [] ) {
 			return;
 		}
 
-		if ( array_intersect( $include, [ 'terms', 'format' ] ) !== [] ) {
+		if ( array_intersect( $wanted, [ 'terms', 'format' ] ) !== [] ) {
 			update_object_term_cache( $ids, $type );
 		}
-		if ( array_intersect( $include, [ 'featured_image', 'template', 'editor' ] ) !== [] ) {
+		if ( array_intersect( $wanted, [ 'featured_image', 'template', 'editor' ] ) !== [] ) {
 			update_meta_cache( 'post', $ids );
 		}
 	}
