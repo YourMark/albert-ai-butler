@@ -113,6 +113,7 @@ class Attention {
 		 *   else a hash of title and detail is used.
 		 *
 		 * `date` is an optional Unix timestamp: when the condition began (1.7.0).
+		 * Without one, an item is dated when Albert first saw it ({@see FirstSeen}).
 		 * `tone_label` is still accepted but no longer shown (1.7.0).
 		 *
 		 * @since 1.4.0
@@ -134,6 +135,8 @@ class Attention {
 				static fn( $item ): bool => is_array( $item ) && isset( $item['id'], $item['title'] )
 			)
 		);
+
+		$items = FirstSeen::stamp( $items );
 
 		Dismissed::adopt_legacy( array_filter( $items, [ Placement::class, 'is_dismissible' ] ) );
 

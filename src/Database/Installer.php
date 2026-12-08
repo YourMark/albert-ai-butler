@@ -86,6 +86,8 @@ class Installer {
 		'albert_ignored_attention',
 		// Pre-1.7.0 dismissals waiting to move into albert_ignored_attention.
 		'albert_ignored_attention_legacy',
+		// When each notification first appeared.
+		'albert_attention_first_seen',
 		// Legacy options retired in earlier releases, cleared here for completeness.
 		'albert_logging_db_version',
 		'albert_oauth_db_version',

@@ -90,7 +90,7 @@ class AttentionCardTest extends TestCase {
 		$this->assertStringContainsString( 'albert-attention__item--dismissible', $item->getAttribute( 'class' ) );
 
 		$time = $this->only( $xpath, './/time[@class="albert-attention__date"]', $item );
-		$this->assertSame( 'since yesterday', $this->content( $time ) );
+		$this->assertSame( '1 day ago', $this->content( $time ) );
 		$this->assertSame( wp_date( DATE_W3C, $now - DAY_IN_SECONDS ), $time->getAttribute( 'datetime' ) );
 		$this->assertNotSame( '', $time->getAttribute( 'title' ) );
 		$this->assertStringNotContainsString( 'To review', $item->textContent, 'No small labels above titles.' ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM property.
