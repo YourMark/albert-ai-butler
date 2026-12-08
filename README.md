@@ -206,6 +206,7 @@ Website: https://yourmark.nl
 - A skill file's summary may span several lines (`>`, `|` or an indented next line) and use escaped quotes, and a file that starts with a byte order mark is read.
 - Deprecated: `albert/skills/files`. It still starts from Albert's own files, passed at their 1.6.0 paths (`skills/block-editor.md`), so removing or replacing one still works. Extra files now join the skills registry, so they are in the skills index as well as the prompts, and are offered as before, without their `requires`. Register skills through `albert/skills/registry` instead.
 - New filter `albert/skills/available` lets an add-on withhold a skill from a user or connection. It can only narrow what Albert offers.
+- Owner skills, additions and customised copies are stored in a private `albert_skill` post type with revisions, and switched-off skills in `albert_disabled_skills`. Neither, nor a skill's revisions, can be written or deleted over an assistant connection, and the revision abilities treat a skill post as not found; uninstall removes both. A refused write fires `albert/safe_mode/skill_write_blocked`.
 
 **Credits**
 
