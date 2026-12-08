@@ -273,8 +273,8 @@ class AbilitiesRegistry {
 	 * Get the default set of disabled abilities.
 	 *
 	 * On fresh install only abilities declared read-only start on; writes,
-	 * deletes and undeclared abilities start off, and so do core reads that
-	 * Albert's own do better ({@see CoreAbilityOverlap::OFF_BY_DEFAULT}).
+	 * deletes and undeclared abilities start off, and so do the core reads in
+	 * {@see CoreAbilityOverlap::OFF_BY_DEFAULT}.
 	 *
 	 * Reads the raw registry: the default state must describe every ability the
 	 * site really has, not a filtered view of it.

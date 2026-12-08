@@ -108,12 +108,12 @@ class CoreAbilityOverlapTest extends TestCase {
 	 */
 	public function test_core_replaces_view_user_when_it_is_there(): void {
 		if ( is_multisite() ) {
-			$this->assertFalse( CoreAbilityOverlap::is_superseded( 'albert/view-user' ), 'On a network view-user stays.' );
+			$this->assertNull( CoreAbilityOverlap::replacement( 'albert/view-user' ), 'On a network view-user stays.' );
 			return;
 		}
 
 		$this->assertSame( 'core/users-query', CoreAbilityOverlap::replacement( 'albert/view-user' ) );
-		$this->assertFalse( CoreAbilityOverlap::is_superseded( 'albert/find-users' ) );
+		$this->assertNull( CoreAbilityOverlap::replacement( 'albert/find-users' ) );
 
 		wp_unregister_ability( 'core/users-query' );
 		$this->assertNull( CoreAbilityOverlap::replacement( 'albert/view-user' ) );
@@ -221,11 +221,11 @@ class CoreAbilityOverlapTest extends TestCase {
 	}
 
 	/**
-	 * Find Users names core's user query, though it was built before core registered it.
+	 * Find Users' `id` description stays as in 1.6.0, whether or not core has the user query.
 	 *
 	 * @return void
 	 */
-	public function test_find_users_names_the_user_query_when_core_has_it(): void {
+	public function test_find_users_keeps_its_id_description_when_core_has_it(): void {
 		if ( is_multisite() ) {
 			$this->markTestSkipped( 'On a network view-user stays.' );
 		}
@@ -235,7 +235,7 @@ class CoreAbilityOverlapTest extends TestCase {
 		$find_users       = new FindUsers();
 		$this->during( 'wp_abilities_api_init', [ $this, 'register_stand_ins' ] );
 
-		$this->assertSame( 'Return only the user with this ID, as a one-item list. For all of one user\'s details use core/users-query.', $this->registered_id_description( $find_users ) );
+		$this->assertSame( 'Return only the user with this ID, as a one-item list. For all of one user\'s details use albert/view-user.', $this->registered_id_description( $find_users ), 'The 1.6.0 text stays.' );
 
 		wp_unregister_ability( 'core/users-query' );
 		$this->registered = array_values( array_diff( $this->registered, [ 'core/users-query' ] ) );

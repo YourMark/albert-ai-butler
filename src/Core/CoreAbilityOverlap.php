@@ -79,22 +79,6 @@ class CoreAbilityOverlap {
 	public const PREMIUM_RULES_OPTION = 'albert_premium_ability_permissions';
 
 	/**
-	 * Whether the assistant is steered from Albert's ability to core's on this site.
-	 *
-	 * Never on a network: there core's user query withholds email, login and
-	 * roles from a site administrator who is not a super admin, which Albert's
-	 * returns.
-	 *
-	 * @param string $albert_id Albert's ability id.
-	 *
-	 * @return bool
-	 * @since 1.7.0
-	 */
-	public static function is_superseded( string $albert_id ): bool {
-		return self::replacement( $albert_id ) !== null;
-	}
-
-	/**
 	 * The core ability preferred over Albert's on this site, if any.
 	 *
 	 * @param string $albert_id Albert's ability id.
