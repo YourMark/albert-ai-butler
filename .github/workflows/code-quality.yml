@@ -2,6 +2,7 @@ name: Code Quality
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - main
       - development
@@ -14,10 +15,17 @@ on:
       - 'phpcs.xml.dist'
       - 'phpstan.neon'
 
+# A newer push to the same PR cancels the older run; drafts skip CI until
+# they are marked ready for review.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   phpcs:
     name: PHPCS
     runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
 
     steps:
       - name: Checkout code
@@ -50,6 +58,7 @@ jobs:
   phpstan:
     name: PHPStan
     runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
 
     steps:
       - name: Checkout code

@@ -68,6 +68,7 @@ class AuthorizationServerFactory {
 	 * Get the Authorization Server instance.
 	 *
 	 * @return AuthorizationServer The configured authorization server.
+	 * @throws KeyGenerationFailed When the key pair cannot be created. Before 1.7.0 CryptKey threw a LogicException instead.
 	 * @since 1.0.0
 	 */
 	public static function create(): AuthorizationServer {
