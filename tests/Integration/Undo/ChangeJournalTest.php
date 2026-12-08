@@ -1028,10 +1028,13 @@ class ChangeJournalTest extends TestCase {
 			$this->markTestSkipped( 'Needs multisite.' );
 		}
 
+		// A site is set up by a person, not through a connection: the option guard would stop its tables.
+		ConnectionContext::reset();
 		$other = self::factory()->blog->create();
 		switch_to_blog( $other );
 		Installer::install();
 		restore_current_blog();
+		ConnectionContext::set( 'client-acme' );
 
 		$this->work = static function () use ( $other ): void {
 			switch_to_blog( $other );
