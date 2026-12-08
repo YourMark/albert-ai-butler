@@ -730,8 +730,9 @@ class Repository {
 			$args[] = $limit;
 		}
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed fragments; values are placeholders.
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- Fixed fragments; values are placeholders.
 		$runs = $wpdb->get_col( $wpdb->prepare( $sql, ...$args ) );
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared
 		self::check();
 
 		return array_map( 'intval', $runs );
