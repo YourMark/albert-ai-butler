@@ -794,9 +794,16 @@ final class Recorder {
 
 			$before = $item['entity']->type === Entity::POST && is_string( $item['image'] ) ? Repository::decode( $item['image'] ) : null;
 
+			// A credential the call wrote into a clean key: no preview of the
+			// new value. The clean before-image stays, so it can still be reverted.
+			$clean = Exclusions::holds_secret( $item['entity'], $after ) === null;
+			if ( ! $clean ) {
+				$this->secrets[ $item['entity']->parts[ count( $item['entity']->parts ) - 1 ] ] = true;
+			}
+
 			$item['after']   = $hashes;
 			$item['blocks']  = self::after_blocks( $item, $after, $hashes );
-			$item['preview'] = Preview::of(
+			$item['preview'] = ! $clean ? [] : Preview::of(
 				Snapshot::comparable( $item['entity'], $after ),
 				$item['before'],
 				$hashes,
@@ -912,7 +919,8 @@ final class Recorder {
 	 * exactly, so a long page is not stored twice.
 	 *
 	 * Only on the journal's own blog: a revision on another blog could be
-	 * deleted without this journal hearing of it.
+	 * deleted without this journal hearing of it. Only when the call changed
+	 * the content: a lost revision must not cost a title change its image.
 	 *
 	 * @param array<string, mixed>      $item   The captured item.
 	 * @param array<string, mixed>|null $before Its decoded before-image.
@@ -922,7 +930,9 @@ final class Recorder {
 	private function revision_backed( array $item, ?array $before ): array {
 		$content = $before['post_content'] ?? null;
 
-		if ( ! is_string( $content ) || $content === '' || $item['entity']->blog_id !== $this->repository->blog_id() ) {
+		$unchanged = ( $item['before']['post_content'] ?? null ) === ( $item['after']['post_content'] ?? null );
+
+		if ( ! is_string( $content ) || $content === '' || $unchanged || $item['entity']->blog_id !== $this->repository->blog_id() ) {
 			return [ $item['image'], null, null ];
 		}
 
