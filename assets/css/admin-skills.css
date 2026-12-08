@@ -364,6 +364,13 @@
 	align-items: center;
 }
 
+/* Kept in the layout while empty, so the live region exists before "Saved" lands in it. */
+.albert-skill-flyin__saved {
+	align-self: center;
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text-muted);
+}
+
 .albert-skill-flyin__confirm {
 	display: flex;
 	flex-wrap: wrap;

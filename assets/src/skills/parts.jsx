@@ -75,7 +75,11 @@ export function SizeCount( { id, text, maxBytes } ) {
 				) }
 			</p>
 			{ over && (
-				<p className="albert-skill-form__error" role="alert">
+				<p
+					className="albert-skill-form__error"
+					id={ `${ id }-error` }
+					role="alert"
+				>
 					{ __(
 						'This is too long to save. Shorten it, or split it into two skills.',
 						'albert-ai-butler'

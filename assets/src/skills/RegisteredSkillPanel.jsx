@@ -26,6 +26,8 @@ import {
 	saveReplacement,
 } from './api';
 
+const FORM_ID = 'albert-skill-registered-form';
+
 /**
  * Render the panel.
  *
@@ -53,6 +55,8 @@ export default function RegisteredSkillPanel( {
 	const [ comparing, setComparing ] = useState( false );
 	const [ busy, setBusy ] = useState( false );
 	const [ error, setError ] = useState( null );
+	const [ emptyReplacement, setEmptyReplacement ] = useState( false );
+	const [ justSaved, setJustSaved ] = useState( false );
 	const fieldRef = useRef( null );
 	const addRef = useRef( null );
 	const errorRef = useRef( null );
@@ -75,6 +79,11 @@ export default function RegisteredSkillPanel( {
 	const saved = editingReplacement ? skill.replacement : skill.additions;
 	const dirty = text !== saved;
 	useEffect( () => setDirty( dirty ), [ dirty, setDirty ] );
+	useEffect( () => {
+		if ( dirty ) {
+			setJustSaved( false );
+		}
+	}, [ dirty ] );
 
 	// Resolves to whether it saved, so a caller can act on success only.
 	const run = ( request ) => {
@@ -119,12 +128,22 @@ export default function RegisteredSkillPanel( {
 		focusField();
 	};
 
-	const save = () =>
+	const save = ( event ) => {
+		event.preventDefault();
+		if ( ! canSave ) {
+			return;
+		}
+		if ( tooLong || ( editingReplacement && replacement.trim() === '' ) ) {
+			setEmptyReplacement( ! tooLong );
+			fieldRef.current?.focus();
+			return;
+		}
 		run(
 			editingReplacement
 				? saveReplacement( skill.slug, replacement )
 				: saveAdditions( skill.slug, additions )
-		);
+		).then( ( ok ) => ok && setJustSaved( true ) );
+	};
 
 	const choose = ( choice ) =>
 		run( resolveUpdate( skill.slug, choice ) ).then(
@@ -132,12 +151,8 @@ export default function RegisteredSkillPanel( {
 		);
 
 	const tooLong = byteLength( text ) > maxBytes;
-	const canSave =
-		editable &&
-		! busy &&
-		dirty &&
-		! tooLong &&
-		( ! editingReplacement || replacement.trim() !== '' );
+	// Save stays enabled for empty or oversize text, so pressing it can say why.
+	const canSave = editable && ! busy && dirty;
 
 	const sentAlong = skill.abilities.length > 0 && (
 		<section className="albert-flyin__section">
@@ -253,11 +268,35 @@ export default function RegisteredSkillPanel( {
 						id="albert-skill-replacement"
 						value={ replacement }
 						readOnly={ ! editable }
-						aria-describedby="albert-skill-replacement-size"
-						onChange={ ( event ) =>
-							setReplacement( event.target.value )
-						}
+						aria-invalid={ emptyReplacement || tooLong }
+						aria-describedby={ [
+							'albert-skill-replacement-size',
+							tooLong && 'albert-skill-replacement-size-error',
+							emptyReplacement &&
+								'albert-skill-replacement-error',
+						]
+							.filter( Boolean )
+							.join( ' ' ) }
+						onChange={ ( event ) => {
+							setReplacement( event.target.value );
+							setEmptyReplacement( false );
+						} }
 					/>
+					{ emptyReplacement && (
+						<p
+							className="albert-skill-form__error"
+							id="albert-skill-replacement-error"
+						>
+							{ sprintf(
+								/* translators: %s: who ships the skill, e.g. "Albert". */
+								__(
+									'Your text is empty. Write it, or go back to %s’s text.',
+									'albert-ai-butler'
+								),
+								skill.source
+							) }
+						</p>
+					) }
 					<SizeCount
 						id="albert-skill-replacement-size"
 						text={ replacement }
@@ -284,7 +323,10 @@ export default function RegisteredSkillPanel( {
 							id="albert-skill-additions"
 							value={ additions }
 							readOnly={ ! editable }
-							aria-describedby="albert-skill-additions-hint albert-skill-additions-size"
+							aria-invalid={ tooLong }
+							aria-describedby={ `albert-skill-additions-hint albert-skill-additions-size${
+								tooLong ? ' albert-skill-additions-size-error' : ''
+							}` }
 							onChange={ ( event ) =>
 								setAdditions( event.target.value )
 							}
@@ -356,7 +398,12 @@ export default function RegisteredSkillPanel( {
 	}
 
 	const body = (
-		<div className="albert-skill-form">
+		<form
+			id={ FORM_ID }
+			className="albert-skill-form"
+			onSubmit={ save }
+			noValidate
+		>
 			{ error && (
 				<div
 					className="albert-skill-form__notice notice notice-error"
@@ -404,7 +451,7 @@ export default function RegisteredSkillPanel( {
 			/>
 			{ sentAlong }
 			{ ( adding || editingReplacement ) && <ReapprovalNote /> }
-		</div>
+		</form>
 	);
 
 	let reset = null;
@@ -460,10 +507,14 @@ export default function RegisteredSkillPanel( {
 				>
 					{ __( 'Download', 'albert-ai-butler' ) }
 				</Button>
+				<span className="albert-skill-flyin__saved" role="status">
+					{ justSaved ? __( 'Saved', 'albert-ai-butler' ) : '' }
+				</span>
 				{ ( adding || editingReplacement ) && (
 					<Button
 						variant="primary"
-						onClick={ save }
+						type="submit"
+						form={ FORM_ID }
 						disabled={ ! canSave }
 						isBusy={ busy }
 						accessibleWhenDisabled

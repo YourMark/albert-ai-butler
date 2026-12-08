@@ -162,6 +162,10 @@ export default function AbilityPicker( {
 					value={ search }
 					placeholder={ __( 'Search abilities', 'albert-ai-butler' ) }
 					onChange={ ( event ) => setSearch( event.target.value ) }
+					// Enter filters; it must not submit the skill form around the picker.
+					onKeyDown={ ( event ) =>
+						event.key === 'Enter' && event.preventDefault()
+					}
 				/>
 			</label>
 

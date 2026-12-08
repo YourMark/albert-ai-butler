@@ -27,6 +27,11 @@ import {
 
 const NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
+// The Agent Skills limit; a longer summary is left out of native skills lists.
+const SUMMARY_MAX = 1024;
+
+const FORM_ID = 'albert-skill-form';
+
 /**
  * Render the form.
  *
@@ -61,6 +66,8 @@ export default function OwnerSkillForm( {
 	);
 	const [ busy, setBusy ] = useState( false );
 	const [ error, setError ] = useState( null );
+	const [ invalid, setInvalid ] = useState( {} );
+	const [ saved, setSaved ] = useState( false );
 	const bodyRef = useRef( null );
 	const errorRef = useRef( null );
 
@@ -74,6 +81,11 @@ export default function OwnerSkillForm( {
 		  abilities.join( ' ' ) !== linked;
 
 	useEffect( () => setDirty( dirty ), [ dirty, setDirty ] );
+	useEffect( () => {
+		if ( dirty ) {
+			setSaved( false );
+		}
+	}, [ dirty ] );
 
 	// A fresh row from the server (after a save) is what the fields now hold.
 	useEffect( () => {
@@ -92,13 +104,59 @@ export default function OwnerSkillForm( {
 
 	const nameValid = NAME_PATTERN.test( name ) && name.length <= 64;
 	const tooLong = byteLength( body ) > payload.maxBytes;
-	const canSave =
-		editable &&
-		! busy &&
-		nameValid &&
-		body.trim() !== '' &&
-		! tooLong &&
-		( isNew || dirty );
+	// Save stays enabled for an incomplete form, so pressing it can say what is missing.
+	const canSave = editable && ! busy && ( isNew || dirty );
+
+	const problems = () => {
+		const found = {};
+		if ( isNew && name === '' ) {
+			found.name = __( 'Give the skill a name.', 'albert-ai-butler' );
+		} else if ( isNew && ! nameValid ) {
+			found.name = __(
+				'Use only small letters, numbers and hyphens, for example house-style.',
+				'albert-ai-butler'
+			);
+		}
+		if ( summary.length > SUMMARY_MAX ) {
+			found.summary = sprintf(
+				/* translators: 1: number of characters in the summary, 2: the limit. */
+				__(
+					'The summary has %1$d characters. Keep it to %2$d.',
+					'albert-ai-butler'
+				),
+				summary.length,
+				SUMMARY_MAX
+			);
+		}
+		if ( body.trim() === '' ) {
+			found.body = __(
+				'Write the guide text the assistant should follow.',
+				'albert-ai-butler'
+			);
+		}
+		return found;
+	};
+
+	// Typing in a field clears its error.
+	const change = ( field, set ) => ( event ) => {
+		set( event.target.value );
+		setInvalid( ( prev ) => ( { ...prev, [ field ]: undefined } ) );
+	};
+
+	const describedBy = ( field, ...ids ) =>
+		[ ...ids, invalid[ field ] && `albert-skill-${ field }-error` ]
+			.filter( Boolean )
+			.join( ' ' );
+
+	const fieldError = ( field ) =>
+		invalid[ field ] && (
+			<p
+				className="albert-skill-form__error"
+				id={ `albert-skill-${ field }-error` }
+			>
+				{ invalid[ field ] }
+			</p>
+		);
 
 	const applyTemplate = ( id ) => {
 		setTemplate( id );
@@ -129,7 +187,24 @@ export default function OwnerSkillForm( {
 		}
 	}, [ pendingTemplate ] );
 
-	const save = () => {
+	const save = ( event ) => {
+		event.preventDefault();
+		if ( ! canSave ) {
+			return;
+		}
+
+		const found = problems();
+		setInvalid( found );
+		const first = [ 'name', 'summary', 'body' ].find(
+			( field ) => found[ field ]
+		);
+		if ( first || tooLong ) {
+			event.currentTarget.ownerDocument
+				.getElementById( `albert-skill-${ first || 'body' }` )
+				?.focus();
+			return;
+		}
+
 		setBusy( true );
 		setError( null );
 		const fields = { summary, body, abilities };
@@ -137,7 +212,10 @@ export default function OwnerSkillForm( {
 			? createSkill( { ...fields, name } )
 			: saveOwnSkill( skill.slug, fields )
 		)
-			.then( onSaved )
+			.then( ( row ) => {
+				setSaved( true );
+				onSaved( row );
+			} )
 			.catch( ( err ) => setError( errorMessage( err ) ) )
 			.finally( () => setBusy( false ) );
 	};
@@ -160,7 +238,12 @@ export default function OwnerSkillForm( {
 	const templates = Object.entries( payload.templates || {} );
 
 	const content = (
-		<div className="albert-skill-form">
+		<form
+			id={ FORM_ID }
+			className="albert-skill-form"
+			onSubmit={ save }
+			noValidate
+		>
 			{ error && (
 				<div
 					className="albert-skill-form__notice notice notice-error"
@@ -316,10 +399,14 @@ export default function OwnerSkillForm( {
 						type="text"
 						value={ name }
 						maxLength={ 64 }
-						aria-invalid={ name !== '' && ! nameValid }
-						aria-describedby="albert-skill-name-hint"
-						onChange={ ( event ) => setName( event.target.value ) }
+						aria-invalid={ !! invalid.name }
+						aria-describedby={ describedBy(
+							'name',
+							'albert-skill-name-hint'
+						) }
+						onChange={ change( 'name', setName ) }
 					/>
+					{ fieldError( 'name' ) }
 					<p
 						className="albert-skill-form__hint"
 						id="albert-skill-name-hint"
@@ -345,9 +432,15 @@ export default function OwnerSkillForm( {
 					rows={ 3 }
 					value={ summary }
 					readOnly={ ! editable }
-					aria-describedby="albert-skill-summary-hint albert-skill-preview"
-					onChange={ ( event ) => setSummary( event.target.value ) }
+					aria-invalid={ !! invalid.summary }
+					aria-describedby={ describedBy(
+						'summary',
+						'albert-skill-summary-hint',
+						'albert-skill-preview'
+					) }
+					onChange={ change( 'summary', setSummary ) }
 				/>
+				{ fieldError( 'summary' ) }
 				<p
 					className="albert-skill-form__hint"
 					id="albert-skill-summary-hint"
@@ -383,9 +476,16 @@ export default function OwnerSkillForm( {
 					id="albert-skill-body"
 					value={ body }
 					readOnly={ ! editable }
-					aria-describedby="albert-skill-body-hint albert-skill-size"
-					onChange={ ( event ) => setBody( event.target.value ) }
+					aria-invalid={ !! invalid.body || tooLong }
+					aria-describedby={ describedBy(
+						'body',
+						'albert-skill-body-hint',
+						'albert-skill-size',
+						tooLong && 'albert-skill-size-error'
+					) }
+					onChange={ change( 'body', setBody ) }
 				/>
+				{ fieldError( 'body' ) }
 				<p
 					className="albert-skill-form__hint"
 					id="albert-skill-body-hint"
@@ -425,7 +525,7 @@ export default function OwnerSkillForm( {
 			) }
 
 			<ReapprovalNote />
-		</div>
+		</form>
 	);
 
 	const footer = (
@@ -455,9 +555,13 @@ export default function OwnerSkillForm( {
 						{ __( 'Download', 'albert-ai-butler' ) }
 					</Button>
 				) }
+				<span className="albert-skill-flyin__saved" role="status">
+					{ saved ? __( 'Saved', 'albert-ai-butler' ) : '' }
+				</span>
 				<Button
 					variant="primary"
-					onClick={ save }
+					type="submit"
+					form={ FORM_ID }
 					disabled={ ! canSave }
 					isBusy={ busy }
 					accessibleWhenDisabled
