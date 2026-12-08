@@ -331,7 +331,7 @@ export default function AbilitiesApp() {
 			 * load-bearing. Passed as a string because this is React 18, where
 			 * `inert` is not yet a known boolean prop.
 			 */ }
-			<header
+			<div
 				className="albert-page__header albert-abilities__header"
 				aria-hidden={ openItem ? true : undefined }
 				inert={ openItem ? '' : undefined }
@@ -366,7 +366,7 @@ export default function AbilitiesApp() {
 						</InfoPopover>
 					</p>
 				</div>
-			</header>
+			</div>
 
 			{ /*
 			 * Counts and the two bulk actions, on one full-width row directly

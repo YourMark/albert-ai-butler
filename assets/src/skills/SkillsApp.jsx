@@ -159,7 +159,7 @@ export default function SkillsApp() {
 
 	return (
 		<div className="albert-page albert-page--full albert-skills">
-			<header
+			<div
 				className="albert-page__header albert-skills__header"
 				aria-hidden={ openItem ? true : undefined }
 				inert={ openItem ? '' : undefined }
@@ -188,7 +188,7 @@ export default function SkillsApp() {
 						</div>
 					) }
 				</div>
-			</header>
+			</div>
 
 			{ error && (
 				<div
