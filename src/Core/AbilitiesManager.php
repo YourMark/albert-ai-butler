@@ -422,6 +422,20 @@ class AbilitiesManager implements Hookable {
 	}
 
 	/**
+	 * Formerly the admin notice about newly switched-off abilities.
+	 *
+	 * The review list replaced it; kept so callers and unhook calls still work.
+	 *
+	 * @deprecated 1.7.0 New abilities are listed for review on the Abilities screen.
+	 *
+	 * @return void
+	 * @since 1.2.0
+	 */
+	public function render_new_abilities_notice(): void {
+		_deprecated_function( __METHOD__, '1.7.0' );
+	}
+
+	/**
 	 * Add WordPress abilities to settings page.
 	 *
 	 * @param array<string, array<string, string>> $abilities Existing abilities.
