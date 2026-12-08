@@ -12,6 +12,7 @@ use Albert\Abilities\WordPress\Users\ViewUser;
 use Albert\Admin\AbilitiesPage;
 use Albert\Core\AbilitiesManager;
 use Albert\Core\AbilitiesRegistry;
+use Albert\Core\AbilitiesState;
 use Albert\Core\CoreAbilityOverlap;
 use Albert\MCP\Server;
 use Albert\Tests\TestCase;
@@ -206,14 +207,38 @@ class CoreAbilityOverlapTest extends TestCase {
 	}
 
 	/**
-	 * Premium 1.2.0 carries View User's disable rules over to core's query, but not an allow-list.
+	 * Premium 1.2.0 carries over only an entry of disable rules that leaves everyone else to the ability's own check.
 	 *
-	 * An enable rule lets only the users it names in; core's query does more
-	 * than View User, so Premium leaves it behind and core's would be open.
+	 * Premium copies disable rules alone and lets everyone they do not name
+	 * through. An entry that lets only named users in (an enable rule), or
+	 * refuses everyone no rule names (as every entry before 1.2.0 does),
+	 * would leave core's query open to users the owner kept out.
+	 *
+	 * @dataProvider premium_entries
+	 *
+	 * @param array<string, mixed> $entry       The stored entry.
+	 * @param bool                 $stay_behind Whether its rules stay behind.
 	 *
 	 * @return void
 	 */
-	public function test_an_allow_list_on_view_user_stays_behind(): void {
+	public function test_only_disable_rules_that_leave_the_rest_carry_over( array $entry, bool $stay_behind ): void {
+		$this->assertFalse( CoreAbilityOverlap::premium_rules_stay_behind( 'albert/view-user' ), 'No rules.' );
+
+		update_option( CoreAbilityOverlap::PREMIUM_RULES_OPTION, [ 'albert/view-user' => $entry ] );
+
+		$this->assertSame( $stay_behind, CoreAbilityOverlap::premium_rules_stay_behind( 'albert/view-user' ) );
+		if ( $stay_behind ) {
+			$this->assertFalse( CoreAbilityOverlap::would_prefer_core( 'albert/view-user' ) );
+			$this->assertNull( CoreAbilityOverlap::replacement( 'albert/view-user' ) );
+		}
+	}
+
+	/**
+	 * Stored Premium entries for View User.
+	 *
+	 * @return array<string, array{0: array<string, mixed>, 1: bool}>
+	 */
+	public static function premium_entries(): array {
 		$rule = static fn( string $action ): array => [
 			'action'   => $action,
 			'subject'  => 'user',
@@ -221,31 +246,65 @@ class CoreAbilityOverlapTest extends TestCase {
 			'values'   => [ 1 ],
 		];
 
-		$this->assertFalse( CoreAbilityOverlap::premium_rules_stay_behind( 'albert/view-user' ), 'No rules.' );
-
-		update_option(
-			CoreAbilityOverlap::PREMIUM_RULES_OPTION,
-			[
-				'albert/view-user' => [
+		return [
+			'disable rules, the rest left to the ability' => [
+				[
+					'mode'      => 'custom',
+					'rules'     => [ $rule( 'disable' ) ],
+					'unmatched' => 'default',
+				],
+				false,
+			],
+			'disable rules, the rest refused'             => [
+				[
 					'mode'  => 'custom',
 					'rules' => [ $rule( 'disable' ) ],
 				],
-			]
-		);
-		$this->assertFalse( CoreAbilityOverlap::premium_rules_stay_behind( 'albert/view-user' ), 'Disable rules carry over.' );
+				true,
+			],
+			'an enable rule'                              => [
+				[
+					'mode'      => 'custom',
+					'rules'     => [ $rule( 'disable' ), $rule( 'enable' ) ],
+					'unmatched' => 'default',
+				],
+				true,
+			],
+			'no rules'                                    => [
+				[
+					'mode'      => 'custom',
+					'rules'     => [],
+					'unmatched' => 'default',
+				],
+				true,
+			],
+		];
+	}
+
+	/**
+	 * Before the toggles are first saved, Premium rules on View User keep core's user query off.
+	 *
+	 * Readonly abilities are on by default, so without this an assistant could
+	 * list users through core's query past the rules on View User.
+	 *
+	 * @return void
+	 */
+	public function test_premium_rules_keep_the_replacement_off_by_default(): void {
+		delete_option( 'albert_abilities_saved' );
+		delete_option( AbilitiesPage::DISABLED_ABILITIES_OPTION );
+		$this->assertTrue( AbilitiesState::is_enabled( 'core/users-query' ), 'On by default, as a readonly ability.' );
 
 		update_option(
 			CoreAbilityOverlap::PREMIUM_RULES_OPTION,
 			[
 				'albert/view-user' => [
 					'mode'  => 'custom',
-					'rules' => [ $rule( 'disable' ), $rule( 'enable' ) ],
+					'rules' => [],
 				],
 			]
 		);
-		$this->assertTrue( CoreAbilityOverlap::premium_rules_stay_behind( 'albert/view-user' ), 'An enable rule stays behind.' );
-		$this->assertFalse( CoreAbilityOverlap::would_prefer_core( 'albert/view-user' ) );
-		$this->assertNull( CoreAbilityOverlap::replacement( 'albert/view-user' ) );
+
+		$this->assertFalse( AbilitiesState::is_enabled( 'core/users-query' ) );
 	}
 
 	/**
