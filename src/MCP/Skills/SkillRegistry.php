@@ -461,5 +461,6 @@ class SkillRegistry {
 		self::$originals = [];
 		self::$shadowed  = [];
 		Skill::reset_cache();
+		OwnerSkills::reset_cache();
 	}
 }

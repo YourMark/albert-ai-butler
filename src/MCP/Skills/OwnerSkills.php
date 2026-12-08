@@ -117,6 +117,14 @@ class OwnerSkills implements Hookable {
 	private const RESERVED = [ 'feed', 'embed', 'page', 'comments', 'trackback', 'attachment' ];
 
 	/**
+	 * Per-request memo of every `albert_skill` post, read with one query.
+	 *
+	 * @since 1.7.0
+	 * @var list<WP_Post>|null
+	 */
+	private static ?array $posts = null;
+
+	/**
 	 * Register the post type.
 	 *
 	 * @return void
@@ -124,6 +132,33 @@ class OwnerSkills implements Hookable {
 	 */
 	public function register_hooks(): void {
 		add_action( 'init', [ self::class, 'register_post_type' ] );
+		add_action( 'clean_post_cache', [ self::class, 'forget_post' ], 10, 2 );
+	}
+
+	/**
+	 * Drop the memo when one of these posts is written or deleted, however it happened.
+	 *
+	 * @param int   $post_id The post.
+	 * @param mixed $post    The post object.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	public static function forget_post( $post_id, $post = null ): void {
+		unset( $post_id );
+		if ( $post instanceof WP_Post && $post->post_type === self::POST_TYPE ) {
+			self::reset_cache();
+		}
+	}
+
+	/**
+	 * Drop the per-request memo.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	public static function reset_cache(): void {
+		self::$posts = null;
 	}
 
 	/**
@@ -724,6 +759,8 @@ class OwnerSkills implements Hookable {
 	 *
 	 * Uncapped: a skill dropped past a page limit would vanish from every
 	 * index without a word, and an owner writes a handful, not thousands.
+	 * All kinds come from one query, memoised per request; the kind is read
+	 * from the primed meta cache, so it is current after a write.
 	 *
 	 * @param string $kind One of {@see self::KINDS}.
 	 *
@@ -735,20 +772,21 @@ class OwnerSkills implements Hookable {
 			return [];
 		}
 
-		$posts = get_posts(
-			[
-				'post_type'        => self::POST_TYPE,
-				'post_status'      => 'private',
-				'posts_per_page'   => -1, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page -- See the docblock.
-				'orderby'          => 'ID',
-				'order'            => 'ASC',
-				'suppress_filters' => true,
-				'no_found_rows'    => true,
-				'meta_key'         => self::META_KIND, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- A handful of private posts.
-				'meta_value'       => $kind, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- A handful of private posts.
-			]
-		);
+		if ( self::$posts === null ) {
+			$posts       = get_posts(
+				[
+					'post_type'        => self::POST_TYPE,
+					'post_status'      => 'private',
+					'posts_per_page'   => -1, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page -- See the docblock.
+					'orderby'          => 'ID',
+					'order'            => 'ASC',
+					'suppress_filters' => true,
+					'no_found_rows'    => true,
+				]
+			);
+			self::$posts = array_values( array_filter( $posts, static fn( $post ): bool => $post instanceof WP_Post ) );
+		}
 
-		return array_values( array_filter( $posts, static fn( $post ): bool => $post instanceof WP_Post ) );
+		return array_values( array_filter( self::$posts, static fn( WP_Post $post ): bool => get_post_meta( $post->ID, self::META_KIND, true ) === $kind ) );
 	}
 }

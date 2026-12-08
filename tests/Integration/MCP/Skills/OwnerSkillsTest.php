@@ -383,6 +383,37 @@ class OwnerSkillsTest extends TestCase {
 	}
 
 	/**
+	 * Building the registry reads every kind of owner post with one query, once per request.
+	 *
+	 * @return void
+	 */
+	public function test_one_query_reads_every_kind(): void {
+		OwnerSkills::save( 'owner', 'house-style', [ 'body' => 'Text.' ] );
+		OwnerSkills::save( 'additions', 'menus', [ 'body' => 'Ours.' ] );
+		OwnerSkills::replace( 'block-editor', 'Mine.', 'digest' );
+		$this->fresh();
+		wp_cache_flush();
+
+		$queries = 0;
+		$count   = static function ( string $query ) use ( &$queries ): string {
+			if ( str_contains( $query, "'" . OwnerSkills::POST_TYPE . "'" ) ) {
+				++$queries;
+			}
+			return $query;
+		};
+		add_filter( 'query', $count );
+		SkillRegistry::all();
+		OwnerSkills::find( 'customised', 'block-editor' );
+		SkillRegistry::available();
+		remove_filter( 'query', $count );
+
+		$this->assertSame( 1, $queries );
+		$this->assertStringEndsWith( 'Ours.', SkillRegistry::get( 'menus' )->body() );
+		$this->assertSame( 'Mine.', SkillRegistry::get( 'block-editor' )->body() );
+		$this->assertSame( 'Text.', SkillRegistry::get( 'house-style' )->body() );
+	}
+
+	/**
 	 * A slug WordPress would rename, or one shaped like another kind's post, is refused; a re-save updates one post.
 	 *
 	 * @return void
