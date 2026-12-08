@@ -102,7 +102,7 @@ class PhaseOutTest extends TestCase {
 		$this->assertNotNull( $deprecation );
 		$this->assertTrue( $deprecation->steers() );
 		$replacement = CoreAbilityOverlap::PHASED_OUT[ $id ];
-		$this->assertStringEndsWith( "Deprecated: it will be removed in a future release. Use {$replacement} instead, as Albert's MCP connection offers it.", wp_get_ability( $id )->get_description() );
+		$this->assertStringEndsWith( "Deprecated: it will be removed in a future release. Use {$replacement} instead, as Albert's MCP connection offers it.", $this->described( $id ) );
 		$this->assertStringContainsString( 'through Albert\'s connection it does everything this ability does', AbilitiesPayload::row( $id )['deprecated']['message'] );
 
 		ConnectionContext::set( 'client-1' );
@@ -116,6 +116,48 @@ class PhaseOutTest extends TestCase {
 	 */
 	public static function abilities(): array {
 		return array_combine( array_keys( self::ABILITIES ), array_map( static fn( string $id ): array => [ $id ], array_keys( self::ABILITIES ) ) );
+	}
+
+	/**
+	 * The deprecation line is for Albert's connections only: the registry, REST and other servers keep 1.6.0's description.
+	 *
+	 * @return void
+	 */
+	public function test_only_albert_connections_read_the_deprecation_line(): void {
+		$this->with_core();
+		$this->register_albert( 'albert/find-posts' );
+
+		$registry = wp_get_ability( 'albert/find-posts' )->get_description();
+		$this->assertSame( ( new FindPosts() )->get_description(), $registry );
+		$this->assertStringNotContainsString( 'Deprecated', $registry );
+
+		$this->assertStringContainsString( 'Deprecated', $this->described( 'albert/find-posts' ) );
+		$this->assertStringContainsString( 'Deprecated', $this->described( 'albert/find-posts', \Albert\MCP\CoreExtensions\ExtendedCallScope::DEFAULT_SERVER_ID ) );
+		$this->assertSame( $registry, $this->described( 'albert/find-posts', 'woocommerce-mcp' ) );
+
+		$server = $this->createMock( McpServer::class );
+		$server->method( 'get_server_id' )->willReturn( Server::SERVER_ID );
+		$discovered = apply_filters(
+			'mcp_adapter_tool_call_result',
+			[
+				'abilities' => [
+					[
+						'name'        => 'albert/find-posts',
+						'description' => $registry,
+					],
+				],
+			],
+			[],
+			'mcp-adapter-discover-abilities',
+			null,
+			$server
+		);
+		$this->assertStringContainsString( 'Deprecated', $discovered['abilities'][0]['description'] );
+
+		$rest = rest_do_request( new \WP_REST_Request( 'GET', '/wp-abilities/v1/abilities/albert/find-posts' ) );
+		if ( $rest->get_status() === 200 ) {
+			$this->assertStringNotContainsString( 'Deprecated', $rest->get_data()['description'] );
+		}
 	}
 
 	/**
@@ -168,7 +210,7 @@ class PhaseOutTest extends TestCase {
 		$this->assertTrue( $deprecation->awaits_switch() );
 		$this->assertSame( '', $deprecation->advice() );
 		$this->assertStringContainsString( 'Switch on Query Content (core/content-query) and use it instead.', Deprecations::owner_message( $deprecation ) );
-		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release.', wp_get_ability( 'albert/find-posts' )->get_description() );
+		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release.', $this->described( 'albert/find-posts' ) );
 	}
 
 	/**
@@ -192,7 +234,7 @@ class PhaseOutTest extends TestCase {
 		$this->assertNotNull( $deprecation );
 		$this->assertTrue( $deprecation->awaits_replacement() );
 		$this->assertStringContainsString( 'Once the site runs WordPress 7.2 or later', Deprecations::owner_message( $deprecation ) );
-		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release.', wp_get_ability( $id )->get_description() );
+		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release.', $this->described( $id ) );
 	}
 
 	/**
@@ -421,6 +463,22 @@ class PhaseOutTest extends TestCase {
 		];
 
 		return apply_filters( 'mcp_adapter_tool_call_result', $result, [ 'ability_name' => $id ], 'mcp-adapter-execute-ability', null, $server );
+	}
+
+	/**
+	 * The description get-ability-info gives on a server.
+	 *
+	 * @param string $id        The ability.
+	 * @param string $server_id The server's id.
+	 *
+	 * @return string
+	 */
+	private function described( string $id, string $server_id = Server::SERVER_ID ): string {
+		$server = $this->createMock( McpServer::class );
+		$server->method( 'get_server_id' )->willReturn( $server_id );
+		$result = [ 'description' => wp_get_ability( $id )->get_description() ];
+
+		return apply_filters( 'mcp_adapter_tool_call_result', $result, [ 'ability_name' => $id ], 'mcp-adapter-get-ability-info', null, $server )['description'];
 	}
 
 	/**

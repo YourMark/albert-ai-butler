@@ -13,7 +13,9 @@ use Albert\Admin\AbilitiesPage;
 use Albert\Core\AbilitiesManager;
 use Albert\Core\AbilitiesRegistry;
 use Albert\Core\CoreAbilityOverlap;
+use Albert\MCP\Server;
 use Albert\Tests\TestCase;
+use WP\MCP\Core\McpServer;
 
 /**
  * One tool per job: core's user query replaces `view-user`, and `content-query` starts off.
@@ -135,7 +137,7 @@ class CoreAbilityOverlapTest extends TestCase {
 
 		$ability = $this->register_view_user();
 		$this->assertNotNull( $ability );
-		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release. Use core/users-query instead.', $ability->get_description() );
+		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release. Use core/users-query instead.', $this->described( $ability ) );
 		$this->assertSame( [ 'id' ], $ability->get_input_schema()['required'] );
 
 		$result = wp_get_ability( 'albert/view-user' )->execute( [ 'id' => $user_id ] );
@@ -157,7 +159,7 @@ class CoreAbilityOverlapTest extends TestCase {
 		add_filter( 'albert/core_overlap/prefer_core', '__return_false' );
 
 		$this->assertNull( CoreAbilityOverlap::replacement( 'albert/view-user' ) );
-		$this->assertSame( 'Retrieve a single WordPress user by ID. Deprecated: it will be removed in a future release.', $this->register_view_user()->get_description() );
+		$this->assertSame( 'Retrieve a single WordPress user by ID. Deprecated: it will be removed in a future release.', $this->described( $this->register_view_user() ) );
 		$this->assertStringEndsWith( 'use albert/view-user.', $this->registered_id_description( new FindUsers() ) );
 	}
 
@@ -200,7 +202,7 @@ class CoreAbilityOverlapTest extends TestCase {
 		add_filter( 'albert/core_overlap/prefer_core', '__return_true' );
 
 		$this->assertNull( CoreAbilityOverlap::replacement( 'albert/view-user' ), 'Not even a filter can point past the rule.' );
-		$this->assertSame( 'Retrieve a single WordPress user by ID. Deprecated: it will be removed in a future release.', $this->register_view_user()->get_description() );
+		$this->assertSame( 'Retrieve a single WordPress user by ID. Deprecated: it will be removed in a future release.', $this->described( $this->register_view_user() ) );
 	}
 
 	/**
@@ -336,6 +338,22 @@ class CoreAbilityOverlapTest extends TestCase {
 			'was on, WordPress first'  => [ true, true ],
 			'was off, WordPress first' => [ false, true ],
 		];
+	}
+
+	/**
+	 * The description get-ability-info gives on Albert's server, which carries the deprecation line.
+	 *
+	 * @param \WP_Ability|null $ability The ability.
+	 *
+	 * @return string
+	 */
+	private function described( ?\WP_Ability $ability ): string {
+		$server = $this->createMock( McpServer::class );
+		$server->method( 'get_server_id' )->willReturn( Server::SERVER_ID );
+		$result = [ 'description' => $ability !== null ? $ability->get_description() : '' ];
+		$args   = [ 'ability_name' => $ability !== null ? $ability->get_name() : '' ];
+
+		return apply_filters( 'mcp_adapter_tool_call_result', $result, $args, 'mcp-adapter-get-ability-info', null, $server )['description'];
 	}
 
 	/**

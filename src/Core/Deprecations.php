@@ -12,6 +12,7 @@ namespace Albert\Core;
 defined( 'ABSPATH' ) || exit;
 
 use Albert\Contracts\Interfaces\Hookable;
+use Albert\MCP\CoreExtensions\ExtendedCallScope;
 use Albert\MCP\Server;
 use Albert\OAuth\Server\ConnectionContext;
 
@@ -22,8 +23,11 @@ use Albert\OAuth\Server\ConnectionContext;
  * removes it. Where its condition holds (by default: the replacement is
  * registered), owners and assistants are told: a badge on the Abilities
  * screen, a dismissible warning in the notification center, a line in the
- * description, and a note in the result of a call, at most once per
- * connection per interval. Where it does not hold, nothing changes.
+ * description an assistant reads through Albert's server or the adapter's
+ * default server, and a note in the result of a call, at most once per
+ * connection per interval. The registry keeps the ability's own description,
+ * so REST and other servers see it as before. Where it does not hold,
+ * nothing changes.
  *
  * Removal is never in a patch release, and the changelog announces it at least
  * one minor release ahead.
@@ -74,6 +78,7 @@ class Deprecations implements Hookable {
 		add_filter( 'wp_register_ability_args', [ $this, 'describe' ], 30, 2 );
 		add_action( 'wp_before_execute_ability', [ $this, 'ran' ], 10, 1 );
 		add_filter( 'mcp_adapter_tool_call_result', [ $this, 'add_notice' ], 30, 5 );
+		add_filter( 'mcp_adapter_tool_call_result', [ $this, 'describe_for_mcp' ], 6, 5 );
 	}
 
 	/**
@@ -208,7 +213,7 @@ class Deprecations implements Hookable {
 	}
 
 	/**
-	 * Add the deprecation to the description, so discovery steers away from it.
+	 * Declare the note in the execute meta-tool's output schema, for clients that validate it.
 	 *
 	 * @param array<string, mixed> $args The registration arguments.
 	 * @param string               $name The ability being registered.
@@ -217,11 +222,6 @@ class Deprecations implements Hookable {
 	 * @since 1.7.0
 	 */
 	public function describe( array $args, string $name ): array {
-		$deprecation = self::get( $name );
-		if ( $deprecation !== null && is_string( $args['description'] ?? null ) ) {
-			$args['description'] = rtrim( $args['description'] ) . rtrim( sprintf( ' Deprecated: it will be removed %1$s. %2$s', $deprecation->removal_phrase(), $deprecation->advice() ) );
-		}
-
 		if ( $name === self::EXECUTE_TOOL && is_array( $args['output_schema']['properties'] ?? null ) ) {
 			$args['output_schema']['properties']['notice'] = [
 				'type'        => 'string',
@@ -230,6 +230,63 @@ class Deprecations implements Hookable {
 		}
 
 		return $args;
+	}
+
+	/**
+	 * Add the deprecation to the description an assistant reads, so discovery steers away from it.
+	 *
+	 * Only on Albert's server and the adapter's default server: the replacement
+	 * may need what Albert's MCP layer adds, which nowhere else has.
+	 *
+	 * @param mixed  $result    The meta-tool result.
+	 * @param mixed  $args      The meta-tool arguments.
+	 * @param string $tool_name The tool called.
+	 * @param mixed  $mcp_tool  The adapter's tool instance (unused).
+	 * @param mixed  $server    The MCP server firing the filter.
+	 *
+	 * @return mixed
+	 * @since 1.7.0
+	 */
+	public function describe_for_mcp( $result, $args, string $tool_name, $mcp_tool = null, $server = null ): mixed { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- Hook signature.
+		$tool = str_replace( '/', '-', $tool_name );
+		if ( ! is_array( $result ) || ! in_array( $tool, [ 'mcp-adapter-discover-abilities', 'mcp-adapter-get-ability-info' ], true ) || ! ( new ExtendedCallScope() )->applies( $server ) ) {
+			return $result;
+		}
+
+		if ( $tool === 'mcp-adapter-get-ability-info' ) {
+			$line = self::description_line( is_array( $args ) ? (string) ( $args['ability_name'] ?? '' ) : '' );
+			if ( $line !== '' && is_string( $result['description'] ?? null ) ) {
+				$result['description'] = rtrim( $result['description'] ) . $line;
+			}
+
+			return $result;
+		}
+
+		foreach ( (array) ( $result['abilities'] ?? [] ) as $i => $entry ) {
+			$line = is_array( $entry ) ? self::description_line( (string) ( $entry['name'] ?? '' ) ) : '';
+			if ( $line !== '' && is_string( $entry['description'] ?? null ) ) {
+				$result['abilities'][ $i ]['description'] = rtrim( $entry['description'] ) . $line;
+			}
+		}
+
+		return $result;
+	}
+
+	/**
+	 * The description line for a deprecated ability, starting with a space; empty for any other.
+	 *
+	 * @param string $ability_id The ability.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	public static function description_line( string $ability_id ): string {
+		$deprecation = $ability_id !== '' ? self::get( $ability_id ) : null;
+		if ( $deprecation === null ) {
+			return '';
+		}
+
+		return rtrim( sprintf( ' Deprecated: it will be removed %1$s. %2$s', $deprecation->removal_phrase(), $deprecation->advice() ) );
 	}
 
 	/**

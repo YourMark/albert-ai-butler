@@ -82,7 +82,7 @@ class DeprecationsTest extends TestCase {
 		$this->assertNotNull( $deprecation );
 		$this->assertTrue( $deprecation->steers() );
 		$this->assertArrayHasKey( 'albert/view-user', Deprecations::active() );
-		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release. Use core/users-query instead.', wp_get_ability( 'albert/view-user' )->get_description() );
+		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release. Use core/users-query instead.', $this->described( 'albert/view-user' ) );
 		$this->assertStringContainsString( 'change them to core/users-query', $this->warning()['detail'] );
 
 		ConnectionContext::set( 'client-1' );
@@ -108,7 +108,7 @@ class DeprecationsTest extends TestCase {
 		$this->assertStringNotContainsString( 'change them to', $this->warning()['detail'] );
 
 		// The assistant and the tool description stay plain: nothing to use yet.
-		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release.', wp_get_ability( 'albert/view-user' )->get_description() );
+		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release.', $this->described( 'albert/view-user' ) );
 		ConnectionContext::set( 'client-1' );
 		$this->assertSame( 'albert/view-user is deprecated and will be removed in a future release.', $this->call()['notice'] );
 	}
@@ -183,7 +183,7 @@ class DeprecationsTest extends TestCase {
 		$deprecation = Deprecations::get( 'albert/view-user' );
 		$this->assertNotNull( $deprecation );
 		$this->assertSame( '', $deprecation->advice() );
-		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release.', wp_get_ability( 'albert/view-user' )->get_description() );
+		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release.', $this->described( 'albert/view-user' ) );
 		$this->assertStringNotContainsString( 'core/users-query', $this->warning()['detail'] );
 
 		ConnectionContext::set( 'client-1' );
@@ -419,6 +419,22 @@ class DeprecationsTest extends TestCase {
 		$manager = new AbilitiesManager();
 		$manager->add_ability( new ViewUser() );
 		$this->during( 'wp_abilities_api_init', [ $manager, 'register_abilities' ] );
+	}
+
+	/**
+	 * The description get-ability-info gives on a server.
+	 *
+	 * @param string $id        The ability.
+	 * @param string $server_id The server's id.
+	 *
+	 * @return string
+	 */
+	private function described( string $id, string $server_id = Server::SERVER_ID ): string {
+		$server = $this->createMock( McpServer::class );
+		$server->method( 'get_server_id' )->willReturn( $server_id );
+		$result = [ 'description' => wp_get_ability( $id )->get_description() ];
+
+		return apply_filters( 'mcp_adapter_tool_call_result', $result, [ 'ability_name' => $id ], 'mcp-adapter-get-ability-info', null, $server )['description'];
 	}
 
 	/**
