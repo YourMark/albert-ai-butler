@@ -351,8 +351,9 @@ export function getFields( {
 					? item.badges.map( ( badge ) => badge.id )
 					: [],
 		},
-		// Live state: a reviewed row leaves the "New" list, and the snackbar
-		// offers to take it back.
+		// A row switched on or off on this page load stays in the "New" list
+		// until the page reloads; one marked as reviewed leaves it. The
+		// snackbar offers to take either back.
 		{
 			id: 'review',
 			label: __( 'Review', 'albert-ai-butler' ),
@@ -360,7 +361,9 @@ export function getFields( {
 			enableSorting: false,
 			elements: REVIEW_ELEMENTS,
 			filterBy: SINGLE_SELECT,
-			getValue: ( { item } ) => ( item.isNew ? 'new' : 'reviewed' ),
+			// Filters on the state at page load once a row was switched here.
+			getValue: ( { item } ) =>
+				item.filterAs?.isNew ?? item.isNew ? 'new' : 'reviewed',
 		},
 		{
 			id: 'lastUsed',
@@ -376,7 +379,9 @@ export function getFields( {
 			enableHiding: false,
 			elements: STATUS_ELEMENTS,
 			filterBy: SINGLE_SELECT,
-			getValue: ( { item } ) => ( item.enabled ? 'enabled' : 'disabled' ),
+			// Filters and sorts on the state at page load once a row was switched here.
+			getValue: ( { item } ) =>
+				item.filterAs?.enabled ?? item.enabled ? 'enabled' : 'disabled',
 			render: ( { item } ) => (
 				<EnabledToggle item={ item } onToggle={ onToggle } />
 			),

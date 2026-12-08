@@ -192,6 +192,7 @@ Website: https://yourmark.nl
 - Problems and warnings now have one home: a bell at the end of Albert's tab bar opens a list of them on every Albert screen, problems first. The Dashboard's status card says when assistants can't connect, and Needs your attention lists the rest.
 - Dismissing a warning now hides it for the whole site until its state changes, for example when another ability arrives, instead of for one person for 90 days. A dismissal made before this update carries over to the whole site.
 - The notice about new abilities shows on the review page only. Elsewhere on the Abilities screen, the count of new abilities links there.
+- An ability you switch on or off on the review page stays in the list, showing its new state, until the page reloads, so a slip can be seen and undone.
 
 **Fixes**
 
