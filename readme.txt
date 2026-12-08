@@ -238,12 +238,20 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 = 1.7.0 =
 
+**Improvements**
+
+* Albert keeps a history of what assistant calls change on your site, so a change can be looked up and reverted. For each change it stores the state before, which can include personal data such as a user's name or email address. Only the most recent change to each item is kept, and Site Health offers to empty the history when it grows large. A site that does not want this history can switch it off with a filter, see below.
+
 **Fixes**
 
 * Another plugin's ability that declares its options in a common shorthand no longer stops Albert from working on the Balanced privacy setting.
 
 **Developer**
 
+* The change history is stored in two new tables, `{prefix}albert_changes` and `{prefix}albert_change_items`, and pruned by the `albert_prune_change_journal` cron event.
+* Return false from `albert/changes/enabled` to record nothing, as before 1.7.0. Write abilities then are not offered the `note` input either.
+* Write abilities built on `BaseAbility` take an optional `note` input, a one-line reason kept with the recorded change. It is never passed to the ability, and an ability that declares its own `note`, such as a WooCommerce order note, keeps it as its own input. A note alone does not count as a change. Set `$accepts_note` to false to leave it out.
+* New hooks: `albert/undo/handlers`, `albert/undo/excluded_options`, `albert/undo/excluded_meta_keys`, `albert/undo/register_retention_policy`, `albert/changes/size_notice_bytes`, `albert/changes/entry_meta` and `albert/changes/recorded`.
 * Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
 
 = 1.6.0 =

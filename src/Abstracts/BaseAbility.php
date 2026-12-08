@@ -15,6 +15,7 @@ use Albert\Contracts\Interfaces\Ability;
 use Albert\Core\AbilitiesState;
 use Albert\OAuth\Server\ConnectionContext;
 use Albert\Core\NoteInput;
+use Albert\Undo\Window;
 use WP_Error;
 use WP_REST_Request;
 
@@ -218,7 +219,8 @@ abstract class BaseAbility implements Ability {
 
 	/**
 	 * Whether this ability gets the `note` input: a write ability that has
-	 * not opted out and does not declare a `note` of its own.
+	 * not opted out and does not declare a `note` of its own, on a site that
+	 * records changes.
 	 *
 	 * @param array<string, mixed> $schema Input schema declared by the ability.
 	 *
@@ -229,7 +231,7 @@ abstract class BaseAbility implements Ability {
 		$annotations = $this->meta['annotations'] ?? [];
 		$readonly    = is_array( $annotations ) ? ( $annotations['readonly'] ?? null ) : null;
 
-		return $this->accepts_note && $readonly !== true && ! array_key_exists( NoteInput::NAME, (array) ( $schema['properties'] ?? [] ) );
+		return $this->accepts_note && $readonly !== true && ! array_key_exists( NoteInput::NAME, (array) ( $schema['properties'] ?? [] ) ) && Window::enabled();
 	}
 
 	/**
