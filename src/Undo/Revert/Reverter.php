@@ -1542,7 +1542,8 @@ final class Reverter {
 	}
 
 	/**
-	 * Who made a change, as the screen shows it.
+	 * Who made a change, as the screen shows it: an assistant through a
+	 * connection, or a person who reverted outside any connection.
 	 *
 	 * @param array<string, mixed> $entry The change.
 	 *
@@ -1552,6 +1553,15 @@ final class Reverter {
 	public static function actor( array $entry ): array {
 		$user     = get_userdata( (int) ( $entry['user_id'] ?? 0 ) );
 		$approver = (int) ( $entry['approved_by'] ?? 0 ) > 0 ? get_userdata( (int) $entry['approved_by'] ) : false;
+
+		if ( ( $entry['source'] ?? '' ) === WindowContext::SOURCE_REVERT && (string) ( $entry['client_id'] ?? '' ) === '' ) {
+			return [
+				'type'   => 'person',
+				'id'     => $user ? (int) $user->ID : 0,
+				'name'   => $user ? (string) $user->display_name : '',
+				'source' => WindowContext::SOURCE_REVERT,
+			];
+		}
 
 		return [
 			'type'          => 'assistant',
