@@ -15,6 +15,7 @@
 namespace Albert\Tests\Integration\Admin\Dashboard;
 
 use Albert\Admin\Dashboard\Attention;
+use Albert\Core\AbilityReview;
 use Albert\Tests\TestCase;
 
 /**
@@ -71,6 +72,43 @@ class AttentionTest extends TestCase {
 		$this->assertNotContains( 'permalinks-plain', $this->item_ids() );
 
 		update_option( 'permalink_structure', $original );
+	}
+
+	/**
+	 * Abilities awaiting review are an item until reviewed. Dismissing hides it
+	 * until another ability arrives, and never empties the review list.
+	 *
+	 * @return void
+	 */
+	public function test_abilities_to_review_are_flagged_until_reviewed(): void {
+		update_option( AbilityReview::OPTION, [ 'albert/view-site-health' => 1000 ] );
+
+		$first = AbilityReview::notice_id( 'dashboard' );
+		$items = array_column( ( new Attention() )->items( 1 ), null, 'id' );
+
+		$this->assertArrayHasKey( $first, $items );
+		$this->assertTrue( Attention::is_dismissible( $items[ $first ] ) );
+		$this->assertStringContainsString( 'review=new', $items[ $first ]['action']['url'] );
+
+		Attention::dismiss( $first, 1 );
+		$this->assertNotContains( $first, $this->item_ids() );
+		$this->assertTrue( AbilityReview::is_pending( 'albert/view-site-health' ), 'Dismissing does not review.' );
+
+		// Another arrival brings it back.
+		update_option(
+			AbilityReview::OPTION,
+			[
+				'albert/view-site-health' => 1000,
+				'albert/get-skill'        => 2000,
+			]
+		);
+		$this->assertContains( AbilityReview::notice_id( 'dashboard' ), $this->item_ids() );
+
+		AbilityReview::mark_reviewed( [ 'albert/view-site-health', 'albert/get-skill' ] );
+		$this->assertSame( '', AbilityReview::notice_id( 'dashboard' ) );
+
+		delete_user_meta( 1, Attention::DISMISSED_META );
+		delete_option( AbilityReview::OPTION );
 	}
 
 	/**

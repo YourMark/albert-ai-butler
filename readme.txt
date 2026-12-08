@@ -246,6 +246,8 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 * Updating a user, term or pattern without changing anything no longer reports a success: the result says nothing changed. For these and for posts and pages, your assistant is told up front which fields count as a change.
 * The plugin download is about 370 KB smaller, and the Abilities and Skills screens load about 2 MB less code. They look and work as before.
+* New abilities stay on a review list until you switch them on or off, or mark them as reviewed to keep them off. The Abilities screen can list just those, with a count and Undo, and Needs your attention links there. The notice about new abilities on every admin screen is gone.
+* At the start of a conversation, an administrator's assistant is told how many abilities await review and where to review them.
 
 **Fixes**
 
@@ -254,6 +256,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * Searching users by the administrator role no longer waits for approval in safe mode. A search only finds people; it gives nobody a role.
 * When the server cannot create the keys that sign sign-ins at all, administrators see why on Albert's screens and the Plugins screen, and the sign-in window says so instead of showing a library error.
 * Safe mode is ready for the settings writer WordPress is planning: when it arrives, a change to your site's settings through it waits for your approval.
+* After the first admin page you opened, nothing said which new abilities still needed a decision. Albert now keeps track until each one is reviewed.
 
 **Developer**
 
@@ -263,6 +266,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * When your assistant looks at a media file, it can now also ask where the file is used: each post or page, the alt text there, whether the image is a link, its caption and the text around it. Good alt text depends on that place, not on the file alone.
 * Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
 * The Abilities and Skills screens use Albert's own data table, built on `wp-components`, instead of a bundled copy of `@wordpress/dataviews`. It takes the same `fields` and `view` objects. The `albert-dataviews` handles stay; the stylesheet is now `assets/css/admin-data-views.css`.
+* Abilities screen rows carry `isNew` and `newSince`. New REST routes `abilities/reviewed`, `abilities/unreviewed` and `abilities/dismiss-review-notice`. The review list is the `albert_abilities_to_review` option, which a connection cannot write. `AbilitiesManager::render_new_abilities_notice()` is deprecated and does nothing.
 
 **Credits**
 

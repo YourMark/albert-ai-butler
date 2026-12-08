@@ -11,6 +11,10 @@ namespace Albert\Database;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Core\AbilitiesRegistry;
+use Albert\Core\AbilitiesState;
+use Albert\Core\AbilityReview;
+
 /**
  * Installer class
  *
@@ -61,6 +65,7 @@ class Installer {
 		'albert_disabled_abilities',
 		'albert_abilities_saved',
 		'albert_known_abilities',
+		'albert_abilities_to_review',
 		'albert_abilities_view_mode',
 		'albert_rewrite_version',
 		'albert_oauth_encryption_key',
@@ -192,7 +197,49 @@ class Installer {
 			}
 		}
 
+		// Abilities the previous release switched off as new lived only in a
+		// one-day transient; whatever is still in it goes on the review list.
+		if ( version_compare( $stored, '1.7.0', '<' ) ) {
+			self::migrate_new_abilities_transient();
+		}
+
 		self::stamp_version();
+	}
+
+	/**
+	 * Move the abilities a pre-1.7.0 release flagged as new onto the review list.
+	 *
+	 * Before 1.7.0 the only record of which abilities were new was the
+	 * `albert_new_abilities_disabled` transient: kept a day, and deleted by the
+	 * first admin page that showed its notice. It is the only reliable source,
+	 * so nothing else is guessed: a site whose transient is gone gets nothing
+	 * flagged, and what is switched off stays off. An ability switched on since
+	 * was reviewed, so it is left out.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	private static function migrate_new_abilities_transient(): void {
+		$flagged = get_transient( 'albert_new_abilities_disabled' );
+
+		if ( is_array( $flagged ) && $flagged !== [] ) {
+			// The saved list, not AbilitiesState::disabled(): its fresh-install
+			// fallback reads the registry, which must not start this early. Only
+			// a site with saved toggles ever had this transient.
+			$saved     = array_map( 'strval', (array) get_option( AbilitiesState::OPTION, [] ) );
+			$still_off = array_intersect( array_map( 'strval', $flagged ), $saved );
+
+			AbilityReview::add(
+				array_values(
+					array_filter(
+						$still_off,
+						static fn( string $id ): bool => ! AbilitiesRegistry::is_transport_ability( $id )
+					)
+				)
+			);
+		}
+
+		delete_transient( 'albert_new_abilities_disabled' );
 	}
 
 	/**

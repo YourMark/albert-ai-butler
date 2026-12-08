@@ -60,8 +60,15 @@
 }
 
 .albert-abilities__error,
-.albert-abilities__policy {
+.albert-abilities__policy,
+.albert-abilities__review {
 	margin: 0 0 12px;
+}
+
+.albert-abilities__review-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--albert-space-200);
 }
 
 .albert-abilities__loading {
@@ -87,6 +94,36 @@
 	flex-direction: column;
 	gap: 1px;
 	min-width: 0;
+}
+
+/* The review kebab, against the row's end like a table's own actions. */
+.albert-row-actions {
+	display: flex;
+	justify-content: flex-end;
+}
+
+/* The kebab column: last before DataViews' own (hidden) actions column, and
+   last in Albert's own table. Both give every cell a 15ch minimum, which made
+   this column as wide as the rest; without it the view's 1% width holds. */
+.albert-abilities__card .dataviews-view-table tr > :nth-last-child(2)
+.dataviews-view-table__cell-content-wrapper,
+.albert-abilities__card .albert-data-table td:last-child {
+	min-inline-size: 0;
+}
+
+/* Bottom centre, above the admin footer, like core's own snackbars. */
+.albert-abilities__snackbar {
+	position: fixed;
+	inset-block-end: var(--albert-space-300);
+	inset-inline: 0;
+	z-index: 100000;
+	display: flex;
+	justify-content: center;
+	pointer-events: none;
+}
+
+.albert-abilities__snackbar .components-snackbar {
+	pointer-events: auto;
 }
 
 /* Label is the clickable title — the cue that a row opens. Uses the site's
@@ -361,6 +398,24 @@
 	margin: 3px 0 0;
 	font-size: 12px;
 	line-height: 1.45;
+	color: var(--albert-color-text-muted);
+}
+
+/* Under a new ability's toggle: why it is off, and how to keep it off. */
+.albert-flyin__review {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--albert-space-200);
+	margin-block-start: var(--albert-space-300);
+	padding-block-start: var(--albert-space-300);
+	border-block-start: 1px solid var(--albert-color-border);
+}
+
+.albert-flyin__review-text {
+	flex: 1 1 16rem;
+	margin: 0;
+	font-size: var(--albert-font-size-sm);
 	color: var(--albert-color-text-muted);
 }
 
