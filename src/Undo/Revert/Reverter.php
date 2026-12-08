@@ -1088,16 +1088,20 @@ final class Reverter {
 		$failure = null;
 		$done    = [];
 		$moved   = [];
+		$written = [];
 		$atomic  = self::begin();
 
 		try {
 			foreach ( $groups as $group ) {
 				$entity = $group['entity'];
-				$pre    = $this->snapshot->read( $entity );
+				// Locked inside a transaction: a plain read would see the
+				// transaction's snapshot and miss another request's save.
+				$pre = $this->snapshot->read( $entity, $atomic );
 
-				// Compare and set: a person who saved since the plan keeps their edit.
-				if ( Recorder::field_hashes( Snapshot::comparable( $entity, $pre ) ) !== $group['expect'] ) {
-					$moved[ $entity->id() ] = true;
+				// Compare and set: a person who saved since the plan keeps their
+				// edit. An earlier write of this revert is what is expected now.
+				if ( Recorder::field_hashes( Snapshot::comparable( $entity, $pre ) ) !== ( $written[ $entity->id() ] ?? $group['expect'] ) ) {
+					$moved[ self::group_key( $entity, $group['op'] ) ] = true;
 					continue;
 				}
 
@@ -1106,13 +1110,14 @@ final class Reverter {
 					wp_save_post_revision( (int) $entity->parts[0] );
 				}
 
-				$written = $writer->write( $entity, $group['op'], $group['values'], $group['expect'] );
-				if ( is_wp_error( $written ) ) {
-					$failure = $written;
+				$result = $writer->write( $entity, $group['op'], $group['values'], $group['expect'] );
+				if ( is_wp_error( $result ) ) {
+					$failure = $result;
 					break;
 				}
 
-				$done[] = [ $entity, $group['op'], $pre, $group['values'] ];
+				$done[]                    = [ $entity, $group['op'], $pre, $group['values'] ];
+				$written[ $entity->id() ] = Recorder::field_hashes( Snapshot::comparable( $entity, $this->snapshot->read( $entity, $atomic ) ) );
 			}
 		} catch ( \Throwable $e ) {
 			$failure = new WP_Error( 'albert_changes_write_failed', $e->getMessage() );
@@ -1137,7 +1142,7 @@ final class Reverter {
 			return self::failed( $plan, $parts, $stayed, $failure, $change_id );
 		}
 
-		$groups = array_values( array_filter( $groups, static fn( array $group ): bool => ! isset( $moved[ $group['entity']->id() ] ) ) );
+		$groups = array_values( array_filter( $groups, static fn( array $group ): bool => ! isset( $moved[ self::group_key( $group['entity'], $group['op'] ) ] ) ) );
 
 		[ $parts, $differences ] = $this->verify( $parts, $groups );
 
@@ -1145,16 +1150,28 @@ final class Reverter {
 	}
 
 	/**
-	 * Parts of entities that changed between planning and writing stay.
+	 * Parts whose write found its entity changed between planning and writing stay.
 	 *
 	 * @param array<int, array<string, mixed>> $parts The parts.
-	 * @param array<string, true>              $moved Entity ids that moved.
+	 * @param array<string, true>              $moved Group keys of the writes skipped.
 	 *
 	 * @return array<int, array<string, mixed>>
 	 */
 	private static function moved( array $parts, array $moved ): array {
+		if ( $moved === [] ) {
+			return $parts;
+		}
+
+		$entities = array_fill_keys( array_map( static fn( string $key ): string => substr( $key, 0, (int) strrpos( $key, '|' ) ), array_keys( $moved ) ), true );
+
 		foreach ( $parts as $i => $part ) {
-			if ( $part['outcome'] === RevertPlan::BACK && $part['_entity'] instanceof Entity && isset( $moved[ $part['_entity']->id() ] ) ) {
+			if ( $part['outcome'] !== RevertPlan::BACK || ! ( $part['_entity'] instanceof Entity ) ) {
+				continue;
+			}
+
+			// A part without a write of its own goes with its entity.
+			$skipped = is_string( $part['_op'] ?? null ) ? isset( $moved[ self::group_key( $part['_entity'], $part['_op'] ) ] ) : isset( $entities[ $part['_entity']->id() ] );
+			if ( $skipped ) {
 				$parts[ $i ]['outcome'] = RevertPlan::STAYS;
 				$parts[ $i ]['reason']  = Reason::CHANGED_SINCE;
 				$parts[ $i ]['detail']  = __( 'Changed while reverting, so it stays as it is now.', 'albert-ai-butler' );
@@ -1340,7 +1357,7 @@ final class Reverter {
 				continue;
 			}
 
-			$key = $part['_entity']->id() . '|' . $part['_op'];
+			$key = self::group_key( $part['_entity'], $part['_op'] );
 			if ( ! isset( $groups[ $key ] ) ) {
 				$groups[ $key ] = [
 					'entity' => $part['_entity'],
@@ -1361,6 +1378,18 @@ final class Reverter {
 		usort( $groups, static fn( $a, $b ) => self::ORDER[ $a['op'] ] <=> self::ORDER[ $b['op'] ] );
 
 		return $groups;
+	}
+
+	/**
+	 * One write's key: an entity and what is written to it.
+	 *
+	 * @param Entity $entity The entity.
+	 * @param string $op     One of the Writer constants.
+	 *
+	 * @return string
+	 */
+	private static function group_key( Entity $entity, string $op ): string {
+		return $entity->id() . '|' . $op;
 	}
 
 	/**

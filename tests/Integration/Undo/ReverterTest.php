@@ -290,6 +290,44 @@ class ReverterTest extends TestCase {
 	}
 
 	/**
+	 * A post created by one call and renamed by the next, reverted together:
+	 * both writes land, and both are reported back.
+	 *
+	 * @return void
+	 */
+	public function test_a_created_then_edited_post_reverts_in_one_go(): void {
+		$post_id = 0;
+		$created = $this->record(
+			static function () use ( &$post_id ): void {
+				$post_id = (int) wp_insert_post(
+					[
+						'post_title'   => 'Made by Claude',
+						'post_status'  => 'draft',
+						'post_content' => 'Draft',
+					]
+				);
+			}
+		);
+		$renamed = $this->record(
+			static fn() => wp_update_post(
+				[
+					'ID'         => $post_id,
+					'post_title' => 'Renamed by Claude',
+				]
+			)
+		);
+
+		$reverter = new Reverter();
+		$result   = $reverter->execute( $reverter->plan_changes( [ $created, $renamed ] ), $this->admin );
+
+		$this->assertInstanceOf( RevertResult::class, $result );
+		$this->assertSame( RevertPlan::BACK, $result->outcome(), (string) wp_json_encode( $result->to_array() ) );
+		$this->assertTrue( $result->verified );
+		$this->assertSame( 'trash', get_post_status( $post_id ) );
+		$this->assertSame( 'Made by Claude', get_post( $post_id )->post_title );
+	}
+
+	/**
 	 * A plan that moved between preview and execute is refused, with the fresh plan.
 	 *
 	 * @return void

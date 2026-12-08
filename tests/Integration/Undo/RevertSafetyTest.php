@@ -107,6 +107,74 @@ class RevertSafetyTest extends TestCase {
 	}
 
 	/**
+	 * Inside a real transaction, a save another request commits while the
+	 * revert writes is seen and kept: the pre-write read is a locking read,
+	 * not the transaction's snapshot.
+	 *
+	 * @return void
+	 */
+	public function test_a_save_from_another_request_during_the_transaction_survives(): void {
+		global $wpdb;
+
+		// The test case runs inside a transaction of its own; this one needs real ones.
+		$wpdb->query( 'COMMIT' );
+		$wpdb->query( 'SET autocommit = 1' );
+
+		$first  = self::factory()->post->create( [ 'post_title' => 'First' ] );
+		$second = self::factory()->post->create( [ 'post_title' => 'Second' ] );
+		$other  = new \wpdb( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST );
+		$change = 0;
+
+		try {
+			$change = $this->record(
+				static function () use ( $first, $second ): void {
+					wp_update_post(
+						[
+							'ID'         => $first,
+							'post_title' => 'First by Claude',
+						]
+					);
+					wp_update_post(
+						[
+							'ID'         => $second,
+							'post_title' => 'Second by Claude',
+						]
+					);
+				}
+			);
+
+			$saved = false;
+			$save  = static function ( $post_id ) use ( $first, $second, $other, &$saved, $wpdb ): void {
+				if ( $saved || ! in_array( (int) $post_id, [ $first, $second ], true ) ) {
+					return;
+				}
+				$saved = true;
+				$other->query( $other->prepare( "UPDATE {$wpdb->posts} SET post_title = %s WHERE ID = %d", 'Anna, from another request', (int) $post_id === $first ? $second : $first ) );
+			};
+			add_action( 'pre_post_update', $save );
+			$reverter = new Reverter();
+			$result   = $reverter->execute( $reverter->plan_changes( [ $change ] ), $this->admin );
+			remove_action( 'pre_post_update', $save );
+
+			$this->assertInstanceOf( RevertResult::class, $result );
+			$titles = $other->get_col( $other->prepare( "SELECT post_title FROM {$wpdb->posts} WHERE ID IN (%d, %d) ORDER BY ID", $first, $second ) );
+			$this->assertContains( 'Anna, from another request', $titles );
+			$this->assertContains( Reason::CHANGED_SINCE, array_column( $result->to_array()['parts'], 'reason' ) );
+		} finally {
+			$other->close();
+			wp_delete_post( $first, true );
+			wp_delete_post( $second, true );
+			// Committed rows outlive the test's rollback: the change, the revert's own entry, the admin.
+			$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE change_id >= %d', \Albert\Database\Tables::change_items(), $change ) );
+			$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE id >= %d', \Albert\Database\Tables::changes(), $change ) );
+			require_once ABSPATH . 'wp-admin/includes/user.php';
+			wp_delete_user( $this->admin );
+			$wpdb->query( 'SET autocommit = 0' );
+			$wpdb->query( 'START TRANSACTION' );
+		}
+	}
+
+	/**
 	 * A handler is given the field hashes it must find, not a digest.
 	 *
 	 * @return void

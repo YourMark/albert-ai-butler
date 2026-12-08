@@ -77,12 +77,15 @@ final class Snapshot {
 	 * Read an entity, on its own blog.
 	 *
 	 * @param Entity $entity The entity.
+	 * @param bool   $lock   Read with FOR UPDATE: inside a transaction this
+	 *                       sees what other requests committed since it began,
+	 *                       and keeps them from writing the rows until it ends.
 	 *
 	 * @return array<string, mixed>|null Field => value, or null when it does not exist.
 	 * @since 1.7.0
 	 */
-	public function read( Entity $entity ): ?array {
-		return self::on_blog( $entity, fn() => $this->read_here( $entity ) );
+	public function read( Entity $entity, bool $lock = false ): ?array {
+		return self::on_blog( $entity, fn() => $this->read_here( $entity, $lock ) );
 	}
 
 	/**
@@ -242,11 +245,12 @@ final class Snapshot {
 	 * Read an entity on the current blog.
 	 *
 	 * @param Entity $entity The entity.
+	 * @param bool   $lock   Read with FOR UPDATE.
 	 *
 	 * @return array<string, mixed>|null
 	 * @throws \RuntimeException When the read fails.
 	 */
-	private function read_here( Entity $entity ): ?array {
+	private function read_here( Entity $entity, bool $lock ): ?array {
 		global $wpdb;
 
 		$parts = $entity->parts;
@@ -255,7 +259,7 @@ final class Snapshot {
 		// failure must not be taken for this read's. Recorder::quietly() puts
 		// the caller's value back.
 		$wpdb->last_error = '';
-		$state            = $this->query( $entity, $parts );
+		$state            = $this->query( $entity, $parts, $lock ? ' FOR UPDATE' : '' );
 
 		// A failed read must not pass for "did not exist": that would record an
 		// existing row as created, and a revert would delete it.
@@ -271,33 +275,34 @@ final class Snapshot {
 	 *
 	 * @param Entity             $entity The entity.
 	 * @param array<int, string> $parts  Its key parts.
+	 * @param string             $lock   ` FOR UPDATE`, or empty.
 	 *
 	 * @return array<string, mixed>|null
 	 * @throws \RuntimeException When a first query fails before a second runs.
 	 */
-	private function query( Entity $entity, array $parts ): ?array {
+	private function query( Entity $entity, array $parts, string $lock ): ?array {
 		global $wpdb;
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The journal must read the stored rows, not the cache.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- The journal must read the stored rows, not the cache; $lock is a fixed clause.
 		switch ( $entity->type ) {
 			case Entity::POST:
-				$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE ID = %d', $wpdb->posts, (int) $parts[0] ), ARRAY_A );
+				$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE ID = %d' . $lock, $wpdb->posts, (int) $parts[0] ), ARRAY_A );
 				return is_array( $row ) ? self::without( $row, [ 'comment_count', ...Exclusions::CREDENTIAL_COLUMNS[ Entity::POST ] ] ) : null;
 
 			case Entity::COMMENT:
-				$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE comment_ID = %d', $wpdb->comments, (int) $parts[0] ), ARRAY_A );
+				$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE comment_ID = %d' . $lock, $wpdb->comments, (int) $parts[0] ), ARRAY_A );
 				return is_array( $row ) ? self::without( $row, self::COMMENT_PERSONAL ) : null;
 
 			case Entity::USER:
-				$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE ID = %d', $wpdb->users, (int) $parts[0] ), ARRAY_A );
+				$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE ID = %d' . $lock, $wpdb->users, (int) $parts[0] ), ARRAY_A );
 				return is_array( $row ) ? self::without( $row, Exclusions::CREDENTIAL_COLUMNS[ Entity::USER ] ) : null;
 
 			case Entity::OPTION:
-				$row = $wpdb->get_row( $wpdb->prepare( 'SELECT option_name, option_value, autoload FROM %i WHERE option_name = %s', $wpdb->options, $parts[0] ), ARRAY_A );
+				$row = $wpdb->get_row( $wpdb->prepare( 'SELECT option_name, option_value, autoload FROM %i WHERE option_name = %s' . $lock, $wpdb->options, $parts[0] ), ARRAY_A );
 				return is_array( $row ) ? $row : null;
 
 			case Entity::TERM:
-				$term = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE term_id = %d', $wpdb->terms, (int) $parts[0] ), ARRAY_A );
+				$term = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE term_id = %d' . $lock, $wpdb->terms, (int) $parts[0] ), ARRAY_A );
 				if ( self::failed() ) {
 					throw new \RuntimeException( 'Snapshot read failed.' );
 				}
@@ -305,7 +310,7 @@ final class Snapshot {
 					return null;
 				}
 				$taxonomies         = $wpdb->get_results(
-					$wpdb->prepare( 'SELECT term_taxonomy_id, taxonomy, description, parent FROM %i WHERE term_id = %d ORDER BY term_taxonomy_id', $wpdb->term_taxonomy, (int) $parts[0] ),
+					$wpdb->prepare( 'SELECT term_taxonomy_id, taxonomy, description, parent FROM %i WHERE term_id = %d ORDER BY term_taxonomy_id' . $lock, $wpdb->term_taxonomy, (int) $parts[0] ),
 					ARRAY_A
 				);
 				$term['taxonomies'] = is_array( $taxonomies ) ? $taxonomies : [];
@@ -314,7 +319,7 @@ final class Snapshot {
 			case Entity::RELATIONSHIPS:
 				$rows = $wpdb->get_results(
 					$wpdb->prepare(
-						'SELECT tr.term_taxonomy_id, tr.term_order FROM %i tr INNER JOIN %i tt ON tt.term_taxonomy_id = tr.term_taxonomy_id WHERE tr.object_id = %d AND tt.taxonomy = %s ORDER BY tr.term_taxonomy_id',
+						'SELECT tr.term_taxonomy_id, tr.term_order FROM %i tr INNER JOIN %i tt ON tt.term_taxonomy_id = tr.term_taxonomy_id WHERE tr.object_id = %d AND tt.taxonomy = %s ORDER BY tr.term_taxonomy_id' . $lock,
 						$wpdb->term_relationships,
 						$wpdb->term_taxonomy,
 						(int) $parts[0],
@@ -331,7 +336,7 @@ final class Snapshot {
 				}
 				$rows = $wpdb->get_results(
 					$wpdb->prepare(
-						'SELECT %i AS meta_id, meta_key, meta_value FROM %i WHERE %i = %d AND meta_key = %s ORDER BY %i',
+						'SELECT %i AS meta_id, meta_key, meta_value FROM %i WHERE %i = %d AND meta_key = %s ORDER BY %i' . $lock,
 						$table[2],
 						$wpdb->{$table[0]},
 						$table[1],
