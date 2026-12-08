@@ -249,6 +249,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * At the start of a conversation, an administrator's assistant is told how many abilities await review and where to review them.
 * The notice about new abilities shows on the review page only. Elsewhere on the Abilities screen, the count of new abilities links there.
 * An ability you switch on or off on the review page stays in the list, showing its new state, until the page reloads, so a slip can be seen and undone.
+* A row marked as reviewed slides out of the review list and the rows below close the gap, so you can see which one went. With reduced motion switched on, it just goes.
 
 **Fixes**
 
