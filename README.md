@@ -194,7 +194,7 @@ Website: https://yourmark.nl
 **Developer**
 
 - The Changes screen script is the public handle albert-changes-app, with the JS filters albert.changes.dot_actions, albert.changes.toolbar, albert.changes.footer and albert.changes.capabilities, and the action albert/changes/enqueue_assets.
-- New: the `albert/safe_mode/revert_covers` filter. Return false to keep holding a call safe mode would let through because it can be reverted.
+- `albert/restore-revision` and `albert/moderate-comment` (to `hold`, or to `spam` without Akismet) stay on the high-risk list but are not held while the call is recorded and can be reverted. With `albert/changes/enabled` false they are held as before. New: the `albert/safe_mode/revert_covers` filter. Return false to keep holding a call safe mode would let through because it can be reverted.
 - `albert/safe_mode/exempt_abilities` now starts from `[ 'albert/revert-change' ]` instead of an empty list. A filter that returns its own list without it holds reverts for approval.
 - The change history is stored in two new tables, `{prefix}albert_changes` and `{prefix}albert_change_items`, and pruned by the `albert_prune_change_journal` cron event.
 - Return false from `albert/changes/enabled` to record nothing, as before 1.7.0. Write abilities then are not offered the `note` input either.

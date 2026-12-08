@@ -187,6 +187,21 @@ class RevertCoversTest extends TestCase {
 	}
 
 	/**
+	 * A site that switched the change history off keeps 1.6.0's hold on a restore.
+	 *
+	 * @return void
+	 */
+	public function test_a_restore_is_held_when_the_change_history_is_switched_off(): void {
+		[ $post_id, $old ] = $this->revised_post();
+		add_filter( 'albert/changes/enabled', '__return_false' );
+
+		$this->call( 'albert/restore-revision', [ 'revision_id' => $old ] );
+
+		$this->assertSame( 1, $this->pending_count() );
+		$this->assertSame( 'Pricing', get_post( $post_id )->post_title );
+	}
+
+	/**
 	 * Without the journal's tables nothing would record the restore, so it is held.
 	 *
 	 * @return void
