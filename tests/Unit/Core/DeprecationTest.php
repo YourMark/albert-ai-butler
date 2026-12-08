@@ -37,64 +37,59 @@ class DeprecationTest extends TestCase {
 		$GLOBALS['albert_test_filter_returns'] = [];
 		// Saved toggles with nothing switched off.
 		$GLOBALS['albert_test_options'] = [ AbilitiesState::SAVED_OPTION => true ];
+		unset( $GLOBALS['albert_test_wp_version'] );
 	}
 
 	/**
-	 * Without the replacement nothing is deprecated, whatever the condition says.
+	 * Without a WordPress version, it applies only where it steers.
 	 *
 	 * @return void
 	 */
 	public function test_needs_the_replacement(): void {
-		$deprecation = new Deprecation( 'core/users-query', '1.7.0', '2.0.0', static fn(): bool => true );
+		$deprecation = new Deprecation( 'core/users-query', '1.7.0', static fn(): bool => true );
+		$this->assertFalse( $deprecation->applies() );
+		$this->assertSame( Deprecation::NONE, $deprecation->state() );
+
+		$GLOBALS['albert_test_abilities'] = [ new \WP_Ability( 'core/users-query' ) ];
+		$this->assertTrue( $deprecation->applies() );
+		$this->assertSame( Deprecation::USE, $deprecation->state() );
+	}
+
+	/**
+	 * Before that WordPress version it is announced as coming; the assistant gets nothing to act on.
+	 *
+	 * @return void
+	 */
+	public function test_before_the_version_the_replacement_is_upcoming(): void {
+		$GLOBALS['albert_test_wp_version'] = '7.1';
+		$deprecation                       = new Deprecation( 'core/users-query', '1.7.0', static fn(): bool => true, '7.2' );
+
+		$this->assertTrue( $deprecation->applies() );
+		$this->assertSame( Deprecation::UPCOMING, $deprecation->state() );
+		$this->assertSame( '', $deprecation->advice(), 'The assistant gets no advice it cannot follow yet.' );
+
+		$held_back = new Deprecation( 'core/users-query', '1.7.0', static fn(): bool => false, '7.2' );
+		$this->assertTrue( $held_back->applies() );
+		$this->assertSame( Deprecation::NONE, $held_back->state(), 'A blocker WordPress does not lift keeps the owner from being promised it.' );
+	}
+
+	/**
+	 * From that WordPress version on, a replacement the site does not have deprecates nothing.
+	 *
+	 * @return void
+	 */
+	public function test_on_the_version_without_the_replacement_nothing_is_deprecated(): void {
+		$GLOBALS['albert_test_wp_version'] = '7.2';
+		$deprecation                       = new Deprecation( 'core/users-query', '1.7.0', null, '7.2' );
 		$this->assertFalse( $deprecation->applies() );
 
 		$GLOBALS['albert_test_abilities'] = [ new \WP_Ability( 'core/users-query' ) ];
 		$this->assertTrue( $deprecation->applies() );
-	}
-
-	/**
-	 * A version is named only once a removal is scheduled.
-	 *
-	 * @return void
-	 */
-	public function test_removal_is_optional(): void {
-		$this->assertSame( 'in a future release', ( new Deprecation( 'core/users-query', '1.7.0' ) )->removal_phrase() );
-		$this->assertSame( 'in Albert 2.1.0', ( new Deprecation( 'core/users-query', '1.7.0', '2.1.0' ) )->removal_phrase() );
-	}
-
-	/**
-	 * Announced everywhere with `available_from`; steered only where the replacement is ready.
-	 *
-	 * @return void
-	 */
-	public function test_available_from_announces_everywhere(): void {
-		$deprecation = new Deprecation( 'core/users-query', '1.7.0', null, static fn(): bool => true, 'WordPress 7.2' );
-
-		$this->assertTrue( $deprecation->applies() );
-		$this->assertTrue( $deprecation->awaits_replacement() );
-		$this->assertSame( '', $deprecation->advice(), 'The assistant gets no advice it cannot follow yet.' );
-
-		$GLOBALS['albert_test_abilities'] = [ new \WP_Ability( 'core/users-query' ) ];
 		$this->assertSame( 'Use core/users-query instead.', $deprecation->advice() );
 
-		$held_back = new Deprecation( 'core/users-query', '1.7.0', null, static fn(): bool => false, 'WordPress 7.2' );
-		$this->assertTrue( $held_back->applies() );
-		$this->assertSame( '', $held_back->advice() );
-
-		$GLOBALS['albert_test_abilities'] = [];
-		$this->assertFalse( $held_back->awaits_replacement(), 'A blocker WordPress does not lift keeps the owner from being promised it.' );
-	}
-
-	/**
-	 * A condition that does not hold keeps the ability as it was.
-	 *
-	 * @return void
-	 */
-	public function test_condition_decides(): void {
-		$GLOBALS['albert_test_abilities'] = [ new \WP_Ability( 'core/users-query' ) ];
-
-		$this->assertFalse( ( new Deprecation( 'core/users-query', '1.7.0', '2.0.0', static fn(): bool => false ) )->applies() );
-		$this->assertTrue( ( new Deprecation( 'core/users-query', '1.7.0', '2.0.0' ) )->applies() );
+		$blocked = new Deprecation( 'core/users-query', '1.7.0', static fn(): bool => false, '7.2' );
+		$this->assertTrue( $blocked->applies(), 'Registered but blocked: still announced to the owner.' );
+		$this->assertSame( Deprecation::NONE, $blocked->state() );
 	}
 
 	/**
@@ -104,39 +99,39 @@ class DeprecationTest extends TestCase {
 	 */
 	public function test_registry_takes_declared_and_filtered(): void {
 		$GLOBALS['albert_test_abilities'] = [ new \WP_Ability( 'core/users-query' ) ];
-		Deprecations::declare( 'albert/test-old', new Deprecation( 'core/users-query', '1.7.0', '2.0.0' ) );
+		Deprecations::declare( 'albert/test-old', new Deprecation( 'core/users-query', '1.7.0' ) );
 
-		$this->assertSame( '2.0.0', Deprecations::get( 'albert/test-old' )?->removal );
+		$this->assertSame( '1.7.0', Deprecations::get( 'albert/test-old' )?->since );
 		$this->assertNull( Deprecations::get( 'albert/never-declared' ) );
 
 		$GLOBALS['albert_test_filter_returns']['albert/abilities/deprecated'] = [
-			'acme/old' => new Deprecation( 'core/users-query', '3.0.0', '4.0.0' ),
+			'acme/old' => new Deprecation( 'core/users-query', '3.0.0' ),
 			'acme/bad' => [ 'replacement' => 'core/users-query' ],
 		];
 		$this->assertSame( [ 'acme/old' ], array_keys( Deprecations::declared() ) );
 	}
 
 	/**
-	 * Where the replacement does not do the job, nothing is deprecated, not even with `available_from`.
+	 * Where the replacement does not do the job, nothing is deprecated; a judgement for the site leaves a per-user check out.
 	 *
 	 * @return void
 	 */
 	public function test_covers_decides_whether_it_is_deprecated_at_all(): void {
-		$covered     = true;
-		$covers      = static function () use ( &$covered ): bool {
+		$GLOBALS['albert_test_wp_version'] = '7.1';
+		$covered                           = true;
+		$covers                            = static function () use ( &$covered ): bool {
 			return $covered;
 		};
-		$deprecation = new Deprecation( 'core/users-query', '1.7.0', null, null, 'WordPress 7.2', false, $covers );
+		$deprecation                       = new Deprecation( 'core/users-query', '1.7.0', null, '7.2', false, $covers, true );
 
 		$this->assertTrue( $deprecation->applies() );
-		$this->assertTrue( $deprecation->awaits_replacement() );
+		$this->assertSame( Deprecation::UPCOMING, $deprecation->state() );
 
 		$covered = false;
 		$this->assertFalse( $deprecation->applies() );
-		$this->assertFalse( $deprecation->awaits_replacement() );
-
-		$GLOBALS['albert_test_abilities'] = [ new \WP_Ability( 'core/users-query' ) ];
-		$this->assertFalse( $deprecation->steers() );
+		$this->assertSame( Deprecation::NONE, $deprecation->state() );
+		$this->assertTrue( $deprecation->applies( true ), 'For the whole site the per-user check is left out.' );
+		$this->assertSame( Deprecation::UPCOMING, $deprecation->state( true ) );
 	}
 
 	/**
@@ -146,13 +141,12 @@ class DeprecationTest extends TestCase {
 	 */
 	public function test_a_switched_off_replacement_awaits_the_switch(): void {
 		$GLOBALS['albert_test_abilities'] = [ new \WP_Ability( 'core/users-query' ) ];
-		$deprecation                      = new Deprecation( 'core/users-query', '1.7.0', null, null, 'WordPress 7.2' );
+		$deprecation                      = new Deprecation( 'core/users-query', '1.7.0', null, '7.2' );
 		$this->assertTrue( $deprecation->steers() );
-		$this->assertFalse( $deprecation->awaits_switch() );
 
 		$GLOBALS['albert_test_options'][ AbilitiesState::OPTION ] = [ 'core/users-query' ];
 		$this->assertFalse( $deprecation->steers() );
-		$this->assertTrue( $deprecation->awaits_switch() );
+		$this->assertSame( Deprecation::SWITCH_ON, $deprecation->state() );
 		$this->assertTrue( $deprecation->applies() );
 		$this->assertSame( '', $deprecation->advice() );
 	}
@@ -167,7 +161,7 @@ class DeprecationTest extends TestCase {
 
 		$this->assertSame(
 			'Use core/content-query instead, as Albert\'s MCP connection offers it.',
-			( new Deprecation( 'core/content-query', '1.7.0', null, null, 'WordPress 7.2', true ) )->advice()
+			( new Deprecation( 'core/content-query', '1.7.0', null, '7.2', true ) )->advice()
 		);
 	}
 }

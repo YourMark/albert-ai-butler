@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
  * Gives an assistant one tool per job where WordPress 7.2's abilities overlap Albert's.
  *
  * Albert's ability is deprecated ({@see Deprecations}) and stays registered
- * and callable by name. Per pair (comparison in `61-p2-overlap.md`):
+ * and callable by name.
  * - {@see self::SUPERSEDED}: core's does everything Albert's does, and
  *   inherits whether Albert's was on for connections.
  * - {@see self::PHASED_OUT}: core's does it as Albert's MCP layer extends it
@@ -46,28 +46,32 @@ class CoreAbilityOverlap {
 	 * Unlike {@see self::SUPERSEDED}, core's does not take over the switch or
 	 * Albert Premium's rules: the owner switches core's on.
 	 *
-	 * @since 1.7.0
-	 * @var array<string, string>
-	 */
-	public const PHASED_OUT = [
-		'albert/find-users' => 'core/users-query',
-		'albert/find-posts' => 'core/content-query',
-		'albert/find-pages' => 'core/content-query',
-		'albert/view-post'  => 'core/content-query',
-		'albert/view-page'  => 'core/content-query',
-	];
-
-	/**
-	 * The post type each phased-out content ability reads, which core's query must expose.
+	 * Each with the core ability and, for content, the post type core's query must expose.
 	 *
 	 * @since 1.7.0
-	 * @var array<string, string>
+	 * @var array<string, array{core: string, type: string|null}>
 	 */
-	private const PHASED_OUT_TYPES = [
-		'albert/find-posts' => 'post',
-		'albert/find-pages' => 'page',
-		'albert/view-post'  => 'post',
-		'albert/view-page'  => 'page',
+	public const PHASED_OUT = [
+		'albert/find-users' => [
+			'core' => 'core/users-query',
+			'type' => null,
+		],
+		'albert/find-posts' => [
+			'core' => 'core/content-query',
+			'type' => 'post',
+		],
+		'albert/find-pages' => [
+			'core' => 'core/content-query',
+			'type' => 'page',
+		],
+		'albert/view-post'  => [
+			'core' => 'core/content-query',
+			'type' => 'post',
+		],
+		'albert/view-page'  => [
+			'core' => 'core/content-query',
+			'type' => 'page',
+		],
 	];
 
 	/**
@@ -127,11 +131,12 @@ class CoreAbilityOverlap {
 	}
 
 	/**
-	 * Whether core's ability would be preferred here once it is registered.
+	 * Whether the assistant may be pointed from Albert's ability to core's, apart from core having it.
 	 *
-	 * Everything {@see self::replacement()} asks except whether core has it:
-	 * the blockers a WordPress update does not lift (a network, an Albert
-	 * Premium whose rules would not carry over, the site's own opt-out).
+	 * The blockers a WordPress update does not lift: for a superseded ability,
+	 * a network; an Albert Premium too old to rule on core's abilities; Premium
+	 * rules on Albert's ability that do not carry over (Premium 1.2.0 carries
+	 * only those of {@see self::SUPERSEDED}); the site's own opt-out.
 	 *
 	 * @param string $albert_id Albert's ability id.
 	 *
@@ -139,15 +144,20 @@ class CoreAbilityOverlap {
 	 * @since 1.7.0
 	 */
 	public static function would_prefer_core( string $albert_id ): bool {
-		$core_id = self::SUPERSEDED[ $albert_id ] ?? null;
+		$carried = isset( self::SUPERSEDED[ $albert_id ] );
+		$core_id = $carried ? self::SUPERSEDED[ $albert_id ] : ( self::PHASED_OUT[ $albert_id ]['core'] ?? null );
+		if ( $core_id === null || ( $carried && is_multisite() ) ) {
+			return false;
+		}
 
-		if ( $core_id === null || is_multisite() ) {
+		$has_rules = self::has_premium_rules( $albert_id );
+		if ( $has_rules && ! $carried ) {
 			return false;
 		}
 
 		// Not a filter default: a filter must not be able to bypass the owner's rules.
-		$carries_rules = class_exists( self::PREMIUM_SUPERSEDED_RULES );
-		if ( ! self::premium_allows( defined( 'ALBERT_PREMIUM_VERSION' ) ? (string) constant( 'ALBERT_PREMIUM_VERSION' ) : null, $carries_rules, self::has_premium_rules( $albert_id ) ) ) {
+		$premium = defined( 'ALBERT_PREMIUM_VERSION' ) ? (string) constant( 'ALBERT_PREMIUM_VERSION' ) : null;
+		if ( ! self::premium_allows( $premium, class_exists( self::PREMIUM_SUPERSEDED_RULES ), $has_rules ) ) {
 			return false;
 		}
 
@@ -170,9 +180,8 @@ class CoreAbilityOverlap {
 	/**
 	 * The deprecation of an ability in {@see self::PHASED_OUT}.
 	 *
-	 * Announced on every WordPress version where core's ability does the job
-	 * ({@see self::phase_out_covers()}), pointing to it only where nothing in
-	 * {@see self::would_phase_out()} stands in the way. No removal is scheduled.
+	 * Announced where core's ability does the job ({@see self::phase_out_covers()}),
+	 * pointing to it only where {@see self::would_prefer_core()} allows.
 	 *
 	 * @param string $albert_id Albert's ability id.
 	 *
@@ -181,27 +190,26 @@ class CoreAbilityOverlap {
 	 */
 	public static function phase_out( string $albert_id ): Deprecation {
 		return new Deprecation(
-			self::PHASED_OUT[ $albert_id ] ?? '',
+			self::PHASED_OUT[ $albert_id ]['core'] ?? '',
 			'1.7.0',
-			null,
-			static fn(): bool => self::would_phase_out( $albert_id ),
-			'WordPress 7.2',
+			static fn(): bool => self::would_prefer_core( $albert_id ),
+			'7.2',
 			true,
-			static fn(): bool => self::phase_out_covers( $albert_id )
+			static fn(): bool => self::phase_out_covers( $albert_id ),
+			( self::PHASED_OUT[ $albert_id ]['type'] ?? null ) === null
 		);
 	}
 
 	/**
-	 * Whether core's ability, as Albert's MCP layer extends it, returns what Albert's does for the current user.
+	 * Whether core's ability, as Albert's MCP layer extends it, returns what Albert's does here.
 	 *
-	 * Asked each time a deprecation is looked up, including while abilities
-	 * register, for the current user of that request: without one (cron,
-	 * WP-CLI), Find Users is not deprecated, the safe default. Judged once
-	 * core's ability is registered; before that nothing stands in the way. Users: only for a caller who may see every field of every user
-	 * listed, as Find Users' edit context does: core leaves out the login,
-	 * email and roles of a user the caller cannot edit, where Find Users leaves
-	 * out the user, and on a network matches email only for a network
-	 * administrator. Content: only where core's query exposes the post type.
+	 * Users: only for a caller who may see every field of every user listed,
+	 * as Find Users does; core leaves out the login, email and roles of a user
+	 * the caller cannot edit, and on a network matches email only for a network
+	 * administrator. Asked on every lookup for that request's user, so without
+	 * one (cron, WP-CLI) Find Users is not deprecated. Content: only where
+	 * core's query exposes the post type, judged once core's ability is
+	 * registered.
 	 *
 	 * @param string $albert_id Albert's ability id.
 	 *
@@ -209,12 +217,13 @@ class CoreAbilityOverlap {
 	 * @since 1.7.0
 	 */
 	public static function phase_out_covers( string $albert_id ): bool {
-		$core_id = self::PHASED_OUT[ $albert_id ] ?? null;
+		$core_id = self::PHASED_OUT[ $albert_id ]['core'] ?? null;
+		$type    = self::PHASED_OUT[ $albert_id ]['type'] ?? null;
 		if ( $core_id === null ) {
 			return false;
 		}
 
-		if ( $core_id === 'core/users-query' ) {
+		if ( $type === null ) {
 			return current_user_can( 'list_users' ) && current_user_can( 'edit_users' ) && ( ! is_multisite() || current_user_can( 'manage_network_users' ) );
 		}
 
@@ -225,34 +234,7 @@ class CoreAbilityOverlap {
 		$ability = wp_get_ability( $core_id );
 		$types   = $ability !== null ? ( $ability->get_input_schema()['properties']['where']['properties']['type']['enum'] ?? [] ) : [];
 
-		return is_array( $types ) && in_array( self::PHASED_OUT_TYPES[ $albert_id ] ?? '', $types, true );
-	}
-
-	/**
-	 * Whether the assistant may be pointed from a phased-out ability to core's, apart from core having it.
-	 *
-	 * The blockers a WordPress update does not lift: Albert Premium rules on
-	 * Albert's ability (they do not carry over to core's), an Albert Premium
-	 * too old to rule on core's abilities, and the site's own opt-out.
-	 *
-	 * @param string $albert_id Albert's ability id.
-	 *
-	 * @return bool
-	 * @since 1.7.0
-	 */
-	public static function would_phase_out( string $albert_id ): bool {
-		$core_id = self::PHASED_OUT[ $albert_id ] ?? null;
-		if ( $core_id === null || self::has_premium_rules( $albert_id ) ) {
-			return false;
-		}
-
-		$premium = defined( 'ALBERT_PREMIUM_VERSION' ) ? (string) constant( 'ALBERT_PREMIUM_VERSION' ) : null;
-		if ( ! self::premium_allows( $premium, class_exists( self::PREMIUM_SUPERSEDED_RULES ) ) ) {
-			return false;
-		}
-
-		/** This filter is documented in src/Core/CoreAbilityOverlap.php */
-		return (bool) apply_filters( 'albert/core_overlap/prefer_core', true, $albert_id, $core_id );
+		return is_array( $types ) && in_array( $type, $types, true );
 	}
 
 	/**

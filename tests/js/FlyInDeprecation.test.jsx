@@ -46,7 +46,6 @@ const ability = ( deprecated ) => ( {
 
 const deprecation = ( offer ) => ( {
 	replacement: 'core/content-query',
-	replacementLabel: 'Query Content',
 	message: 'It keeps working, and will be removed in a future release.',
 	offerReplacementSwitch: offer,
 } );

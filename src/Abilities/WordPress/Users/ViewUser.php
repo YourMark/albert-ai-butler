@@ -62,9 +62,8 @@ class ViewUser extends BaseAbility {
 		return new Deprecation(
 			'core/users-query',
 			'1.7.0',
-			null,
 			static fn(): bool => CoreAbilityOverlap::would_prefer_core( 'albert/view-user' ),
-			'WordPress 7.2'
+			'7.2'
 		);
 	}
 

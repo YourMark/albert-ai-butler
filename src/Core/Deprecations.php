@@ -19,30 +19,26 @@ use Albert\OAuth\Server\ConnectionContext;
 /**
  * Phases an ability out without breaking anyone.
  *
- * A deprecated ability keeps working exactly as before until the release that
- * removes it. Where its condition holds (by default: the replacement is
- * registered), owners and assistants are told: a badge on the Abilities
- * screen, a dismissible warning in the notification center, a line in the
- * description an assistant reads through Albert's server or the adapter's
- * default server, and a note in the result of a call, at most once per
- * connection per interval. The registry keeps the ability's own description,
- * so REST and other servers see it as before. Where it does not hold,
- * nothing changes.
- *
- * Removal is never in a patch release, and the changelog announces it at least
- * one minor release ahead.
+ * A deprecated ability keeps working exactly as before. Where it applies
+ * ({@see Deprecation::applies()}) the owner sees it on the Abilities screen
+ * and in the notification center. The assistant hears of it only where it
+ * can switch ({@see Deprecation::steers()}): a line in the description it
+ * reads through Albert's server or the adapter's default server, and a note
+ * in a call's result, at most once per connection per interval. The registry
+ * keeps the ability's own description, so REST and other servers see it as
+ * before.
  *
  * @since 1.7.0
  */
 class Deprecations implements Hookable {
 
 	/**
-	 * Option holding when each connection was last told about each deprecated ability.
+	 * Prefix of the transient that holds when a connection was last told about an ability.
 	 *
 	 * @since 1.7.0
 	 * @var string
 	 */
-	public const NOTIFIED_OPTION = 'albert_deprecation_notices';
+	private const NOTICE_TRANSIENT = 'albert_deprecation_note_';
 
 	/**
 	 * The adapter's meta-tool whose result carries the note.
@@ -75,7 +71,7 @@ class Deprecations implements Hookable {
 	 * @since 1.7.0
 	 */
 	public function register_hooks(): void {
-		add_filter( 'wp_register_ability_args', [ $this, 'describe' ], 30, 2 );
+		add_filter( 'wp_register_ability_args', [ $this, 'declare_notice_output' ], 30, 2 );
 		add_action( 'wp_before_execute_ability', [ $this, 'ran' ], 10, 1 );
 		add_filter( 'mcp_adapter_tool_call_result', [ $this, 'add_notice' ], 30, 5 );
 		add_filter( 'mcp_adapter_tool_call_result', [ $this, 'describe_for_mcp' ], 6, 5 );
@@ -107,12 +103,8 @@ class Deprecations implements Hookable {
 		/**
 		 * Filters the deprecated abilities.
 		 *
-		 * Keyed by ability id, each value an `Albert\Core\Deprecation`: the
-		 * ability that replaces it, the version that deprecated it, the release
-		 * that removes it (never a patch release, null while none is scheduled),
-		 * an optional condition and an optional `available_from`. It applies
-		 * where its replacement is registered and its condition holds, or
-		 * everywhere when `available_from` is set.
+		 * Keyed by ability id, each value an `Albert\Core\Deprecation`; see
+		 * that class for where one applies.
 		 *
 		 * @since 1.7.0
 		 *
@@ -154,10 +146,12 @@ class Deprecations implements Hookable {
 	 *
 	 * Starts the abilities registry if nothing has yet.
 	 *
+	 * @param bool $site Judge for the whole site, leaving out what depends on the current user.
+	 *
 	 * @return array<string, Deprecation>
 	 * @since 1.7.0
 	 */
-	public static function active(): array {
+	public static function active( bool $site = false ): array {
 		if ( ! class_exists( \WP_Abilities_Registry::class ) ) {
 			return [];
 		}
@@ -166,13 +160,13 @@ class Deprecations implements Hookable {
 
 		return array_filter(
 			self::declared(),
-			static fn( Deprecation $deprecation, string $id ): bool => wp_has_ability( $id ) && $deprecation->applies(),
+			static fn( Deprecation $deprecation, string $id ): bool => wp_has_ability( $id ) && $deprecation->applies( $site ),
 			ARRAY_FILTER_USE_BOTH
 		);
 	}
 
 	/**
-	 * What the owner reads: when it goes, and what to use instead where that applies.
+	 * What the owner reads: that it goes, and what to do about it here.
 	 *
 	 * @param Deprecation $deprecation From {@see self::get()}.
 	 *
@@ -180,36 +174,29 @@ class Deprecations implements Hookable {
 	 * @since 1.7.0
 	 */
 	public static function owner_message( Deprecation $deprecation ): string {
-		$removal = $deprecation->removal === null
-			? __( 'It keeps working, and will be removed in a future release.', 'albert-ai-butler' )
-			/* translators: %s: Albert version */
-			: sprintf( __( 'It keeps working until Albert %s removes it.', 'albert-ai-butler' ), $deprecation->removal );
-
+		$removal     = __( 'It keeps working, and will be removed in a future release.', 'albert-ai-butler' );
 		$replacement = wp_has_ability( $deprecation->replacement ) ? wp_get_ability( $deprecation->replacement ) : null;
 		$name        = $replacement !== null
 			/* translators: 1: ability label, 2: ability id */
 			? sprintf( __( '%1$s (%2$s)', 'albert-ai-butler' ), $replacement->get_label(), $deprecation->replacement )
 			: $deprecation->replacement;
 
-		if ( $deprecation->steers() ) {
-			return $removal . ' ' . ( $deprecation->extended
+		switch ( $deprecation->state() ) {
+			case Deprecation::USE:
+				return $removal . ' ' . ( $deprecation->extended
+					/* translators: %s: the ability to use instead */
+					? sprintf( __( 'Use %s instead: through Albert\'s connection it does everything this ability does.', 'albert-ai-butler' ), $name )
+					/* translators: %s: the ability to use instead */
+					: sprintf( __( 'Use %s instead.', 'albert-ai-butler' ), $name ) );
+			case Deprecation::SWITCH_ON:
 				/* translators: %s: the ability to use instead */
-				? sprintf( __( 'Use %s instead: through Albert\'s connection it does everything this ability does.', 'albert-ai-butler' ), $name )
-				/* translators: %s: the ability to use instead */
-				: sprintf( __( 'Use %s instead.', 'albert-ai-butler' ), $name ) );
+				return $removal . ' ' . sprintf( __( 'Switch on %s and use it instead.', 'albert-ai-butler' ), $name );
+			case Deprecation::UPCOMING:
+				/* translators: 1: WordPress version, such as 7.2, 2: the ability to use instead */
+				return $removal . ' ' . sprintf( __( 'Once the site runs WordPress %1$s or later, use %2$s instead.', 'albert-ai-butler' ), (string) $deprecation->wordpress, $name );
+			default:
+				return $removal;
 		}
-
-		if ( $deprecation->awaits_switch() ) {
-			/* translators: %s: the ability to use instead */
-			return $removal . ' ' . sprintf( __( 'Switch on %s and use it instead.', 'albert-ai-butler' ), $name );
-		}
-
-		if ( $deprecation->awaits_replacement() ) {
-			/* translators: 1: what brings the replacement, such as WordPress 7.2, 2: the ability to use instead */
-			return $removal . ' ' . sprintf( __( 'Once the site runs %1$s or later, use %2$s instead.', 'albert-ai-butler' ), (string) $deprecation->available_from, $name );
-		}
-
-		return $removal;
 	}
 
 	/**
@@ -221,7 +208,7 @@ class Deprecations implements Hookable {
 	 * @return array<string, mixed>
 	 * @since 1.7.0
 	 */
-	public function describe( array $args, string $name ): array {
+	public function declare_notice_output( array $args, string $name ): array {
 		if ( $name === self::EXECUTE_TOOL && is_array( $args['output_schema']['properties'] ?? null ) ) {
 			$args['output_schema']['properties']['notice'] = [
 				'type'        => 'string',
@@ -235,8 +222,9 @@ class Deprecations implements Hookable {
 	/**
 	 * Add the deprecation to the description an assistant reads, so discovery steers away from it.
 	 *
-	 * Only on Albert's server and the adapter's default server: the replacement
-	 * may need what Albert's MCP layer adds, which nowhere else has.
+	 * Only on Albert's server and the adapter's default server, where the
+	 * replacement has what Albert's MCP layer adds, and only where the
+	 * assistant can switch to it.
 	 *
 	 * @param mixed  $result    The meta-tool result.
 	 * @param mixed  $args      The meta-tool arguments.
@@ -273,20 +261,20 @@ class Deprecations implements Hookable {
 	}
 
 	/**
-	 * The description line for a deprecated ability, starting with a space; empty for any other.
+	 * The description line for an ability the assistant can switch from, starting with a space; empty otherwise.
 	 *
 	 * @param string $ability_id The ability.
 	 *
 	 * @return string
 	 * @since 1.7.0
 	 */
-	public static function description_line( string $ability_id ): string {
+	private static function description_line( string $ability_id ): string {
 		$deprecation = $ability_id !== '' ? self::get( $ability_id ) : null;
-		if ( $deprecation === null ) {
+		if ( $deprecation === null || ! $deprecation->steers() ) {
 			return '';
 		}
 
-		return rtrim( sprintf( ' Deprecated: it will be removed %1$s. %2$s', $deprecation->removal_phrase(), $deprecation->advice() ) );
+		return ' Deprecated: it will be removed in a future release. ' . $deprecation->advice();
 	}
 
 	/**
@@ -306,31 +294,22 @@ class Deprecations implements Hookable {
 			return;
 		}
 
-		/**
-		 * Fires when a deprecated ability runs where its deprecation applies.
-		 *
-		 * @since 1.7.0
-		 *
-		 * @param string      $ability_name The ability.
-		 * @param Deprecation $deprecation  Its deprecation.
-		 */
-		do_action( 'albert/abilities/deprecated_run', $ability_name, $deprecation );
-
 		if ( isset( $this->logged[ $ability_name ] ) || ! defined( 'WP_DEBUG' ) || ! WP_DEBUG || ! defined( 'WP_DEBUG_LOG' ) || ! WP_DEBUG_LOG ) {
 			return;
 		}
 		$this->logged[ $ability_name ] = true;
 
 		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- The deprecation notice, logged only in debug mode.
-		error_log( sprintf( 'Albert: the ability %1$s is deprecated since version %2$s and will be removed %3$s. %4$s', $ability_name, $deprecation->since, $deprecation->removal_phrase(), $deprecation->advice() ) );
+		error_log( trim( sprintf( 'Albert: the ability %1$s is deprecated since version %2$s and will be removed in a future release. %3$s', $ability_name, $deprecation->since, $deprecation->advice() ) ) );
 	}
 
 	/**
 	 * Add a note to the result of a deprecated ability called over Albert's server.
 	 *
-	 * At most once per connection per interval, so the assistant learns it
-	 * without every call repeating it. Added to the meta-tool's result, beside
-	 * the ability's own, so its output schema stays untouched.
+	 * Only where the assistant can switch, and at most once per connection per
+	 * interval, so it learns it without every call repeating it. Added to the
+	 * meta-tool's result, beside the ability's own, so its output schema stays
+	 * untouched.
 	 *
 	 * @param mixed  $result    The meta-tool result.
 	 * @param mixed  $args      The meta-tool arguments.
@@ -354,15 +333,16 @@ class Deprecations implements Hookable {
 		}
 
 		$deprecation = self::get( $ability_id );
-		if ( $deprecation === null || ! self::claim_notice( $client, $ability_id ) ) {
+		if ( $deprecation === null || ! $deprecation->steers() || ! self::claim_notice( $client, $ability_id ) ) {
 			return $result;
 		}
 
-		$notice = trim( sprintf( '%1$s is deprecated and will be removed %2$s. %3$s', $ability_id, $deprecation->removal_phrase(), $deprecation->advice() ) );
-		if ( $deprecation->steers() ) {
-			$notice .= sprintf( ' If the user\'s own skills or instructions name %1$s, tell them to change it to %2$s.', $ability_id, $deprecation->replacement );
-		}
-		$result['notice'] = $notice;
+		$result['notice'] = sprintf(
+			'%1$s is deprecated and will be removed in a future release. %2$s If the user\'s own skills or instructions name %1$s, tell them to change it to %3$s.',
+			$ability_id,
+			$deprecation->advice(),
+			$deprecation->replacement
+		);
 
 		return $result;
 	}
@@ -386,26 +366,29 @@ class Deprecations implements Hookable {
 		 * @param string $ability_id The deprecated ability.
 		 */
 		$interval = max( 0, (int) apply_filters( 'albert/abilities/deprecation_notice_interval', 30 * DAY_IN_SECONDS, $ability_id ) );
-		$now      = time();
-		$stored   = get_option( self::NOTIFIED_OPTION, [] );
-		$notified = [];
-
-		// Keep only what still holds a connection back, so the option stays small.
-		foreach ( is_array( $stored ) ? $stored : [] as $stored_client => $abilities ) {
-			foreach ( is_array( $abilities ) ? $abilities : [] as $id => $time ) {
-				if ( is_int( $time ) && $now - $time < $interval ) {
-					$notified[ (string) $stored_client ][ (string) $id ] = $time;
-				}
-			}
-		}
-
-		if ( isset( $notified[ $client ][ $ability_id ] ) ) {
+		$key      = self::notice_key( $client, $ability_id );
+		$told     = get_transient( $key );
+		if ( is_int( $told ) && time() - $told < $interval ) {
 			return false;
 		}
 
-		$notified[ $client ][ $ability_id ] = $now;
-		update_option( self::NOTIFIED_OPTION, $notified, false );
+		if ( $interval > 0 ) {
+			set_transient( $key, time(), $interval );
+		}
 
 		return true;
+	}
+
+	/**
+	 * The transient that holds when a connection was last told about an ability.
+	 *
+	 * @param string $client     The connection's client id.
+	 * @param string $ability_id The deprecated ability.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	public static function notice_key( string $client, string $ability_id ): string {
+		return self::NOTICE_TRANSIENT . md5( $client . '|' . $ability_id );
 	}
 }

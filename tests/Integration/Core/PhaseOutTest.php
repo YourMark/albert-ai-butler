@@ -17,6 +17,7 @@ use Albert\Admin\AbilitiesPayload;
 use Albert\Core\AbilitiesManager;
 use Albert\Core\AbilitiesState;
 use Albert\Core\CoreAbilityOverlap;
+use Albert\Core\Deprecation;
 use Albert\Core\Deprecations;
 use Albert\MCP\Server;
 use Albert\OAuth\Server\ConnectionContext;
@@ -28,7 +29,7 @@ use WP\MCP\Core\McpServer;
  *
  * @covers \Albert\Core\CoreAbilityOverlap::phase_out
  * @covers \Albert\Core\CoreAbilityOverlap::phase_out_covers
- * @covers \Albert\Core\CoreAbilityOverlap::would_phase_out
+ * @covers \Albert\Core\CoreAbilityOverlap::would_prefer_core
  * @covers \Albert\Core\Deprecation
  * @covers \Albert\Core\Deprecations
  */
@@ -81,7 +82,6 @@ class PhaseOutTest extends TestCase {
 			}
 		}
 		ConnectionContext::reset();
-		delete_option( Deprecations::NOTIFIED_OPTION );
 		parent::tear_down();
 	}
 
@@ -101,7 +101,7 @@ class PhaseOutTest extends TestCase {
 		$deprecation = Deprecations::get( $id );
 		$this->assertNotNull( $deprecation );
 		$this->assertTrue( $deprecation->steers() );
-		$replacement = CoreAbilityOverlap::PHASED_OUT[ $id ];
+		$replacement = CoreAbilityOverlap::PHASED_OUT[ $id ]['core'];
 		$this->assertStringEndsWith( "Deprecated: it will be removed in a future release. Use {$replacement} instead, as Albert's MCP connection offers it.", $this->described( $id ) );
 		$this->assertStringContainsString( 'through Albert\'s connection it does everything this ability does', AbilitiesPayload::row( $id )['deprecated']['message'] );
 
@@ -229,9 +229,7 @@ class PhaseOutTest extends TestCase {
 		$this->assertArrayNotHasKey( 'notice', $this->call( $id ) );
 
 		// 31 days later.
-		$notified                    = get_option( Deprecations::NOTIFIED_OPTION );
-		$notified['client-1'][ $id ] = time() - 31 * DAY_IN_SECONDS;
-		update_option( Deprecations::NOTIFIED_OPTION, $notified, false );
+		set_transient( Deprecations::notice_key( 'client-1', $id ), time() - 31 * DAY_IN_SECONDS, DAY_IN_SECONDS );
 
 		ConnectionContext::set( 'client-1' );
 		$this->assertArrayHasKey( 'notice', $this->call( $id ), 'Back after the interval.' );
@@ -251,15 +249,37 @@ class PhaseOutTest extends TestCase {
 
 		$deprecation = Deprecations::get( 'albert/find-posts' );
 		$this->assertNotNull( $deprecation );
-		$this->assertFalse( $deprecation->steers() );
-		$this->assertTrue( $deprecation->awaits_switch() );
+		$this->assertSame( Deprecation::SWITCH_ON, $deprecation->state() );
 		$this->assertSame( '', $deprecation->advice() );
 		$this->assertStringContainsString( 'Switch on Query Content (core/content-query) and use it instead.', Deprecations::owner_message( $deprecation ) );
-		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release.', $this->described( 'albert/find-posts' ) );
 	}
 
 	/**
-	 * Before WordPress 7.2, it is announced and says what brings the replacement.
+	 * The assistant hears of the deprecation only where it can switch: core's query there and switched on.
+	 *
+	 * @return void
+	 */
+	public function test_the_assistant_hears_only_where_it_can_switch(): void {
+		$this->with_core();
+		$this->register_albert( 'albert/find-posts' );
+		ConnectionContext::set( 'client-off' );
+
+		// The environment policy may switch reads on; the filter has the last word.
+		$off = static fn( array $disabled ): array => array_merge( $disabled, [ 'core/content-query' ] );
+		add_filter( 'albert/abilities/disabled_list', $off );
+		$this->assertStringNotContainsString( 'Deprecated', $this->described( 'albert/find-posts' ) );
+		$this->assertStringNotContainsString( 'Deprecated', $this->discovered( 'albert/find-posts' ) );
+		$this->assertArrayNotHasKey( 'notice', $this->call( 'albert/find-posts' ) );
+
+		remove_filter( 'albert/abilities/disabled_list', $off );
+		$this->assertStringContainsString( 'Deprecated', $this->described( 'albert/find-posts' ) );
+		$this->assertStringContainsString( 'Deprecated', $this->discovered( 'albert/find-posts' ) );
+		$this->assertArrayHasKey( 'notice', $this->call( 'albert/find-posts' ), 'The switch-off did not use up the note.' );
+		$this->assertArrayNotHasKey( 'notice', $this->call( 'albert/find-posts' ) );
+	}
+
+	/**
+	 * Before WordPress 7.2 it is announced to the owner with what brings the replacement, and the assistant hears nothing; on 7.2 without core's query nothing is deprecated.
 	 *
 	 * @dataProvider abilities
 	 *
@@ -275,11 +295,18 @@ class PhaseOutTest extends TestCase {
 		}
 		$this->register_albert( $id );
 
+		if ( is_wp_version_compatible( '7.2' ) ) {
+			$this->assertNull( Deprecations::get( $id ) );
+			return;
+		}
+
 		$deprecation = Deprecations::get( $id );
 		$this->assertNotNull( $deprecation );
-		$this->assertTrue( $deprecation->awaits_replacement() );
+		$this->assertSame( Deprecation::UPCOMING, $deprecation->state() );
 		$this->assertStringContainsString( 'Once the site runs WordPress 7.2 or later', Deprecations::owner_message( $deprecation ) );
-		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release.', $this->described( $id ) );
+		$this->assertStringNotContainsString( 'Deprecated', $this->described( $id ) );
+		ConnectionContext::set( 'client-71' );
+		$this->assertArrayNotHasKey( 'notice', $this->call( $id ) );
 	}
 
 	/**
@@ -361,8 +388,7 @@ class PhaseOutTest extends TestCase {
 
 		$deprecation = Deprecations::get( 'albert/view-post' );
 		$this->assertNotNull( $deprecation, 'Still announced.' );
-		$this->assertFalse( $deprecation->steers() );
-		$this->assertFalse( $deprecation->awaits_switch() );
+		$this->assertSame( Deprecation::NONE, $deprecation->state() );
 		$this->assertSame( '', $deprecation->advice() );
 		$this->assertStringNotContainsString( 'core/content-query', Deprecations::owner_message( $deprecation ) );
 
@@ -402,13 +428,6 @@ class PhaseOutTest extends TestCase {
 	public function test_they_keep_working(): void {
 		$this->with_core();
 		$post_id = self::factory()->post->create( [ 'post_content' => '<!-- wp:paragraph --><p>Kept</p><!-- /wp:paragraph -->' ] );
-		$runs    = [];
-		add_action(
-			'albert/abilities/deprecated_run',
-			static function ( string $id ) use ( &$runs ): void {
-				$runs[] = $id;
-			}
-		);
 
 		foreach ( [ 'albert/view-post', 'albert/find-posts' ] as $id ) {
 			$this->register_albert( $id );
@@ -418,7 +437,6 @@ class PhaseOutTest extends TestCase {
 
 		$this->assertSame( ( new ViewPost() )->execute( [ 'id' => $post_id ] ), $view );
 		$this->assertSame( $post_id, $find['posts'][0]['id'] );
-		$this->assertSame( [ 'albert/view-post', 'albert/find-posts' ], $runs );
 	}
 
 	/**

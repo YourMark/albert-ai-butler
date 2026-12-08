@@ -290,9 +290,11 @@ class Attention {
 	 *
 	 * Like the abilities to review, it summarises and the Abilities screen's
 	 * Deprecated filter is where each one is decided; the fly-in there says
-	 * what applies to each. The fingerprint is the set of abilities it covers:
-	 * dismissed, it returns only when one enters that set, such as an ability
-	 * switched on again or newly deprecated. One switched off keeps it away.
+	 * what applies to each. Judged for the whole site, as dismissals are, so
+	 * administrators with different rights do not undo each other's. The
+	 * fingerprint is the set it covers, an ability marked once its replacement
+	 * is ready: dismissed, it returns when one enters that set, as when
+	 * WordPress 7.2 brings a replacement. One switched off keeps it away.
 	 *
 	 * @since 1.7.0
 	 *
@@ -300,7 +302,7 @@ class Attention {
 	 */
 	private function deprecated_abilities(): array {
 		$deprecations = array_filter(
-			Deprecations::active(),
+			Deprecations::active( true ),
 			static fn( string $id ): bool => AbilitiesState::is_enabled( $id ),
 			ARRAY_FILTER_USE_KEY
 		);
@@ -310,7 +312,10 @@ class Attention {
 			return [];
 		}
 
-		ksort( $deprecations );
+		$members = [];
+		foreach ( $deprecations as $id => $deprecation ) {
+			$members[] = $deprecation->state( true ) === Deprecation::USE ? $id . ':ready' : $id;
+		}
 
 		return [
 			[
@@ -328,39 +333,36 @@ class Attention {
 					'url'   => add_query_arg( AbilityReview::FILTER_ARG, 'deprecated', admin_url( 'admin.php?page=albert-abilities' ) ),
 				],
 				'dismissible' => true,
-				'fingerprint' => array_keys( $deprecations ),
+				'fingerprint' => $members,
 			],
 		];
 	}
 
 	/**
-	 * What the deprecation warning says: when they go, and where their replacements are.
+	 * What the deprecation warning says: that they go, and where their replacements are when that holds for all.
 	 *
-	 * Said for all of them together; each ability's own case is in its fly-in.
-	 * "Will have" only when every replacement is still to come with the same
-	 * release, as on WordPress 7.1.
+	 * Each ability's own case is in its fly-in.
 	 *
 	 * @param array<string, Deprecation> $deprecations The switched-on deprecated abilities, by id.
 	 *
 	 * @return string
 	 */
 	private static function deprecated_detail( array $deprecations ): string {
-		$count    = count( $deprecations );
-		$removals = array_unique( array_map( static fn( Deprecation $deprecation ): string => (string) $deprecation->removal, $deprecations ) );
-		$sources  = array_unique( array_map( static fn( Deprecation $deprecation ): string => $deprecation->awaits_replacement() ? (string) $deprecation->available_from : '', $deprecations ) );
-		$removal  = count( $removals ) === 1 && reset( $removals ) !== ''
-			/* translators: %s: Albert version */
-			? sprintf( _n( 'It keeps working until Albert %s removes it.', 'They keep working until Albert %s removes them.', $count, 'albert-ai-butler' ), reset( $removals ) )
-			: _n( 'It keeps working, and will be removed in a future release.', 'They keep working, and will be removed in a future release.', $count, 'albert-ai-butler' );
+		$count   = count( $deprecations );
+		$states  = array_values( array_unique( array_map( static fn( Deprecation $deprecation ): string => $deprecation->state( true ), $deprecations ) ) );
+		$removal = _n( 'It keeps working, and will be removed in a future release.', 'They keep working, and will be removed in a future release.', $count, 'albert-ai-butler' );
 
-		if ( count( $sources ) === 1 && reset( $sources ) !== '' ) {
-			/* translators: %s: what brings the replacements, such as WordPress 7.2 */
-			$replacements = sprintf( _n( '%s will have a replacement for it.', '%s will have replacements for them.', $count, 'albert-ai-butler' ), reset( $sources ) );
-		} else {
-			$replacements = _n( 'WordPress has a replacement for it.', 'WordPress has replacements for them.', $count, 'albert-ai-butler' );
+		if ( array_diff( $states, [ Deprecation::USE, Deprecation::SWITCH_ON ] ) === [] ) {
+			return $removal . ' ' . _n( 'WordPress has a replacement for it.', 'WordPress has replacements for them.', $count, 'albert-ai-butler' );
 		}
 
-		return $removal . ' ' . $replacements;
+		$versions = array_unique( array_map( static fn( Deprecation $deprecation ): string => (string) $deprecation->wordpress, $deprecations ) );
+		if ( $states === [ Deprecation::UPCOMING ] && count( $versions ) === 1 ) {
+			/* translators: %s: WordPress version, such as 7.2 */
+			return $removal . ' ' . sprintf( _n( 'WordPress %s will have a replacement for it.', 'WordPress %s will have replacements for them.', $count, 'albert-ai-butler' ), reset( $versions ) );
+		}
+
+		return $removal;
 	}
 
 	/**

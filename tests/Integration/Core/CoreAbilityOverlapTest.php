@@ -159,7 +159,7 @@ class CoreAbilityOverlapTest extends TestCase {
 		add_filter( 'albert/core_overlap/prefer_core', '__return_false' );
 
 		$this->assertNull( CoreAbilityOverlap::replacement( 'albert/view-user' ) );
-		$this->assertSame( 'Retrieve a single WordPress user by ID. Deprecated: it will be removed in a future release.', $this->described( $this->register_view_user() ) );
+		$this->assertSame( 'Retrieve a single WordPress user by ID.', $this->described( $this->register_view_user() ), 'Nothing to switch to: the assistant hears nothing.' );
 		$this->assertStringEndsWith( 'use albert/view-user.', $this->registered_id_description( new FindUsers() ) );
 	}
 
@@ -202,7 +202,7 @@ class CoreAbilityOverlapTest extends TestCase {
 		add_filter( 'albert/core_overlap/prefer_core', '__return_true' );
 
 		$this->assertNull( CoreAbilityOverlap::replacement( 'albert/view-user' ), 'Not even a filter can point past the rule.' );
-		$this->assertSame( 'Retrieve a single WordPress user by ID. Deprecated: it will be removed in a future release.', $this->described( $this->register_view_user() ) );
+		$this->assertSame( 'Retrieve a single WordPress user by ID.', $this->described( $this->register_view_user() ), 'Nothing to switch to: the assistant hears nothing.' );
 	}
 
 	/**
