@@ -90,6 +90,10 @@ class ReverterTest extends TestCase {
 		$entry = ( new \Albert\Undo\Storage\Repository() )->entry( (int) $result->revert_change_id );
 		$this->assertSame( WindowContext::SOURCE_REVERT, $entry['source'] );
 		$this->assertSame( $change, json_decode( (string) $entry['effects'], true )['reverts'][0]['change_id'] );
+
+		$actor = Reverter::actor( $entry );
+		$this->assertSame( 'person', $actor['type'], 'A revert outside a connection is the person\'s, not an assistant\'s.' );
+		$this->assertSame( $this->admin, $actor['id'] );
 	}
 
 	/**
