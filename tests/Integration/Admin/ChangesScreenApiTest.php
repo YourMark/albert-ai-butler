@@ -346,6 +346,23 @@ class ChangesScreenApiTest extends TestCase {
 	}
 
 	/**
+	 * A conversation longer than one page of the list is read whole.
+	 *
+	 * @return void
+	 */
+	public function test_a_long_conversation_is_not_cut_off(): void {
+		add_action( 'albert/undo/register_retention_policy', [ $this, 'keep_every_session' ] );
+		$ids = [];
+		for ( $i = 0; $i <= \Albert\Undo\ChangeQuery::MAX_PER_PAGE + 4; $i++ ) {
+			$ids[] = $this->record( self::factory()->post->create(), [ 'post_title' => "Changed {$i}" ], $this->admin, 'chat-long' );
+		}
+
+		$conversation = ( new \Albert\Undo\History() )->conversation( $ids[0] );
+
+		$this->assertEqualsCanonicalizing( $ids, $conversation['change_ids'] );
+	}
+
+	/**
 	 * A token from one conversation does not revert another.
 	 *
 	 * @return void

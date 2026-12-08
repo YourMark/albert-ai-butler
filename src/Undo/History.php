@@ -225,8 +225,7 @@ final class History {
 
 		$ids = [ $change_id ];
 		if ( is_string( $entry['session_id'] ) && $entry['session_id'] !== '' ) {
-			$query = ( new ChangeQuery() )->where_session( $entry['session_id'] )->where_client( (string) $entry['client_id'] )->where_user( (int) $entry['user_id'] )->page( 1, ChangeQuery::MAX_PER_PAGE );
-			$ids   = array_map( 'intval', array_column( $this->repository->find( $query )['rows'], 'id' ) );
+			$ids = $this->session_ids( $entry );
 		}
 
 		$entries  = $this->repository->entries( $ids );
@@ -260,6 +259,28 @@ final class History {
 			'to'         => $times === [] ? null : max( $times ),
 			'changes'    => $changes,
 		];
+	}
+
+	/**
+	 * Every change of an entry's session, newest first, a page at a time: a
+	 * conversation longer than one page must not be cut off unannounced.
+	 *
+	 * @param array<string, mixed> $entry The entry.
+	 *
+	 * @return array<int, int>
+	 */
+	private function session_ids( array $entry ): array {
+		$ids = [];
+
+		for ( $page = 1; ; $page++ ) {
+			$query = ( new ChangeQuery() )->where_session( (string) $entry['session_id'] )->where_client( (string) $entry['client_id'] )->where_user( (int) $entry['user_id'] )->page( $page, ChangeQuery::MAX_PER_PAGE );
+			$found = $this->repository->find( $query );
+			$ids   = [ ...$ids, ...array_map( 'intval', array_column( $found['rows'], 'id' ) ) ];
+
+			if ( count( $found['rows'] ) < ChangeQuery::MAX_PER_PAGE || count( $ids ) >= $found['total'] ) {
+				return $ids;
+			}
+		}
 	}
 
 	/**
