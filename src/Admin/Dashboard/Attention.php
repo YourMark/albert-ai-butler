@@ -302,8 +302,8 @@ class Attention {
 	 * the address the owner copies is not the one they configured. The item
 	 * names the value and the reason, because the only fix is in code.
 	 *
-	 * Dismissible, and the id carries the value, so changing the filter to
-	 * another unusable address brings the item back.
+	 * Dismissible. The id stays `endpoint-override-invalid`, as in 1.6.0, so
+	 * code that looks the item up by id still finds it.
 	 *
 	 * @since 1.4.0
 	 * @since 1.7.0 A dismissible warning that names the value, the reason and where to look.
@@ -319,7 +319,7 @@ class Attention {
 
 		return [
 			[
-				'id'          => 'endpoint-override-invalid:' . md5( $state['value'] ),
+				'id'          => 'endpoint-override-invalid',
 				'tone'        => 'warning',
 				'tone_label'  => __( 'Ignored', 'albert-ai-butler' ),
 				'title'       => __( 'Assistants get this site\'s own address, not the one set in code', 'albert-ai-butler' ),
