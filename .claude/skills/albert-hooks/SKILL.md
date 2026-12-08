@@ -98,7 +98,7 @@ All hooks follow `albert/{location}/{hook_name}` convention:
 | `albert/skills/templates` | filter | `( array $templates ): array`. Starting texts under "Add skill": `id => [ title, description, name, summary, body ]`. A template is not a skill until the owner saves it |
 | `albert/skills/editable` | filter | `( true\|string $editable, Skill $skill, int $user_id ): true\|string`. Return a reason to refuse edits to a skill's text, additions, replacement and links on the Skills screen. Never asked by the on/off switch |
 | `albert/skills/changed` | action | `( string $slug, string $what, int $user_id )` after the owner changed a skill; `$what` is `created`, `saved`, `customised`, `reset`, `switched_on`, `switched_off` or `deleted` |
-| `albert/skills/files` | filter | Deprecated 1.7.0. Extra skill files; read into the registry, with a notice unless the skill is also registered by slug |
+| `albert/skills/files` | filter | Deprecated 1.7.0, notice when hooked. Starts from the bundled files at their 1.6.0 paths; removing one withholds that skill, extra files join the registry without `requires` |
 | `albert/abilities/payload_row` | filter | Augment a normalized ability row before it reaches the Abilities screen (e.g. append `badges`). Fires on both the bulk build and single-row paths. See `docs/extending-the-abilities-screen.md` |
 | `albert/abilities/environment_policy` | filter | `( string $policy, string $environment )`, @since 1.6.0. The ability policy for this site's `WP_ENVIRONMENT_TYPE`: `toggles` (default), `read-write` (switch on every ability that declares itself read or write, not destructive) or `all`. Widens `AbilitiesState::effective()` without writing the toggles; safe mode still holds. Not called when the `ALBERT_ENVIRONMENT_ABILITIES` constant (environment type => policy) names this environment. The environment comes from `wp_get_environment_type()`, so Bedrock's `WP_ENV` works, and a value outside core's four types reads as `production`. An unknown policy from either source is ignored with a `_doing_it_wrong()` |
 | `albert/abilities/required_capability` | filter | Deprecated in 1.6.0, no effect: the Abilities screen no longer shows a capability |
@@ -122,6 +122,7 @@ All hooks follow `albert/{location}/{hook_name}` convention:
 | `albert/safe_mode/expired` | action | A held call lapsed without a decision |
 | `albert/safe_mode/abandoned` | action | An approved run never reported back. It may or may not have completed |
 | `albert/safe_mode/option_write_blocked` | action | `( string $option, string $operation )`. An assistant's write (`write`) or delete (`delete`) of one of Albert's control options was refused, under any spelling the database treats as that option |
+| `albert/safe_mode/skill_write_blocked` | action | `( string $operation )`. An assistant's write (`write`) or delete (`delete`) of an owner skill or its revisions was refused. `option_write_blocked` keeps naming options only |
 | `albert/safe_mode/option_restored` | action | `( string $option, bool $restored )`. A control option was changed outside the option API during an assistant request (a plugin's own SQL) and was put back; `$restored` is false when it could not be put back or checked |
 | `albert/admin/submenu_pages` | filter | Add addon admin pages |
 | `albert/abilities_icons` | filter | Customize category icons |
