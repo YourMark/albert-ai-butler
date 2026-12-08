@@ -173,7 +173,7 @@ Website: https://yourmark.nl
 
 ## Changelog
 
-### Unreleased
+### 1.7.0
 
 **Improvements**
 

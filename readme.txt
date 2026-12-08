@@ -236,7 +236,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 == Changelog ==
 
-= Unreleased =
+= 1.7.0 =
 
 **Improvements**
 
