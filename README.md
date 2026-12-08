@@ -192,7 +192,7 @@ Website: https://yourmark.nl
 
 - Abilities screen rows carry `isNew` and `newSince`. New REST routes `abilities/reviewed`, `abilities/unreviewed` and `abilities/dismiss-review-notice`. The review list is the `albert_abilities_to_review` option, which a connection cannot write. `AbilitiesManager::render_new_abilities_notice()` is deprecated and does nothing.
 - `albert/dashboard/attention` takes the optional keys `blocks_connections`, `fingerprint` and `date`. An item with a tone other than `danger`, such as `info` or none, shows as a warning. `tone_label` is still accepted but not shown.
-- Removed: `Attention::dismiss()` and `Attention::DISMISSED_META`, with the per-user `albert_dismissed_attention` meta. `Attention::DISMISS_ACTION` moved to `NotificationCenter::DISMISS_ACTION`. Dismissals are stored for the site in `albert_ignored_attention`, which a connection cannot write.
+- Deprecated: `Attention::dismiss()`, `Attention::is_dismissible()`, `Attention::DISMISSED_META`, `Attention::DISMISS_ACTION` (now `NotificationCenter::DISMISS_ACTION`) and `Dashboard::handle_dismiss_attention()`. They still work. Dismissals are stored for the site in `albert_ignored_attention`, which a connection cannot write, instead of in the per-user `albert_dismissed_attention` meta.
 
 ### 1.6.0
 Your assistant can now manage menus, comments and revisions, search your whole site and report Site Health. Requires WordPress 7.1 and PHP 8.2.

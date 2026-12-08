@@ -9,7 +9,9 @@ namespace Albert\Tests\Integration\Admin;
 
 use Albert\Admin\Dashboard\Attention;
 use Albert\Admin\Dashboard\Dismissed;
+use Albert\Admin\Dashboard;
 use Albert\Admin\NotificationCenter;
+use Albert\Logging\Repository as LoggingRepository;
 use Albert\Tests\TestCase;
 use DOMDocument;
 use DOMElement;
@@ -265,6 +267,26 @@ class NotificationCenterTest extends TestCase {
 		$other = self::factory()->user->create( [ 'role' => 'administrator' ] );
 		wp_set_current_user( $other );
 		$this->assertNotContains( 'skills', array_column( ( new Attention() )->items( $other ), 'id' ), 'Dismissed for another administrator too.' );
+	}
+
+	/**
+	 * The 1.6.0 handler still dismisses, deprecated, through the new endpoint.
+	 *
+	 * @return void
+	 */
+	public function test_the_deprecated_dashboard_handler_dismisses(): void {
+		$this->setExpectedDeprecated( Dashboard::class . '::handle_dismiss_attention' );
+
+		$result = $this->call(
+			[ new Dashboard( new LoggingRepository() ), 'handle_dismiss_attention' ],
+			[
+				'id'    => 'skills',
+				'nonce' => wp_create_nonce( 'albert_dismiss_attention' ),
+			]
+		);
+
+		$this->assertTrue( $result['success'] );
+		$this->assertArrayHasKey( 'skills', Dismissed::all() );
 	}
 
 	/**

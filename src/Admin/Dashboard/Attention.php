@@ -11,6 +11,7 @@ namespace Albert\Admin\Dashboard;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Admin\NotificationCenter;
 use Albert\Context\SkillIndex;
 use Albert\Core\AbilitiesState;
 use Albert\Core\AbilityReview;
@@ -46,6 +47,24 @@ use Albert\OAuth\Endpoints\ClientRegistration;
  * @since 1.4.0
  */
 class Attention {
+
+	/**
+	 * The per-user meta that held dismissals before 1.7.0.
+	 *
+	 * @since 1.4.0
+	 * @deprecated 1.7.0 Dismissals are stored for the site, see {@see Dismissed::OPTION}.
+	 * @var string
+	 */
+	public const DISMISSED_META = 'albert_dismissed_attention';
+
+	/**
+	 * The ajax action that dismisses a warning, which doubles as its nonce name.
+	 *
+	 * @since 1.4.0
+	 * @deprecated 1.7.0 Use {@see NotificationCenter::DISMISS_ACTION}.
+	 * @var string
+	 */
+	public const DISMISS_ACTION = NotificationCenter::DISMISS_ACTION;
 
 	/**
 	 * Everything that needs the owner's attention, most urgent first.
@@ -403,5 +422,52 @@ class Attention {
 				'blocks_connections' => true,
 			],
 		];
+	}
+
+	/**
+	 * Whether an item may be dismissed.
+	 *
+	 * @since 1.4.0
+	 * @deprecated 1.7.0 Use {@see Placement::is_dismissible()}.
+	 *
+	 * @param array<string, mixed> $item Attention item.
+	 *
+	 * @return bool
+	 */
+	public static function is_dismissible( array $item ): bool {
+		_deprecated_function( __METHOD__, '1.7.0', Placement::class . '::is_dismissible' );
+
+		return Placement::is_dismissible( $item );
+	}
+
+	/**
+	 * Dismiss the current item with this id.
+	 *
+	 * Since 1.7.0 a dismissal is for the whole site and only for a warning, in
+	 * the state it is in now, so `$user_id` only picks whose items to look in.
+	 *
+	 * @since 1.4.0
+	 * @deprecated 1.7.0 Use {@see Dismissed::dismiss()}.
+	 *
+	 * @param string $id      Item id.
+	 * @param int    $user_id User id.
+	 *
+	 * @return void
+	 */
+	public static function dismiss( string $id, int $user_id ): void {
+		_deprecated_function( __METHOD__, '1.7.0', Dismissed::class . '::dismiss' );
+
+		if ( $id === '' || $user_id <= 0 ) {
+			return;
+		}
+
+		foreach ( ( new self() )->items( $user_id ) as $item ) {
+			if ( (string) $item['id'] === $id && Placement::is_dismissible( $item ) ) {
+				Dismissed::dismiss( $item );
+				NotificationCenter::flush();
+
+				return;
+			}
+		}
 	}
 }

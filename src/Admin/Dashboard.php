@@ -1554,4 +1554,20 @@ class Dashboard implements Hookable {
 		</span>
 		<?php
 	}
+
+	/**
+	 * Dismiss one attention item.
+	 *
+	 * Not hooked: {@see NotificationCenter} answers the same ajax action.
+	 *
+	 * @since 1.4.0
+	 * @deprecated 1.7.0 Use {@see NotificationCenter::handle_dismiss()}.
+	 *
+	 * @return void
+	 */
+	public function handle_dismiss_attention(): void {
+		_deprecated_function( __METHOD__, '1.7.0', NotificationCenter::class . '::handle_dismiss' );
+
+		( new NotificationCenter() )->handle_dismiss();
+	}
 }

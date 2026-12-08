@@ -17,6 +17,7 @@ namespace Albert\Tests\Integration\Admin\Dashboard;
 use Albert\Admin\Dashboard\Attention;
 use Albert\Admin\Dashboard\Dismissed;
 use Albert\Admin\Dashboard\Placement;
+use Albert\Admin\NotificationCenter;
 use Albert\Core\AbilityReview;
 use Albert\Tests\TestCase;
 
@@ -205,6 +206,29 @@ class AttentionTest extends TestCase {
 
 		$this->assertSame( [ 'a-problem', 'a-warning', 'mystery-tone', 'plain-info', 'no-tone' ], array_values( array_intersect( $ids, [ 'a-problem', 'a-warning', 'mystery-tone', 'plain-info', 'no-tone' ] ) ), 'Problems first, the rest in arrival order.' );
 
+		remove_all_filters( 'albert/dashboard/attention' );
+	}
+
+	/**
+	 * The 1.6.0 dismissal API still works, deprecated, through the site-wide store.
+	 *
+	 * @return void
+	 */
+	public function test_the_deprecated_dismissal_api_still_works(): void {
+		$this->setExpectedDeprecated( Attention::class . '::is_dismissible' );
+		$this->setExpectedDeprecated( Attention::class . '::dismiss' );
+
+		$this->add_item( 'old-api-thing' );
+
+		$this->assertSame( NotificationCenter::DISMISS_ACTION, Attention::DISMISS_ACTION );
+		$this->assertSame( 'albert_dismissed_attention', Attention::DISMISSED_META );
+		$this->assertTrue( Attention::is_dismissible( $this->item( 'old-api-thing' ) ) );
+
+		Attention::dismiss( 'old-api-thing', 1 );
+		$this->assertNotContains( 'old-api-thing', $this->item_ids() );
+		$this->assertArrayHasKey( 'old-api-thing', Dismissed::all() );
+
+		delete_option( Dismissed::OPTION );
 		remove_all_filters( 'albert/dashboard/attention' );
 	}
 
