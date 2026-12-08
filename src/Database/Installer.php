@@ -11,7 +11,6 @@ namespace Albert\Database;
 
 defined( 'ABSPATH' ) || exit;
 
-use Albert\Cron\ChangeJournalPrune;
 
 /**
  * Installer class
@@ -396,20 +395,24 @@ class Installer {
 			delete_metadata( 'user', 0, $meta_key, '', true );
 		}
 
-		delete_transient( ChangeJournalPrune::SOON_LOCK );
-		// Caches and rate-limit counters. They expire anyway, but uninstall leaves nothing.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall sweep.
-		$transients = $wpdb->get_col(
-			$wpdb->prepare(
-				'SELECT option_name FROM %i WHERE option_name LIKE %s OR option_name LIKE %s',
-				$wpdb->options,
-				$wpdb->esc_like( '_transient_albert_' ) . '%',
-				$wpdb->esc_like( '_transient_timeout_albert_' ) . '%'
-			)
-		);
+		// Caches, rate-limit counters and the prune cursors, which are site
+		// transients. They expire anyway, but uninstall leaves nothing.
+		$transient = $wpdb->esc_like( '_transient_albert_' ) . '%';
+		$timeout   = $wpdb->esc_like( '_transient_timeout_albert_' ) . '%';
+		$site      = $wpdb->esc_like( '_site_transient_albert_' ) . '%';
+		$site_time = $wpdb->esc_like( '_site_transient_timeout_albert_' ) . '%';
 
-		foreach ( $transients as $option ) {
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall sweep.
+		$options = $wpdb->get_col( $wpdb->prepare( 'SELECT option_name FROM %i WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s', $wpdb->options, $transient, $timeout, $site, $site_time ) );
+		$network = is_multisite() ? $wpdb->get_col( $wpdb->prepare( 'SELECT meta_key FROM %i WHERE meta_key LIKE %s OR meta_key LIKE %s', $wpdb->sitemeta, $site, $site_time ) ) : [];
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		foreach ( $options as $option ) {
 			delete_option( $option );
+		}
+
+		foreach ( $network as $key ) {
+			delete_site_option( $key );
 		}
 	}
 

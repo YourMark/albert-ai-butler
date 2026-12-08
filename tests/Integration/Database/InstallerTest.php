@@ -11,6 +11,7 @@
 
 namespace Albert\Tests\Integration\Database;
 
+use Albert\Cron\ChangeJournalPrune;
 use Albert\Database\Installer;
 use Albert\Database\Tables;
 use Albert\OAuth\AllowedUsers;
@@ -624,11 +625,13 @@ class InstallerTest extends TestCase {
 	public function test_uninstall_removes_site_location_and_transients(): void {
 		update_option( 'albert_site_location', 'local' );
 		set_transient( 'albert_discovery_reachable', 'ok', HOUR_IN_SECONDS );
+		set_site_transient( ChangeJournalPrune::CURSOR . 'prune_1', 42, DAY_IN_SECONDS );
 
 		Installer::uninstall();
 
 		$this->assertFalse( get_option( 'albert_site_location' ) );
 		$this->assertFalse( get_transient( 'albert_discovery_reachable' ) );
+		$this->assertFalse( get_site_transient( ChangeJournalPrune::CURSOR . 'prune_1' ), 'The prune cursor is a site transient.' );
 
 		Installer::install();
 	}
