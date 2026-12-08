@@ -247,6 +247,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 **Developer**
 
 * `KeyManager::get_private_key()` and `get_public_key()` throw `Albert\OAuth\Server\KeyGenerationFailed` when the keys cannot be created, instead of returning an empty string. Albert's own callers catch it. Code that calls them directly should catch it too.
+* Another plugin's ability that declares its options in a common shorthand no longer stops Albert from working on the Balanced privacy setting.
 
 = 1.6.0 =
 Your assistant can now manage menus, comments and revisions, search your whole site and report Site Health. Requires WordPress 7.1 and PHP 8.2.
