@@ -177,7 +177,8 @@ final class History {
 			}
 		}
 
-		if ( ( $args['include_people'] ?? true ) && $thing->type === Thing::POST ) {
+		// Who else edited a post is for someone who may edit it themselves.
+		if ( ( $args['include_people'] ?? true ) && $thing->type === Thing::POST && current_user_can( 'edit_post', (int) $thing->id ) ) {
 			$dots = [ ...$dots, ...$this->people( (int) $thing->id, $entries ) ];
 		}
 
