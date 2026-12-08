@@ -71,6 +71,7 @@ use Albert\Abilities\WordPress\Comments\ModerateComment;
 use Albert\Abilities\WordPress\Comments\DeleteComment;
 use Albert\Abilities\WordPress\Search\SearchContent;
 use Albert\Abilities\WordPress\SiteHealth\ViewSiteHealth;
+use Albert\Abilities\WordPress\Plugins\FindPlugins;
 use Albert\Abilities\WordPress\Revisions\FindRevisions;
 use Albert\Abilities\WordPress\Revisions\ViewRevision;
 use Albert\Abilities\WordPress\Revisions\RestoreRevision;
@@ -120,6 +121,7 @@ use Albert\Admin\Rest\ConnectController;
 use Albert\Admin\Rest\SkillsController;
 use Albert\OAuth\Endpoints\OAuthDiscovery;
 use Albert\OAuth\DiscoveryHealth;
+use Albert\OAuth\KeyHealth;
 use Albert\OAuth\PasswordChange;
 use Albert\OAuth\UserDeletion;
 use Albert\Privacy\ConnectedResultRedactor;
@@ -371,6 +373,9 @@ class Plugin {
 		// assistant sign-in fails with no sign of why from inside WordPress.
 		( new DiscoveryHealth() )->register_hooks();
 
+		// Say why assistants cannot connect when OpenSSL could not create the signing keys.
+		( new KeyHealth() )->register_hooks();
+
 		// Register MCP server (uses OAuth for authentication).
 		( new McpServer() )->register_hooks();
 
@@ -497,6 +502,9 @@ class Plugin {
 
 		// Site Health (read only).
 		$this->abilities_manager->add_ability( new ViewSiteHealth() );
+
+		// Plugins (read only).
+		$this->abilities_manager->add_ability( new FindPlugins() );
 
 		// Revision abilities.
 		$this->abilities_manager->add_ability( new FindRevisions() );
