@@ -170,12 +170,20 @@
 }
 
 .albert-skill-cell__markers {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--albert-space-100);
-	margin: var(--albert-space-100) 0 0;
+	display: inline;
+	margin: 0;
 	padding: 0;
 	list-style: none;
+}
+
+/* Inline flow, not flex: a badge follows the name's last word, and wraps as a word would. */
+.albert-skill-cell__markers li {
+	display: inline;
+	margin-inline-start: var(--albert-space-100);
+}
+
+.albert-skill-cell__markers .albert-badge {
+	vertical-align: middle;
 }
 
 /* Wider than the read-only fly-in: a guide's text needs the room. */

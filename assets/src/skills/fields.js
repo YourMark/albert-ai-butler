@@ -59,7 +59,7 @@ function markers( item ) {
 }
 
 /**
- * The "Skill" cell: name, summary, markers, and why it cannot be used now.
+ * The "Skill" cell: name with its markers after it, summary, and why it cannot be used now.
  *
  * @param {Object} props      Render props.
  * @param {Object} props.item The skill row.
@@ -70,7 +70,26 @@ function SkillCell( { item } ) {
 	const reason = item.enabled ? unusableReason( item ) : '';
 	return (
 		<div className="albert-skill-cell">
-			<span className="albert-skill-cell__slug">{ item.slug }</span>
+			<div className="albert-skill-cell__title">
+				<span className="albert-skill-cell__slug">{ item.slug }</span>
+				{ notes.length > 0 && (
+					// Inline after the name, so the markers follow its last word when it wraps.
+					<ul
+						className="albert-skill-cell__markers"
+						aria-label={ __( 'Notes', 'albert-ai-butler' ) }
+					>
+						{ notes.map( ( note ) => (
+							<li key={ note.id }>
+								<span
+									className={ `albert-badge albert-badge--${ note.tone }` }
+								>
+									{ note.label }
+								</span>
+							</li>
+						) ) }
+					</ul>
+				) }
+			</div>
 			{ item.summary && (
 				<span className="albert-skill-cell__desc">
 					{ item.summary }
@@ -88,22 +107,6 @@ function SkillCell( { item } ) {
 						reason
 					) }
 				</span>
-			) }
-			{ notes.length > 0 && (
-				<ul
-					className="albert-skill-cell__markers"
-					aria-label={ __( 'Notes', 'albert-ai-butler' ) }
-				>
-					{ notes.map( ( note ) => (
-						<li key={ note.id }>
-							<span
-								className={ `albert-badge albert-badge--${ note.tone }` }
-							>
-								{ note.label }
-							</span>
-						</li>
-					) ) }
-				</ul>
 			) }
 		</div>
 	);
