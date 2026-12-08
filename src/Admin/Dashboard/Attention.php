@@ -269,7 +269,7 @@ class Attention {
 	}
 
 	/**
-	 * Switched-on abilities being phased out on this site, one warning each.
+	 * Switched-on deprecated abilities on this site, one warning each.
 	 *
 	 * The fingerprint holds the deprecation's details and Albert's minor
 	 * version, so a dismissed warning comes back when the details change and
@@ -294,7 +294,7 @@ class Attention {
 				'id'          => 'deprecated-' . sanitize_key( str_replace( '/', '-', $id ) ),
 				'tone'        => 'warning',
 				/* translators: %s: ability label */
-				'title'       => sprintf( __( '%s is being phased out', 'albert-ai-butler' ), $label ),
+				'title'       => sprintf( __( '%s is deprecated', 'albert-ai-butler' ), $label ),
 				'detail'      => Deprecations::owner_message( $deprecation ) . ( $deprecation->steers() ? ' ' . sprintf(
 					/* translators: 1: deprecated ability id, 2: replacement ability id */
 					__( 'If your own skills or instructions name %1$s, change them to %2$s.', 'albert-ai-butler' ),
