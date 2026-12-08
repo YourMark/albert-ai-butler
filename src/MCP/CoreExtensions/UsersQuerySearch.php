@@ -151,9 +151,18 @@ final class UsersQuerySearch extends BaseCoreAbilityExtension {
 		};
 		add_action( 'pre_get_users', $search, PHP_INT_MAX );
 
-		return static function () use ( &$search ): void {
+		// Core may return without querying; then no user query after its call may get the search.
+		$ability = $this->ability();
+		$stop    = static function ( string $ability_name = '' ) use ( $ability, &$search, &$stop ): void {
+			if ( $ability_name !== '' && $ability_name !== $ability ) {
+				return;
+			}
 			remove_action( 'pre_get_users', $search, PHP_INT_MAX );
+			remove_action( 'wp_after_execute_ability', $stop, PHP_INT_MIN );
 		};
+		add_action( 'wp_after_execute_ability', $stop, PHP_INT_MIN );
+
+		return $stop;
 	}
 
 	/**

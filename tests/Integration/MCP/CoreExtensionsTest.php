@@ -676,6 +676,35 @@ class CoreExtensionsTest extends TestCase {
 	}
 
 	/**
+	 * When core returns without querying, the search ends with core's call, not on a user query after it.
+	 *
+	 * @return void
+	 */
+	public function test_a_search_ends_with_cores_call_when_core_does_not_query(): void {
+		// Listed in core's schema, gone by the time core resolves it: core returns an empty page unqueried.
+		register_post_type( 'albert_gone', [ 'public' => true ] );
+		$this->reregister( 'core/users-query', 'WP_Abilities_Users' );
+		unregister_post_type( 'albert_gone' );
+
+		$everyone = count( get_users( [ 'fields' => 'ID' ] ) );
+		$seen     = null;
+		$after    = static function ( string $name ) use ( &$seen ): void {
+			if ( $name === 'core/users-query' ) {
+				$seen = count( get_users( [ 'fields' => 'ID' ] ) );
+			}
+		};
+		add_action( 'wp_after_execute_ability', $after );
+
+		$input                                 = $this->users_input( 'Jane' );
+		$input['where']['has_published_posts'] = [ 'albert_gone' ];
+		$result                                = $this->call( 'core/users-query', $input, Server::SERVER_ID );
+
+		$this->assertTrue( $result['success'] );
+		$this->assertSame( [], $result['data']['items'] );
+		$this->assertSame( $everyone, $seen, 'Another plugin\'s user query keeps its own arguments.' );
+	}
+
+	/**
 	 * Users-query input for a search.
 	 *
 	 * @param string $term The search term.

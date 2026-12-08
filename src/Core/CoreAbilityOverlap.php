@@ -155,6 +155,10 @@ class CoreAbilityOverlap {
 			return false;
 		}
 
+		if ( self::premium_rules_stay_behind( $albert_id ) ) {
+			return false;
+		}
+
 		// Not a filter default: a filter must not be able to bypass the owner's rules.
 		$premium = defined( 'ALBERT_PREMIUM_VERSION' ) ? (string) constant( 'ALBERT_PREMIUM_VERSION' ) : null;
 		if ( ! self::premium_allows( $premium, class_exists( self::PREMIUM_SUPERSEDED_RULES ), $has_rules ) ) {
@@ -257,6 +261,38 @@ class CoreAbilityOverlap {
 
 		// Without the carry-over: only when Premium is not active and has no rules waiting for it.
 		return $premium_version === null && ! $has_rules;
+	}
+
+	/**
+	 * Whether Albert Premium rules on Albert's ability would not reach core's once preferred.
+	 *
+	 * Premium 1.2.0 carries over only the disable rules of a superseded
+	 * ability: an enable rule makes the entry an allow-list, and core's
+	 * ability does more than Albert's, so it is left behind and core's would
+	 * be open to users the owner kept out.
+	 *
+	 * @param string $albert_id Albert's ability id.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function premium_rules_stay_behind( string $albert_id ): bool {
+		if ( ! self::has_premium_rules( $albert_id ) ) {
+			return false;
+		}
+
+		if ( ! isset( self::SUPERSEDED[ $albert_id ] ) ) {
+			return true;
+		}
+
+		$rules = get_option( self::PREMIUM_RULES_OPTION, [] )[ $albert_id ]['rules'] ?? [];
+		foreach ( is_array( $rules ) ? $rules : [] as $rule ) {
+			if ( ! is_array( $rule ) || ( $rule['action'] ?? '' ) !== 'disable' ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
