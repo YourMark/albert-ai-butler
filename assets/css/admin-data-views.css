@@ -17,8 +17,8 @@
 	outline: none;
 }
 
-/* The row's open control. A real button, styled away so the cell's own
-   render (label, id, description) reads as before. */
+/* The row's open control. A real button around the item's name only, styled
+   away so the cell reads as before. */
 .albert-data-views__title-button {
 	display: block;
 	inline-size: 100%;

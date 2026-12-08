@@ -78,7 +78,7 @@
 	color: var(--albert-color-accent);
 }
 
-.albert-skill-cell:hover .albert-skill-cell__slug {
+.albert-data-views__title-button:hover .albert-skill-cell__slug {
 	text-decoration: underline;
 }
 

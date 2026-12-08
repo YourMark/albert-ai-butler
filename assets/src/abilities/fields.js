@@ -55,23 +55,27 @@ export function Badges( { badges } ) {
 
 /**
  * The "Ability" cell: label, monospace id, a wrapping description, and any
- * add-on badges.
+ * add-on badges. Only the label opens the row, so it alone names the button.
  *
- * @param {Object} props      Render props.
- * @param {Object} props.item The ability row.
+ * @param {Object}   props            Render props.
+ * @param {Object}   props.item       The ability row.
+ * @param {Function} props.OpenButton The row's open button, from the layout.
  * @return {Element} The cell.
  */
-function AbilityCell( { item } ) {
-	// Spans only: the cell renders inside the row's open button.
+function AbilityCell( { item, OpenButton } ) {
 	return (
-		<span className="albert-ability-cell">
-			<span className="albert-ability-cell__label">{ item.label }</span>
+		<div className="albert-ability-cell">
+			<OpenButton item={ item }>
+				<span className="albert-ability-cell__label">
+					{ item.label }
+				</span>
+			</OpenButton>
 			<code className="albert-ability-cell__id">{ item.id }</code>
 			<span className="albert-ability-cell__desc">
 				{ item.description }
 			</span>
 			<Badges badges={ item.badges } />
-		</span>
+		</div>
 	);
 }
 

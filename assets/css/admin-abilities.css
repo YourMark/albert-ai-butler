@@ -97,7 +97,7 @@
 	color: var(--albert-color-accent);
 }
 
-.albert-ability-cell:hover .albert-ability-cell__label {
+.albert-data-views__title-button:hover .albert-ability-cell__label {
 	text-decoration: underline;
 }
 

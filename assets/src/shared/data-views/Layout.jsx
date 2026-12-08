@@ -40,20 +40,18 @@ function FieldValue( { field, item } ) {
 }
 
 /**
- * The title field, as a button when the row opens.
+ * The row's open button around `children`, or `children` alone when the row
+ * does not open.
  *
- * @param {Object} props      Props.
- * @param {Object} props.item Row.
- * @return {Element|null} The title.
+ * @param {Object}  props          Props.
+ * @param {Object}  props.item     Row.
+ * @param {Element} props.children The item's name, which names the button.
+ * @return {Element} The button.
  */
-function Title( { item } ) {
-	const { fields, view, onClickItem, isItemClickable } = useDataViews();
-	const field = fields.find( ( { id } ) => id === view.titleField );
-	if ( ! field ) {
-		return null;
-	}
+function OpenButton( { item, children } ) {
+	const { onClickItem, isItemClickable } = useDataViews();
 	if ( ! onClickItem || ! isItemClickable( item ) ) {
-		return <FieldValue field={ field } item={ item } />;
+		return children;
 	}
 	return (
 		<button
@@ -64,8 +62,35 @@ function Title( { item } ) {
 				onClickItem( item );
 			} }
 		>
-			<FieldValue field={ field } item={ item } />
+			{ children }
 		</button>
+	);
+}
+
+/**
+ * The title field. A field with its own render gets `OpenButton` and wraps
+ * only the item's name in it, so the button is not named by the whole cell.
+ *
+ * @param {Object} props      Props.
+ * @param {Object} props.item Row.
+ * @return {Element|null} The title.
+ */
+function Title( { item } ) {
+	const { fields, view } = useDataViews();
+	const field = fields.find( ( { id } ) => id === view.titleField );
+	if ( ! field ) {
+		return null;
+	}
+	if ( field.render ) {
+		const Render = field.render;
+		return (
+			<Render item={ item } field={ field } OpenButton={ OpenButton } />
+		);
+	}
+	return (
+		<OpenButton item={ item }>
+			<FieldValue field={ field } item={ item } />
+		</OpenButton>
 	);
 }
 
