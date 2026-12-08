@@ -53,9 +53,10 @@ function touchedBlock( dot, lookup ) {
  * @param {Object}   props          Props.
  * @param {Function} props.onSave   Save, then go on to the revert.
  * @param {Function} props.onCancel Close without saving.
+ * @param {string}   props.action   The save button's label.
  * @return {Element} The dialog.
  */
-function SaveFirstDialog( { onSave, onCancel } ) {
+function SaveFirstDialog( { onSave, onCancel, action } ) {
 	const [ busy, setBusy ] = useState( false );
 	const [ failed, setFailed ] = useState( false );
 
@@ -104,7 +105,7 @@ function SaveFirstDialog( { onSave, onCancel } ) {
 					>
 						{ busy
 							? __( 'Saving…', 'albert-ai-butler' )
-							: __( 'Save and revert', 'albert-ai-butler' ) }
+							: action }
 					</button>
 				</>
 			}
@@ -258,10 +259,24 @@ export default function EditorChanges( { editor } ) {
 		},
 	} );
 
+	// The conversation's revert reloads the canvas too, so it waits for a save as well.
+	const openConversation = ( changeId ) => {
+		if ( editor.isDirty() ) {
+			setSaveFirst( { conversation: changeId } );
+		} else {
+			setConversation( changeId );
+		}
+	};
+
 	const saveThenRevert = async () => {
 		const saved = await editor.save();
 		if ( ! saved ) {
 			return false;
+		}
+		if ( saveFirst.conversation ) {
+			setConversation( saveFirst.conversation );
+			setSaveFirst( null );
+			return true;
 		}
 		const fresh = await load();
 		const target =
@@ -286,9 +301,11 @@ export default function EditorChanges( { editor } ) {
 	const afterRevert = async ( outcome, labels ) => {
 		setReverting( null );
 		setConversation( null );
-		let reloaded = true;
+		let reloaded = ! editor.isDirty();
 		try {
-			await editor.reload();
+			if ( reloaded ) {
+				await editor.reload();
+			}
 		} catch {
 			reloaded = false;
 		}
@@ -410,7 +427,7 @@ export default function EditorChanges( { editor } ) {
 					thing={ thing }
 					dots={ history.dots }
 					ctxFor={ ctxFor }
-					onConversation={ setConversation }
+					onConversation={ openConversation }
 					selectedId={ pointed }
 					onPoint={ onPoint }
 					extra={ extra }
@@ -457,6 +474,11 @@ export default function EditorChanges( { editor } ) {
 				<SaveFirstDialog
 					onSave={ saveThenRevert }
 					onCancel={ () => setSaveFirst( null ) }
+					action={
+						saveFirst.conversation
+							? __( 'Save and continue', 'albert-ai-butler' )
+							: __( 'Save and revert', 'albert-ai-butler' )
+					}
 				/>
 			) }
 
