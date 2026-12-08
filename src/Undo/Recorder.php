@@ -173,6 +173,13 @@ final class Recorder {
 	private array $refused = [];
 
 	/**
+	 * What reverts run inside this call took back.
+	 *
+	 * @var array<int, array{change_id: int, parts: array<int, string>}>
+	 */
+	private array $reverts = [];
+
+	/**
 	 * Revisions and autosaves the call wrote, by id: never items.
 	 *
 	 * @var array<int, true>
@@ -284,16 +291,20 @@ final class Recorder {
 		$this->monitor->attach();
 
 		$this->mail = [
-			'wp_mail'        => function ( $atts ) {
+			'wp_mail'                   => function ( $atts ) {
 				++$this->emails['attempted'];
 				return $atts;
 			},
-			'wp_mail_failed' => function (): void {
+			'wp_mail_failed'            => function (): void {
 				++$this->emails['failed'];
+			},
+			// Installs and updates change files, which no row brings back.
+			'upgrader_process_complete' => function (): void {
+				$this->untracked( 'plugin, theme or core files', self::REASON_FILES );
 			},
 		];
 		foreach ( $this->mail as $hook => $callback ) {
-			add_filter( $hook, $callback, PHP_INT_MAX );
+			add_filter( $hook, $callback, self::listener_priority( $hook ) );
 		}
 
 		foreach ( $this->handlers->all() as $id => $handler ) {
@@ -304,6 +315,22 @@ final class Recorder {
 				++$this->failures;
 			}
 		}
+	}
+
+	/**
+	 * When a call-wide listener runs.
+	 *
+	 * Mail is counted last, after every plugin had its say. An install or update
+	 * is noted first: it changed files whatever another listener does after,
+	 * and a listener that throws must not hide that.
+	 *
+	 * @param string $hook The hook.
+	 *
+	 * @return int
+	 * @since 1.7.0
+	 */
+	private static function listener_priority( string $hook ): int {
+		return $hook === 'upgrader_process_complete' ? PHP_INT_MIN : PHP_INT_MAX;
 	}
 
 	/**
@@ -403,6 +430,24 @@ final class Recorder {
 	 */
 	public function untracked( string $what, string $reason = self::REASON_OTHER_TABLE ): void {
 		$this->untracked[ $what ] ??= $reason;
+	}
+
+	/**
+	 * Note what a revert run inside this call takes back, when the call is an
+	 * assistant's tool call rather than a revert window of its own.
+	 *
+	 * @param array<int, array{change_id: int, parts: array<int, string>}> $reverts Changes and their parts.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	public function reverting( array $reverts ): void {
+		foreach ( $reverts as $revert ) {
+			$this->reverts[] = [
+				'change_id' => (int) $revert['change_id'],
+				'parts'     => array_values( array_map( 'strval', $revert['parts'] ) ),
+			];
+		}
 	}
 
 	/**
@@ -1081,8 +1126,9 @@ final class Recorder {
 			$effects['secrets'] = array_keys( $this->secrets );
 		}
 
-		if ( $this->context->reverts !== [] ) {
-			$effects['reverts'] = $this->context->reverts;
+		$reverts = [ ...$this->context->reverts, ...$this->reverts ];
+		if ( $reverts !== [] ) {
+			$effects['reverts'] = $reverts;
 		}
 
 		if ( $this->revisions !== [] ) {
@@ -1150,7 +1196,7 @@ final class Recorder {
 		$this->hooks->detach();
 
 		foreach ( $this->mail as $hook => $callback ) {
-			remove_filter( $hook, $callback, PHP_INT_MAX );
+			remove_filter( $hook, $callback, self::listener_priority( $hook ) );
 		}
 		$this->mail = [];
 

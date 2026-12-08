@@ -644,6 +644,7 @@ class Installer {
 	 * `after_preview` short text of what it changed ({@see \Albert\Undo\Preview}).
 	 * A post's content before the call is left out of `before_image` when the
 	 * revision `content_revision_id` holds it; `content_hash` proves it still does.
+	 * `revert_claim` is held by a revert while it writes, so two cannot run at once.
 	 *
 	 * @param string $charset_collate Charset/collation clause.
 	 *
@@ -674,6 +675,8 @@ class Installer {
 			after_preview longtext DEFAULT NULL,
 			content_revision_id bigint(20) unsigned DEFAULT NULL,
 			content_hash char(64) DEFAULT NULL,
+			revert_claim char(32) DEFAULT NULL,
+			revert_claimed_at datetime DEFAULT NULL,
 			PRIMARY KEY  (id),
 			KEY change_id (change_id),
 			KEY entity_run (entity_hash, run_id),
