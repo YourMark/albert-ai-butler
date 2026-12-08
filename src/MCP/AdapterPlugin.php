@@ -172,8 +172,8 @@ final class AdapterPlugin {
 	 */
 	public static function action_label(): string {
 		return self::is_installed()
-			? __( 'Activate the MCP Adapter', 'albert-ai-butler' )
-			: __( 'Install and activate the MCP Adapter', 'albert-ai-butler' );
+			? __( 'Activate MCP Adapter', 'albert-ai-butler' )
+			: __( 'Install and activate MCP Adapter', 'albert-ai-butler' );
 	}
 
 	/**
@@ -236,8 +236,8 @@ final class AdapterPlugin {
 		}
 
 		return self::is_installed()
-			? __( 'Albert, the plugin connecting you to this site, needs the MCP Adapter plugin to be active. It is installed but switched off. Albert still works for now, but a coming update will require it. Tell the user to open Albert > Dashboard in their WordPress admin and choose "Activate the MCP Adapter".', 'albert-ai-butler' )
-			: __( 'Albert, the plugin connecting you to this site, needs the MCP Adapter plugin from WordPress.org. Albert still works for now, but a coming update will require it. Tell the user to open Albert > Dashboard in their WordPress admin and choose "Install and activate the MCP Adapter".', 'albert-ai-butler' );
+			? __( 'Albert, the plugin connecting you to this site, needs the MCP Adapter plugin to be active. It is installed but switched off. Albert still works for now, but a coming update will require it. Tell the user to open Albert > Dashboard in their WordPress admin and choose "Activate MCP Adapter".', 'albert-ai-butler' )
+			: __( 'Albert, the plugin connecting you to this site, needs the MCP Adapter plugin from WordPress.org. Albert still works for now, but a coming update will require it. Tell the user to open Albert > Dashboard in their WordPress admin and choose "Install and activate MCP Adapter".', 'albert-ai-butler' );
 	}
 
 	/**

@@ -273,7 +273,7 @@ class AttentionCardTest extends TestCase {
 					'title'  => 'New assistants can\'t connect: the connection limit is reached',
 					'detail' => 'This site allows 25 connected apps.',
 					'action' => [
-						'label' => 'Open the Connections screen',
+						'label' => 'Open Connections screen',
 						'url'   => 'https://example.org/connections',
 					],
 				],
@@ -283,7 +283,7 @@ class AttentionCardTest extends TestCase {
 
 		$this->assertSame( 'New assistants can\'t connect: the connection limit is reached', $this->text( $xpath, '//h2' ) );
 		$this->assertSame( 'This site allows 25 connected apps.', $this->text( $xpath, '//*[@class="albert-setupdone__detail"]' ) );
-		$this->assertSame( 'Open the Connections screen', $this->text( $xpath, '//a[@class="button button-small albert-attention__button albert-setupdone__action"]' ) );
+		$this->assertSame( 'Open Connections screen', $this->text( $xpath, '//a[@class="button button-small albert-attention__button albert-setupdone__action"]' ) );
 		$this->assertSame( 0, $xpath->query( '//a//svg' )->length, 'No arrow.' );
 		$this->assertSame( 0, $xpath->query( '//button' )->length, 'No dismiss.' );
 	}
@@ -301,7 +301,7 @@ class AttentionCardTest extends TestCase {
 					'id'     => 'permalinks',
 					'title'  => 'Permalinks are Plain',
 					'action' => [
-						'label' => 'Change the permalinks',
+						'label' => 'Change permalinks',
 						'url'   => 'https://example.org/permalinks',
 					],
 				],
