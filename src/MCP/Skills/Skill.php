@@ -219,7 +219,7 @@ class Skill {
 	 * @since 1.7.0
 	 */
 	public function is_albert(): bool {
-		return $this->source === __( 'Albert', 'albert-ai-butler' );
+		return SkillRegistry::is_albert( $this->slug );
 	}
 
 	/**

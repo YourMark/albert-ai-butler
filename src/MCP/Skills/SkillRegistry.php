@@ -61,6 +61,14 @@ class SkillRegistry {
 	private static array $shadowed = [];
 
 	/**
+	 * Per-request memo of the slugs that are Albert's own skill, as bundled.
+	 *
+	 * @since 1.7.0
+	 * @var array<string, true>
+	 */
+	private static array $albert = [];
+
+	/**
 	 * Every registered skill, keyed by slug, regardless of preconditions.
 	 *
 	 * @return array<string, Skill>
@@ -120,6 +128,14 @@ class SkillRegistry {
 		}
 		$definitions = $owner + $definitions;
 		$overlays    = OwnerSkills::overlays();
+
+		// Known by the definition, not the source label: an add-on may call itself "Albert".
+		self::$albert = [];
+		foreach ( $bundled as $slug => $definition ) {
+			if ( ( $definitions[ $slug ] ?? null ) === $definition ) {
+				self::$albert[ $slug ] = true;
+			}
+		}
 
 		$skills          = [];
 		self::$originals = [];
@@ -224,6 +240,20 @@ class SkillRegistry {
 		self::all();
 
 		return self::$originals[ $slug ] ?? null;
+	}
+
+	/**
+	 * Whether the skill registered under a slug is Albert's own, as bundled.
+	 *
+	 * @param string $slug The skill slug.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function is_albert( string $slug ): bool {
+		self::all();
+
+		return isset( self::$albert[ $slug ] );
 	}
 
 	/**
@@ -460,6 +490,7 @@ class SkillRegistry {
 		self::$skills    = null;
 		self::$originals = [];
 		self::$shadowed  = [];
+		self::$albert    = [];
 		Skill::reset_cache();
 		OwnerSkills::reset_cache();
 	}

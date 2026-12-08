@@ -157,21 +157,22 @@ class AbilitySkillsTest extends TestCase {
 	}
 
 	/**
-	 * At the same priority, Albert's skills come before an add-on's, whatever the slug.
+	 * At the same priority, Albert's skills come before an add-on's, whatever the slug or the add-on's name.
 	 *
 	 * @return void
 	 */
 	public function test_albert_before_an_add_on(): void {
-		$this->link( 'z-albert', 'Albert.' );
-		$this->skills['a-addon'] = [
-			'body'      => 'Add-on.',
-			'abilities' => self::ABILITY,
-			'source'    => 'Some Add-on',
-		];
+		foreach ( [ 'a-addon', 'a-posing' ] as $slug ) {
+			$this->skills[ $slug ] = [
+				'body'      => 'Add-on.',
+				'abilities' => 'albert/find-menus',
+				'source'    => $slug === 'a-posing' ? 'Albert' : 'Some Add-on',
+			];
+		}
 
-		$slugs = array_map( static fn( $skill ): string => $skill->slug(), AbilitySkills::for_ability( self::ABILITY ) );
+		$slugs = array_map( static fn( $skill ): string => $skill->slug(), AbilitySkills::for_ability( 'albert/find-menus' ) );
 
-		$this->assertSame( [ 'z-albert', 'a-addon' ], array_values( array_intersect( $slugs, [ 'z-albert', 'a-addon' ] ) ) );
+		$this->assertSame( [ 'menus', 'a-addon', 'a-posing' ], array_values( array_intersect( $slugs, [ 'menus', 'a-addon', 'a-posing' ] ) ) );
 	}
 
 	/**

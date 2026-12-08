@@ -440,6 +440,31 @@ class SkillRegistryTest extends TestCase {
 	}
 
 	/**
+	 * Albert's own skills are known by their definition, not by an add-on calling itself "Albert".
+	 *
+	 * @return void
+	 */
+	public function test_only_bundled_skills_are_albert(): void {
+		add_filter(
+			'albert/skills/registry',
+			static fn( array $skills ): array => [
+				'menus' => [
+					'body'   => 'Replaced.',
+					'source' => 'Albert',
+				],
+				'posing' => [
+					'body'   => 'B',
+					'source' => 'Albert',
+				],
+			] + $skills
+		);
+
+		$this->assertTrue( SkillRegistry::get( 'block-editor' )->is_albert() );
+		$this->assertFalse( SkillRegistry::get( 'menus' )->is_albert() );
+		$this->assertFalse( SkillRegistry::get( 'posing' )->is_albert() );
+	}
+
+	/**
 	 * The alt text skill is linked to the media abilities only, not to every post and page edit.
 	 *
 	 * @return void
