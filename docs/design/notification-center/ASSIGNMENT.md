@@ -67,7 +67,7 @@ Take the markup from `item()` in `reference.html` and the CSS from the block hea
 
 ## Dismissing
 
-Clicking the cross replaces the row in place with one line on the sunken surface: a check icon, "Dismissed. I'll bring it up again only if something changes.", and an "Undo" text button at the end.
+Clicking the cross replaces the row in place with one line on the sunken surface: a check icon, "Dismissed. Albert shows it again only if something changes.", and an "Undo" text button at the end.
 
 - Focus moves to "Undo" and the sentence is announced with `wp.a11y.speak()`.
 - "Undo" restores the item, returns focus to its cross and announces "Restored."
@@ -137,7 +137,7 @@ Measure contrast again in the plugin on the real tokens.
 | Panel | "Notifications", "Close", "Nothing needs your attention." |
 | Counts | "%d item" / "%d items" |
 | Cross | "Dismiss: %s" (accessible name), "Dismiss" (tooltip) |
-| After dismissing | "Dismissed. I'll bring it up again only if something changes.", "Undo", "Undo: %s" (accessible name), "Restored." (announcement) |
+| After dismissing | "Dismissed. Albert shows it again only if something changes.", "Undo", "Undo: %s" (accessible name), "Restored." (announcement) |
 | Hidden level text | "Problem: ", "Warning: " |
 | Bell | "Notifications", "%d problem" / "%d problems", "%d warning" / "%d warnings" |
 

@@ -30,7 +30,7 @@
 	const panelTitle = panel.querySelector( '.albert-notifications__title' );
 	const panelList = panel.querySelector( '.albert-notifications__list' );
 	const dismissed = __(
-		"Dismissed. I'll bring it up again only if something changes.",
+		'Dismissed. Albert shows it again only if something changes.',
 		'albert-ai-butler'
 	);
 

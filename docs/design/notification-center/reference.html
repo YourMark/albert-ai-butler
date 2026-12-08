@@ -183,7 +183,7 @@ const active=()=>att.filter(k=>!ignored[k]);
 
 /* ---- one item, used by the card and the panel ---- */
 const item=k=>{const d=D[k];
- if(ignored[k]) return `<li class="albert-attention__item albert-attention__item--ignored" data-key="${k}"><span class="albert-attention__icon">${svg('check',16)}</span><div class="albert-attention__ignored"><p>Dismissed. I'll bring it up again only if something changes.</p><button type="button" class="albert-attention__quiet albert-attention__undo" aria-label="Undo: ${d.title}">Undo</button></div></li>`;
+ if(ignored[k]) return `<li class="albert-attention__item albert-attention__item--ignored" data-key="${k}"><span class="albert-attention__icon">${svg('check',16)}</span><div class="albert-attention__ignored"><p>Dismissed. Albert shows it again only if something changes.</p><button type="button" class="albert-attention__quiet albert-attention__undo" aria-label="Undo: ${d.title}">Undo</button></div></li>`;
  return `<li class="albert-attention__item albert-attention__item--${d.level}${d.ignore?' albert-attention__item--dismissible':''}" data-key="${k}">
  <span class="albert-attention__icon">${svg(d.level)}</span>
  <div class="albert-attention__body">
@@ -216,7 +216,7 @@ document.addEventListener('click',e=>{const t=e.target;
  if(t.closest('.albert-notifications__close')) return setOpen(false);
  const ig=t.closest('.albert-attention__dismiss, .albert-attention__undo');
  if(ig){const li=ig.closest('.albert-attention__item'),k=li.dataset.key,inPanel=!!li.closest('.albert-notifications'),undo=ig.classList.contains('albert-attention__undo');
-  if(undo) delete ignored[k]; else ignored[k]=1; render(); live.textContent=undo?'Restored.':"Dismissed. I'll bring it up again only if something changes.";
+  if(undo) delete ignored[k]; else ignored[k]=1; render(); live.textContent=undo?'Restored.':"Dismissed. Albert shows it again only if something changes.";
   const row=$((inPanel?'#albert-notifications':'#card')+` [data-key="${k}"]`);
   row.querySelector(undo?'.albert-attention__dismiss':'.albert-attention__undo').focus();return}
  if(open&&!t.closest('.albert-notifications')) setOpen(false);
