@@ -148,6 +148,8 @@ composer phpcbf
 composer test
 ```
 
+The add-ons' suites run against this checkout with `bin/test-addon.sh <add-on folder> [unit|integration|all]`. CI does the same for every pull request (`.github/workflows/cross-plugin.yml`).
+
 Block markup is checked in the real editor with `WP_CLI="herd php ~/bin/wp-cli.phar" npm run test:editor` (`WP_CLI` defaults to `wp`): it serializes `tests/Editor/cases.php` on the local site and requires `wp.blocks.parse()` to find every block valid.
 
 ## Architecture
@@ -177,6 +179,7 @@ Website: https://yourmark.nl
 
 **Features**
 
+- **Plugins.** Your assistant can list the installed plugins with their versions, which are active and which have an update waiting, using what WordPress already learned at its last update check. It also knows which versions of Albert and the MCP Adapter the site runs, so a bug report no longer needs a trip to the Plugins screen.
 - Write your own skills in Albert > Skills: start blank or from a template (House style, Page recipes, Hands off), and choose the abilities each one is sent along with. Upload a skill as a single .md file in the Agent Skills format, or download any skill in the same format. A file never grants an assistant extra permissions.
 - Add your own lines under one of Albert's or an add-on's skills, and keep getting their updates. Or replace the whole text; when the maker then updates it, compare both side by side and use the new version (your text stays as your own lines) or keep yours.
 - Switch any skill on or off from the Skills list, and see a short reason when a skill cannot be used now. Each skill keeps a history of your saved versions.
@@ -184,18 +187,36 @@ Website: https://yourmark.nl
 
 **Improvements**
 
+- Updating a user, term or pattern without changing anything no longer reports a success: the result says nothing changed. For these and for posts and pages, your assistant is told up front which fields count as a change.
 - Every skill your assistant can read as a prompt is also in its skills list, and a skill about abilities that are all switched off is no longer offered.
+
+**Fixes**
+
+- Assistants can connect on servers whose OpenSSL has no default configuration file, such as Local and many Windows setups. Before, sign-in failed with "Invalid key supplied".
+- Another plugin's ability that declares its options in a common shorthand no longer stops Albert from working on the Balanced privacy setting.
+- Searching users by the administrator role no longer waits for approval in safe mode. A search only finds people; it gives nobody a role.
+- When the server cannot create the keys that sign sign-ins at all, administrators see why on Albert's screens and the Plugins screen, and the sign-in window says so instead of showing a library error.
+- Safe mode is ready for the settings writer WordPress is planning: when it arrives, a change to your site's settings through it waits for your approval.
 
 **Developer**
 
+- `KeyManager::get_private_key()` and `get_public_key()` throw `Albert\OAuth\Server\KeyGenerationFailed` when the keys cannot be created, instead of returning an empty string. Albert's own callers catch it. Code that calls them directly should catch it too.
+- Restoring a revision says up front what comes back (the title, content, excerpt and any fields the site keeps in revisions) and what stays as it is, so your assistant does not promise more.
+- `albert/safe_mode/held` passes the stored hold, a `PendingAction` or null, as a second argument. Listeners that take one argument are unaffected.
+- When your assistant looks at a media file, it can now also ask where the file is used: each post or page, the alt text there, whether the image is a link, its caption and the text around it. Good alt text depends on that place, not on the file alone.
+- Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
 - Skills are Agent Skills folders, `skills/<name>/SKILL.md`, with Albert's own keys under `metadata`: `requires`, `abilities` (the abilities a skill belongs to) and `priority`. `albert/skills/registry` takes `abilities` and `priority` too. `SkillCheck::problems()` checks a skill file in an add-on's tests.
 - New filter `albert/skills/conditions` lets an add-on add preconditions a skill can require.
 - A skill file's summary may span several lines (`>`, `|` or an indented next line) and use escaped quotes, and a file that starts with a byte order mark is read.
 - Deprecated: `albert/skills/files`. It still starts from Albert's own files, passed at their 1.6.0 paths (`skills/block-editor.md`), so removing or replacing one still works. Extra files now join the skills registry, so they are in the skills index as well as the prompts, and are offered as before, without their `requires`. Register skills through `albert/skills/registry` instead.
 - New filter `albert/skills/available` lets an add-on withhold a skill from a user or connection. It can only narrow what Albert offers.
+- Owner skills, additions and customised copies are stored in a private `albert_skill` post type with revisions, and switched-off skills in `albert_disabled_skills`. Neither, nor a skill's revisions, can be written or deleted over an assistant connection, and the revision abilities treat a skill post as not found; uninstall removes both. A refused write fires `albert/safe_mode/skill_write_blocked`.
 - New filters `albert/skills/templates` (add starting texts for new skills) and `albert/skills/editable` (refuse edits to a skill's text with a reason; never consulted by the on/off switch), and the action `albert/skills/changed` (slug, what changed, user) for every change the owner makes to a skill.
 - Abilities screen rows carry `skills`, the skills sent along with that ability; the payload carries `ownSkills`.
-- Owner skills, additions and customised copies are stored in a private `albert_skill` post type with revisions, and switched-off skills in `albert_disabled_skills`. Neither, nor a skill's revisions, can be written or deleted over an assistant connection, and the revision abilities treat a skill post as not found; uninstall removes both. A refused write fires `albert/safe_mode/skill_write_blocked`.
+
+**Credits**
+
+- [Marinus Klasen](https://profiles.wordpress.org/mklasen/) for asking to see the plugin versions through the assistant.
 
 ### 1.6.0
 Your assistant can now manage menus, comments and revisions, search your whole site and report Site Health. Requires WordPress 7.1 and PHP 8.2.
