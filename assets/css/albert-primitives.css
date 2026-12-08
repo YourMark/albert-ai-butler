@@ -1244,6 +1244,11 @@
 	background: var(--albert-color-surface-sunken);
 }
 
+/* The component's own grey falls short of 4.5:1 on the sunken panel. */
+.albert-flyin__enabled .components-toggle-control__help {
+	color: var(--albert-color-text-muted);
+}
+
 /* A labelled block of body content (a description, a guide's full text, …).
    Generic to any fly-in's content, not tied to what fills it. */
 .albert-flyin__section {
