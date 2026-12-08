@@ -1,6 +1,6 @@
 ---
 name: media-alt-text
-description: How to write alt text that fits each place an image is used, when an image should have none, and what to do when you have not seen it. Read this before setting alt text on any image.
+description: How to set alt text for each place an image is used, which ability changes which placement, and what to do when you have not seen the image. Read this before setting alt text on any image.
 metadata:
   abilities: "albert/find-media albert/view-media albert/update-media albert/view-post albert/view-page albert/edit-post-block albert/edit-page-block albert/update-post albert/update-page"
 ---
@@ -29,29 +29,12 @@ Each placement has a `kind`:
 - `featured_image`: themes show the media library alt text, so set that with
   `albert/update-media`.
 
-A placement with `decorative: true` is already correct with an empty alt. Leave it.
+A placement with `decorative: true` is already correct with an empty alt. Leave it. To make a
+block image decorative, set `isDecorative` on the block and leave `alt` empty.
 
 The alt text in a placement is what visitors get. The media library's alt text is only the
 default for new placements and for featured images. A placement in a template part or a
 theme cannot be edited from here: tell the person where it is.
-
-## Decide what the image does in that place
-
-- **Decorative** (a background, a divider, or a picture that repeats what the text next to it
-  already says): set `isDecorative` and leave alt empty. An empty alt is correct, not a gap.
-- **A link or a button**: describe where it goes or what it does ("Shop the spring range"),
-  not what it looks like.
-- **Informative**: say what the reader needs from it here, in one short sentence. Do not
-  start with "Image of".
-- **Text in the image** (a poster, a screenshot of a quote): the alt text is that text.
-- **A logo**: the organisation's name. When it links home, the name is enough.
-- **A chart or diagram**: a short alt that names what it shows, plus the key numbers in the
-  text or caption next to it. A long explanation does not belong in alt text.
-- **With a caption** that already describes it: do not repeat the caption. Add only what
-  the caption leaves out, or nothing.
-
-There is no right length. Use the site's own words: a product name, a place, a colour the
-shop uses.
 
 ## You have probably not seen the image
 

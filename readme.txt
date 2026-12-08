@@ -240,7 +240,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 **Features**
 
-* A skill on alt text: what good alt text says, which images need none, and how to sweep the media library without inventing descriptions for images the assistant has not seen.
+* A skill on alt text: set it for each place an image is used, with the right tool for each, and sweep the media library without inventing descriptions for images the assistant has not seen.
 
 **Improvements**
 
