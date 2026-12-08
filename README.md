@@ -184,6 +184,8 @@ Website: https://yourmark.nl
 **Improvements**
 
 - Updating a user, term or pattern without changing anything no longer reports a success: the result says nothing changed. For these and for posts and pages, your assistant is told up front which fields count as a change.
+- On WordPress 7.2, your assistant gets one tool per job. The assistant is pointed to WordPress's own user lookup instead of Albert's View User, which keeps working for anything that calls it by name. WordPress's lookup takes over whether you had View User on, unless you already set it yourself. WordPress's new posts search starts off for connections, because Albert's post and page abilities also search, sort and read blocks. Both tell the assistant which tool to use.
+- Privacy mode covers the user and content searches WordPress 7.2 adds: people's names, usernames, email addresses and websites are masked just as in Albert's own user search, and a post's author is masked too. WordPress's own "Get User Information" ability now masks the connected user's profile in the same way.
 
 **Fixes**
 
@@ -200,6 +202,8 @@ Website: https://yourmark.nl
 - `albert/safe_mode/held` passes the stored hold, a `PendingAction` or null, as a second argument. Listeners that take one argument are unaffected.
 - When your assistant looks at a media file, it can now also ask where the file is used: each post or page, the alt text there, whether the image is a link, its caption and the text around it. Good alt text depends on that place, not on the file alone.
 - Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
+- On WordPress 7.2 single sites, `albert/view-user` stays registered with the same input, output and permissions, and its description points to `core/users-query` when that is registered. Return false from `albert/core_overlap/prefer_core` to keep Albert's as the one to use. Albert's stays the one to use, whatever the filter says, while Albert Premium is active without carrying its role and user rules over to `core/users-query` (before 1.2.0), or while Premium rules are stored for View User and nothing carries them over. `core/content-query` is off for connections by default. See `Albert\Core\CoreAbilityOverlap`.
+- `albert/privacy/personal_keys` starts from the full key list for `core/users-query`, `core/content-query` and `core/get-user-info`, as for Albert's own abilities.
 
 **Credits**
 
