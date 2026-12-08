@@ -55,7 +55,8 @@ class SkillRegistry {
 			return self::$skills;
 		}
 
-		$definitions = self::bundled();
+		$bundled = self::bundled();
+		$files   = self::filtered_files( array_keys( $bundled ) );
 
 		/**
 		 * Filters the registered skills.
@@ -82,10 +83,17 @@ class SkillRegistry {
 		 *
 		 * @param array<string, array<string, mixed>> $definitions Skill definitions, keyed by slug.
 		 */
-		$definitions = apply_filters( 'albert/skills/registry', $definitions );
+		$definitions = apply_filters( 'albert/skills/registry', $bundled );
 		$definitions = is_array( $definitions ) ? $definitions : [];
 
-		$definitions += self::from_legacy_files( $definitions );
+		// A bundled skill whose file `albert/skills/files` took out is withheld, unless the registry filter replaced it.
+		foreach ( $bundled as $slug => $definition ) {
+			if ( ! self::lists_bundled( $files, $slug ) && ( $definitions[ $slug ] ?? null ) === $definition ) {
+				unset( $definitions[ $slug ] );
+			}
+		}
+
+		$definitions += self::from_legacy_files( $files, $definitions );
 
 		// The owner's own skill wins a slug collision: it is what this site asked for.
 		$definitions = OwnerSkills::definitions() + $definitions;
@@ -205,44 +213,104 @@ class SkillRegistry {
 	}
 
 	/**
-	 * Skill files registered the 1.6.0 way, through `albert/skills/files`.
+	 * The skill files `albert/skills/files` leaves, starting from Albert's own as 1.6.0 did.
 	 *
-	 * Read into the registry so they are in the index as well as the
-	 * prompts. A file whose skill is not also registered by slug is
-	 * deprecated: the registry is the one place a skill is declared.
+	 * Bundled skills are passed under their 1.6.0 paths, `skills/<name>.md`, so
+	 * a filter that removes or replaces one of those still finds it.
 	 *
+	 * @param list<string> $bundled_slugs The bundled skills' slugs.
+	 *
+	 * @return list<string> The filtered paths.
+	 * @since 1.7.0
+	 */
+	private static function filtered_files( array $bundled_slugs ): array {
+		$default = array_map( [ self::class, 'legacy_path' ], $bundled_slugs );
+
+		if ( ! has_filter( 'albert/skills/files' ) ) {
+			return $default;
+		}
+
+		_deprecated_hook( 'albert/skills/files', '1.7.0', 'albert/skills/registry', esc_html__( 'Register the skill with a slug and a file instead.', 'albert-ai-butler' ) );
+
+		/**
+		 * Filters the skill files: Albert's own, and extra ones served as skills.
+		 *
+		 * Removing one of Albert's files withholds that skill. An extra file is
+		 * offered as written; its `requires` and linked abilities only apply
+		 * when it is registered through `albert/skills/registry` instead.
+		 *
+		 * @since 1.2.0
+		 * @deprecated 1.7.0 Register skills through `albert/skills/registry`, with a `file`.
+		 *
+		 * @param list<string> $files Absolute paths to skill Markdown files. Albert's own as `skills/<name>.md`.
+		 */
+		$files = apply_filters( 'albert/skills/files', $default );
+
+		return is_array( $files )
+			? array_values( array_filter( $files, static fn( $file ): bool => is_string( $file ) && $file !== '' ) )
+			: $default;
+	}
+
+	/**
+	 * Where a bundled skill's file was in 1.6.0.
+	 *
+	 * @param string $slug The skill slug.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	private static function legacy_path( string $slug ): string {
+		return ( defined( 'ALBERT_PLUGIN_DIR' ) ? ALBERT_PLUGIN_DIR : '' ) . 'skills/' . $slug . '.md';
+	}
+
+	/**
+	 * Whether the filtered files still include a bundled skill, by its 1.6.0 or current path.
+	 *
+	 * @param list<string> $files The filtered paths.
+	 * @param string       $slug  The bundled skill's slug.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	private static function lists_bundled( array $files, string $slug ): bool {
+		$current = defined( 'ALBERT_PLUGIN_DIR' ) ? realpath( ALBERT_PLUGIN_DIR . 'skills/' . $slug . '/SKILL.md' ) : false;
+
+		foreach ( $files as $file ) {
+			if ( $file === self::legacy_path( $slug ) || ( $current !== false && realpath( $file ) === $current ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Extra skill files from `albert/skills/files`, read into the registry.
+	 *
+	 * In the index as well as the prompts. Offered as in 1.6.0, where only
+	 * the file decided: preconditions and links are left out.
+	 *
+	 * @param list<string>         $files      The filtered paths.
 	 * @param array<string, mixed> $registered Definitions already registered, keyed by slug.
 	 *
 	 * @return array<string, array<string, mixed>>
 	 * @since 1.7.0
 	 */
-	private static function from_legacy_files( array $registered ): array {
-		/**
-		 * Filters extra skill files served as MCP prompts.
-		 *
-		 * @since 1.2.0
-		 * @deprecated 1.7.0 Register skills through `albert/skills/registry`, with a `file`.
-		 *
-		 * @param list<string> $files Absolute paths to skill Markdown files.
-		 */
-		$files = apply_filters( 'albert/skills/files', [] );
-
+	private static function from_legacy_files( array $files, array $registered ): array {
 		$bundled     = defined( 'ALBERT_PLUGIN_DIR' ) ? realpath( ALBERT_PLUGIN_DIR . 'skills' ) . DIRECTORY_SEPARATOR : "\0";
 		$definitions = [];
-		foreach ( is_array( $files ) ? $files : [] as $file ) {
-			$path = is_string( $file ) && $file !== '' ? realpath( $file ) : false;
+		foreach ( $files as $file ) {
+			$path = realpath( $file );
 			if ( $path === false || str_starts_with( $path, $bundled ) ) {
 				continue;
 			}
 
 			$definition = self::read_file( $path, '' );
 			if ( $definition !== null && ! isset( $registered[ $definition['slug'] ] ) ) {
+				$definition['requires']             = [];
+				$definition['abilities']            = [];
 				$definitions[ $definition['slug'] ] = $definition;
 			}
-		}
-
-		if ( $definitions !== [] ) {
-			_deprecated_hook( 'albert/skills/files', '1.7.0', 'albert/skills/registry', esc_html__( 'Register the skill with a slug and a file instead.', 'albert-ai-butler' ) );
 		}
 
 		return $definitions;
