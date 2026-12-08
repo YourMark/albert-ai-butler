@@ -238,23 +238,40 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 = 1.7.0 =
 
+**Features**
+
+* **Plugins.** Your assistant can list the installed plugins with their versions, which are active and which have an update waiting, using what WordPress already learned at its last update check. It also knows which versions of Albert and the MCP Adapter the site runs, so a bug report no longer needs a trip to the Plugins screen.
+* Albert keeps a history of what assistant calls change on your site, so a change can be looked up and reverted. For each change it stores the state before, which can include personal data such as a user's name or email address. It keeps the last three conversations that changed each item, and Site Health offers to empty the history when it grows large. A site that does not want this history can switch it off with a filter, see below.
+* Your assistant can undo its own changes: Find Changes lists what it changed through the same connection, and Revert Change puts it back, keeping anything a person changed since. Safe mode does not hold Revert Change, as it only takes out what the same connection put in.
+
 **Improvements**
 
-* Your assistant can undo its own changes: Find Changes lists what it changed through the same connection, and Revert Change puts it back, keeping anything a person changed since. Safe mode does not hold Revert Change, as it only takes out what the same connection put in.
-* Albert keeps a history of what assistant calls change on your site, so a change can be looked up and reverted. For each change it stores the state before, which can include personal data such as a user's name or email address. It keeps the last three conversations that changed each item, and Site Health offers to empty the history when it grows large. A site that does not want this history can switch it off with a filter, see below.
+* Updating a user, term or pattern without changing anything no longer reports a success: the result says nothing changed. For these and for posts and pages, your assistant is told up front which fields count as a change.
 
 **Fixes**
 
+* Assistants can connect on servers whose OpenSSL has no default configuration file, such as Local and many Windows setups. Before, sign-in failed with "Invalid key supplied".
 * Another plugin's ability that declares its options in a common shorthand no longer stops Albert from working on the Balanced privacy setting.
+* Searching users by the administrator role no longer waits for approval in safe mode. A search only finds people; it gives nobody a role.
+* When the server cannot create the keys that sign sign-ins at all, administrators see why on Albert's screens and the Plugins screen, and the sign-in window says so instead of showing a library error.
+* Safe mode is ready for the settings writer WordPress is planning: when it arrives, a change to your site's settings through it waits for your approval.
 
 **Developer**
 
-* `albert/safe_mode/exempt_abilities` now starts from `[ 'albert/revert-change' ]` instead of an empty list. A filter that returns its own list without it holds reverts for approval.
+* `KeyManager::get_private_key()` and `get_public_key()` throw `Albert\OAuth\Server\KeyGenerationFailed` when the keys cannot be created, instead of returning an empty string. Albert's own callers catch it. Code that calls them directly should catch it too.
+* Restoring a revision says up front what comes back (the title, content, excerpt and any fields the site keeps in revisions) and what stays as it is, so your assistant does not promise more.
+* `albert/safe_mode/held` passes the stored hold, a `PendingAction` or null, as a second argument. Listeners that take one argument are unaffected.
+* When your assistant looks at a media file, it can now also ask where the file is used: each post or page, the alt text there, whether the image is a link, its caption and the text around it. Good alt text depends on that place, not on the file alone.
+* Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
 * The change history is stored in two new tables, `{prefix}albert_changes` and `{prefix}albert_change_items`, and pruned by the `albert_prune_change_journal` cron event.
 * Return false from `albert/changes/enabled` to record nothing, as before 1.7.0. Write abilities then are not offered the `note` input either.
 * Write abilities built on `BaseAbility` take an optional `note` input, a one-line reason kept with the recorded change. It is never passed to the ability, and an ability that declares its own `note`, such as a WooCommerce order note, keeps it as its own input. A call with only the target and a note runs as before and says nothing changed (`changed: false`, or `updated: false` for media). Set `$accepts_note` to false to leave it out.
 * New hooks: `albert/undo/handlers`, `albert/undo/excluded_options`, `albert/undo/excluded_meta_keys`, `albert/undo/register_retention_policy`, `albert/changes/size_notice_bytes`, `albert/changes/entry_meta` and `albert/changes/recorded`.
-* Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
+* `albert/safe_mode/exempt_abilities` now starts from `[ 'albert/revert-change' ]` instead of an empty list. A filter that returns its own list without it holds reverts for approval.
+
+**Credits**
+
+* [Marinus Klasen](https://profiles.wordpress.org/mklasen/) for asking to see the plugin versions through the assistant.
 
 = 1.6.0 =
 Your assistant can now manage menus, comments and revisions, search your whole site and report Site Health. Requires WordPress 7.1 and PHP 8.2.
