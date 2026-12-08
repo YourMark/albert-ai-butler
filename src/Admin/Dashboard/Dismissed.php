@@ -23,7 +23,7 @@ defined( 'ABSPATH' ) || exit;
 final class Dismissed {
 
 	/**
-	 * Option holding `item id => fingerprint`. Named for the build that called it ignoring.
+	 * Option holding `item id => fingerprint`.
 	 *
 	 * @since 1.7.0
 	 * @var string
