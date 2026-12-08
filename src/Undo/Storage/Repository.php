@@ -500,6 +500,9 @@ class Repository {
 	 * stretches it: an item of a session past the window, or of a thing newer
 	 * sessions changed, comes back without its before-image, as if pruned.
 	 *
+	 * An item whose content revision is gone comes back with `before` null and
+	 * the rest of its image as `partial`, so its other fields can still be reverted.
+	 *
 	 * @param int $change_id Entry id.
 	 *
 	 * @return array<int, array<string, mixed>>
@@ -537,10 +540,13 @@ class Repository {
 				$row['before'] = is_string( $row['before_image'] ) ? self::decode( $row['before_image'] ) : null;
 
 				if ( $row['before'] !== null && $row['content_revision_id'] !== null ) {
-					$row['before'] = Snapshot::hydrate( $row['before'], (int) $row['content_revision_id'], (string) $row['content_hash'] );
-					if ( $row['before'] === null ) {
-						$row['pruned'] = self::REVISION_GONE;
+					$hydrated = Snapshot::hydrate( $row['before'], (int) $row['content_revision_id'], (string) $row['content_hash'] );
+					if ( $hydrated === null ) {
+						// The content is lost, the other fields are not.
+						$row['partial'] = $row['before'];
+						$row['pruned']  = self::REVISION_GONE;
 					}
+					$row['before'] = $hydrated;
 				}
 
 				return $row;
