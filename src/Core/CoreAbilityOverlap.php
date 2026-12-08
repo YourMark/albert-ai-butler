@@ -164,12 +164,51 @@ class CoreAbilityOverlap {
 	}
 
 	/**
+	 * Whether a core ability starts switched off for connections.
+	 *
+	 * Readonly abilities start on, but not one that would serve an Albert
+	 * ability's job past Albert Premium rules stored for that ability.
+	 *
+	 * @param string $core_id Core's ability id.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function off_by_default( string $core_id ): bool {
+		if ( in_array( $core_id, self::OFF_BY_DEFAULT, true ) ) {
+			return true;
+		}
+
+		foreach ( self::sharing( $core_id ) as $albert_id ) {
+			if ( self::has_premium_rules( $albert_id ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * The Albert abilities a core ability replaces.
+	 *
+	 * @param string $core_id Core's ability id.
+	 *
+	 * @return list<string>
+	 * @since 1.7.0
+	 */
+	private static function sharing( string $core_id ): array {
+		return array_keys( array_filter( self::SUPERSEDED, static fn( string $core ): bool => $core === $core_id ) );
+	}
+
+	/**
 	 * Whether Albert Premium rules on Albert's ability would not reach core's once preferred.
 	 *
 	 * Premium 1.2.0 carries over only the disable rules of a superseded
-	 * ability: an enable rule makes the entry an allow-list, and core's
-	 * ability does more than Albert's, so it is left behind and core's would
-	 * be open to users the owner kept out.
+	 * ability, and lets everyone they do not name through to core's own check.
+	 * So only an entry of disable rules that already does so is carried as
+	 * it stands; an enable rule (an allow-list), no rules, or refusing everyone
+	 * no rule names (every entry made before 1.2.0) would leave core's ability,
+	 * which does more than Albert's, open to users the owner kept out.
 	 *
 	 * @param string $albert_id Albert's ability id.
 	 *
@@ -181,12 +220,13 @@ class CoreAbilityOverlap {
 			return false;
 		}
 
-		if ( ! isset( self::SUPERSEDED[ $albert_id ] ) ) {
+		$entry = get_option( self::PREMIUM_RULES_OPTION, [] )[ $albert_id ];
+		$rules = $entry['rules'] ?? [];
+		if ( ! isset( self::SUPERSEDED[ $albert_id ] ) || ! is_array( $rules ) || $rules === [] || ( $entry['unmatched'] ?? '' ) !== 'default' ) {
 			return true;
 		}
 
-		$rules = get_option( self::PREMIUM_RULES_OPTION, [] )[ $albert_id ]['rules'] ?? [];
-		foreach ( is_array( $rules ) ? $rules : [] as $rule ) {
+		foreach ( $rules as $rule ) {
 			if ( ! is_array( $rule ) || ( $rule['action'] ?? '' ) !== 'disable' ) {
 				return true;
 			}
