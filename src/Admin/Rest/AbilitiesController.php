@@ -15,6 +15,7 @@ use Albert\Admin\AbilitiesPayload;
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\Core\AbilitiesRegistry;
 use Albert\Core\AbilitiesState;
+use Albert\Core\AbilityReview;
 use Albert\Core\Plugin;
 use Albert\Core\RestRequest;
 use Albert\OAuth\Server\ConnectionContext;
@@ -87,6 +88,40 @@ class AbilitiesController implements Hookable {
 					'enabled' => [
 						'type'     => 'boolean',
 						'required' => true,
+					],
+				],
+			]
+		);
+
+		register_rest_route(
+			$namespace,
+			'/abilities/reviewed',
+			[
+				'methods'             => WP_REST_Server::EDITABLE,
+				'callback'            => [ $this, 'mark_reviewed' ],
+				'permission_callback' => [ $this, 'check_permission' ],
+				'args'                => [
+					'ids' => [
+						'type'     => 'array',
+						'required' => true,
+						'items'    => [ 'type' => 'string' ],
+					],
+				],
+			]
+		);
+
+		register_rest_route(
+			$namespace,
+			'/abilities/unreviewed',
+			[
+				'methods'             => WP_REST_Server::EDITABLE,
+				'callback'            => [ $this, 'restore_unreviewed' ],
+				'permission_callback' => [ $this, 'check_permission' ],
+				'args'                => [
+					'abilities' => [
+						'type'                 => 'object',
+						'required'             => true,
+						'additionalProperties' => [ 'type' => 'integer' ],
 					],
 				],
 			]
@@ -199,6 +234,35 @@ class AbilitiesController implements Hookable {
 				'updated' => count( $ids ),
 				'enabled' => $enabled,
 			]
+		);
+	}
+
+	/**
+	 * POST /abilities/reviewed — take abilities off the review list, leaving them switched off.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 *
+	 * @return WP_REST_Response
+	 * @since 1.7.0
+	 */
+	public function mark_reviewed( WP_REST_Request $request ): WP_REST_Response {
+		return rest_ensure_response(
+			[ 'reviewed' => AbilityReview::mark_reviewed( array_map( 'strval', (array) $request['ids'] ) ) ]
+		);
+	}
+
+	/**
+	 * POST /abilities/unreviewed — undo a review: put abilities back on the
+	 * review list with the first-seen time they had.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 *
+	 * @return WP_REST_Response
+	 * @since 1.7.0
+	 */
+	public function restore_unreviewed( WP_REST_Request $request ): WP_REST_Response {
+		return rest_ensure_response(
+			[ 'restored' => AbilityReview::restore( (array) $request['abilities'] ) ]
 		);
 	}
 

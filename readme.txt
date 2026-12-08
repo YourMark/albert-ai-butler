@@ -245,6 +245,20 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 **Improvements**
 
 * Updating a user, term or pattern without changing anything no longer reports a success: the result says nothing changed. For these and for posts and pages, your assistant is told up front which fields count as a change.
+* The plugin download is about 370 KB smaller, and the Abilities and Skills screens load about 2 MB less code. They look and work as before.
+* New abilities stay on a review list until you switch them on or off, or mark them as reviewed to keep them off. The Abilities screen can list just those, with a count and Undo, and Needs your attention links there. The notice about new abilities on every admin screen is gone.
+* At the start of a conversation, an administrator's assistant is told how many abilities await review and where to review them.
+* When the endpoint address set in your site's code can't be used, Needs your attention names the address, says why (for example "it uses port 3000") and what Albert needs, and links to Connections, which gives the same reason. Assistants still connect through the site's own address, so it is now a warning you can dismiss.
+* The item about skills your assistant can't reach says which ability it switches on.
+* Problems and warnings now have one home: a bell right after Albert's tabs opens a list of them on every Albert screen, problems first. Needs your attention on the Dashboard lists the same items in the same order, and when assistants can't connect, the status card says so in its heading.
+* Every notification says how long ago it appeared, in WordPress's own words ("3 hours ago"). Albert notes when it first saw each one, and starts over when one goes and comes back.
+* Notification buttons name what they do, without an article or a count: "Review new abilities", "Change permalinks", "Install and activate MCP Adapter". The count is in the title.
+* Labels such as Deprecated and an ability's Read or Write follow its name on the same line, on the Abilities screen and in an ability's panel, instead of sitting above or below it.
+* Dismissing a warning now hides it for the whole site until its state changes, for example when another ability arrives, instead of for one person for 90 days. A dismissal made before this update carries over to the whole site.
+* On the review list, one bar above the abilities says how many new ones are off, with Mark all as reviewed. Select abilities and the same bar shows how many of the list you selected, the bulk actions as buttons and Clear selection. Every count in the Abilities summary line (registered, enabled, new) is a link that shows that list in place, and the one showing is plain text. The review list opens from the summary line, the Dashboard and notifications only; the toolbar's Status filter keeps All, Enabled and Disabled. When nothing matches, the list says which filters hide everything and offers Clear filters.
+* Buttons follow one order of importance across Albert. Actions repeated per item, such as a notification's button and Copy beside each prompt, and Enable all and Disable all are quieter text buttons; Switch it on in the Premium card is no longer a filled button.
+* An ability you switch on or off on the review page stays in the list, showing its new state, until the page reloads, so a slip can be seen and undone.
+* A row marked as reviewed slides out of the review list and the rows below close the gap, so you can see which one went. With reduced motion switched on, it just goes.
 
 **Fixes**
 
@@ -253,6 +267,8 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * Searching users by the administrator role no longer waits for approval in safe mode. A search only finds people; it gives nobody a role.
 * When the server cannot create the keys that sign sign-ins at all, administrators see why on Albert's screens and the Plugins screen, and the sign-in window says so instead of showing a library error.
 * Safe mode is ready for the settings writer WordPress is planning: when it arrives, a change to your site's settings through it waits for your approval.
+* After the first admin page you opened, nothing said which new abilities still needed a decision. Albert now keeps track until each one is reviewed.
+* On a phone, Albert's tabs no longer sit under the WordPress admin bar, so every tab can be tapped.
 
 **Developer**
 
@@ -261,6 +277,12 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * `albert/safe_mode/held` passes the stored hold, a `PendingAction` or null, as a second argument. Listeners that take one argument are unaffected.
 * When your assistant looks at a media file, it can now also ask where the file is used: each post or page, the alt text there, whether the image is a link, its caption and the text around it. Good alt text depends on that place, not on the file alone.
 * Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
+* The Abilities and Skills screens use Albert's own data table, built on `wp-components`, instead of a bundled copy of `@wordpress/dataviews`. It takes the same `fields` and `view` objects. The `albert-dataviews` handles stay; the stylesheet is now `assets/css/admin-data-views.css`.
+* Abilities screen rows carry `isNew` and `newSince`. New REST routes `abilities/reviewed` and `abilities/unreviewed`. The review list is the `albert_abilities_to_review` option, which a connection cannot write. `AbilitiesManager::render_new_abilities_notice()` is deprecated and does nothing.
+* The Abilities screen no longer has a badge filter. Badges from `albert/abilities/payload_row` still label rows and the ability panel; a `badges=` query arg on the screen's URL is ignored.
+* `albert/dashboard/attention` takes the optional keys `blocks_connections`, `fingerprint` and `date`. An item with a tone other than `danger`, such as `info` or none, shows as a warning. `tone_label` is still accepted but not shown.
+* Deprecated: `Attention::dismiss()`, `Attention::is_dismissible()`, `Attention::DISMISSED_META`, `Attention::DISMISS_ACTION` (now `NotificationCenter::DISMISS_ACTION`) and `Dashboard::handle_dismiss_attention()`. They still work. Dismissals are stored for the site in `albert_ignored_attention`, which a connection cannot write, instead of in the per-user `albert_dismissed_attention` meta, which the upgrade moves there.
+* An attention item without a `date` is dated when Albert first saw it (`Admin\Dashboard\FirstSeen`, the `albert_attention_first_seen` option, removed on uninstall). A data view's custom title render receives `after`, which the grid layout fills with its badge fields.
 
 **Credits**
 

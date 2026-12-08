@@ -182,24 +182,29 @@ class Menu implements Hookable {
 
 		$current = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen identification, no state change.
 
+		// The bar, not the nav, holds the notification panel: a list of problems is not navigation.
 		?>
-		<nav class="albert-nav" aria-label="<?php esc_attr_e( 'Albert', 'albert-ai-butler' ); ?>">
+		<div class="albert-nav">
 			<div class="albert-nav__inner">
-				<span class="albert-nav__brand"><?php esc_html_e( 'Albert', 'albert-ai-butler' ); ?></span>
-				<ul class="albert-nav__list">
-					<?php foreach ( $items as $item ) : ?>
-						<?php $is_current = ( $item['slug'] === $current ); ?>
-						<li class="albert-nav__item">
-							<a
-								class="albert-nav__link"
-								href="<?php echo esc_url( $item['url'] ); ?>"
-								<?php echo $is_current ? 'aria-current="page"' : ''; ?>
-							><?php echo esc_html( $item['label'] ); ?></a>
-						</li>
-					<?php endforeach; ?>
-				</ul>
+				<nav class="albert-nav__menu" aria-label="<?php esc_attr_e( 'Albert', 'albert-ai-butler' ); ?>">
+					<span class="albert-nav__brand"><?php esc_html_e( 'Albert', 'albert-ai-butler' ); ?></span>
+					<ul class="albert-nav__list">
+						<?php foreach ( $items as $item ) : ?>
+							<?php $is_current = ( $item['slug'] === $current ); ?>
+							<li class="albert-nav__item">
+								<a
+									class="albert-nav__link"
+									data-label="<?php echo esc_attr( $item['label'] ); ?>"
+									href="<?php echo esc_url( $item['url'] ); ?>"
+									<?php echo $is_current ? 'aria-current="page"' : ''; ?>
+								><?php echo esc_html( $item['label'] ); ?></a>
+							</li>
+						<?php endforeach; ?>
+					</ul>
+				</nav>
+				<?php ( new NotificationCenter() )->render(); ?>
 			</div>
-		</nav>
+		</div>
 		<?php
 	}
 }

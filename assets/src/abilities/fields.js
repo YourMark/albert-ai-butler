@@ -2,10 +2,17 @@
  * DataViews field definitions for the Abilities screen.
  *
  * Operation is the read/write/destructive/undeclared value derived server-side from
- * the ability's annotations. Category, Operation, Source and Status are filterable
- * (single-select); Ability/ID/Description feed global search only.
+ * the ability's annotations. Category, Operation, Source and Status are the
+ * toolbar's filters; Review is the list the summary line opens. Ability, ID and
+ * Description feed global search only.
  */
-import { FormToggle } from '@wordpress/components';
+import {
+	DropdownMenu,
+	FormToggle,
+	MenuItem,
+	VisuallyHidden,
+} from '@wordpress/components';
+import { moreVertical } from '@wordpress/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { OPERATION_LABELS, operationTitle } from './constants';
 import { SINGLE_SELECT } from '../shared/ToolbarControls';
@@ -54,22 +61,33 @@ export function Badges( { badges } ) {
 }
 
 /**
- * The "Ability" cell: label, monospace id, a wrapping description, and any
- * add-on badges.
+ * The "Ability" cell: label with its badges, monospace id and a wrapping
+ * description.
  *
- * @param {Object} props      Render props.
- * @param {Object} props.item The ability row.
+ * The badges sit inside the open button, after the label: a button is one
+ * box, so only inside it can they follow the label's last word when it wraps.
+ * They become part of its name ("Find Posts Deprecated"), which says the same.
+ *
+ * @param {Object}   props            Render props.
+ * @param {Object}   props.item       The ability row.
+ * @param {Function} props.OpenButton The row's open button, from the layout.
+ * @param {Element}  props.after      What the layout shows after the title, such as the grid's operation.
  * @return {Element} The cell.
  */
-function AbilityCell( { item } ) {
+function AbilityCell( { item, OpenButton, after = null } ) {
 	return (
 		<div className="albert-ability-cell">
-			<span className="albert-ability-cell__label">{ item.label }</span>
+			<OpenButton item={ item }>
+				<span className="albert-ability-cell__label">
+					{ item.label }
+				</span>
+				{ after }
+				<Badges badges={ item.badges } />
+			</OpenButton>
 			<code className="albert-ability-cell__id">{ item.id }</code>
 			<span className="albert-ability-cell__desc">
 				{ item.description }
 			</span>
-			<Badges badges={ item.badges } />
 		</div>
 	);
 }
@@ -197,24 +215,59 @@ function EnabledToggle( { item, onToggle } ) {
 	);
 }
 
-// A badge id can appear on many rows, so the badge filter matches membership in
-// the row's badge-id array. DataViews' `isAny` operator is the one that checks
-// `fieldValue.includes( … )` when getValue returns an array (scalar `is` would
-// never match an array-valued field). Its filter value is an array, so the
-// toolbar wraps the selected id as `[ id ]`.
-const BADGE_FILTER = { operators: [ 'isAny' ], isPrimary: true };
+/**
+ * The row's kebab, after the toggle. Only a new ability has one: the table
+ * hides DataViews' own row actions, which would repeat the toggle.
+ *
+ * @param {Object}   props                Render props.
+ * @param {Object}   props.item           The ability row.
+ * @param {Function} props.onMarkReviewed Marks the row as reviewed.
+ * @return {Element} The menu.
+ */
+function ReviewMenu( { item, onMarkReviewed } ) {
+	return (
+		// The row opens the detail panel on click.
+		// eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+		<span
+			className="albert-row-actions"
+			onClick={ ( event ) => event.stopPropagation() }
+		>
+			<DropdownMenu
+				icon={ moreVertical }
+				label={ sprintf(
+					// translators: %s: ability label.
+					__( 'Actions for %s', 'albert-ai-butler' ),
+					item.label
+				) }
+				toggleProps={ { size: 'compact' } }
+				popoverProps={ { placement: 'bottom-end' } }
+			>
+				{ ( { onClose } ) => (
+					<MenuItem
+						onClick={ () => {
+							onMarkReviewed( item );
+							onClose();
+						} }
+					>
+						{ __( 'Mark as reviewed', 'albert-ai-butler' ) }
+					</MenuItem>
+				) }
+			</DropdownMenu>
+		</span>
+	);
+}
 
 /**
  * Build the DataViews fields array.
  *
- * @param {Object}   options            Options.
- * @param {Array}    options.categories Category filter elements ({ value, label }).
- * @param {Array}    options.sources    Source filter elements ({ value, label }).
- * @param {Array}    options.badges     Badge filter elements ({ value, label }).
- * @param {Function} options.onToggle   Toggle handler (item, nextEnabled).
+ * @param {Object}   options                Options.
+ * @param {Array}    options.categories     Category filter elements ({ value, label }).
+ * @param {Array}    options.sources        Source filter elements ({ value, label }).
+ * @param {Function} options.onToggle       Toggle handler (item, nextEnabled).
+ * @param {Function} options.onMarkReviewed Marks one new ability as reviewed.
  * @return {Array} DataViews fields.
  */
-export function getFields( { categories, sources, badges, onToggle } ) {
+export function getFields( { categories, sources, onToggle, onMarkReviewed } ) {
 	return [
 		{
 			id: 'label',
@@ -273,19 +326,24 @@ export function getFields( { categories, sources, badges, onToggle } ) {
 			getValue: ( { item } ) => item.source,
 			render: ( { item } ) => item.sourceLabel,
 		},
-		// Generic add-on indicator dimension. getValue returns the row's badge
-		// ids so the `contains` operator can match rows carrying a given badge.
+		// The list the summary line opens, such as "New, to review". `isAny`
+		// on an array, so a row can be in more than one list. A row switched
+		// on or off on this page load stays in the "New" list until the page
+		// reloads; one marked as reviewed leaves it.
 		{
-			id: 'badges',
-			label: __( 'Badges', 'albert-ai-butler' ),
+			id: 'review',
+			label: __( 'List', 'albert-ai-butler' ),
 			enableHiding: false,
 			enableSorting: false,
-			elements: badges,
-			filterBy: BADGE_FILTER,
+			elements: [
+				{
+					value: 'new',
+					label: __( 'New, to review', 'albert-ai-butler' ),
+				},
+			],
+			filterBy: { operators: [ 'isAny' ] },
 			getValue: ( { item } ) =>
-				Array.isArray( item.badges )
-					? item.badges.map( ( badge ) => badge.id )
-					: [],
+				item.filterAs?.isNew ?? item.isNew ? [ 'new' ] : [],
 		},
 		{
 			id: 'lastUsed',
@@ -301,10 +359,32 @@ export function getFields( { categories, sources, badges, onToggle } ) {
 			enableHiding: false,
 			elements: STATUS_ELEMENTS,
 			filterBy: SINGLE_SELECT,
-			getValue: ( { item } ) => ( item.enabled ? 'enabled' : 'disabled' ),
+			// Filters and sorts on the state at page load once a row was switched here.
+			getValue: ( { item } ) =>
+				item.filterAs?.enabled ?? item.enabled ? 'enabled' : 'disabled',
 			render: ( { item } ) => (
 				<EnabledToggle item={ item } onToggle={ onToggle } />
 			),
+		},
+		// Its own last column, so every kebab lines up whatever the toggle does.
+		{
+			id: 'rowActions',
+			label: __( 'Actions', 'albert-ai-butler' ),
+			header: (
+				<VisuallyHidden>
+					{ __( 'Actions', 'albert-ai-butler' ) }
+				</VisuallyHidden>
+			),
+			enableHiding: false,
+			enableSorting: false,
+			filterBy: false,
+			render: ( { item } ) =>
+				item.isNew ? (
+					<ReviewMenu
+						item={ item }
+						onMarkReviewed={ onMarkReviewed }
+					/>
+				) : null,
 		},
 	];
 }

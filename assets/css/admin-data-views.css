@@ -1,0 +1,482 @@
+/**
+ * Albert data views: the table, grid and list behind Abilities and Skills
+ * (assets/src/shared/data-views/), plus their footer, pagination, bulk bar and
+ * view options.
+ *
+ * Carries over the look the screens had on @wordpress/dataviews: the same
+ * paddings per density, the small uppercase headers and the accent-tinted
+ * selection. The accent follows the admin colour scheme through
+ * --albert-color-accent. Consumes tokens only.
+ *
+ * @package Albert
+ */
+
+/* Shared parts. */
+
+.albert-data-views__layout:focus {
+	outline: none;
+}
+
+/* The row's open control. A real button around the item's name only, styled
+   away so the cell reads as before. */
+.albert-data-views__title-button {
+	display: block;
+	inline-size: 100%;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+/* A line of the title is 22px, room for an 18px pill plus the 4px row gap,
+   so a pill that wraps sits as far from the line above as pills in a group
+   sit from each other. The 2px pulled back at either end keep the first
+   line's text where the other cells' text is. */
+.albert-data-views__title-button {
+	margin-block: -2px;
+	line-height: 22px;
+}
+
+/* What follows the name (badges, the grid's operation) is a group of pills
+   right after its last word, sharing its baseline. A group that does not fit
+   starts the next line at the name's own start. 8px between the name and a
+   group, between groups and between pills: each gap is the end margin or the
+   gap of what comes before, so a wrapped group has no indent. */
+.albert-data-views__title-button > :not(:last-child) {
+	margin-inline-end: var(--albert-space-200);
+}
+
+.albert-data-views__title-button :is(.albert-badges, .albert-data-grid__badges) {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--albert-space-100) var(--albert-space-200);
+	margin-inline-start: 0;
+	vertical-align: baseline;
+}
+
+/* 18px, inside the 22px line: the pill never makes a line taller. */
+.albert-data-views__title-button :is(.albert-badge, .albert-op-badge) {
+	padding-block: 1px;
+	line-height: 16px;
+}
+
+.albert-data-views__title-button:focus-visible {
+	outline: var(--albert-focus-width) solid var(--albert-focus-color);
+	outline-offset: 2px;
+	border-radius: var(--albert-radius-sm);
+}
+
+.albert-data-views__checkbox {
+	margin: 0;
+}
+
+/* wp-admin styles checked boxes but not the mixed state "select all" uses
+   when part of the page is selected. */
+.albert-data-views__checkbox:indeterminate {
+	border-color: var(--albert-color-accent);
+	background: var(--albert-color-accent);
+}
+
+.albert-data-views__checkbox:indeterminate::before {
+	content: "";
+	display: block;
+	float: none;
+	inline-size: 8px;
+	block-size: 2px;
+	margin: 6px auto 0;
+	background: var(--albert-color-accent-contrast);
+}
+
+.albert-data-views__empty {
+	padding: var(--albert-space-600);
+	color: var(--albert-color-text-muted);
+	text-align: center;
+}
+
+.albert-data-views__empty p {
+	margin: 0;
+}
+
+/* Table. */
+
+.albert-data-table__scroll {
+	overflow-x: auto;
+}
+
+.albert-data-table {
+	inline-size: 100%;
+	border-collapse: collapse;
+	color: var(--albert-color-text-muted);
+	font-size: var(--albert-font-size-base);
+}
+
+.albert-data-table tr {
+	border-block-start: 1px solid var(--albert-color-border-subtle);
+}
+
+.albert-data-table thead tr {
+	border: 0;
+}
+
+.albert-data-table th,
+.albert-data-table td {
+	padding: var(--albert-space-300);
+	text-align: start;
+	vertical-align: top;
+}
+
+.albert-data-table--compact th,
+.albert-data-table--compact td {
+	padding: var(--albert-space-100) var(--albert-space-200);
+}
+
+.albert-data-table--comfortable th,
+.albert-data-table--comfortable td {
+	padding: var(--albert-space-400) var(--albert-space-300);
+}
+
+.albert-data-table tr > :first-child {
+	padding-inline-start: var(--albert-space-600);
+}
+
+.albert-data-table tr > :last-child {
+	padding-inline-end: var(--albert-space-600);
+}
+
+.albert-data-table thead th {
+	padding-block: var(--albert-space-200);
+	color: var(--albert-color-text);
+	font-size: var(--albert-font-size-micro);
+	font-weight: var(--albert-font-weight-medium);
+	text-transform: uppercase;
+	vertical-align: middle;
+	white-space: nowrap;
+}
+
+.albert-data-table tbody th {
+	color: var(--albert-color-text);
+	font-weight: var(--albert-font-weight-normal);
+}
+
+/* DataViews' bounds per cell: no column narrower than a short word, and the
+   title column wrapping before it gets too wide to read. */
+.albert-data-table tbody td:not(.albert-data-table__checkbox-cell) {
+	min-inline-size: 15ch;
+}
+
+.albert-data-table__title > * {
+	max-inline-size: 80ch;
+}
+
+/* Checkbox column: only as wide as the box, with the row's padding as its
+   target area. */
+.albert-data-table .albert-data-table__checkbox-cell {
+	inline-size: 1px;
+	padding-inline-end: 0;
+}
+
+.albert-data-table tbody .albert-data-table__checkbox-cell {
+	padding-block-start: calc( var(--albert-space-300) + 2px );
+}
+
+.albert-data-table__sort {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--albert-space-100);
+	min-block-size: 24px;
+	margin: 0 calc( -1 * var(--albert-space-200) );
+	padding: 0 var(--albert-space-200);
+	border: 0;
+	border-radius: var(--albert-radius-sm);
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-transform: inherit;
+	cursor: pointer;
+}
+
+.albert-data-table__sort:hover {
+	color: var(--albert-color-accent);
+}
+
+.albert-data-table__sort:focus-visible {
+	outline: var(--albert-focus-width) solid var(--albert-focus-color);
+	outline-offset: 0;
+}
+
+.albert-data-table__sort svg {
+	fill: currentcolor;
+}
+
+.albert-data-table__row.is-selected {
+	background: color-mix( in oklch, var(--albert-color-accent) 12%, white );
+	color: var(--albert-color-text);
+}
+
+.albert-data-table__row.is-selected,
+.albert-data-table__row.is-selected + tr {
+	border-block-start-color: color-mix(
+		in oklch,
+		var(--albert-color-accent) 40%,
+		white
+	);
+}
+
+/* Grid. */
+
+.albert-data-grid {
+	display: grid;
+	grid-template-columns: repeat( auto-fill, minmax( 230px, 1fr ) );
+	gap: var(--albert-space-600);
+	margin: 0;
+	padding: var(--albert-space-600);
+	list-style: none;
+}
+
+.albert-data-grid__item {
+	margin: 0;
+}
+
+.albert-data-grid__card {
+	display: flex;
+	flex-direction: column;
+	gap: var(--albert-space-300);
+	block-size: 100%;
+	box-sizing: border-box;
+	padding: var(--albert-space-400);
+	border: 1px solid var(--albert-color-border);
+	border-radius: var(--albert-radius-md);
+}
+
+.albert-data-grid__card.is-selected {
+	border-color: var(--albert-color-accent);
+	background: color-mix( in oklch, var(--albert-color-accent) 6%, white );
+}
+
+.albert-data-grid__head {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--albert-space-200);
+}
+
+.albert-data-grid__head .albert-data-views__checkbox {
+	margin-block-start: 3px;
+}
+
+/* After the card's title, on its line (see `Title`'s `after`); spacing and
+   wrapping come from the title button's rules above. */
+.albert-data-grid__badges {
+	display: inline;
+}
+
+.albert-data-grid__fields {
+	display: grid;
+	grid-template-columns: minmax( 0, 6.25rem ) minmax( 0, 1fr );
+	gap: var(--albert-space-200) var(--albert-space-300);
+	margin: 0;
+	font-size: var(--albert-font-size-base);
+}
+
+.albert-data-grid__field {
+	display: contents;
+}
+
+.albert-data-grid__field dt {
+	color: var(--albert-color-text-muted);
+}
+
+.albert-data-grid__field dd {
+	margin: 0;
+	color: var(--albert-color-text);
+}
+
+/* List: title, then the other fields as one meta line. Below 1200px this is
+   what the table becomes (see useNarrowLayout). */
+
+.albert-data-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.albert-data-list__item {
+	margin: 0;
+	border-block-start: 1px solid var(--albert-color-border-subtle);
+}
+
+.albert-data-list__item:first-child {
+	border-block-start: 0;
+}
+
+.albert-data-list__row {
+	display: flex;
+	flex-direction: column;
+	gap: var(--albert-space-200);
+	padding: var(--albert-space-400) var(--albert-space-600);
+}
+
+/* The labels are visually hidden, so a wide gap carries the boundary they
+   would have drawn. Not a dot separator: when the line wraps, the dot is
+   left alone at the start of the next line. */
+.albert-data-list__fields {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--albert-space-100) var(--albert-space-400);
+	margin: 0;
+	font-size: 12.5px;
+	color: var(--albert-color-text-muted);
+}
+
+.albert-data-list__field {
+	display: inline-flex;
+	align-items: center;
+}
+
+.albert-data-list__field dd {
+	margin: 0;
+}
+
+/* Footer and pagination. */
+
+.albert-data-views__footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--albert-space-300);
+	padding: var(--albert-space-300) var(--albert-space-600);
+	border-block-start: 1px solid var(--albert-color-border-subtle);
+}
+
+.albert-data-views__count {
+	display: flex;
+	align-items: center;
+	gap: var(--albert-space-300);
+	margin: 0;
+	color: var(--albert-color-text);
+}
+
+.albert-pagination {
+	display: flex;
+	align-items: center;
+	gap: var(--albert-space-100);
+	margin-inline-start: auto;
+}
+
+.albert-pagination__page {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--albert-space-100);
+	margin-inline-end: var(--albert-space-400);
+	font-size: var(--albert-font-size-micro);
+	font-weight: var(--albert-font-weight-medium);
+	text-transform: uppercase;
+	color: var(--albert-color-text);
+}
+
+.albert-pagination .albert-pagination__select {
+	min-block-size: 24px;
+	padding-block: 0;
+	padding-inline: var(--albert-space-200) 24px;
+	border-color: transparent;
+	background-color: transparent;
+	font-size: var(--albert-font-size-micro);
+	font-weight: var(--albert-font-weight-medium);
+}
+
+.albert-pagination .albert-pagination__select:hover {
+	border-color: var(--albert-color-border-input);
+}
+
+/* Bulk bar: everything from the inline start, in reading order. When the
+   buttons do not fit after the text they wrap to a line of their own, still
+   at the start. */
+
+.albert-bulk-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--albert-space-200) var(--albert-space-300);
+}
+
+.albert-bulk-bar__count {
+	margin: 0;
+	color: var(--albert-color-text);
+	font-weight: var(--albert-font-weight-semibold);
+}
+
+.albert-bulk-bar__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--albert-space-200);
+}
+
+/* The actions, then Clear selection 16px apart; wrapped, it starts its line. */
+.albert-bulk-bar__controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--albert-space-200) var(--albert-space-400);
+}
+
+/* The table's own text size, not the small button's 11px. */
+.albert-bulk-bar .components-button {
+	font-size: var(--albert-font-size-base);
+}
+
+.albert-bulk-bar .albert-bulk-bar__clear.components-button {
+	color: var(--albert-color-text-muted);
+}
+
+.albert-bulk-bar .albert-bulk-bar__clear.components-button:hover:not(:disabled) {
+	color: var(--albert-color-text);
+}
+
+/* View options popover. */
+
+.albert-view-config {
+	display: flex;
+	flex-direction: column;
+	gap: var(--albert-space-400);
+	inline-size: 18rem;
+	max-inline-size: calc( 100vw - 4rem );
+	padding: var(--albert-space-200);
+}
+
+.albert-view-config__title {
+	margin: 0;
+	font-size: var(--albert-font-size-card-title);
+	font-weight: var(--albert-font-weight-semibold);
+}
+
+.albert-view-config__sort {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	align-items: end;
+	gap: var(--albert-space-200);
+}
+
+.albert-view-config__properties {
+	display: flex;
+	flex-direction: column;
+	gap: var(--albert-space-200);
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.albert-view-config__legend {
+	margin-block-end: var(--albert-space-200);
+	padding: 0;
+	font-size: var(--albert-font-size-micro);
+	font-weight: var(--albert-font-weight-medium);
+	text-transform: uppercase;
+	color: var(--albert-color-text);
+}
