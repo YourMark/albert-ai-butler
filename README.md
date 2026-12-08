@@ -187,6 +187,7 @@ Website: https://yourmark.nl
 **Fixes**
 
 - Another plugin's ability that declares its options in a common shorthand no longer stops Albert from working on the Balanced privacy setting.
+- Searching users by the administrator role no longer waits for approval in safe mode. A search only finds people; it gives nobody a role.
 
 **Developer**
 
