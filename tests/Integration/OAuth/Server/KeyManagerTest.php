@@ -16,6 +16,7 @@ use Albert\OAuth\Endpoints\OAuthController;
 use Albert\OAuth\KeyHealth;
 use Albert\OAuth\Server\AuthorizationServerFactory;
 use Albert\OAuth\Server\KeyGenerationFailed;
+use Albert\OAuth\Jwks;
 use Albert\OAuth\Server\KeyManager;
 use Albert\OAuth\Server\KeyPairGenerator;
 use Albert\OAuth\Server\ResourceServerFactory;
@@ -238,6 +239,17 @@ class KeyManagerTest extends TestCase {
 		$this->assertSame( 500, $token->get_status() );
 		$this->assertInstanceOf( WP_Error::class, $checked );
 		$this->assertSame( 500, $checked->get_error_data()['status'] ?? null );
+	}
+
+	/**
+	 * Without keys, the published key set is empty rather than a fatal error.
+	 *
+	 * @return void
+	 */
+	public function test_the_key_set_is_empty_without_keys(): void {
+		KeyManager::use_generator( $this->failing_generator() );
+
+		$this->assertSame( [ 'keys' => [] ], Jwks::document() );
 	}
 
 	/**
