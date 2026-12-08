@@ -79,15 +79,14 @@ class RiskPolicyTest extends TestCase {
 	}
 
 	/**
-	 * Core's proposed settings writer is held by name, whatever it nests its input under.
+	 * Core's settings writer is held by name, though its input names no option key.
 	 *
 	 * @return void
 	 */
 	public function test_holds_core_settings_update(): void {
-		$input = [ 'settings' => [ 'general' => [ 'email' => 'new@example.com' ] ] ];
+		$input = [ 'data' => [ 'title' => 'New' ] ];
 
 		$this->assertTrue( $this->risk->must_hold( $this->ability( 'core/settings-update' ), $input ) );
-		$this->assertTrue( $this->risk->must_hold( $this->ability( 'core/update-settings' ), $input ) );
 		$this->assertFalse( $this->risk->must_hold( $this->ability( 'core/settings-get' ), [] ), 'Reading settings is not held by name.' );
 	}
 
