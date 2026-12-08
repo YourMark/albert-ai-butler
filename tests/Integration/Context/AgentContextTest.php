@@ -163,7 +163,7 @@ class AgentContextTest extends TestCase {
 		SiteContext::reset_cache();
 		update_option( 'albert_privacy_mode', 'off' );
 
-		$result = [ 'abilities' => [] ];
+		$result = [ 'abilities' => [ [ 'name' => 'albert/find-posts' ] ] ];
 
 		$this->assertSame(
 			$result,
