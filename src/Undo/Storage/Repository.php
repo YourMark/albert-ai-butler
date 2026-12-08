@@ -678,25 +678,63 @@ class Repository {
 	 * Prune sessions whose last call is older than a cutoff, except their
 	 * records of items they are among Free's last sessions for.
 	 *
-	 * @param string $before UTC datetime.
+	 * Only sessions with a before-image left are looked at, in session order
+	 * from `$after_run`, so a capped run can go on where it stopped.
 	 *
-	 * @return void
+	 * @param string $before    UTC datetime.
+	 * @param int    $after_run Only sessions after this one.
+	 * @param int    $limit     Sessions to look at; 0 for all.
+	 *
+	 * @return int The last session looked at when the limit was reached, else 0.
 	 * @since 1.7.0
 	 */
-	public function prune_older_than( string $before ): void {
-		global $wpdb;
+	public function prune_older_than( string $before, int $after_run = 0, int $limit = 0 ): int {
+		$runs = $this->runs_before( $before, 'i.pruned IS NULL', false, $after_run, $limit );
 
-		$runs = $wpdb->get_col(
-			$wpdb->prepare( 'SELECT run_id FROM %i GROUP BY run_id HAVING MAX(created_at) < %s', Tables::changes( $this->blog_id ), $before )
-		);
-
-		self::check();
-
-		foreach ( array_chunk( array_map( 'intval', $runs ), 500 ) as $chunk ) {
+		foreach ( array_chunk( $runs, 500 ) as $chunk ) {
 			foreach ( $this->past_floor( $chunk ) as $run_id => $thing_hashes ) {
 				$this->prune_items( $run_id, $thing_hashes, 'age' );
 			}
 		}
+
+		return $limit > 0 && count( $runs ) === $limit ? (int) end( $runs ) : 0;
+	}
+
+	/**
+	 * Sessions whose last call is older than a cutoff and that still have an
+	 * item matching a condition: the ones a pass can still change.
+	 *
+	 * @param string $before    UTC datetime.
+	 * @param string $item_rule SQL condition on the item `i`; a fixed fragment.
+	 * @param bool   $itemless  Also sessions with no items left.
+	 * @param int    $after_run Only sessions after this one.
+	 * @param int    $limit     At most this many; 0 for all.
+	 *
+	 * @return array<int, int> Session ids, ascending.
+	 */
+	private function runs_before( string $before, string $item_rule, bool $itemless, int $after_run, int $limit ): array {
+		global $wpdb;
+
+		$items = Tables::change_items( $this->blog_id );
+		$args  = [ Tables::changes( $this->blog_id ), $after_run, $items ];
+		$none  = '';
+		if ( $itemless ) {
+			$none   = ' OR NOT EXISTS ( SELECT 1 FROM %i i WHERE i.run_id = c.run_id )';
+			$args[] = $items;
+		}
+		$args[] = $before;
+
+		$sql = "SELECT c.run_id FROM %i c WHERE c.run_id > %d AND ( EXISTS ( SELECT 1 FROM %i i WHERE i.run_id = c.run_id AND {$item_rule} ){$none} )
+			GROUP BY c.run_id HAVING MAX(c.created_at) < %s ORDER BY c.run_id" . ( $limit > 0 ? ' LIMIT %d' : '' );
+		if ( $limit > 0 ) {
+			$args[] = $limit;
+		}
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed fragments; values are placeholders.
+		$runs = $wpdb->get_col( $wpdb->prepare( $sql, ...$args ) );
+		self::check();
+
+		return array_map( 'intval', $runs );
 	}
 
 	/**
@@ -816,41 +854,34 @@ class Repository {
 	}
 
 	/**
-	 * Delete the items of sessions whose last call is older than a cutoff,
-	 * except those Free's floor keeps, then their entries left with no items.
+	 * Delete the items of sessions whose last call is older than a cutoff
+	 * that age pruned, then their entries left with no items. What Free's
+	 * floor keeps was never pruned, so it stays.
 	 *
-	 * @param string $before UTC datetime.
+	 * @param string $before    UTC datetime.
+	 * @param int    $after_run Only sessions after this one.
+	 * @param int    $limit     Sessions to look at; 0 for all.
 	 *
-	 * @return void
+	 * @return int The last session looked at when the limit was reached, else 0.
 	 * @since 1.7.0
 	 */
-	public function delete_older_than( string $before ): void {
+	public function delete_older_than( string $before, int $after_run = 0, int $limit = 0 ): int {
 		global $wpdb;
 
 		$items = Tables::change_items( $this->blog_id );
-		$runs  = array_map(
-			'intval',
-			$wpdb->get_col( $wpdb->prepare( 'SELECT run_id FROM %i GROUP BY run_id HAVING MAX(created_at) < %s', Tables::changes( $this->blog_id ), $before ) )
-		);
-		self::check();
+		$runs  = $this->runs_before( $before, "i.pruned = 'age'", true, $after_run, $limit );
 
 		foreach ( array_chunk( $runs, 500 ) as $chunk ) {
-			foreach ( $this->past_floor( $chunk ) as $run_id => $thing_hashes ) {
-				foreach ( array_chunk( $thing_hashes, self::THING_BATCH ) as $hashes ) {
-					$in = implode( ',', array_fill( 0, count( $hashes ), '%s' ) );
-					// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Placeholders built to match the chunk.
-					$wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE run_id = %d AND thing_hash IN ($in)", $items, $run_id, ...$hashes ) );
-					// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
-					self::check();
-				}
-			}
-
 			$in = implode( ',', array_fill( 0, count( $chunk ), '%d' ) );
 			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Placeholders built to match the chunk.
+			$wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE run_id IN ($in) AND pruned = 'age'", $items, ...$chunk ) );
+			self::check();
 			$wpdb->query( $wpdb->prepare( "DELETE c FROM %i c WHERE c.run_id IN ($in) AND NOT EXISTS ( SELECT 1 FROM %i i WHERE i.change_id = c.id )", Tables::changes( $this->blog_id ), ...[ ...$chunk, $items ] ) );
 			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 			self::check();
 		}
+
+		return $limit > 0 && count( $runs ) === $limit ? (int) end( $runs ) : 0;
 	}
 
 	/**

@@ -331,6 +331,65 @@ class ChangeJournalPruneTest extends TestCase {
 	}
 
 	/**
+	 * On read, an age-expired session stays visible while fewer than three
+	 * newer sessions changed the item, and reads as pruned once three have.
+	 *
+	 * @return void
+	 */
+	public function test_on_read_age_takes_only_what_free_floor_lets_go(): void {
+		$policy = $this->policy( 30, 0 );
+		$old    = $this->record( 'client-a', Entity::option( 'a' ) );
+		$this->record( 'client-b', Entity::option( 'a' ) );
+		$this->record( 'client-c', Entity::option( 'a' ) );
+		$this->age( $old, 40 * DAY_IN_SECONDS );
+
+		$item = $this->with_policy( $policy, fn() => $this->item( $old ) );
+		$this->assertNull( $item['pruned'] );
+		$this->assertNotNull( $item['before'] );
+
+		$this->record( 'client-d', Entity::option( 'a' ) );
+
+		$item = $this->with_policy( $policy, fn() => $this->item( $old ) );
+		$this->assertSame( 'age', $item['pruned'] );
+		$this->assertNull( $item['before'] );
+	}
+
+	/**
+	 * A prune capped per pass handles that many old sessions, skips those
+	 * with nothing left to prune, schedules itself to go on, and goes on
+	 * where it stopped.
+	 *
+	 * @return void
+	 */
+	public function test_a_capped_prune_goes_on_where_it_stopped(): void {
+		$policy = $this->policy( 14, 0 );
+		$first  = $this->record( 'client-a', Entity::option( 'a' ) );
+		$second = $this->record( 'client-b', Entity::option( 'b' ) );
+		$this->supersede( Entity::option( 'a' ), Entity::option( 'b' ) );
+		$this->age( $first, 14 * DAY_IN_SECONDS + HOUR_IN_SECONDS );
+		$this->age( $second, 14 * DAY_IN_SECONDS + HOUR_IN_SECONDS );
+		wp_clear_scheduled_hook( ChangeJournalPrune::HOOK );
+		foreach ( [ 'prune', 'delete' ] as $step ) {
+			delete_site_transient( ChangeJournalPrune::CURSOR . $step . '_' . get_current_blog_id() );
+		}
+
+		$prune = new ChangeJournalPrune( $this->journal, $policy, 1 );
+		$prune->run();
+
+		$this->assertSame( [ 'age' ], $this->stored( $first ) );
+		$this->assertSame( [ null ], $this->stored( $second ) );
+		$this->assertNotFalse( wp_next_scheduled( ChangeJournalPrune::HOOK ), 'More remain: it goes on soon.' );
+
+		$this->assertSame( $second, $this->journal->prune_older_than( Repository::cutoff( 14 ), 0, 1 ), 'A session with nothing left to prune is not looked at again.' );
+
+		$prune->run();
+		$prune->run();
+
+		$this->assertSame( [ 'age' ], $this->stored( $second ) );
+		$this->assertFalse( get_site_transient( ChangeJournalPrune::CURSOR . 'prune_' . get_current_blog_id() ), 'Done: the next pass starts from the beginning.' );
+	}
+
+	/**
 	 * A time limit holds at read time too, before the prune has run.
 	 *
 	 * @return void
