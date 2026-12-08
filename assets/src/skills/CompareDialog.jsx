@@ -1,7 +1,7 @@
 /**
  * Side-by-side comparison of a registered skill's new text and the owner's replacement.
  *
- * Two answers (Mark, design round 3): use the new version, keeping the
+ * Two answers: use the new version, keeping the
  * owner's text as their own lines under it, or keep theirs. A line only on
  * one side is an `ins` (new version) or `del` (yours): underlined or struck
  * through, with a hidden word for screen readers, so colour is never the only cue.

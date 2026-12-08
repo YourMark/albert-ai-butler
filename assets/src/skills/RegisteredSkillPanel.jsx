@@ -1,7 +1,7 @@
 /**
  * Fly-in body for a skill Albert or an add-on ships.
  *
- * Additions first (Mark, design round 3): the main way to adjust one is to
+ * Additions first: the main way to adjust one is to
  * add your own lines, so the maker's text stays and its updates arrive.
  * Replacing the whole text is the secondary path; when the maker then
  * updates it, a notice offers the new version (keeping the owner's text as

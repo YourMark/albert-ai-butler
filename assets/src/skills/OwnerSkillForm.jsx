@@ -2,7 +2,7 @@
  * Fly-in body for the owner's own skill: add one (from a template or blank) or edit it.
  *
  * A plain text field with a hint and the size against the limit; no
- * preconditions and no preview (Mark, design round 3). The name is fixed
+ * preconditions and no preview. The name is fixed
  * once saved, because it is what assistants ask for.
  */
 import { Button } from '@wordpress/components';

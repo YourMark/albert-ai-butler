@@ -2,7 +2,7 @@
  * DataViews field definitions for the Skills screen.
  *
  * Laid out like Abilities: the skill, its source, and the switch at the end
- * of the row. No status column (Mark, design round 3): a short reason shows
+ * of the row. No status column: a short reason shows
  * in the skill cell only when the skill cannot be used now.
  */
 import { FormToggle } from '@wordpress/components';
