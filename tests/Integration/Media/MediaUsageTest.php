@@ -263,7 +263,7 @@ class MediaUsageTest extends TestCase {
 	}
 
 	/**
-	 * View-media reports the placements next to the file.
+	 * View-media reports the placements next to the file when asked.
 	 *
 	 * @return void
 	 */
@@ -271,12 +271,41 @@ class MediaUsageTest extends TestCase {
 		$id = $this->image;
 		self::factory()->post->create( [ 'post_content' => '<!-- wp:image {"id":' . $id . '} --><figure class="wp-block-image"><img src="x.jpg" alt="Here" class="wp-image-' . $id . '"/></figure><!-- /wp:image -->' ] );
 
-		$result = wp_get_ability( 'albert/view-media' )->execute( [ 'id' => $id ] );
+		$result = wp_get_ability( 'albert/view-media' )->execute(
+			[
+				'id'            => $id,
+				'include_usage' => true,
+			]
+		);
 
 		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
 		$this->assertSame( 'Library default', $result['media']['alt_text'] );
 		$this->assertSame( 'Here', $result['used_in'][0]['alt'] );
 		$this->assertFalse( $result['used_in_more'] );
+	}
+
+	/**
+	 * A 1.6.0 call, with only the id, returns the file as before, without searching for placements.
+	 *
+	 * @return void
+	 */
+	public function test_a_call_with_only_the_id_does_not_search(): void {
+		$queries = 0;
+		$count   = static function ( string $query ) use ( &$queries ): string {
+			if ( str_contains( $query, 'LIKE' ) && str_contains( $query, 'post_content' ) ) {
+				++$queries;
+			}
+			return $query;
+		};
+		add_filter( 'query', $count );
+
+		$result = wp_get_ability( 'albert/view-media' )->execute( [ 'id' => $this->image ] );
+
+		remove_filter( 'query', $count );
+
+		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
+		$this->assertArrayNotHasKey( 'used_in', $result );
+		$this->assertSame( 0, $queries, 'No content scan unless asked.' );
 	}
 
 	/**

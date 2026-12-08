@@ -66,8 +66,8 @@ class ViewMedia extends BaseAbility {
 				],
 				'include_usage' => [
 					'type'        => 'boolean',
-					'description' => 'Also list where the file is used (used_in). Set false when only the file itself is needed: finding the placements searches all content.',
-					'default'     => true,
+					'description' => 'Also list where the file is used (used_in), with the alt text and text around each placement. Set true when writing alt text or deciding whether a file can go. Finding the placements searches all content.',
+					'default'     => false,
 				],
 			],
 			'required'   => [ 'id' ],
@@ -90,7 +90,7 @@ class ViewMedia extends BaseAbility {
 				],
 				'used_in'      => [
 					'type'        => 'array',
-					'description' => 'Left out when include_usage is false. Each place the file appears. kind is block, classic or featured_image. For a block, path addresses it for the block-edit abilities; alt is the alt text in that block (empty when unset or decorative); link is set when the image is a link; before and after are the nearest text around it; heading is the nearest heading above.',
+					'description' => 'Only with include_usage true. Each place the file appears. kind is block, classic or featured_image. For a block, path addresses it for the block-edit abilities; alt is the alt text in that block (empty when unset or decorative); link is set when the image is a link; before and after are the nearest text around it; heading is the nearest heading above.',
 					'items'       => [ 'type' => 'object' ],
 				],
 				'used_in_more' => [
@@ -138,7 +138,7 @@ class ViewMedia extends BaseAbility {
 		$metadata = wp_get_attachment_metadata( $media_id );
 		$result   = [];
 
-		if ( ( $args['include_usage'] ?? true ) !== false ) {
+		if ( ( $args['include_usage'] ?? false ) === true ) {
 			$usage  = MediaUsage::of( $media_id );
 			$result = [
 				'used_in'      => $usage['placements'],
