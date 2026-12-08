@@ -43,7 +43,7 @@ class FindUsersEmailSearchTest extends TestCase {
 				'display_name' => 'Jane Doe',
 			]
 		);
-		$admin = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		$admin      = self::factory()->user->create( [ 'role' => 'administrator' ] );
 		// On a network only a network administrator may edit, and so be shown, every user's details.
 		if ( is_multisite() ) {
 			grant_super_admin( $admin );
