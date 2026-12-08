@@ -752,6 +752,14 @@ final class Reverter {
 		}
 
 		foreach ( $planned['parts'] as $block ) {
+			if ( $block['reason'] === Reason::CHANGED_SINCE ) {
+				$later = self::later_on_block( $entity, (string) $before[ $field ], $tree, (string) $block['key'], $after );
+				if ( $later !== null ) {
+					$block['reason'] = Reason::LATER_CHANGE;
+					$block['_later'] = $later;
+				}
+			}
+
 			$part = array_merge( $this->part( $item, $thing, $entity, $field, $block['outcome'], $block['reason'] ), $block );
 			if ( $part['outcome'] === RevertPlan::BACK && $planned['content'] !== null ) {
 				$part['_op']     = Writer::POST_FIELDS;
@@ -829,6 +837,40 @@ final class Reverter {
 
 			if ( $then === $was ) {
 				return (int) $later['change_id'];
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * The later assistant change that changed a block this change left, if any.
+	 *
+	 * {@see self::later_on()} needs the whole content as this change left it,
+	 * so a person's edit to another block in between would make an assistant's
+	 * later edit of this block read as someone else's. Per block instead: the
+	 * newest later change that started with the block still as this change
+	 * left it is the one that changed it.
+	 *
+	 * @param Entity                           $entity The post.
+	 * @param string                           $before The content before this change.
+	 * @param array<int, mixed>                $tree   The block tree this change left.
+	 * @param string                           $key    The block part's key.
+	 * @param array<int, array<string, mixed>> $after  Later items on the thing.
+	 *
+	 * @return int|null The later change's id.
+	 */
+	private static function later_on_block( Entity $entity, string $before, array $tree, string $key, array $after ): ?int {
+		foreach ( array_reverse( $after ) as $later ) {
+			$started = is_array( $later['before'] ?? null ) ? ( $later['before']['post_content'] ?? null ) : null;
+			if ( $later['entity_type'] !== $entity->type || $later['entity_key'] !== $entity->key() || ! is_string( $started ) ) {
+				continue;
+			}
+
+			foreach ( BlockPlanner::plan( $before, $tree, $started )['parts'] as $part ) {
+				if ( $part['key'] === $key && $part['outcome'] === RevertPlan::BACK ) {
+					return (int) $later['change_id'];
+				}
 			}
 		}
 
