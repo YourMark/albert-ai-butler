@@ -203,6 +203,7 @@ abstract class BaseAbility implements Ability {
 		if ( $this->takes_note( $schema ) ) {
 			$schema['properties']                    = (array) ( $schema['properties'] ?? [] );
 			$schema['properties'][ NoteInput::NAME ] = NoteInput::schema();
+			$schema                                  = self::note_in_branches( $schema );
 			NoteInput::mark( $this->id );
 		}
 
@@ -215,6 +216,41 @@ abstract class BaseAbility implements Ability {
 		}
 
 		return $this->walk_subschemas( $schema );
+	}
+
+	/**
+	 * Add the note to every closed branch of a `oneOf`, `anyOf` or `allOf`.
+	 *
+	 * A branch with `additionalProperties: false` refuses every key it does not
+	 * list, so without this a call that follows the root schema and sends a
+	 * note is refused by the branch.
+	 *
+	 * @param array<string, mixed> $schema An object schema.
+	 *
+	 * @return array<string, mixed>
+	 * @since 1.7.0
+	 */
+	private static function note_in_branches( array $schema ): array {
+		foreach ( [ 'oneOf', 'anyOf', 'allOf' ] as $keyword ) {
+			if ( ! isset( $schema[ $keyword ] ) || ! is_array( $schema[ $keyword ] ) ) {
+				continue;
+			}
+
+			foreach ( $schema[ $keyword ] as $i => $branch ) {
+				if ( ! is_array( $branch ) ) {
+					continue;
+				}
+
+				if ( ( $branch['additionalProperties'] ?? null ) === false ) {
+					$branch['properties']                    = (array) ( $branch['properties'] ?? [] );
+					$branch['properties'][ NoteInput::NAME ] = NoteInput::schema();
+				}
+
+				$schema[ $keyword ][ $i ] = self::note_in_branches( $branch );
+			}
+		}
+
+		return $schema;
 	}
 
 	/**
