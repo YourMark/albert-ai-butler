@@ -371,7 +371,7 @@ class SkillsControllerTest extends TestCase {
 			'/albert/v1/skills',
 			[
 				'name'      => 'house-style',
-				'summary'   => "It's how we write: short.",
+				'summary'   => 'It\'s how we write: "short" \\ plain.',
 				'body'      => "# House style\n\nShort sentences.",
 				'abilities' => [ 'albert/create-post' ],
 			]
@@ -385,7 +385,7 @@ class SkillsControllerTest extends TestCase {
 		$this->call( 'POST', '/albert/v1/skills', [ 'file' => $download['content'] ] );
 		$skill = SkillRegistry::get( 'house-style' );
 
-		$this->assertSame( "It's how we write: short.", $skill->summary() );
+		$this->assertSame( 'It\'s how we write: "short" \\ plain.', $skill->summary() );
 		$this->assertSame( "# House style\n\nShort sentences.", $skill->body() );
 		$this->assertSame( [ 'albert/create-post' ], $skill->abilities() );
 		$this->assertSame( 404, $this->call( 'GET', '/albert/v1/skills/nothing/download' )->get_status() );
