@@ -90,6 +90,16 @@ class OwnerSkills implements Hookable {
 	public const MAX_BYTES = 32768;
 
 	/**
+	 * Longest summary, in characters: the Agent Skills limit for `description`.
+	 *
+	 * A longer one would leave the skill out of native skills lists.
+	 *
+	 * @since 1.7.0
+	 * @var int
+	 */
+	public const MAX_SUMMARY = 1024;
+
+	/**
 	 * The kinds of post.
 	 *
 	 * @since 1.7.0
@@ -534,13 +544,27 @@ class OwnerSkills implements Hookable {
 			return self::too_large( strlen( $body ) );
 		}
 
+		$summary = is_string( $data['summary'] ?? null ) ? $data['summary'] : '';
+		if ( mb_strlen( $summary ) > self::MAX_SUMMARY ) {
+			return new WP_Error(
+				'albert_skill_summary_too_long',
+				sprintf(
+					/* translators: 1: number of characters in the summary, 2: the limit. */
+					__( 'The summary has %1$d characters. Keep it to %2$d.', 'albert-ai-butler' ),
+					mb_strlen( $summary ),
+					self::MAX_SUMMARY
+				),
+				[ 'status' => 400 ]
+			);
+		}
+
 		$postarr = [
 			'ID'           => $existing->ID ?? 0,
 			'post_type'    => self::POST_TYPE,
 			'post_status'  => 'private',
 			'post_name'    => $kind === 'owner' ? $slug : $kind . '-' . $slug,
 			'post_title'   => is_string( $data['title'] ?? null ) ? $data['title'] : $slug,
-			'post_excerpt' => is_string( $data['summary'] ?? null ) ? $data['summary'] : '',
+			'post_excerpt' => $summary,
 			'post_content' => $body,
 		];
 

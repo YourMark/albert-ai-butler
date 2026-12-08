@@ -392,6 +392,24 @@ class SkillsControllerTest extends TestCase {
 	}
 
 	/**
+	 * A summary over the Agent Skills limit is refused, counted in characters.
+	 *
+	 * @return void
+	 */
+	public function test_an_over_long_summary_is_refused(): void {
+		$fields = [
+			'name' => 'long-summary',
+			'body' => 'Text.',
+		];
+
+		$refused = $this->call( 'POST', '/albert/v1/skills', $fields + [ 'summary' => str_repeat( 'a', OwnerSkills::MAX_SUMMARY + 1 ) ] );
+		$this->assertSame( 400, $refused->get_status() );
+		$this->assertSame( 'albert_skill_summary_too_long', $refused->get_data()['code'] );
+
+		$this->assertSame( 201, $this->call( 'POST', '/albert/v1/skills', $fields + [ 'summary' => str_repeat( 'é', OwnerSkills::MAX_SUMMARY ) ] )->get_status() );
+	}
+
+	/**
 	 * Albert's three templates are offered, and an add-on can add its own.
 	 *
 	 * @return void
