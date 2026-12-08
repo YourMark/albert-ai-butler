@@ -159,6 +159,74 @@ class RevertSessionTest extends TestCase {
 	}
 
 	/**
+	 * A later assistant change that left the block alone did not change it:
+	 * when a person then edits the block, it reads as changed since, and
+	 * "this and later changes" does not bring that later change along.
+	 *
+	 * @return void
+	 */
+	public function test_a_later_change_elsewhere_is_not_a_later_change_of_the_block(): void {
+		$blocks    = self::BASE;
+		$blocks[0] = 'One by Claude';
+		$first     = $this->record( fn() => $this->set_blocks( $blocks ) );
+
+		$blocks[2] = 'Three by Claude';
+		$this->record( fn() => $this->set_blocks( $blocks ) );
+
+		$blocks[0] = 'One by Anna';
+		$this->set_blocks( $blocks );
+
+		$plan    = ( new Reverter() )->plan( "post:{$this->post_id}", [ $first ], new PlanOptions( true ) );
+		$reasons = array_column( $plan->parts, 'reason' );
+
+		$this->assertContains( Reason::CHANGED_SINCE, $reasons );
+		$this->assertNotContains( Reason::LATER_CHANGE, $reasons );
+		$this->assertSame( [ $first ], $plan->change_ids, 'The later change elsewhere is not pulled in.' );
+	}
+
+	/**
+	 * A revert in between is never a later change: it takes changes back.
+	 *
+	 * @return void
+	 */
+	public function test_a_revert_in_between_is_not_a_later_change(): void {
+		$blocks    = self::BASE;
+		$blocks[0] = 'One by Claude';
+		$blocks[3] = 'Four by Claude';
+		$first     = $this->record( fn() => $this->set_blocks( $blocks ) );
+
+		// A person edits the fourth paragraph, so reverting takes out only the first.
+		$blocks[3] = 'Four by Anna';
+		$this->set_blocks( $blocks );
+		$partial = $this->execute( ( new Reverter() )->plan_changes( [ $first ] ) );
+		$this->assertSame( RevertPlan::PARTIAL, $partial->outcome() );
+
+		$plan = ( new Reverter() )->plan( "post:{$this->post_id}", [ $first ], new PlanOptions( true ) );
+
+		$this->assertNotContains( Reason::LATER_CHANGE, array_column( $plan->parts, 'reason' ) );
+		$this->assertSame( [], $plan->later );
+		$this->assertSame( [ $first ], $plan->change_ids );
+	}
+
+	/**
+	 * Set the post's paragraphs.
+	 *
+	 * @param array<int, string> $blocks The paragraphs.
+	 *
+	 * @return void
+	 */
+	private function set_blocks( array $blocks ): void {
+		wp_update_post(
+			wp_slash(
+				[
+					'ID'           => $this->post_id,
+					'post_content' => self::content( ...$blocks ),
+				]
+			)
+		);
+	}
+
+	/**
 	 * Assistant, person, assistant, all in one session.
 	 *
 	 * The assistant retitles the post and rewrites the first paragraph; the
