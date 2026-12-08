@@ -15,8 +15,9 @@ use Albert\Admin\Connections\ConnectDialog;
 use Albert\Admin\Connections\UserPickerModal;
 use Albert\Admin\Dashboard\AddonState;
 use Albert\Admin\Dashboard\AttentionCard;
-use Albert\Admin\Dashboard\StatusCard;
+use Albert\Admin\Dashboard\Attention;
 use Albert\Admin\Dashboard\Recommendations;
+use Albert\Admin\Dashboard\StatusCard;
 use Albert\Admin\Dashboard\Suggestions;
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\Core\AbilitiesRegistry;
@@ -294,6 +295,44 @@ class Dashboard implements Hookable {
 	}
 
 	/**
+	 * The status card's calm state: connected and ready.
+	 *
+	 * @param int                             $active_connections Live connection count.
+	 * @param array{enabled: int, total: int} $abilities         Ability counts.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	private function render_ready_status( int $active_connections, array $abilities ): void {
+		?>
+		<section class="albert-setupdone">
+			<span class="albert-setupdone__icon dashicons dashicons-yes-alt" aria-hidden="true"></span>
+			<div class="albert-setupdone__text">
+				<p class="albert-setupdone__title"><?php esc_html_e( 'Albert is connected and ready', 'albert-ai-butler' ); ?></p>
+				<p class="albert-setupdone__detail">
+					<?php
+					/* translators: 1: number of connected assistants, 2: number of enabled abilities, 3: total abilities. */
+					$detail = _n(
+						'Setup complete. %1$d assistant connected, %2$d of %3$d abilities enabled.',
+						'Setup complete. %1$d assistants connected, %2$d of %3$d abilities enabled.',
+						$active_connections,
+						'albert-ai-butler'
+					);
+
+					printf(
+						esc_html( $detail ),
+						(int) $active_connections,
+						(int) $abilities['enabled'],
+						(int) $abilities['total']
+					);
+					?>
+				</p>
+			</div>
+		</section>
+		<?php
+	}
+
+	/**
 	 * State B: setup complete.
 	 *
 	 * Status banner, then the figures this site can actually compute, then the
@@ -333,44 +372,6 @@ class Dashboard implements Hookable {
 				<?php $this->render_resources_card(); ?>
 			</div>
 		</div>
-		<?php
-	}
-
-	/**
-	 * The status card's calm state: connected and ready.
-	 *
-	 * @param int                             $active_connections Live connection count.
-	 * @param array{enabled: int, total: int} $abilities         Ability counts.
-	 *
-	 * @return void
-	 * @since 1.7.0
-	 */
-	private function render_ready_status( int $active_connections, array $abilities ): void {
-		?>
-		<section class="albert-setupdone">
-			<span class="albert-setupdone__icon dashicons dashicons-yes-alt" aria-hidden="true"></span>
-			<div class="albert-setupdone__text">
-				<p class="albert-setupdone__title"><?php esc_html_e( 'Albert is connected and ready', 'albert-ai-butler' ); ?></p>
-				<p class="albert-setupdone__detail">
-					<?php
-					/* translators: 1: number of connected assistants, 2: number of enabled abilities, 3: total abilities. */
-					$detail = _n(
-						'Setup complete. %1$d assistant connected, %2$d of %3$d abilities enabled.',
-						'Setup complete. %1$d assistants connected, %2$d of %3$d abilities enabled.',
-						$active_connections,
-						'albert-ai-butler'
-					);
-
-					printf(
-						esc_html( $detail ),
-						(int) $active_connections,
-						(int) $abilities['enabled'],
-						(int) $abilities['total']
-					);
-					?>
-				</p>
-			</div>
-		</section>
 		<?php
 	}
 
