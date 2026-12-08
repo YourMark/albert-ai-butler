@@ -96,12 +96,14 @@ class ChangesCard {
 				</ul>
 			<?php } ?>
 			<div class="albert-changes-card__foot">
-				<span>
-					<?php
-					/* translators: %d: number of changes. */
-					echo esc_html( sprintf( _n( '%d change this week', '%d changes this week', $week, 'albert-ai-butler' ), $week ) );
-					?>
-				</span>
+				<?php if ( $week > 0 ) { ?>
+					<span>
+						<?php
+						/* translators: %d: number of changes. */
+						echo esc_html( sprintf( _n( '%d change this week', '%d changes this week', $week, 'albert-ai-butler' ), $week ) );
+						?>
+					</span>
+				<?php } ?>
 				<a class="button" href="<?php echo esc_url( $url ); ?>"><?php esc_html_e( 'See all changes', 'albert-ai-butler' ); ?></a>
 			</div>
 		</section>

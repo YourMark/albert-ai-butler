@@ -40,6 +40,20 @@ use Albert\Undo\Storage\Repository;
 final class History {
 
 	/**
+	 * Fields that name a thing in its before-image, most telling first.
+	 *
+	 * @var array<int, string>
+	 */
+	private const NAME_FIELDS = [ 'post_title', 'name', 'display_name', 'comment_author' ];
+
+	/**
+	 * Fields a deleted row's history shows from its before-image.
+	 *
+	 * @var array<int, string>
+	 */
+	private const DELETED_FIELDS = [ 'post_title', 'post_excerpt', 'post_content', 'comment_author', 'comment_content', 'name', 'display_name' ];
+
+	/**
 	 * Journal storage.
 	 *
 	 * @var Repository
@@ -93,11 +107,14 @@ final class History {
 		$items            = Tables::change_items( $blog );
 		$changes          = Tables::changes( $blog );
 
+		// A person's revert on this screen is counted apart from the assistants' changes.
+		$person = "c.source = '" . WindowContext::SOURCE_REVERT . "' AND COALESCE(c.client_id, '') = ''";
+
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- The WHERE clause is fixed fragments with placeholders.
 		$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(DISTINCT t.thing_hash) FROM %i t INNER JOIN %i c ON c.id = t.change_id WHERE {$where}", $items, $changes, ...$args ) );
 		$rows  = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT t.thing_hash, MAX(t.thing_key) AS thing_key, MAX(c.created_at) AS latest_at, COUNT(DISTINCT c.id) AS changes, MAX(c.id) AS last_change FROM %i t INNER JOIN %i c ON c.id = t.change_id WHERE {$where} GROUP BY t.thing_hash ORDER BY last_change DESC LIMIT %d OFFSET %d",
+				"SELECT t.thing_hash, MAX(t.thing_key) AS thing_key, MAX(c.created_at) AS latest_at, COUNT(DISTINCT CASE WHEN {$person} THEN NULL ELSE c.id END) AS changes, COUNT(DISTINCT CASE WHEN {$person} THEN c.id END) AS reverts, MAX(c.id) AS last_change FROM %i t INNER JOIN %i c ON c.id = t.change_id WHERE {$where} GROUP BY t.thing_hash ORDER BY last_change DESC LIMIT %d OFFSET %d",
 				$items,
 				$changes,
 				...[ ...$args, $query->per_page(), $query->offset() ]
@@ -177,7 +194,8 @@ final class History {
 			}
 		}
 
-		if ( ( $args['include_people'] ?? true ) && $thing->type === Thing::POST ) {
+		// Who else edited a post is for someone who may edit it themselves.
+		if ( ( $args['include_people'] ?? true ) && $thing->type === Thing::POST && current_user_can( 'edit_post', (int) $thing->id ) ) {
 			$dots = [ ...$dots, ...$this->people( (int) $thing->id, $entries ) ];
 		}
 
@@ -229,8 +247,7 @@ final class History {
 
 		$ids = [ $change_id ];
 		if ( is_string( $entry['session_id'] ) && $entry['session_id'] !== '' ) {
-			$query = ( new ChangeQuery() )->where_session( $entry['session_id'] )->where_client( (string) $entry['client_id'] )->where_user( (int) $entry['user_id'] )->page( 1, ChangeQuery::MAX_PER_PAGE );
-			$ids   = array_map( 'intval', array_column( $this->repository->find( $query )['rows'], 'id' ) );
+			$ids = $this->session_ids( $entry );
 		}
 
 		$entries  = $this->repository->entries( $ids );
@@ -264,6 +281,49 @@ final class History {
 			'to'         => $times === [] ? null : max( $times ),
 			'changes'    => $changes,
 		];
+	}
+
+	/**
+	 * A thing's name from the newest before-image that has one, for a thing
+	 * that is gone. Live things overwrite it with their own name.
+	 *
+	 * @param string $thing_key The thing.
+	 *
+	 * @return string|null
+	 */
+	private function kept_name( string $thing_key ): ?string {
+		foreach ( array_reverse( $this->repository->items_of_thing( $thing_key ) ) as $item ) {
+			foreach ( self::NAME_FIELDS as $field ) {
+				$name = $item['before'][ $field ] ?? null;
+				if ( is_string( $name ) && $name !== '' ) {
+					return $name;
+				}
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Every change of an entry's session, newest first, a page at a time: a
+	 * conversation longer than one page must not be cut off unannounced.
+	 *
+	 * @param array<string, mixed> $entry The entry.
+	 *
+	 * @return array<int, int>
+	 */
+	private function session_ids( array $entry ): array {
+		$ids = [];
+
+		for ( $page = 1; ; $page++ ) {
+			$query = ( new ChangeQuery() )->where_session( (string) $entry['session_id'] )->where_client( (string) $entry['client_id'] )->where_user( (int) $entry['user_id'] )->page( $page, ChangeQuery::MAX_PER_PAGE );
+			$found = $this->repository->find( $query );
+			$ids   = [ ...$ids, ...array_map( 'intval', array_column( $found['rows'], 'id' ) ) ];
+
+			if ( count( $found['rows'] ) < ChangeQuery::MAX_PER_PAGE || count( $ids ) >= $found['total'] ) {
+				return $ids;
+			}
+		}
 	}
 
 	/**
@@ -523,6 +583,7 @@ final class History {
 			'day'         => wp_date( 'Y-m-d', (int) strtotime( $at . ' UTC' ) ),
 			'changes'     => [
 				'assistant'    => (int) $row['changes'],
+				'reverts'      => (int) ( $row['reverts'] ?? 0 ),
 				'last_clients' => $this->clients( (string) $row['thing_hash'] ),
 			],
 			'last_change' => (int) $row['last_change'],
@@ -571,6 +632,10 @@ final class History {
 				$base['label']  = $thing->id;
 				$base['exists'] = get_option( $thing->id, null ) !== null;
 				break;
+		}
+
+		if ( ! $base['exists'] && $base['label'] === $key ) {
+			$base['label'] = $this->kept_name( $key ) ?? $key;
 		}
 
 		return $base;
@@ -888,6 +953,13 @@ final class History {
 		};
 		$reason = $reasons[0] ?? null;
 
+		// Parts already as they were cost nothing: the rest is simply revertable.
+		if ( $state === 'partial' && $reasons === [ Reason::ALREADY_BACK ] ) {
+			$state   = 'revertable';
+			$reasons = [];
+			$reason  = null;
+		}
+
 		// Held only by later assistant changes: revertable, together with them.
 		if ( $later !== [] && $reasons === [ Reason::LATER_CHANGE ] ) {
 			$state  = 'revertable';
@@ -902,7 +974,7 @@ final class History {
 
 		if ( $scope > 0 && $later !== [] ) {
 			foreach ( $later as $change ) {
-				if ( (int) ( $change['actor']['authorised_by']['id'] ?? 0 ) !== $scope ) {
+				if ( (int) ( $change['actor']['authorised_by']['id'] ?? $change['actor']['id'] ?? 0 ) !== $scope ) {
 					$state  = 'stays';
 					$reason = Reason::OTHERS_CHANGE;
 					$later  = [];
@@ -982,6 +1054,11 @@ final class History {
 			$before  = is_array( $item['before'] ) ? $item['before'] : null;
 			$by_row  = in_array( $entity->type, [ Entity::POST, Entity::USER, Entity::COMMENT, Entity::TERM ], true );
 
+			// A deleted row has no after state: show what would come back.
+			if ( $item['operation'] === 'delete' && $by_row && $before !== null ) {
+				$preview = array_fill_keys( array_intersect( self::DELETED_FIELDS, array_keys( $before ) ), '' );
+			}
+
 			foreach ( $preview as $field => $now ) {
 				if ( $field === Preview::BLOCKS || ! is_string( $now ) ) {
 					continue;
@@ -993,6 +1070,9 @@ final class History {
 				}
 
 				$was = Masking::text( $entity, (string) $field, $was );
+				if ( ( $was === null || $was === '' ) && $now === '' ) {
+					continue;
+				}
 				$now = Masking::text( $entity, (string) $field, $now );
 
 				$noun    = $by_row ? Labels::field( (string) $field ) : Labels::noun( $entity );

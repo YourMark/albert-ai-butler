@@ -948,6 +948,10 @@
 	color: var(--albert-color-text-muted);
 }
 
+.albert-changes-card__foot .button {
+	margin-inline-start: auto;
+}
+
 @media screen and (max-width: 782px) {
 	.albert-changes-card__foot .button {
 		min-block-size: 44px;

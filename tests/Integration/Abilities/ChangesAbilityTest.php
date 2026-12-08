@@ -125,6 +125,7 @@ class ChangesAbilityTest extends TestCase {
 		$entry = ( new \Albert\Undo\Storage\Repository() )->entry( $entry_id );
 		$this->assertSame( 'albert/revert-change', $entry['ability_name'] );
 		$this->assertSame( $change, json_decode( (string) $entry['effects'], true )['reverts'][0]['change_id'] );
+		$this->assertNull( $entry['reason'], 'The revert\'s own bookkeeping is not a write to another table: ' . (string) $entry['other_tables'] );
 	}
 
 	/**

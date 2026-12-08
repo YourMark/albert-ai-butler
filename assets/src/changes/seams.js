@@ -8,6 +8,7 @@ import { createInterpolateElement } from '@wordpress/element';
 import { addFilter, applyFilters } from '@wordpress/hooks';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { dayLabel, dayOf } from './format';
+import { undoLabel } from './words';
 
 export const API_VERSION = 1;
 
@@ -119,7 +120,7 @@ export function registerFreeSeams() {
 									),
 									later
 							  )
-							: __( 'Revert this change', 'albert-ai-butler' ),
+							: undoLabel( dot ),
 					disabled: blocked,
 					disabledReason: blocked ? revert.message : undefined,
 					onClick: ( c ) =>
@@ -169,7 +170,7 @@ export function registerFreeSeams() {
 											'The oldest change kept is from <time>%s</time>.',
 											'albert-ai-butler'
 										),
-										dayLabel( dayOf( oldest ) )
+										dayLabel( dayOf( oldest ), true )
 									),
 									{ time: <time dateTime={ oldest } /> }
 								) }

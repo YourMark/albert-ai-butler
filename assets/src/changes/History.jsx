@@ -161,7 +161,7 @@ function title( dot ) {
 		);
 	}
 	if ( dot.kind === 'revert' ) {
-		const name = dot.actor?.authorised_by?.name;
+		const name = dot.actor?.name || dot.actor?.authorised_by?.name;
 		return name
 			? /* translators: 1: user name, 2: what was reverted. */
 			  sprintf(

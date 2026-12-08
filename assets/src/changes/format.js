@@ -81,15 +81,20 @@ export function timeOf( at ) {
 /**
  * A day as a heading: Today, Yesterday, or the weekday and date.
  *
- * @param {string} day `YYYY-MM-DD` in the site's timezone.
+ * @param {string}  day        `YYYY-MM-DD` in the site's timezone.
+ * @param {boolean} inSentence Lower-case "today" and "yesterday", for use mid-sentence.
  * @return {string} The label.
  */
-export function dayLabel( day ) {
+export function dayLabel( day, inSentence = false ) {
 	if ( day === dayOf( new Date() ) ) {
-		return __( 'Today', 'albert-ai-butler' );
+		return inSentence
+			? __( 'today', 'albert-ai-butler' )
+			: __( 'Today', 'albert-ai-butler' );
 	}
 	if ( day === dayOf( new Date( Date.now() - 86400000 ) ) ) {
-		return __( 'Yesterday', 'albert-ai-butler' );
+		return inSentence
+			? __( 'yesterday', 'albert-ai-butler' )
+			: __( 'Yesterday', 'albert-ai-butler' );
 	}
 	// Noon UTC keeps the date the same in every zone.
 	return new Intl.DateTimeFormat( LOCALE, {

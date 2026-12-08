@@ -143,6 +143,71 @@ class ChangeDataPrivacyTest extends TestCase {
 	}
 
 	/**
+	 * A commenter without an account is found by address: the export holds
+	 * the kept version of their comment, and erasing clears it with its hashes.
+	 *
+	 * @return void
+	 */
+	public function test_a_commenters_kept_comment_is_exported_and_erased(): void {
+		global $wpdb;
+
+		$comment_id = self::factory()->comment->create(
+			[
+				'comment_post_ID'      => self::factory()->post->create(),
+				'comment_author'       => 'Jane Visitor',
+				'comment_author_email' => 'jane.visitor@example.com',
+				'comment_content'      => 'My phone is 0612345678',
+				'comment_approved'     => '1',
+			]
+		);
+
+		Window::open( new WindowContext( WindowContext::SOURCE_MCP, 'acme/work', $this->person->ID, 'client-sam', 'Claude' ) );
+		wp_update_comment(
+			[
+				'comment_ID'      => $comment_id,
+				'comment_content' => 'Edited by the assistant',
+			]
+		);
+		$change = (int) Window::close();
+
+		$export = ( new ChangeDataPrivacy() )->export( 'jane.visitor@example.com' );
+		$values = array_merge( ...array_map( static fn( $item ) => array_column( $item['data'], 'value' ), $export['data'] ) );
+		$this->assertContains( 'My phone is 0612345678', $values );
+
+		$erase = ( new ChangeDataPrivacy() )->erase( 'jane.visitor@example.com' );
+		$this->assertTrue( $erase['items_removed'] );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Reading the journal's own rows.
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT before_image, after_hashes FROM %i WHERE change_id = %d AND entity_type = 'comment'", Tables::change_items(), $change ), ARRAY_A );
+		$this->assertNull( $row['before_image'] );
+		$this->assertNull( $row['after_hashes'] );
+	}
+
+	/**
+	 * Add-ons' entry data is exported with the change and erased with the notes.
+	 *
+	 * @return void
+	 */
+	public function test_entry_data_is_exported_and_erased(): void {
+		global $wpdb;
+
+		$meta = static fn() => [ 'acme/session_label' => 'Sam at the office' ];
+		add_filter( 'albert/changes/entry_meta', $meta );
+		try {
+			$change = $this->rename_self( 'Sam T.' );
+		} finally {
+			remove_filter( 'albert/changes/entry_meta', $meta );
+		}
+
+		$export = ( new ChangeDataPrivacy() )->export( 'sam@example.com' );
+		$this->assertStringContainsString( 'Sam at the office', (string) wp_json_encode( $export['data'] ) );
+
+		( new ChangeDataPrivacy() )->erase( 'sam@example.com' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Reading the journal's own rows.
+		$this->assertNull( $wpdb->get_var( $wpdb->prepare( 'SELECT meta FROM %i WHERE id = %d', Tables::changes(), $change ) ) );
+	}
+
+	/**
 	 * Record an assistant changing the person's own display name.
 	 *
 	 * @param string $name The new name.

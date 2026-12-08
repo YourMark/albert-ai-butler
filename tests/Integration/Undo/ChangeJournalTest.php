@@ -350,8 +350,9 @@ class ChangeJournalTest extends TestCase {
 
 		$this->work = static fn() => wp_update_post(
 			[
-				'ID'         => $post_id,
-				'post_title' => 'Renamed',
+				'ID'           => $post_id,
+				'post_title'   => 'Renamed',
+				'post_content' => 'Rewritten',
 			]
 		);
 		$this->call();
@@ -377,8 +378,9 @@ class ChangeJournalTest extends TestCase {
 
 		$this->work = static fn() => wp_update_post(
 			[
-				'ID'         => $post_id,
-				'post_title' => 'Renamed',
+				'ID'           => $post_id,
+				'post_title'   => 'Renamed',
+				'post_content' => 'Rewritten',
 			]
 		);
 		$this->call();
@@ -405,8 +407,9 @@ class ChangeJournalTest extends TestCase {
 
 		$this->work = static fn() => wp_update_post(
 			[
-				'ID'         => $post_id,
-				'post_title' => 'Renamed',
+				'ID'           => $post_id,
+				'post_title'   => 'Renamed',
+				'post_content' => 'Rewritten',
 			]
 		);
 		$this->call();
@@ -419,6 +422,32 @@ class ChangeJournalTest extends TestCase {
 		$item = $this->items_by_key( $entry_id )[ "post:{$post_id}" ];
 		$this->assertNull( $item['before'] );
 		$this->assertSame( Repository::REVISION_GONE, $item['pruned'] );
+		$this->assertArrayNotHasKey( 'post_content', $item['partial'] );
+		$this->assertSame( 'Hello', $item['partial']['post_title'] );
+	}
+
+	/**
+	 * A call that leaves the content as it was keeps the content in its own
+	 * image: a revision deleted with SQL, which nothing hears, cannot take the
+	 * rest of the image with it.
+	 *
+	 * @return void
+	 */
+	public function test_content_the_call_left_alone_is_not_left_to_a_revision(): void {
+		[ $post_id, $content ] = $this->revised_post();
+
+		$this->work = static fn() => wp_update_post(
+			[
+				'ID'         => $post_id,
+				'post_title' => 'Renamed',
+			]
+		);
+		$this->call();
+
+		$item = $this->items_by_key( (int) $this->only_entry()['id'] )[ "post:{$post_id}" ];
+
+		$this->assertNull( $item['content_revision_id'] );
+		$this->assertSame( $content, Repository::decode( (string) $item['before_image'] )['post_content'] );
 	}
 
 	/**
@@ -1142,6 +1171,44 @@ class ChangeJournalTest extends TestCase {
 	}
 
 	/**
+	 * A credential the call writes into a clean option, a new option or a
+	 * clean meta key is never stored as a preview, and the entry names it.
+	 * The clean before-image stays, so the change can still be reverted.
+	 *
+	 * @return void
+	 */
+	public function test_a_credential_the_call_writes_is_a_secret(): void {
+		$post_id = self::factory()->post->create();
+		update_option( 'acme_settings', [ 'enabled' => 'yes' ] );
+		update_post_meta( $post_id, 'acme_config', [ 'mode' => 'plain' ] );
+
+		$this->work = static function () use ( $post_id ): void {
+			update_option(
+				'acme_settings',
+				[
+					'enabled' => 'yes',
+					'api_key' => 'CLEAN-OPTION-SECRET',
+				]
+			);
+			add_option( 'acme_new_settings', [ 'client_secret' => 'NEW-OPTION-SECRET' ] );
+			update_post_meta( $post_id, 'acme_config', [ 'token' => 'META-SECRET' ] );
+		};
+
+		$this->call();
+
+		$entry  = $this->only_entry();
+		$items  = $this->items_by_key( (int) $entry['id'] );
+		$stored = serialize( [ $entry, $items ] ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Searching the whole record.
+
+		$this->assertSame( Recorder::REASON_SECRET, $entry['reason'] );
+		$this->assertEqualsCanonicalizing( [ 'acme_settings', 'acme_new_settings', 'acme_config' ], json_decode( (string) $entry['effects'], true )['secrets'] );
+		foreach ( [ 'CLEAN-OPTION-SECRET', 'NEW-OPTION-SECRET', 'META-SECRET' ] as $secret ) {
+			$this->assertStringNotContainsString( $secret, $stored );
+		}
+		$this->assertSame( [ 'enabled' => 'yes' ], maybe_unserialize( $items['option:acme_settings']['before']['option_value'] ) );
+	}
+
+	/**
 	 * Core writes that fire no hook are named, not assumed covered.
 	 *
 	 * @return void
@@ -1534,6 +1601,23 @@ class ChangeJournalTest extends TestCase {
 	}
 
 	/**
+	 * The ping and enclosure flags WordPress sets on publishing are not recorded.
+	 *
+	 * @return void
+	 */
+	public function test_ping_flags_are_not_recorded(): void {
+		$post_id    = self::factory()->post->create();
+		$this->work = static function () use ( $post_id ): void {
+			add_post_meta( $post_id, '_pingme', '1' );
+			add_post_meta( $post_id, '_encloseme', '1' );
+		};
+
+		$this->call();
+
+		$this->assertSame( 0, $this->entry_count() );
+	}
+
+	/**
 	 * The journal's own queries leave wpdb's state as the caller had it: the id
 	 * add_post_meta() reads back is the row it inserted, though a capture ran
 	 * its own query first.
@@ -1783,7 +1867,12 @@ class ChangeJournalTest extends TestCase {
 	 */
 	private function revised_post(): array {
 		$content = '<!-- wp:paragraph --><p>' . str_repeat( 'Long page. ', 50 ) . '</p><!-- /wp:paragraph -->';
-		$post_id = self::factory()->post->create( [ 'post_content' => 'Draft' ] );
+		$post_id = self::factory()->post->create(
+			[
+				'post_title'   => 'Hello',
+				'post_content' => 'Draft',
+			]
+		);
 		wp_update_post(
 			[
 				'ID'           => $post_id,
