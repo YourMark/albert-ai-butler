@@ -241,8 +241,8 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 **Features**
 
 * Albert > Changes lists what assistants changed, one row per page, post, term or user, and keeps the last conversation that changed each one. Open one for its history with each change before and after, see a whole conversation, and revert a change or a conversation after a preview of the page. A Dashboard card shows the latest changes, and changes Albert could not record are flagged.
-* WordPress's personal data export and erase tools now include the changes made through a person's connections and the earlier versions of their account.
 * The block editor has a Changes sidebar with the same history for the post or page you are editing. Point at a change to see the block it touched, and revert it from there. If you have edits that are not saved, Albert asks to save them first, then loads the reverted content into the editor.
+* WordPress's personal data export and erase tools now include the changes made through a person's connections and the earlier versions of their account and comments, found by address for commenters without an account.
 
 **Fixes**
 
