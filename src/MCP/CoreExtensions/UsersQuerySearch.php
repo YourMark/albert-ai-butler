@@ -1,0 +1,150 @@
+<?php
+/**
+ * Search for core's user query
+ *
+ * @package Albert
+ * @subpackage MCP\CoreExtensions
+ * @since      1.7.0
+ */
+
+namespace Albert\MCP\CoreExtensions;
+
+defined( 'ABSPATH' ) || exit;
+
+use Albert\Privacy\UserSearch;
+use Closure;
+use WP_Error;
+use WP_User_Query;
+
+/**
+ * Adds `where.search` to `core/users-query`: by name or username, and by email as privacy mode allows.
+ *
+ * The search is set on the one WP_User_Query core runs, so core's own filters,
+ * visibility rules, paging and field checks all still apply. A caller who may
+ * not list users searches only what REST lets them: display name and slug.
+ * On a network, only a network administrator may match email addresses:
+ * core shows a site administrator nobody else's address there either.
+ *
+ * @since 1.7.0
+ */
+final class UsersQuerySearch implements CoreAbilityExtension {
+
+	/**
+	 * The note for the assistant from the last search planned, if any.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
+	private string $notice = '';
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @since 1.7.0
+	 */
+	public function ability(): string {
+		return 'core/users-query';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @since 1.7.0
+	 */
+	public function input_properties(): array {
+		return [
+			'where' => [
+				'search' => [
+					'type'        => 'string',
+					'minLength'   => 1,
+					'maxLength'   => 200,
+					'description' => 'Match users whose display name, username or slug contains this text. An email address matches as the site\'s privacy mode allows: in full only (Balanced) or not at all (Strict); `search_notice` then says so.',
+				],
+			],
+		];
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @since 1.7.0
+	 */
+	public function output_properties(): array {
+		return [
+			'search_notice' => [
+				'type'        => 'string',
+				'description' => 'Why the search did not look at email addresses, when the privacy mode kept it from them.',
+			],
+		];
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @param list<string> $properties The extra input properties offered.
+	 *
+	 * @since 1.7.0
+	 */
+	public function description( array $properties ): string {
+		return 'Through this connection it also takes where.search, to find users by name or username.';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @param array<string, mixed> $extra The extra input.
+	 * @param array<string, mixed> $input Core's own input.
+	 *
+	 * @since 1.7.0
+	 */
+	public function check( array $extra, array $input ): ?WP_Error {
+		return null;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @param array<string, mixed> $extra The extra input.
+	 * @param array<string, mixed> $input Core's own input.
+	 *
+	 * @since 1.7.0
+	 */
+	public function start( array $extra, array $input ): Closure {
+		$this->notice = '';
+		$term         = trim( sanitize_text_field( (string) ( $extra['search'] ?? '' ) ) );
+		if ( $term === '' ) {
+			return static function (): void {};
+		}
+
+		$may_match_email = current_user_can( 'list_users' ) && ( ! is_multisite() || current_user_can( 'manage_network_users' ) );
+		$plan            = UserSearch::plan( $term, $may_match_email ? null : UserSearch::PUBLIC_COLUMNS, $this->ability() );
+		$this->notice    = $plan['notice'];
+
+		// Core runs one user query; the first one after this is it.
+		$search = static function ( WP_User_Query $query ) use ( $plan, &$search ): void {
+			remove_action( 'pre_get_users', $search, PHP_INT_MAX );
+			UserSearch::apply( $query, $plan );
+		};
+		add_action( 'pre_get_users', $search, PHP_INT_MAX );
+
+		return static function () use ( &$search ): void {
+			remove_action( 'pre_get_users', $search, PHP_INT_MAX );
+		};
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @param array<string, mixed> $extra  The extra input.
+	 * @param array<string, mixed> $result Core's result.
+	 *
+	 * @since 1.7.0
+	 */
+	public function apply( array $extra, array $result ): array {
+		if ( $this->notice !== '' ) {
+			$result['search_notice'] = $this->notice;
+		}
+
+		return $result;
+	}
+}
