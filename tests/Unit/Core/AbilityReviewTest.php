@@ -117,6 +117,7 @@ class AbilityReviewTest extends TestCase {
 			new ReviewAbilityDouble( 'albert/find-posts' ),
 			new ReviewAbilityDouble( 'albert/delete-post' ),
 		];
+
 		$GLOBALS['albert_test_options'][ AbilitiesState::OPTION ] = [ 'albert/create-post' ];
 		AbilityReview::mark_reviewed( [ 'albert/create-post' ] );
 
