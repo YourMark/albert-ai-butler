@@ -67,7 +67,10 @@ export default function EmptyResults( { view, fields, onClear } ) {
 				{ sprintf(
 					/* translators: %s: the search and filters, as in "Status: Disabled; Category: Menus". */
 					__( 'No abilities match %s.', 'albert-ai-butler' ),
-					phrases.join( __( '; ', 'albert-ai-butler' ) )
+					phrases.join(
+						/* translators: separates the search and filters in "No abilities match …". */
+						__( '; ', 'albert-ai-butler' )
+					)
 				) }
 			</p>
 			<Button variant="secondary" size="small" onClick={ onClear }>

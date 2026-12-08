@@ -202,7 +202,7 @@ test( 'the review list: the review state, then a selection, never both', async (
 	).not.toContain( 'selected' );
 } );
 
-test( 'after an action, focus goes to the bar, else a row, else the filter', async () => {
+test( 'after an action, focus goes to the bar, else a row, else the summary line', async () => {
 	await load( '?page=albert-abilities&review=new' );
 
 	click( rowBox( 'Find Plugins' ) );
@@ -367,4 +367,23 @@ test( 'badges label rows; there is no badge filter and an old badges= link is ig
 			'[data-item-id="albert/find-posts"] .albert-badge'
 		).textContent
 	).toBe( 'Custom access' );
+} );
+
+test( 'a modified click on a summary count is left to the browser', async () => {
+	await load( '?page=albert-abilities' );
+
+	for ( const modifier of [ 'metaKey', 'ctrlKey', 'shiftKey', 'altKey' ] ) {
+		let notPrevented;
+		act( () => {
+			notPrevented = link( '2 enabled' ).dispatchEvent(
+				new window.MouseEvent( 'click', {
+					bubbles: true,
+					cancelable: true,
+					[ modifier ]: true,
+				} )
+			);
+		} );
+		expect( notPrevented ).toBe( true );
+		expect( current().textContent ).toBe( '4 registered' );
+	}
 } );

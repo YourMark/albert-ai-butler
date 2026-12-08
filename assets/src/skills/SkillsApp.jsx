@@ -101,8 +101,7 @@ export default function SkillsApp() {
 	}, [] );
 
 	// Source filter options are the deduped union of every source present in
-	// the loaded data, same reasoning as Abilities' badge filter: options
-	// reflect what's actually here rather than a hardcoded list.
+	// the loaded data, so they reflect what is here, not a hardcoded list.
 	const sources = useMemo( () => {
 		const seen = new Set();
 		items.forEach( ( item ) => seen.add( item.source ) );

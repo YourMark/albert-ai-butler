@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
  * Draws every problem and warning, as the notification panel lists them.
  *
  * What qualifies as an item lives in {@see Attention}; this draws the list
- * {@see NotificationSet::panel_items()} hands it, connection problems first,
+ * {@see NotificationSet::items()} hands it, connection problems first,
  * so the card and the panel never disagree.
  *
  * @since 1.7.0
@@ -60,7 +60,7 @@ class AttentionCard {
 	 * @return void
 	 */
 	public function render( NotificationSet $set ): void {
-		$items    = $set->panel_items();
+		$items    = $set->items();
 		$count    = count( $items );
 		$is_empty = $count === 0;
 		$renderer = new AttentionItem( $this->now );

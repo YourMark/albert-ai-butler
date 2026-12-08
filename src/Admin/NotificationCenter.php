@@ -186,7 +186,7 @@ class NotificationCenter implements Hookable {
 		$set      = self::current();
 		$state    = $set->bell_state();
 		$count    = $set->bell_count();
-		$items    = $set->panel_items();
+		$items    = $set->items();
 		$renderer = new AttentionItem();
 		?>
 		<div class="albert-nav__notifications">
