@@ -9,11 +9,9 @@
 import { flushSync } from '@wordpress/element';
 
 // A row in each layout: table, grid and list.
-const ROW = [
-	'tr',
-	'.albert-data-grid__card',
-	'.albert-data-list__item',
-].join( ', ' );
+const ROW = [ 'tr', '.albert-data-grid__card', '.albert-data-list__item' ].join(
+	', '
+);
 
 /**
  * Run a state update that removes rows, animated where the browser can.
