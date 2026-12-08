@@ -426,6 +426,32 @@ test( 'starts a new session when the site has forgotten the old one', async () =
 	);
 } );
 
+test( 'requests in flight when the session ends share one new session', async () => {
+	const bridge = startBridge( { openBrowser: site.approvingBrowser() } );
+	await ask( bridge, initialize() );
+
+	site.sessions.clear();
+	const answers = [ bridge.next(), bridge.next(), bridge.next() ];
+	bridge.send( toolCall( 2 ) );
+	bridge.send( toolCall( 3 ) );
+	bridge.send( toolCall( 4 ) );
+	const replies = await Promise.all( answers );
+	await bridge.end();
+
+	assert.deepEqual(
+		replies.map( ( reply ) => reply.id ).sort(),
+		[ 2, 3, 4 ]
+	);
+	assert.ok( replies.every( ( reply ) => reply.result ) );
+	assert.equal(
+		site.requests.filter(
+			( request ) => request.message.method === 'initialize'
+		).length,
+		2,
+		'one new session, not one per request'
+	);
+} );
+
 test( 'reads an answer sent as an event stream', async () => {
 	const bridge = startBridge( { openBrowser: site.approvingBrowser() } );
 	await ask( bridge, initialize() );

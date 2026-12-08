@@ -136,6 +136,7 @@ export class Bridge {
 		this.protocolVersion = null;
 		this.initializeMessage = null;
 		this.initializing = null;
+		this.reconnecting = null;
 		this.reconnects = 0;
 	}
 
@@ -181,16 +182,23 @@ export class Bridge {
 	 * starting a new session when the site forgot the old one.
 	 *
 	 * @param {Object} message   The message.
-	 * @param {Object} [retried] Which recoveries were already tried.
+	 * @param {Object} [retried] Which recoveries were already tried; `replay`
+	 *                           marks the messages of a reconnect itself.
 	 * @return {Promise<Object[]>} The answers.
 	 */
 	async exchange( message, retried = {} ) {
+		// Wait for a new session rather than post without one.
+		if ( this.reconnecting && ! retried.replay ) {
+			await this.reconnecting.catch( () => {} );
+		}
+
 		if ( message.method === 'initialize' ) {
 			this.sessionId = null;
 			this.protocolVersion = null;
 		}
 
 		const token = await this.auth.accessToken();
+		const sentSession = this.sessionId;
 		const response = await this.post( message, token );
 
 		if ( response.status === 401 && ! retried.auth ) {
@@ -205,14 +213,22 @@ export class Bridge {
 		// The adapter forgets a session after a day without use.
 		if (
 			response.status === 404 &&
-			this.sessionId &&
+			sentSession &&
 			this.initializeMessage &&
 			message.method !== 'initialize' &&
-			! retried.session
+			! retried.session &&
+			! retried.replay
 		) {
 			await response.body?.cancel();
-			this.log( 'The site ended the session; starting a new one.' );
-			await this.reconnect();
+			// Requests in flight at once share one new session, and one that
+			// failed on the old session after it was replaced only retries.
+			if ( this.sessionId === sentSession ) {
+				this.log( 'The site ended the session; starting a new one.' );
+				this.reconnecting ??= this.reconnect().finally( () => {
+					this.reconnecting = null;
+				} );
+			}
+			await this.reconnecting;
 			return this.exchange( message, { ...retried, session: true } );
 		}
 
@@ -243,14 +259,20 @@ export class Bridge {
 	 */
 	async reconnect() {
 		this.reconnects += 1;
-		await this.exchange( {
-			...this.initializeMessage,
-			id: `albert-reconnect-${ this.reconnects }`,
-		} );
-		await this.exchange( {
-			jsonrpc: '2.0',
-			method: 'notifications/initialized',
-		} );
+		await this.exchange(
+			{
+				...this.initializeMessage,
+				id: `albert-reconnect-${ this.reconnects }`,
+			},
+			{ replay: true }
+		);
+		await this.exchange(
+			{
+				jsonrpc: '2.0',
+				method: 'notifications/initialized',
+			},
+			{ replay: true }
+		);
 	}
 
 	/**
