@@ -177,7 +177,7 @@ Website: https://yourmark.nl
 
 **Features**
 
-- A skill on changing a live site safely: the smallest change, confirming scope, trash before permanent deletes, and saying plainly when a change is held for approval rather than done.
+- A skill on changing a live site safely: which deletes go to the trash and which are permanent, not working around a change held for approval, and never writing a masked value back.
 
 **Improvements**
 
