@@ -15,6 +15,7 @@ use Albert\Admin\NotificationCenter;
 use Albert\Context\SkillIndex;
 use Albert\Core\AbilitiesState;
 use Albert\Core\AbilityReview;
+use Albert\Core\Deprecation;
 use Albert\Core\Deprecations;
 use Albert\MCP\Server as McpServer;
 use Albert\MCP\Skills\SkillRegistry;
@@ -68,6 +69,14 @@ class Attention {
 	public const DISMISS_ACTION = NotificationCenter::DISMISS_ACTION;
 
 	/**
+	 * Id of the warning about abilities being phased out.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
+	public const DEPRECATED_ID = 'deprecated-abilities';
+
+	/**
 	 * Everything that needs the owner's attention, most urgent first.
 	 *
 	 * @since 1.4.0
@@ -112,7 +121,9 @@ class Attention {
 		 * - `warning` needs a decision. With `dismissible` true it has a cross.
 		 *   Dismissing is for the whole site and holds until the item's state
 		 *   changes: pass `fingerprint` (a string) to say what that state is,
-		 *   else a hash of title and detail is used.
+		 *   else a hash of title and detail is used. Or pass a list of strings,
+		 *   such as the ids it covers, for a site-wide condition: the warning
+		 *   then returns only when an id enters the list ({@see Dismissed}).
 		 *
 		 * `date` is an optional Unix timestamp: when the condition began (1.7.0).
 		 * `tone_label` is still accepted but no longer shown (1.7.0).
@@ -137,7 +148,9 @@ class Attention {
 			)
 		);
 
-		Dismissed::adopt_legacy( array_filter( $items, [ Placement::class, 'is_dismissible' ] ) );
+		$dismissible = array_filter( $items, [ Placement::class, 'is_dismissible' ] );
+		Dismissed::adopt_legacy( $dismissible );
+		Dismissed::narrow( $dismissible );
 
 		$items = array_values(
 			array_filter(
@@ -264,50 +277,81 @@ class Attention {
 	}
 
 	/**
-	 * Switched-on abilities being phased out on this site, one warning each.
+	 * Switched-on abilities being phased out on this site, as one warning.
 	 *
-	 * The fingerprint holds the deprecation's details and Albert's minor
-	 * version, so a dismissed warning comes back when the details change and
-	 * with each release that brings the removal closer.
+	 * Like the abilities to review, it summarises and the Abilities screen's
+	 * Deprecated filter is where each one is decided; the fly-in there says
+	 * what applies to each. The fingerprint is the set of abilities it covers:
+	 * dismissed, it returns only when one enters that set, such as an ability
+	 * switched on again or newly deprecated. One switched off keeps it away.
 	 *
 	 * @since 1.7.0
 	 *
 	 * @return array<int, array<string, mixed>>
 	 */
 	private function deprecated_abilities(): array {
-		$items   = [];
-		$release = implode( '.', array_slice( explode( '.', ALBERT_VERSION ), 0, 2 ) );
+		$deprecations = array_filter(
+			Deprecations::active(),
+			static fn( string $id ): bool => AbilitiesState::is_enabled( $id ),
+			ARRAY_FILTER_USE_KEY
+		);
+		$count        = count( $deprecations );
 
-		foreach ( Deprecations::active() as $id => $deprecation ) {
-			if ( ! AbilitiesState::is_enabled( $id ) ) {
-				continue;
-			}
-
-			$ability = wp_get_ability( $id );
-			$label   = $ability !== null ? $ability->get_label() : $id;
-			$items[] = [
-				'id'          => 'deprecated-' . sanitize_key( str_replace( '/', '-', $id ) ),
-				'tone'        => 'warning',
-				/* translators: %s: ability label */
-				'title'       => sprintf( __( '%s is being phased out', 'albert-ai-butler' ), $label ),
-				'detail'      => Deprecations::owner_message( $deprecation ) . ( $deprecation->steers() ? ' ' . sprintf(
-					/* translators: 1: deprecated ability id, 2: replacement ability id */
-					__( 'If your own skills or instructions name %1$s, change them to %2$s.', 'albert-ai-butler' ),
-					$id,
-					$deprecation->replacement
-				) : '' ),
-				'action'      => [
-					/* translators: %s: ability label */
-					'label' => sprintf( __( 'Open %s', 'albert-ai-butler' ), $label ),
-					'url'   => add_query_arg( 'ability', rawurlencode( $id ), admin_url( 'admin.php?page=albert-abilities' ) ),
-				],
-				'dismissible' => true,
-				// The advice is part of the state: a dismissal made on 7.1 comes back once 7.2 steers.
-				'fingerprint' => md5( implode( '|', [ $id, $deprecation->replacement, $deprecation->since, (string) $deprecation->removal, $deprecation->advice(), (string) (int) $deprecation->awaits_replacement(), (string) (int) $deprecation->awaits_switch(), $release ] ) ),
-			];
+		if ( $count === 0 ) {
+			return [];
 		}
 
-		return $items;
+		ksort( $deprecations );
+
+		return [
+			[
+				'id'          => self::DEPRECATED_ID,
+				'tone'        => 'warning',
+				'title'       => sprintf(
+					/* translators: %s: number of abilities */
+					_n( '%s ability is being phased out', '%s abilities are being phased out', $count, 'albert-ai-butler' ),
+					number_format_i18n( $count )
+				),
+				'detail'      => self::deprecated_detail( $deprecations ),
+				'action'      => [
+					/* translators: %s: number of abilities */
+					'label' => sprintf( _n( 'Review %s ability', 'Review %s abilities', $count, 'albert-ai-butler' ), number_format_i18n( $count ) ),
+					'url'   => add_query_arg( 'badges', 'deprecated', admin_url( 'admin.php?page=albert-abilities' ) ),
+				],
+				'dismissible' => true,
+				'fingerprint' => array_keys( $deprecations ),
+			],
+		];
+	}
+
+	/**
+	 * What the deprecation warning says: when they go, and where their replacements are.
+	 *
+	 * Said for all of them together; each ability's own case is in its fly-in.
+	 * "Will have" only when every replacement is still to come with the same
+	 * release, as on WordPress 7.1.
+	 *
+	 * @param array<string, Deprecation> $deprecations The switched-on deprecated abilities, by id.
+	 *
+	 * @return string
+	 */
+	private static function deprecated_detail( array $deprecations ): string {
+		$count    = count( $deprecations );
+		$removals = array_unique( array_map( static fn( Deprecation $deprecation ): string => (string) $deprecation->removal, $deprecations ) );
+		$sources  = array_unique( array_map( static fn( Deprecation $deprecation ): string => $deprecation->awaits_replacement() ? (string) $deprecation->available_from : '', $deprecations ) );
+		$removal  = count( $removals ) === 1 && reset( $removals ) !== ''
+			/* translators: %s: Albert version */
+			? sprintf( _n( 'It keeps working until Albert %s removes it.', 'They keep working until Albert %s removes them.', $count, 'albert-ai-butler' ), reset( $removals ) )
+			: _n( 'It keeps working, and will be removed in a future release.', 'They keep working, and will be removed in a future release.', $count, 'albert-ai-butler' );
+
+		if ( count( $sources ) === 1 && reset( $sources ) !== '' ) {
+			/* translators: %s: what brings the replacements, such as WordPress 7.2 */
+			$replacements = sprintf( _n( '%s will have a replacement for it.', '%s will have replacements for them.', $count, 'albert-ai-butler' ), reset( $sources ) );
+		} else {
+			$replacements = _n( 'WordPress has a replacement for it.', 'WordPress has replacements for them.', $count, 'albert-ai-butler' );
+		}
+
+		return $removal . ' ' . $replacements;
 	}
 
 	/**
