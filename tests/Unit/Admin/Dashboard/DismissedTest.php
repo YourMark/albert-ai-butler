@@ -93,9 +93,67 @@ class DismissedTest extends TestCase {
 		$GLOBALS['albert_test_options'][ Dismissed::OPTION ] = [
 			'ok'  => 'abc',
 			3     => 'abc',
-			'bad' => [ 'x' ],
+			'bad' => 42,
+			'set' => [ 'b', 'a', [ 'x' ], 'a' ],
 		];
-		$this->assertSame( [ 'ok' => 'abc' ], Dismissed::all() );
+		$this->assertSame(
+			[
+				'ok'  => 'abc',
+				'set' => [ 'a', 'b' ],
+			],
+			Dismissed::all(),
+			'A set keeps only its strings, sorted and once each.'
+		);
+	}
+
+	/**
+	 * A set fingerprint stays dismissed while it holds nothing new, and returns when something enters.
+	 *
+	 * @return void
+	 */
+	public function test_a_set_returns_only_when_something_enters(): void {
+		Dismissed::dismiss( $this->set_item( [ 'b', 'a' ] ) );
+
+		$this->assertSame( [ 'abilities' => [ 'a', 'b' ] ], $GLOBALS['albert_test_options'][ Dismissed::OPTION ] );
+		$this->assertTrue( Dismissed::is_dismissed( $this->set_item( [ 'a', 'b' ] ) ) );
+		$this->assertTrue( Dismissed::is_dismissed( $this->set_item( [ 'a' ] ) ), 'Fewer is nothing new.' );
+		$this->assertFalse( Dismissed::is_dismissed( $this->set_item( [ 'a', 'c' ] ) ), 'Something entered.' );
+		$this->assertFalse( Dismissed::is_dismissed( $this->item( 'Title', 'Detail.', 'a,b' ) ), 'A string never matches a set.' );
+	}
+
+	/**
+	 * Narrowing follows the set down, so what left returns the warning when it comes back.
+	 *
+	 * @return void
+	 */
+	public function test_narrow_follows_the_set_down(): void {
+		Dismissed::dismiss( $this->set_item( [ 'a', 'b' ] ) );
+		Dismissed::dismiss( array_merge( $this->item( 'Other', 'Detail.', 'state-1' ), [ 'id' => 'other' ] ) );
+
+		Dismissed::narrow( [ $this->set_item( [ 'a' ] ) ] );
+		$this->assertSame( [ 'a' ], Dismissed::all()['abilities'] );
+		$this->assertFalse( Dismissed::is_dismissed( $this->set_item( [ 'a', 'b' ] ) ), 'b came back.' );
+
+		Dismissed::narrow( [] );
+		$this->assertArrayNotHasKey( 'abilities', Dismissed::all(), 'Gone, so the dismissal ends.' );
+		$this->assertSame( 'state-1', Dismissed::all()['other'], 'A string fingerprint is left as it is.' );
+	}
+
+	/**
+	 * A warning with a set fingerprint.
+	 *
+	 * @param array<int, string> $set The set.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function set_item( array $set ): array {
+		return [
+			'id'          => 'abilities',
+			'tone'        => 'warning',
+			'title'       => 'Some abilities are being phased out',
+			'dismissible' => true,
+			'fingerprint' => $set,
+		];
 	}
 
 	/**
