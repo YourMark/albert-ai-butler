@@ -75,6 +75,8 @@ use Albert\Abilities\WordPress\Plugins\FindPlugins;
 use Albert\Abilities\WordPress\Revisions\FindRevisions;
 use Albert\Abilities\WordPress\Revisions\ViewRevision;
 use Albert\Abilities\WordPress\Revisions\RestoreRevision;
+use Albert\Abilities\WordPress\Changes\FindChanges;
+use Albert\Abilities\WordPress\Changes\RevertChange;
 use Albert\Abilities\WordPress\Taxonomies\FindTaxonomies;
 use Albert\Abilities\WordPress\Taxonomies\FindTerms;
 use Albert\Abilities\WordPress\Taxonomies\ViewTerm;
@@ -121,6 +123,7 @@ use Albert\OAuth\Endpoints\OAuthController;
 use Albert\Admin\Rest\AbilitiesController;
 use Albert\Admin\Rest\ContextController;
 use Albert\Admin\Rest\ConnectController;
+use Albert\Admin\Rest\ChangesController;
 use Albert\Admin\Rest\SkillsController;
 use Albert\OAuth\Endpoints\OAuthDiscovery;
 use Albert\OAuth\DiscoveryHealth;
@@ -371,6 +374,9 @@ class Plugin {
 		// Register the skills REST controller (read-only data for the Skills screen).
 		( new SkillsController() )->register_hooks();
 
+		// The change history and revert, for the Changes screen.
+		( new ChangesController() )->register_hooks();
+
 		// Register the media upload link redemption endpoint (doc 32, Path B).
 		( new UploadLinkController() )->register_hooks();
 
@@ -528,6 +534,10 @@ class Plugin {
 		$this->abilities_manager->add_ability( new FindRevisions() );
 		$this->abilities_manager->add_ability( new ViewRevision() );
 		$this->abilities_manager->add_ability( new RestoreRevision() );
+
+		// The change history, for the assistant's own changes.
+		$this->abilities_manager->add_ability( new FindChanges() );
+		$this->abilities_manager->add_ability( new RevertChange() );
 
 		// Block abilities (block type discovery).
 		$this->abilities_manager->add_ability( new ListBlockTypes() );

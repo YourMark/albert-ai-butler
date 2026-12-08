@@ -68,6 +68,23 @@ final class Thing {
 	}
 
 	/**
+	 * A thing from its key, on the current blog.
+	 *
+	 * @param string $key `{type}:{id}`, as {@see self::key()} produces it.
+	 *
+	 * @return Thing|null Null for a key that names no thing type.
+	 * @since 1.7.0
+	 */
+	public static function from_key( string $key ): ?Thing {
+		$parts = explode( ':', $key, 2 );
+		if ( count( $parts ) !== 2 || $parts[1] === '' || ! in_array( $parts[0], [ self::POST, self::TERM, self::USER, self::COMMENT, self::OPTION, self::CUSTOM ], true ) ) {
+			return null;
+		}
+
+		return new self( $parts[0], $parts[1], get_current_blog_id() );
+	}
+
+	/**
 	 * The key, `{type}:{id}`, as the owner's history is looked up by.
 	 *
 	 * @return string

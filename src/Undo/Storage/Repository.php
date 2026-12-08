@@ -71,6 +71,13 @@ class Repository {
 	public const REVISION_GONE = 'revision_gone';
 
 	/**
+	 * Longest a revert may hold its claim on items.
+	 *
+	 * @var int
+	 */
+	public const CLAIM_SECONDS = 60;
+
+	/**
 	 * What an item's `pruned` says, on read, when newer sessions changed its
 	 * thing and the prune has not deleted it yet.
 	 *
@@ -646,6 +653,164 @@ class Repository {
 			},
 			$rows
 		);
+	}
+
+	/**
+	 * The items of some changes that belong to one thing, with before-images
+	 * decoded and retention applied as {@see self::items()} does.
+	 *
+	 * @param string          $thing_hash The thing.
+	 * @param array<int, int> $change_ids The changes.
+	 *
+	 * @return array<int, array<string, mixed>> Oldest change first, then item order.
+	 * @since 1.7.0
+	 */
+	public function thing_items( string $thing_hash, array $change_ids ): array {
+		$items = [];
+
+		foreach ( array_unique( array_map( 'intval', $change_ids ) ) as $change_id ) {
+			foreach ( $this->items( $change_id ) as $row ) {
+				if ( $row['thing_hash'] === $thing_hash ) {
+					$items[] = $row;
+				}
+			}
+		}
+
+		usort( $items, static fn( $a, $b ) => [ (int) $a['change_id'], (int) $a['id'] ] <=> [ (int) $b['change_id'], (int) $b['id'] ] );
+
+		return $items;
+	}
+
+	/**
+	 * Ids of the changes that touched a thing, newest first.
+	 *
+	 * @param string   $thing_hash The thing.
+	 * @param int|null $after_id   Only changes newer than this one.
+	 * @param int|null $before_id  Only changes older than this one.
+	 * @param int      $limit      Most ids.
+	 *
+	 * @return array<int, int>
+	 * @since 1.7.0
+	 */
+	public function thing_changes( string $thing_hash, ?int $after_id = null, ?int $before_id = null, int $limit = 200 ): array {
+		global $wpdb;
+
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				'SELECT DISTINCT change_id FROM %i WHERE thing_hash = %s AND change_id > %d AND change_id < %d ORDER BY change_id DESC LIMIT %d',
+				Tables::change_items( $this->blog_id ),
+				$thing_hash,
+				$after_id ?? 0,
+				$before_id ?? PHP_INT_MAX,
+				max( 1, $limit )
+			)
+		);
+
+		return array_map( 'intval', is_array( $ids ) ? $ids : [] );
+	}
+
+	/**
+	 * The thing keys and hashes a change touched.
+	 *
+	 * @param int $change_id Entry id.
+	 *
+	 * @return array<string, string> Thing hash => thing key.
+	 * @since 1.7.0
+	 */
+	public function change_things( int $change_id ): array {
+		global $wpdb;
+
+		$rows = $wpdb->get_results(
+			$wpdb->prepare( 'SELECT DISTINCT thing_hash, thing_key FROM %i WHERE change_id = %d ORDER BY id', Tables::change_items( $this->blog_id ), $change_id ),
+			ARRAY_A
+		);
+
+		return is_array( $rows ) ? array_column( $rows, 'thing_key', 'thing_hash' ) : [];
+	}
+
+	/**
+	 * Claim items for one revert, unless another revert holds them: a
+	 * conditional update, so two reverts of the same change cannot both run.
+	 * A claim older than {@see self::CLAIM_SECONDS} is taken as abandoned.
+	 *
+	 * @param array<int, int> $item_ids The items.
+	 * @param string          $claim    This revert's claim.
+	 *
+	 * @return bool Whether every item was claimed.
+	 * @since 1.7.0
+	 */
+	public function claim_items( array $item_ids, string $claim ): bool {
+		global $wpdb;
+
+		$item_ids = array_values( array_unique( array_map( 'intval', $item_ids ) ) );
+		if ( $item_ids === [] ) {
+			return true;
+		}
+
+		$in = implode( ',', array_fill( 0, count( $item_ids ), '%d' ) );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Placeholders built to match the list.
+		$claimed = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE %i SET revert_claim = %s, revert_claimed_at = %s WHERE id IN ($in) AND ( revert_claim IS NULL OR revert_claimed_at < %s )",
+				Tables::change_items( $this->blog_id ),
+				$claim,
+				gmdate( 'Y-m-d H:i:s' ),
+				...[ ...$item_ids, gmdate( 'Y-m-d H:i:s', time() - self::CLAIM_SECONDS ) ]
+			)
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+
+		if ( (int) $claimed === count( $item_ids ) ) {
+			return true;
+		}
+
+		$this->release_items( $claim );
+
+		return false;
+	}
+
+	/**
+	 * Release a revert's claim.
+	 *
+	 * @param string $claim The claim.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	public function release_items( string $claim ): void {
+		global $wpdb;
+
+		$wpdb->query(
+			$wpdb->prepare( 'UPDATE %i SET revert_claim = NULL, revert_claimed_at = NULL WHERE revert_claim = %s', Tables::change_items( $this->blog_id ), $claim )
+		);
+	}
+
+	/**
+	 * Entries matching a query, newest first.
+	 *
+	 * @param \Albert\Undo\ChangeQuery $query The query.
+	 *
+	 * @return array{rows: array<int, array<string, mixed>>, total: int}
+	 * @since 1.7.0
+	 */
+	public function find( \Albert\Undo\ChangeQuery $query ): array {
+		global $wpdb;
+
+		[ $where, $args ] = $query->where_sql( $this->blog_id );
+		$changes          = Tables::changes( $this->blog_id );
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- The WHERE clause is built from fixed fragments with placeholders.
+		$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i c WHERE {$where}", $changes, ...$args ) );
+		$rows  = $wpdb->get_results(
+			$wpdb->prepare( "SELECT c.* FROM %i c WHERE {$where} ORDER BY c.id DESC LIMIT %d OFFSET %d", $changes, ...[ ...$args, $query->per_page(), $query->offset() ] ),
+			ARRAY_A
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+
+		return [
+			'rows'  => is_array( $rows ) ? $rows : [],
+			'total' => $total,
+		];
 	}
 
 	/**
