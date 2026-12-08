@@ -191,7 +191,7 @@
 /* Operation badge: read (green), write (amber), destructive (red), not declared (grey). */
 .albert-op-badge {
 	display: inline-flex;
-	align-items: center;
+	align-items: baseline;
 	gap: 5px;
 	padding: 2px 9px 2px 7px;
 	border-radius: 11px;
@@ -201,7 +201,9 @@
 	white-space: nowrap;
 }
 
+/* The text carries the pill's baseline; the dot stays centred on it. */
 .albert-op-badge__dot {
+	align-self: center;
 	width: 6px;
 	height: 6px;
 	border-radius: 50%;
@@ -240,9 +242,6 @@
 	vertical-align: baseline;
 }
 
-.albert-ability-cell .albert-badges {
-	margin-inline-start: 6px;
-}
 
 /* The badge is a primitive. Its base, tones and sizing live in
    albert-primitives.css — this sheet depends on that one and therefore cascades
