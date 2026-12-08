@@ -244,6 +244,11 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * The block editor has a Changes sidebar with the same history for the post or page you are editing. Point at a change to see the block it touched, and revert it from there. If you have edits that are not saved, Albert asks to save them first, then loads the reverted content into the editor.
 * WordPress's personal data export and erase tools now include the changes made through a person's connections and the earlier versions of their account and comments, found by address for commenters without an account.
 
+**Improvements**
+
+* Your assistant can undo its own changes: Find Changes lists what it changed through the same connection, and Revert Change puts it back, keeping anything a person changed since. Safe mode does not hold Revert Change, as it only takes out what the same connection put in.
+* Albert keeps a history of what assistant calls change on your site, so a change can be looked up and reverted. For each change it stores the state before, which can include personal data such as a user's name or email address. Only the most recent change to each item is kept, and Site Health offers to empty the history when it grows large. A site that does not want this history can switch it off with a filter, see below.
+
 **Fixes**
 
 * Another plugin's ability that declares its options in a common shorthand no longer stops Albert from working on the Balanced privacy setting.
@@ -252,6 +257,11 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 * The Changes screen script is the public handle albert-changes-app, with the JS filters albert.changes.dot_actions, albert.changes.toolbar, albert.changes.footer and albert.changes.capabilities, and the action albert/changes/enqueue_assets.
 * The editor's Changes sidebar is the public handle albert-changes-editor. The action albert/changes/enqueue_assets also fires there, with the surface editor, and a block change in the history carries block.path, its position in the saved content.
+* `albert/safe_mode/exempt_abilities` now starts from `[ 'albert/revert-change' ]` instead of an empty list. A filter that returns its own list without it holds reverts for approval.
+* The change history is stored in two new tables, `{prefix}albert_changes` and `{prefix}albert_change_items`, and pruned by the `albert_prune_change_journal` cron event.
+* Return false from `albert/changes/enabled` to record nothing, as before 1.7.0. Write abilities then are not offered the `note` input either.
+* Write abilities built on `BaseAbility` take an optional `note` input, a one-line reason kept with the recorded change. It is never passed to the ability, and an ability that declares its own `note`, such as a WooCommerce order note, keeps it as its own input. A note alone does not count as a change. Set `$accepts_note` to false to leave it out.
+* New hooks: `albert/undo/handlers`, `albert/undo/excluded_options`, `albert/undo/excluded_meta_keys`, `albert/undo/register_retention_policy`, `albert/changes/size_notice_bytes`, `albert/changes/entry_meta` and `albert/changes/recorded`.
 * Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
 
 = 1.6.0 =
