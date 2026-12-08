@@ -405,6 +405,18 @@ class DeprecationsTest extends TestCase {
 	}
 
 	/**
+	 * A note recorded by an earlier request holds, though the time comes back from the database as a string.
+	 *
+	 * @return void
+	 */
+	public function test_a_note_told_in_an_earlier_request_holds(): void {
+		ConnectionContext::set( 'client-4' );
+		set_transient( Deprecations::notice_key( 'client-4', 'albert/view-user' ), (string) time(), DAY_IN_SECONDS );
+
+		$this->assertArrayNotHasKey( 'notice', $this->call() );
+	}
+
+	/**
 	 * The meta-tool's output schema declares the note, for clients that validate it.
 	 *
 	 * @return void

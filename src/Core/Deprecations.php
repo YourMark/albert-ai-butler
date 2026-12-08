@@ -368,7 +368,8 @@ class Deprecations implements Hookable {
 		$interval = max( 0, (int) apply_filters( 'albert/abilities/deprecation_notice_interval', 30 * DAY_IN_SECONDS, $ability_id ) );
 		$key      = self::notice_key( $client, $ability_id );
 		$told     = get_transient( $key );
-		if ( is_int( $told ) && time() - $told < $interval ) {
+		// Read back from the database in a later request, the time is a string.
+		if ( is_numeric( $told ) && time() - (int) $told < $interval ) {
 			return false;
 		}
 
