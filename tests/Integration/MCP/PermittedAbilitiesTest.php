@@ -148,7 +148,7 @@ class PermittedAbilitiesTest extends TestCase {
 	}
 
 	/**
-	 * Each role discovers exactly what it may run.
+	 * Each role discovers what it may run, and every ability whose check reads input.
 	 *
 	 * @return void
 	 */
@@ -156,8 +156,8 @@ class PermittedAbilitiesTest extends TestCase {
 		$expected = [
 			'administrator'   => [ self::EDIT, self::PEOPLE, self::EDIT_ONE ],
 			'editor'          => [ self::EDIT, self::EDIT_ONE ],
-			self::READER_ROLE => [ self::PEOPLE ],
-			'subscriber'      => [],
+			self::READER_ROLE => [ self::PEOPLE, self::EDIT_ONE ],
+			'subscriber'      => [ self::EDIT_ONE ],
 		];
 
 		foreach ( $expected as $role => $visible ) {
@@ -219,7 +219,6 @@ class PermittedAbilitiesTest extends TestCase {
 
 		foreach ( [ $hidden, $unknown ] as $error ) {
 			$this->assertNotContains( self::EDIT, $error->get_error_data()['suggestions'] );
-			$this->assertNotContains( self::EDIT_ONE, $error->get_error_data()['suggestions'] );
 		}
 
 		$this->connect_as( 'administrator' );
@@ -227,7 +226,7 @@ class PermittedAbilitiesTest extends TestCase {
 	}
 
 	/**
-	 * A switched-off ability the user may not run does not give away that it exists.
+	 * Get-info on a switched-off ability the user may not run does not give away that it exists.
 	 *
 	 * @return void
 	 */
@@ -236,17 +235,15 @@ class PermittedAbilitiesTest extends TestCase {
 		update_option( 'albert_disabled_abilities', [ self::EDIT ] );
 		$this->connect_as( self::READER_ROLE );
 
-		foreach ( [ 'mcp-adapter/get-ability-info', 'mcp-adapter/execute-ability' ] as $tool ) {
-			$this->assertSame( 'ability_not_found', $this->meta( $tool, self::EDIT )->get_error_code(), $tool );
-		}
+		$this->assertSame( 'ability_not_found', $this->meta( 'mcp-adapter/get-ability-info', self::EDIT )->get_error_code() );
 	}
 
 	/**
-	 * Execute refuses a hidden ability as not found, and the attempt is still logged as Blocked.
+	 * Execute refuses a hidden ability with its own permission error, as in 1.6.0, and logs it as Blocked.
 	 *
 	 * @return void
 	 */
-	public function test_execute_refuses_a_hidden_ability_as_not_found(): void {
+	public function test_execute_refuses_a_hidden_ability_with_its_own_error(): void {
 		$this->require_meta_tool();
 		Installer::install();
 		$repository = new Repository();
@@ -254,10 +251,8 @@ class PermittedAbilitiesTest extends TestCase {
 
 		$this->connect_as( self::READER_ROLE );
 
-		$result = $this->meta( 'mcp-adapter/execute-ability', self::EDIT );
-
-		$this->assertInstanceOf( WP_Error::class, $result );
-		$this->assertSame( 'ability_not_found', $result->get_error_code() );
+		// The test ability's callback says false; the adapter passes that on unchanged.
+		$this->assertFalse( $this->meta( 'mcp-adapter/execute-ability', self::EDIT ) );
 
 		$row = $repository->latest_for_ability( self::EDIT );
 		$this->assertNotNull( $row, 'The owner still sees the attempt.' );
@@ -310,6 +305,32 @@ class PermittedAbilitiesTest extends TestCase {
 	}
 
 	/**
+	 * The 1.3.0 opt-out filter lists every ability and leaves get-info as the adapter answers it.
+	 *
+	 * @return void
+	 */
+	public function test_the_opt_out_filter_switches_hiding_off(): void {
+		$this->require_meta_tool();
+		add_filter( 'albert/mcp/hide_unauthorized_tools', '__return_false' );
+		$this->connect_as( 'subscriber' );
+
+		$this->assertSame( [ self::EDIT, self::PEOPLE, self::EDIT_ONE ], $this->discover() );
+		$this->assertTrue( $this->meta( 'mcp-adapter/get-ability-info', self::EDIT ) );
+	}
+
+	/**
+	 * A check that takes input stays shown even without required input; one that cannot read input is asked.
+	 *
+	 * @return void
+	 */
+	public function test_only_a_check_that_cannot_read_input_hides(): void {
+		$this->connect_as( 'subscriber' );
+
+		$this->assertTrue( PermittedAbilities::permits( self::EDIT_ONE ) );
+		$this->assertFalse( PermittedAbilities::permits( self::EDIT ) );
+	}
+
+	/**
 	 * Without an Albert connection, the meta-tools' answers are not Albert's to change.
 	 *
 	 * @return void
@@ -343,7 +364,8 @@ class PermittedAbilitiesTest extends TestCase {
 	 */
 	public function test_an_empty_discovery_explains_itself_only_when_abilities_were_hidden(): void {
 		$this->connect_as( 'subscriber' );
-		$this->assertSame( [], $this->discover() );
+		$hidden = $this->gate->hide_from_discovery( [ 'abilities' => [ [ 'name' => self::EDIT ], [ 'name' => self::PEOPLE ] ] ], [], 'mcp-adapter/discover-abilities', null, $this->server() );
+		$this->assertSame( [], $hidden['abilities'] );
 
 		$result = ( new DiscoveryContext() )->add_context( [ 'abilities' => [] ], [], 'mcp-adapter/discover-abilities', null, $this->server() );
 		$this->assertStringContainsString( 'cannot use any abilities', $result['notice'] ?? '' );

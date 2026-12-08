@@ -17,6 +17,9 @@ use Albert\Core\AbilitiesState;
 use Albert\Core\Plugin;
 use Albert\Logging\ExecutionObserver;
 use Albert\OAuth\Server\ConnectionContext;
+use Closure;
+use ReflectionFunction;
+use ReflectionProperty;
 use Throwable;
 use WP\MCP\Abilities\AbilityNameSuggester;
 use WP\MCP\Domain\Utils\AbilityArgumentNormalizer;
@@ -29,8 +32,9 @@ use WP_Error;
  * Albert's server lists only the adapter's meta-tools, so `discover-abilities`
  * is where an assistant learns what it can do. The adapter lists every public
  * ability there and refuses only on execute. This leaves those abilities out of
- * discovery and of "did you mean" suggestions, and answers get-info and execute
- * for them exactly as for an unknown name.
+ * discovery and of "did you mean" suggestions, and answers get-info for them
+ * exactly as for an unknown name. Execute keeps the ability's own refusal, as
+ * in 1.6.0. Off when `albert/mcp/hide_unauthorized_tools` returns false.
  *
  * @since 1.7.0
  */
@@ -76,7 +80,7 @@ class PermittedAbilities implements Hookable {
 	 * @since 1.7.0
 	 */
 	public function hide_from_discovery( $result, $args, string $tool_name, $mcp_tool = null, $server = null ): mixed { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- Hook signature.
-		if ( ! Server::is_albert_server( $server ) || ! self::is_tool( $tool_name, self::DISCOVER_TOOL ) ) {
+		if ( ! Server::is_albert_server( $server ) || ! self::is_tool( $tool_name, self::DISCOVER_TOOL ) || ! self::enabled() ) {
 			return $result;
 		}
 
@@ -108,17 +112,15 @@ class PermittedAbilities implements Hookable {
 	}
 
 	/**
-	 * Answer get-info and execute for a hidden ability as for an unknown one.
+	 * Answer get-info for a hidden ability as for an unknown one.
 	 *
 	 * This is the meta-tool's own permission result, which the adapter checks
 	 * before any tool filter, so it also wins over {@see DisabledAbilities}: a
 	 * switched-off ability the user may not run must not show it exists. An
-	 * unknown name gets its suggestions filtered the same way.
+	 * unknown name gets its suggestions filtered the same way, for execute too.
 	 *
-	 * Execute is only overridden when it was refused: an ability that denies
-	 * without input but allows this input is a per-object check, and runs. The
-	 * inner ability's denial is untouched, so the attempt is still logged as
-	 * Blocked with its real reason.
+	 * Execute keeps its own answer: a refused call returns the ability's real
+	 * permission error, as in 1.6.0, which clients and logs already handle.
 	 *
 	 * @param mixed  $permission   The meta-tool's permission result.
 	 * @param string $ability_name The ability whose permission was checked.
@@ -130,7 +132,7 @@ class PermittedAbilities implements Hookable {
 	public function refuse_hidden( mixed $permission, string $ability_name, mixed $input = null ): mixed {
 		$is_execute = $ability_name === self::EXECUTE_TOOL;
 
-		if ( ( ! $is_execute && $ability_name !== self::GET_INFO_TOOL ) || ConnectionContext::client_id() === null ) {
+		if ( ( ! $is_execute && $ability_name !== self::GET_INFO_TOOL ) || ConnectionContext::client_id() === null || ! self::enabled() ) {
 			return $permission;
 		}
 
@@ -144,7 +146,7 @@ class PermittedAbilities implements Hookable {
 			return self::not_found( $target );
 		}
 
-		if ( $is_execute && $permission === true ) {
+		if ( $is_execute ) {
 			return $permission;
 		}
 
@@ -155,10 +157,11 @@ class PermittedAbilities implements Hookable {
 	 * Whether the current user may use an ability at all.
 	 *
 	 * The ability's permission check without input: may this user use it at
-	 * all. Albert's own checks never read input, so their answer is final. A
-	 * third-party check can need input it is not given here, so a refusal it
-	 * cannot make without input (required input, or a check that throws) leaves
-	 * the ability shown, and execute decides with the real input.
+	 * all. Only asked of a check that cannot read input: one whose callback
+	 * takes no parameter, and for another plugin's ability also no required
+	 * input, as a filter on the result may read it. Any other check, or one
+	 * that throws, leaves the ability shown, and execute decides with the real
+	 * input.
 	 *
 	 * An ability that is not registered is not Albert's to hide: the adapter
 	 * already answers for it.
@@ -179,7 +182,7 @@ class PermittedAbilities implements Hookable {
 			return true;
 		}
 
-		$visible = self::is_albert_ability( $ability_name ) || ! self::needs_input( $ability )
+		$visible = ! self::may_read_input( $ability ) && ( self::is_albert_ability( $ability_name ) || ! self::needs_input( $ability ) )
 			? self::check( $ability )
 			: true;
 
@@ -235,6 +238,25 @@ class PermittedAbilities implements Hookable {
 	 */
 	private static function is_albert_ability( string $ability_name ): bool {
 		return Plugin::get_instance()->get_abilities_manager()?->get_ability( $ability_name ) !== null;
+	}
+
+	/**
+	 * Whether the ability's permission callback takes a parameter, so its answer may depend on input.
+	 *
+	 * @param WP_Ability $ability The ability.
+	 *
+	 * @return bool True when it does, or when that cannot be told.
+	 * @since 1.7.0
+	 */
+	private static function may_read_input( WP_Ability $ability ): bool {
+		try {
+			$callback = ( new ReflectionProperty( WP_Ability::class, 'permission_callback' ) )->getValue( $ability );
+
+			return ! is_callable( $callback )
+				|| ( new ReflectionFunction( Closure::fromCallable( $callback ) ) )->getNumberOfParameters() > 0;
+		} catch ( Throwable ) {
+			return true;
+		}
 	}
 
 	/**
@@ -310,6 +332,17 @@ class PermittedAbilities implements Hookable {
 			'Ability \'%s\' not found on this WordPress site, and no ability you can call has a similar name. Call the mcp-adapter-discover-abilities tool to see what this site offers, or tell the user this site cannot do it.',
 			$ability_name
 		);
+	}
+
+	/**
+	 * Whether hiding is on: the 1.3.0 opt-out filter switches it off, discovery and get-info alike.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	private static function enabled(): bool {
+		/** This filter is documented in src/MCP/Server.php */
+		return (bool) apply_filters( 'albert/mcp/hide_unauthorized_tools', true );
 	}
 
 	/**

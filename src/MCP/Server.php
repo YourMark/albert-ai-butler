@@ -104,7 +104,7 @@ class Server implements Hookable {
 		// Switched-off abilities: hidden from discovery, refused on call.
 		( new DisabledAbilities() )->register_hooks();
 
-		// Abilities the user may not run: hidden from discovery, not found on call.
+		// Abilities the user may not run: hidden from discovery and get-info.
 		( new PermittedAbilities() )->register_hooks();
 
 		// Add `site` and `skills` to the discovery response, so an assistant
