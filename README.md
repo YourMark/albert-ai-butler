@@ -148,6 +148,8 @@ composer phpcbf
 composer test
 ```
 
+The add-ons' suites run against this checkout with `bin/test-addon.sh <add-on folder> [unit|integration|all]`. CI does the same for every pull request (`.github/workflows/cross-plugin.yml`).
+
 Block markup is checked in the real editor with `WP_CLI="herd php ~/bin/wp-cli.phar" npm run test:editor` (`WP_CLI` defaults to `wp`): it serializes `tests/Editor/cases.php` on the local site and requires `wp.blocks.parse()` to find every block valid.
 
 ## Architecture
@@ -175,8 +177,13 @@ Website: https://yourmark.nl
 
 ### 1.7.0
 
+**Features**
+
+- **Plugins.** Your assistant can list the installed plugins with their versions, which are active and which have an update waiting, using what WordPress already learned at its last update check. It also knows which versions of Albert and the MCP Adapter the site runs, so a bug report no longer needs a trip to the Plugins screen.
+
 **Improvements**
 
+- Updating a user, term or pattern without changing anything no longer reports a success: the result says nothing changed. For these and for posts and pages, your assistant is told up front which fields count as a change.
 - New abilities stay on a review list until you switch them on or off, or mark them as reviewed to keep them off. The Abilities screen can list just those, with a count and Undo, and Needs your attention links there. The notice about new abilities on every admin screen is gone.
 - At the start of a conversation, an administrator's assistant is told how many abilities await review and where to review them.
 - When the endpoint address set in your site's code can't be used, Needs your attention names the address, says why (for example "it uses port 3000") and what Albert needs, and links to Connections, which gives the same reason. Assistants still connect through the site's own address, so it is now a warning you can dismiss.
@@ -186,13 +193,27 @@ Website: https://yourmark.nl
 
 **Fixes**
 
+- Assistants can connect on servers whose OpenSSL has no default configuration file, such as Local and many Windows setups. Before, sign-in failed with "Invalid key supplied".
+- Another plugin's ability that declares its options in a common shorthand no longer stops Albert from working on the Balanced privacy setting.
+- Searching users by the administrator role no longer waits for approval in safe mode. A search only finds people; it gives nobody a role.
+- When the server cannot create the keys that sign sign-ins at all, administrators see why on Albert's screens and the Plugins screen, and the sign-in window says so instead of showing a library error.
+- Safe mode is ready for the settings writer WordPress is planning: when it arrives, a change to your site's settings through it waits for your approval.
 - After the first admin page you opened, nothing said which new abilities still needed a decision. Albert now keeps track until each one is reviewed.
 
 **Developer**
 
+- `KeyManager::get_private_key()` and `get_public_key()` throw `Albert\OAuth\Server\KeyGenerationFailed` when the keys cannot be created, instead of returning an empty string. Albert's own callers catch it. Code that calls them directly should catch it too.
+- Restoring a revision says up front what comes back (the title, content, excerpt and any fields the site keeps in revisions) and what stays as it is, so your assistant does not promise more.
+- `albert/safe_mode/held` passes the stored hold, a `PendingAction` or null, as a second argument. Listeners that take one argument are unaffected.
+- When your assistant looks at a media file, it can now also ask where the file is used: each post or page, the alt text there, whether the image is a link, its caption and the text around it. Good alt text depends on that place, not on the file alone.
+- Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
 - Abilities screen rows carry `isNew` and `newSince`. New REST routes `abilities/reviewed`, `abilities/unreviewed` and `abilities/dismiss-review-notice`. The review list is the `albert_abilities_to_review` option, which a connection cannot write. `AbilitiesManager::render_new_abilities_notice()` is deprecated and does nothing.
 - `albert/dashboard/attention` takes the optional keys `blocks_connections`, `fingerprint` and `date`. An item with a tone other than `danger`, such as `info` or none, shows as a warning. `tone_label` is still accepted but not shown.
 - Deprecated: `Attention::dismiss()`, `Attention::is_dismissible()`, `Attention::DISMISSED_META`, `Attention::DISMISS_ACTION` (now `NotificationCenter::DISMISS_ACTION`) and `Dashboard::handle_dismiss_attention()`. They still work. Dismissals are stored for the site in `albert_ignored_attention`, which a connection cannot write, instead of in the per-user `albert_dismissed_attention` meta, which the upgrade moves there.
+
+**Credits**
+
+- [Marinus Klasen](https://profiles.wordpress.org/mklasen/) for asking to see the plugin versions through the assistant.
 
 ### 1.6.0
 Your assistant can now manage menus, comments and revisions, search your whole site and report Site Health. Requires WordPress 7.1 and PHP 8.2.
