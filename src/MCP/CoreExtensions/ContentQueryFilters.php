@@ -20,10 +20,15 @@ use WP_Query;
  * Adds `where.search`, `where.terms`, `orderby` and `order` to `core/content-query`.
  *
  * What Albert's Find Posts and Find Pages filter on beyond core. They are set on
- * core's own post query, recognised by its post type and sticky-free listing,
- * until core starts rendering the first post: queries made while rendering
- * content (a Query Loop block) are not core's listing and are left alone. Core's
- * per-post read check still decides what is returned.
+ * core's own listing only: the query for the requested page, and the count query
+ * core runs when that page is empty. Any other query, before or while core
+ * renders a post (a Query Loop block), is left alone. Core's per-post read check
+ * still decides what is returned.
+ *
+ * A search or term filter matches on what a post says, so its total would tell
+ * a caller about posts they cannot read. Without the right to edit others' posts
+ * a caller searches only published posts (and private ones they may read) and
+ * their own, and never the text of others' password-protected posts.
  *
  * @since 1.7.0
  */
@@ -148,6 +153,18 @@ final class ContentQueryFilters implements CoreAbilityExtension {
 			}
 		}
 
+		// A term that sanitises to nothing would silently list everything.
+		if ( isset( $extra['search'] ) && self::term( $extra ) === '' ) {
+			return new WP_Error(
+				'content_invalid_filter',
+				'The search must contain text.',
+				[
+					'status' => 400,
+					'params' => [ 'where[search]' => 'empty' ],
+				]
+			);
+		}
+
 		$searches = isset( $extra['search'] ) || isset( $input['where']['search'] );
 		if ( ( $extra['orderby'] ?? '' ) === 'relevance' && ! $searches ) {
 			return new WP_Error(
@@ -172,10 +189,9 @@ final class ContentQueryFilters implements CoreAbilityExtension {
 	 * @since 1.7.0
 	 */
 	public function start( array $extra, array $input ): Closure {
-		$type   = (string) ( $input['where']['type'] ?? '' );
-		$search = isset( $extra['search'] ) ? sanitize_text_field( (string) $extra['search'] ) : '';
-		$guard  = $search !== '' ? ProtectedContent::search_guard( $type ) : null;
-
+		$type      = (string) ( $input['where']['type'] ?? '' );
+		$page      = max( 1, (int) ( $input['pagination']['page'] ?? 1 ) );
+		$search    = self::term( $extra );
 		$tax_query = [];
 		foreach ( (array) ( $extra['terms'] ?? [] ) as $taxonomy => $ids ) {
 			$tax_query[] = [
@@ -186,10 +202,19 @@ final class ContentQueryFilters implements CoreAbilityExtension {
 			];
 		}
 
-		$shape = static function ( WP_Query $query ) use ( $type, $search, $tax_query, $extra ): void {
+		$guard = $search !== '' ? ProtectedContent::search_guard( $type ) : null;
+		$limit = $search !== '' || $tax_query !== [] ? self::visibility_clause( $type ) : '';
+		$ours  = [];
+
+		$shape = static function ( WP_Query $query ) use ( $type, $page, $search, $tax_query, $extra, &$ours, &$shape ): void {
 			if ( $query->get( 'post_type' ) !== $type || ! $query->get( 'ignore_sticky_posts' ) ) {
 				return;
 			}
+			$count = $query->get( 'fields' ) === 'ids' && (int) $query->get( 'posts_per_page' ) === 1 && ! $query->get( 'paged' );
+			if ( ! $count && (int) $query->get( 'paged' ) !== $page ) {
+				return;
+			}
+
 			if ( $search !== '' ) {
 				$query->set( 's', $search );
 			}
@@ -203,24 +228,78 @@ final class ContentQueryFilters implements CoreAbilityExtension {
 			if ( isset( $extra['order'] ) ) {
 				$query->set( 'order', strtoupper( (string) $extra['order'] ) );
 			}
-		};
+			$ours[ spl_object_id( $query ) ] = true;
 
-		$stop = static function () use ( &$stop, $shape, $guard ): void {
-			remove_action( 'pre_get_posts', $shape, PHP_INT_MAX );
-			remove_action( 'the_post', $stop, PHP_INT_MIN );
-			if ( $guard !== null ) {
-				remove_filter( 'posts_search', $guard );
+			// Core counts again only when a page past the first comes back empty.
+			if ( $count || $page === 1 ) {
+				remove_action( 'pre_get_posts', $shape, PHP_INT_MAX );
 			}
 		};
 
+		$where = static function ( $clause, $query ) use ( $limit, &$ours ) {
+			return is_string( $clause ) && $query instanceof WP_Query && isset( $ours[ spl_object_id( $query ) ] ) ? $clause . $limit : $clause;
+		};
+
+		$protect = static function ( $clause, $query ) use ( $guard, &$ours ) {
+			return $guard !== null && $query instanceof WP_Query && isset( $ours[ spl_object_id( $query ) ] ) ? $guard( $clause ) : $clause;
+		};
+
+		$stop = static function () use ( &$stop, $shape, $where, $protect ): void {
+			remove_action( 'pre_get_posts', $shape, PHP_INT_MAX );
+			remove_filter( 'posts_where', $where, PHP_INT_MAX );
+			remove_filter( 'posts_search', $protect, PHP_INT_MAX );
+			remove_action( 'the_post', $stop, PHP_INT_MIN );
+		};
+
 		add_action( 'pre_get_posts', $shape, PHP_INT_MAX );
+		if ( $limit !== '' ) {
+			add_filter( 'posts_where', $where, PHP_INT_MAX, 2 );
+		}
+		if ( $guard !== null ) {
+			add_filter( 'posts_search', $protect, PHP_INT_MAX, 2 );
+		}
 		// Core sets up each post before rendering it: from then on, queries are not its listing.
 		add_action( 'the_post', $stop, PHP_INT_MIN );
-		if ( $guard !== null ) {
-			add_filter( 'posts_search', $guard );
-		}
 
 		return $stop;
+	}
+
+	/**
+	 * The search term as it reaches the query.
+	 *
+	 * @param array<string, mixed> $extra The extra input.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	private static function term( array $extra ): string {
+		return trim( sanitize_text_field( (string) ( $extra['search'] ?? '' ) ) );
+	}
+
+	/**
+	 * The SQL that keeps a search to posts the caller may read, or '' when they may read all.
+	 *
+	 * @param string $type The post type.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	private static function visibility_clause( string $type ): string {
+		$object = get_post_type_object( $type );
+		if ( ! $object || current_user_can( $object->cap->edit_others_posts ) ) {
+			return '';
+		}
+
+		global $wpdb;
+
+		$statuses = array_values( get_post_stati( [ 'public' => true ] ) );
+		if ( current_user_can( $object->cap->read_private_posts ) ) {
+			$statuses[] = 'private';
+		}
+		$placeholders = implode( ', ', array_fill( 0, count( $statuses ), '%s' ) );
+
+		// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The placeholders are built for the statuses.
+		return $wpdb->prepare( " AND ( {$wpdb->posts}.post_status IN ( {$placeholders} ) OR {$wpdb->posts}.post_author = %d )", ...array_merge( $statuses, [ get_current_user_id() ] ) );
 	}
 
 	/**

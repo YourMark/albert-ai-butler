@@ -98,7 +98,31 @@ final class UsersQuerySearch implements CoreAbilityExtension {
 	 * @since 1.7.0
 	 */
 	public function check( array $extra, array $input ): ?WP_Error {
-		return null;
+		// A term that sanitises to nothing would silently list everyone.
+		if ( self::term( $extra ) !== '' ) {
+			return null;
+		}
+
+		return new WP_Error(
+			'users_invalid_filter',
+			'The search must contain text.',
+			[
+				'status' => 400,
+				'params' => [ 'where[search]' => 'empty' ],
+			]
+		);
+	}
+
+	/**
+	 * The search term as it reaches the query, without the `*` WP_User_Query reads as a wildcard.
+	 *
+	 * @param array<string, mixed> $extra The extra input.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	private static function term( array $extra ): string {
+		return trim( sanitize_text_field( (string) ( $extra['search'] ?? '' ) ), "* \t\n\r\0\x0B" );
 	}
 
 	/**
@@ -111,7 +135,7 @@ final class UsersQuerySearch implements CoreAbilityExtension {
 	 */
 	public function start( array $extra, array $input ): Closure {
 		$this->notice = '';
-		$term         = trim( sanitize_text_field( (string) ( $extra['search'] ?? '' ) ) );
+		$term         = self::term( $extra );
 		if ( $term === '' ) {
 			return static function (): void {};
 		}

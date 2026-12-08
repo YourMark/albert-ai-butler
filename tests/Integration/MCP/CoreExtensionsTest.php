@@ -473,6 +473,97 @@ class CoreExtensionsTest extends TestCase {
 	}
 
 	/**
+	 * Search cannot probe the text of drafts the caller cannot read; an editor still finds them.
+	 *
+	 * @return void
+	 */
+	public function test_content_search_cannot_probe_others_drafts(): void {
+		$author = self::factory()->user->create( [ 'role' => 'author' ] );
+		self::factory()->post->create(
+			[
+				'post_author'  => $author,
+				'post_status'  => 'draft',
+				'post_content' => 'unreleasedword',
+			]
+		);
+		$input = [
+			'where' => [
+				'type'   => 'post',
+				'status' => [ 'draft' ],
+				'search' => 'unreleasedword',
+			],
+		];
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'contributor' ] ) );
+		$contributor = $this->call( 'core/content-query', $input, Server::SERVER_ID );
+		$this->assertSame( 0, $contributor['data']['pagination']['total'] );
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
+		$editor = $this->call( 'core/content-query', $input, Server::SERVER_ID );
+		$this->assertSame( 1, $editor['data']['pagination']['total'] );
+	}
+
+	/**
+	 * A search that sanitises to nothing is refused instead of listing everything.
+	 *
+	 * @return void
+	 */
+	public function test_an_empty_search_is_refused(): void {
+		foreach ( [ '<b></b>', '*', ' * ' ] as $term ) {
+			$this->assertInstanceOf( WP_Error::class, $this->call( 'core/users-query', $this->users_input( $term ), Server::SERVER_ID ), $term );
+		}
+
+		$content = $this->call(
+			'core/content-query',
+			[
+				'where' => [
+					'type'   => 'post',
+					'search' => '<b></b>',
+				],
+			],
+			Server::SERVER_ID
+		);
+		$this->assertInstanceOf( WP_Error::class, $content );
+	}
+
+	/**
+	 * Another post query running while core's ability runs keeps its own arguments.
+	 *
+	 * @return void
+	 */
+	public function test_an_unrelated_post_query_is_left_alone(): void {
+		self::factory()->post->create( [ 'post_title' => 'Cinnamon' ] );
+		$seen  = null;
+		$other = static function ( string $name ) use ( &$seen ): void {
+			if ( $name === 'core/content-query' ) {
+				$query = new \WP_Query(
+					[
+						'post_type'           => 'post',
+						'ignore_sticky_posts' => true,
+						'posts_per_page'      => 5,
+					]
+				);
+				$seen  = $query->get( 's' );
+			}
+		};
+		add_action( 'wp_before_execute_ability', $other, 20 );
+
+		$result = $this->call(
+			'core/content-query',
+			[
+				'where' => [
+					'type'   => 'post',
+					'search' => 'cinnamon',
+				],
+			],
+			Server::SERVER_ID
+		);
+
+		$this->assertSame( 1, $result['data']['pagination']['total'] );
+		$this->assertSame( '', $seen );
+	}
+
+	/**
 	 * Users-query input for a search.
 	 *
 	 * @param string $term The search term.

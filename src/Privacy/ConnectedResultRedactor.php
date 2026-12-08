@@ -51,9 +51,10 @@ class ConnectedResultRedactor implements Hookable {
 	 *
 	 * WordPress 7.2's queries, and `get-user-info` (6.9), which returns the
 	 * connected user. Their people are masked as Albert's own `find-users`
-	 * masks users, rather than with the short list kept for unknown shapes. `''` means every record in the result is a person, so a
-	 * bare `{ id, name }` public author is masked too; a key names the nested
-	 * record that is, and the rest of the result gets the short list.
+	 * masks users, rather than with the short list kept for unknown shapes.
+	 * `''` means every record in the result is a person, so a bare
+	 * `{ id, name }` public author is masked too; a key names the nested record
+	 * that is, and the rest of the result gets the short list.
 	 *
 	 * @since 1.7.0
 	 * @var array<string, string>
