@@ -184,6 +184,7 @@ Website: https://yourmark.nl
 - Add your own lines under one of Albert's or an add-on's skills, and keep getting their updates. Or replace the whole text; when the maker then updates it, compare both side by side and use the new version (your text stays as your own lines) or keep yours.
 - Switch any skill on or off from the Skills list, and see a short reason when a skill cannot be used now. Each skill keeps a history of your saved versions.
 - The Abilities screen shows the skills sent along with each ability, and lets you link or unlink your own skills there.
+- Skills reach your assistant right before it uses the abilities they are about: a short guide comes in full, a longer one, such as the menus and block editor guides, as a pointer to read it first.
 
 **Improvements**
 
@@ -213,6 +214,7 @@ Website: https://yourmark.nl
 - Owner skills, additions and customised copies are stored in a private `albert_skill` post type with revisions, and switched-off skills in `albert_disabled_skills`. Neither, nor a skill's revisions, can be written or deleted over an assistant connection, and the revision abilities treat a skill post as not found; uninstall removes both. A refused write fires `albert/safe_mode/skill_write_blocked`.
 - New filters `albert/skills/templates` (add starting texts for new skills) and `albert/skills/editable` (refuse edits to a skill's text with a reason; never consulted by the on/off switch), and the action `albert/skills/changed` (slug, what changed, user) for every change the owner makes to a skill.
 - Abilities screen rows carry `skills`, the skills sent along with that ability; the payload carries `ownSkills`.
+- New filter `albert/skills/ability_links` and action `albert/skills/served`.
 
 **Credits**
 
