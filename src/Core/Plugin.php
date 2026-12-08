@@ -110,6 +110,7 @@ use Albert\Logging\Logger;
 use Albert\Logging\ExecutionObserver;
 use Albert\Logging\Repository as LoggingRepository;
 use Albert\MCP\AdapterHealth as McpAdapterHealth;
+use Albert\MCP\ClientDiagnostics;
 use Albert\MCP\Server as McpServer;
 use Albert\MCP\Skills\OwnerSkills;
 use Albert\Media\UploadLinks\UploadLinkController;
@@ -381,6 +382,9 @@ class Plugin {
 
 		// Say why assistants cannot connect when OpenSSL could not create the signing keys.
 		( new KeyHealth() )->register_hooks();
+
+		// What each connected client reports about itself, for Site Health and native skills.
+		( new ClientDiagnostics() )->register_hooks();
 
 		// Register MCP server (uses OAuth for authentication).
 		( new McpServer() )->register_hooks();
