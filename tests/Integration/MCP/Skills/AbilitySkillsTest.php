@@ -120,6 +120,24 @@ class AbilitySkillsTest extends TestCase {
 	}
 
 	/**
+	 * What each of Albert's own skills becomes, so the claim cannot drift from the text.
+	 *
+	 * @return void
+	 */
+	public function test_bundled_skills_inline_or_pointer(): void {
+		$expected = [
+			'block-editor' => 'pointer',
+			'menus'        => 'pointer',
+		];
+
+		foreach ( $expected as $slug => $mode ) {
+			$skill = SkillRegistry::get( $slug );
+			$this->assertNotNull( $skill, $slug );
+			$this->assertSame( $mode, mb_strlen( $skill->body() ) <= AbilitySkills::INLINE_MAX ? 'inline' : 'pointer', $slug );
+		}
+	}
+
+	/**
 	 * With the budget spent on inline bodies, the rest are listed by name only.
 	 *
 	 * @return void

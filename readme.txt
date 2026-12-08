@@ -240,7 +240,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 **Features**
 
-* Skills reach your assistant right before it uses the abilities they are about: the menus guide comes with the menu tools, and the post and page tools point to the block editor guide.
+* Skills reach your assistant right before it uses the abilities they are about: a short guide comes in full, a longer one, such as the menus and block editor guides, as a pointer to read it first.
 
 **Improvements**
 
