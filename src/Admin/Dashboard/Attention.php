@@ -355,7 +355,7 @@ class Attention {
 					$failed['count'],
 					$days
 				),
-				'detail'      => __( 'The Changes screen says why for each one. Albert records everything else as usual.', 'albert-ai-butler' ),
+				'detail'      => __( 'The Changes screen says why for each one it could list; a few may have left no record at all. Albert records everything else as usual.', 'albert-ai-butler' ),
 				'action'      => [
 					'label' => __( 'Open Changes', 'albert-ai-butler' ),
 					'url'   => admin_url( 'admin.php?page=' . ChangesPage::PAGE_SLUG ),

@@ -348,7 +348,7 @@ export default function ChangesApp() {
 						</p>
 						<p>
 							{ __(
-								'Each one says why below. Albert records everything else as usual.',
+								'Each one listed below says why; a few may have left no record at all. Albert records everything else as usual.',
 								'albert-ai-butler'
 							) }
 						</p>
