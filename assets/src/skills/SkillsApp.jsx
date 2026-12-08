@@ -306,12 +306,34 @@ export default function SkillsApp() {
 						<div className="albert-skills__summary-row">
 							<p className="albert-skills__summary">
 								<span>
-									<strong>{ items.length }</strong>{ ' ' }
-									{ __( 'skills', 'albert-ai-butler' ) }
+									{ createInterpolateElement(
+										sprintf(
+											/* translators: %s: number of skills, wrapped in <strong>. */
+											_n(
+												'<strong>%s</strong> skill',
+												'<strong>%s</strong> skills',
+												items.length,
+												'albert-ai-butler'
+											),
+											items.length
+										),
+										{ strong: <strong /> }
+									) }
 								</span>
 								<span>
-									<strong>{ offCount }</strong>{ ' ' }
-									{ __( 'switched off', 'albert-ai-butler' ) }
+									{ createInterpolateElement(
+										sprintf(
+											/* translators: %s: number of skills switched off, wrapped in <strong>. */
+											_n(
+												'<strong>%s</strong> switched off',
+												'<strong>%s</strong> switched off',
+												offCount,
+												'albert-ai-butler'
+											),
+											offCount
+										),
+										{ strong: <strong /> }
+									) }
 								</span>
 							</p>
 						</div>
