@@ -115,7 +115,7 @@ class NoteInputTest extends TestCase {
 	}
 
 	/**
-	 * A note alone is not a change: update-post refuses `{id, note}`.
+	 * A note alone is not a change: `{id, note}` runs as in 1.6.0 and says nothing changed.
 	 *
 	 * @return void
 	 */
@@ -129,9 +129,20 @@ class NoteInputTest extends TestCase {
 			]
 		);
 
-		$this->assertWPError( $result );
-		$this->assertSame( 'ability_invalid_input', $result->get_error_code() );
+		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
+		$this->assertFalse( $result['changed'] );
+		$this->assertSame( NoteInput::NOTHING_CHANGED, $result['message'] );
 		$this->assertSame( 'Kept', get_post( $post_id )->post_excerpt );
+
+		$page_id = self::factory()->post->create( [ 'post_type' => 'page' ] );
+		$page    = wp_get_ability( 'albert/update-page' )->execute(
+			[
+				'id'   => $page_id,
+				'note' => 'Tidy up',
+			]
+		);
+		$this->assertIsArray( $page, is_wp_error( $page ) ? $page->get_error_message() : '' );
+		$this->assertFalse( $page['changed'] );
 	}
 
 	/**
@@ -151,11 +162,12 @@ class NoteInputTest extends TestCase {
 		);
 
 		$this->assertIsArray( $result );
+		$this->assertArrayNotHasKey( 'changed', $result );
 		$this->assertSame( '', get_post( $post_id )->post_excerpt );
 	}
 
 	/**
-	 * Update-media refuses `{id, note}` too.
+	 * Update-media takes `{id, note}` as a no-op too, and says so.
 	 *
 	 * @return void
 	 */
@@ -169,8 +181,9 @@ class NoteInputTest extends TestCase {
 			]
 		);
 
-		$this->assertWPError( $result );
-		$this->assertSame( 'ability_invalid_input', $result->get_error_code() );
+		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
+		$this->assertFalse( $result['updated'] );
+		$this->assertSame( NoteInput::NOTHING_CHANGED, $result['message'] );
 	}
 
 	/**
