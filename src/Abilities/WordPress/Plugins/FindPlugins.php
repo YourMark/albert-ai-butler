@@ -169,9 +169,19 @@ class FindPlugins extends BaseAbility {
 		$available = is_object( $updates ) && isset( $updates->response ) && is_array( $updates->response ) ? $updates->response : [];
 		$last      = is_object( $updates ) && ! empty( $updates->last_checked ) ? (int) $updates->last_checked : 0;
 
+		$hide_network = $this->hides_network_plugins();
+
 		$plugins = [];
-		foreach ( get_plugins() as $file => $data ) {
-			$row = $this->to_row( (string) $file, $data, $checked, $available );
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's hook: a plugin hidden from the Plugins screen stays hidden here.
+		foreach ( (array) apply_filters( 'all_plugins', get_plugins() ) as $file => $data ) {
+			$file = (string) $file;
+			$data = (array) $data;
+
+			if ( $hide_network && $this->is_network_plugin( $file, $data ) ) {
+				continue;
+			}
+
+			$row = $this->to_row( $file, $data, $checked, $available );
 
 			if ( ! $this->matches( $row, $status ) ) {
 				continue;
@@ -185,6 +195,41 @@ class FindPlugins extends BaseAbility {
 			'total'              => count( $plugins ),
 			'updates_checked_at' => $last > 0 ? gmdate( 'Y-m-d\TH:i:s\Z', $last ) : null,
 		];
+	}
+
+	/**
+	 * Whether the Plugins screen hides network plugins from this user.
+	 *
+	 * A site administrator on a network sees neither network-active plugins nor
+	 * inactive network-only ones unless the network allows it.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	private function hides_network_plugins(): bool {
+		if ( ! is_multisite() ) {
+			return false;
+		}
+
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's hook, read as the Plugins screen reads it.
+		return ! apply_filters( 'show_network_active_plugins', current_user_can( 'manage_network_plugins' ) );
+	}
+
+	/**
+	 * Whether a plugin belongs to the network rather than this site.
+	 *
+	 * The `Network` header is read from the list rather than through
+	 * is_network_only_plugin(), which reads each plugin file from disk again.
+	 *
+	 * @param string               $file The plugin file.
+	 * @param array<string, mixed> $data Its header data from get_plugins().
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	private function is_network_plugin( string $file, array $data ): bool {
+		return is_plugin_active_for_network( $file )
+			|| ( ! empty( $data['Network'] ) && ! is_plugin_active( $file ) );
 	}
 
 	/**
