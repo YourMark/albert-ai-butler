@@ -331,6 +331,37 @@ class NativeSkillsTest extends TestCase {
 	}
 
 	/**
+	 * More skills than a page hold come in pages; a cursor this server did not issue is refused.
+	 *
+	 * @return void
+	 */
+	public function test_skills_list_pages(): void {
+		add_filter(
+			'albert/skills/registry',
+			static function ( array $skills ): array {
+				foreach ( range( 1, NativeSkills::PAGE_SIZE ) as $n ) {
+					$skills[ 'paged-' . $n ] = [
+						'summary' => 'Skill number ' . $n . '.',
+						'body'    => 'Body.',
+					];
+				}
+				return $skills;
+			},
+			20
+		);
+
+		$first = $this->call( 'skills/list' )['data']['result'];
+		$this->assertCount( NativeSkills::PAGE_SIZE, $first['skills'] );
+		$this->assertSame( (string) NativeSkills::PAGE_SIZE, $first['nextCursor'] );
+
+		$second = $this->call( 'skills/list', [ 'cursor' => $first['nextCursor'] ] )['data']['result'];
+		$this->assertCount( 1, $second['skills'] );
+		$this->assertArrayNotHasKey( 'nextCursor', $second );
+
+		$this->assertSame( -32602, $this->call( 'skills/list', [ 'cursor' => 'abc' ] )['data']['error']['code'] );
+	}
+
+	/**
 	 * When the adapter declares the extension itself, Albert leaves its declaration alone.
 	 *
 	 * @return void
