@@ -25,6 +25,7 @@ use WP_REST_Response;
  *
  * @covers \Albert\Core\AbilitySwitch
  * @covers \Albert\Admin\Rest\AbilitiesController::switch_to_replacement
+ * @covers \Albert\Admin\Rest\AbilitiesController::switch_offer
  * @covers \Albert\Admin\AbilitiesPayload::row
  */
 class AbilitiesSwitchRouteTest extends TestCase {
@@ -139,11 +140,12 @@ class AbilitiesSwitchRouteTest extends TestCase {
 	 * A POST to the route.
 	 *
 	 * @param array<string, mixed> $params Body parameters.
+	 * @param string               $method HTTP method.
 	 *
 	 * @return WP_REST_Response
 	 */
-	private function post( array $params ): WP_REST_Response {
-		$request = new WP_REST_Request( 'POST', '/albert/v1/abilities/switch' );
+	private function post( array $params, string $method = 'POST' ): WP_REST_Response {
+		$request = new WP_REST_Request( $method, '/albert/v1/abilities/switch' );
 		foreach ( $params as $key => $value ) {
 			$request->set_param( $key, $value );
 		}
@@ -218,7 +220,47 @@ class AbilitiesSwitchRouteTest extends TestCase {
 	}
 
 	/**
-	 * Add-ons' items reach the row and the action; a choice left out keeps its default.
+	 * The dialog reads the offer as it stands, not as the row had it at page load.
+	 *
+	 * @return void
+	 */
+	public function test_get_returns_the_offer_as_it_is_now(): void {
+		$at_load = AbilitiesPayload::row( 'albert/view-user' )['switch'];
+		AbilitiesState::set_enabled( 'albert/find-users', false );
+
+		$response = $this->post( [ 'from' => 'albert/view-user' ], 'GET' );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( [ 'albert/view-user', 'albert/find-users' ], array_column( $at_load['from'], 'id' ) );
+		$this->assertSame( [ 'albert/view-user' ], array_column( $response->get_data()['from'], 'id' ) );
+		$this->assertSame( 404, $this->post( [ 'from' => 'albert/find-users' ], 'GET' )->get_status(), 'Switched off: nothing to switch.' );
+	}
+
+	/**
+	 * A replacement `albert/abilities/disabled_list` keeps off is not offered; the message then says to switch it on.
+	 *
+	 * Beside a Switch button the message is the deprecation alone.
+	 *
+	 * @return void
+	 */
+	public function test_no_switch_to_a_replacement_forced_off(): void {
+		$this->assertSame( 'It keeps working, and will be removed in a future release.', AbilitiesPayload::row( 'albert/view-user' )['deprecated']['message'] );
+
+		$force_off = static fn( array $disabled ): array => [ ...$disabled, 'core/users-query' ];
+		add_filter( 'albert/abilities/disabled_list', $force_off );
+
+		$this->assertNull( AbilitySwitch::group( 'albert/view-user' ) );
+		$row = AbilitiesPayload::row( 'albert/view-user' );
+		$this->assertNull( $row['switch'] );
+		$this->assertStringContainsString( 'Switch on Query Users (core/users-query)', $row['deprecated']['message'] );
+		$this->assertSame( 404, $this->post( [ 'from' => 'albert/view-user' ] )->get_status() );
+
+		remove_filter( 'albert/abilities/disabled_list', $force_off );
+		$this->assertNotNull( AbilitySwitch::group( 'albert/view-user' ) );
+	}
+
+	/**
+	 * Add-ons' items reach the row and the action; a choice left out, or for an item with nothing to copy, is false.
 	 *
 	 * @return void
 	 */
@@ -235,6 +277,12 @@ class AbilitiesSwitchRouteTest extends TestCase {
 						'manual'  => [ 'Editors differ.', 3 ],
 					];
 				}
+				$items[] = [
+					'id'      => 'note',
+					'label'   => 'Nothing to copy.',
+					'copy'    => false,
+					'checked' => true,
+				];
 				$items[] = [ 'label' => 'No id: dropped.' ];
 
 				return $items;
@@ -247,15 +295,18 @@ class AbilitiesSwitchRouteTest extends TestCase {
 		$this->assertSame( 'core/users-query', $offer['to'] );
 		$this->assertSame( 'Query Users', $offer['toLabel'] );
 		$this->assertSame( [ 'albert/view-user', 'albert/find-users' ], array_column( $offer['from'], 'id' ) );
-		$this->assertSame( [ 'rules:albert/view-user', 'rules:albert/find-users' ], array_column( $offer['items'], 'id' ) );
+		$this->assertSame( [ 'rules:albert/view-user', 'rules:albert/find-users', 'note' ], array_column( $offer['items'], 'id' ) );
 		$this->assertSame( [ 'Editors differ.' ], $offer['items'][0]['manual'] );
-		$this->assertFalse( $offer['rulesNotCopied'] );
+		$this->assertSame( [ true, true, false ], array_column( $offer['items'], 'copy' ) );
+		$this->assertFalse( $offer['items'][2]['checked'], 'Nothing to copy: never ticked.' );
+		$this->assertNull( $offer['rulesNotCopied'] );
 
 		$this->post(
 			[
 				'from'    => 'albert/view-user',
 				'choices' => [
-					'rules:albert/find-users' => false,
+					'rules:albert/find-users' => true,
+					'note'                    => true,
 					'unknown'                 => true,
 				],
 			]
@@ -263,20 +314,23 @@ class AbilitiesSwitchRouteTest extends TestCase {
 
 		$this->assertSame(
 			[
-				'rules:albert/view-user'  => true,
-				'rules:albert/find-users' => false,
+				'rules:albert/view-user'  => false,
+				'rules:albert/find-users' => true,
+				'note'                    => false,
 			],
 			$this->switched[0][2]
 		);
 	}
 
 	/**
-	 * Premium rules in the group without items, as an older Premium leaves them, are named as not copied.
+	 * Premium rules in the group that nothing copies are named, whatever other add-ons add.
+	 *
+	 * Albert Premium is not loaded here, so its rules are those of an inactive Premium.
 	 *
 	 * @return void
 	 */
 	public function test_says_when_rules_are_not_copied(): void {
-		$this->assertFalse( AbilitiesPayload::row( 'albert/view-user' )['switch']['rulesNotCopied'] );
+		$this->assertNull( AbilitiesPayload::row( 'albert/view-user' )['switch']['rulesNotCopied'] );
 
 		update_option(
 			CoreAbilityOverlap::PREMIUM_RULES_OPTION,
@@ -288,7 +342,18 @@ class AbilitiesSwitchRouteTest extends TestCase {
 			]
 		);
 
-		$this->assertTrue( AbilitiesPayload::row( 'albert/view-user' )['switch']['rulesNotCopied'] );
+		add_filter(
+			'albert/abilities/switch_items',
+			static fn( array $items ): array => [
+				...$items,
+				[
+					'id'    => 'other-add-on',
+					'label' => 'Another add-on\'s item.',
+				],
+			]
+		);
+
+		$this->assertSame( 'inactive', AbilitiesPayload::row( 'albert/view-user' )['switch']['rulesNotCopied'] );
 	}
 
 	/**
@@ -344,10 +409,12 @@ class AbilitiesSwitchRouteTest extends TestCase {
 
 		ConnectionContext::set( 'client-1' );
 		$this->assertSame( 403, $this->post( [ 'from' => 'albert/view-user' ] )->get_status(), 'Not over a connection.' );
+		$this->assertSame( 403, $this->post( [ 'from' => 'albert/view-user' ], 'GET' )->get_status(), 'Not over a connection.' );
 		ConnectionContext::reset();
 
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
 		$this->assertSame( 403, $this->post( [ 'from' => 'albert/view-user' ] )->get_status() );
+		$this->assertSame( 403, $this->post( [ 'from' => 'albert/view-user' ], 'GET' )->get_status() );
 
 		$this->assertFalse( AbilitiesState::is_enabled( 'core/users-query' ) );
 		$this->assertTrue( AbilitiesState::is_enabled( 'albert/view-user' ) );

@@ -169,11 +169,12 @@ class Deprecations implements Hookable {
 	 * What the owner reads: that it goes, and what to do about it here.
 	 *
 	 * @param Deprecation $deprecation From {@see self::get()}.
+	 * @param bool        $has_switch  Whether a Switch button beside it says what to switch on.
 	 *
 	 * @return string
 	 * @since 1.7.0
 	 */
-	public static function owner_message( Deprecation $deprecation ): string {
+	public static function owner_message( Deprecation $deprecation, bool $has_switch = false ): string {
 		$removal     = __( 'It keeps working, and will be removed in a future release.', 'albert-ai-butler' );
 		$replacement = wp_has_ability( $deprecation->replacement ) ? wp_get_ability( $deprecation->replacement ) : null;
 		$name        = $replacement !== null
@@ -189,6 +190,9 @@ class Deprecations implements Hookable {
 					/* translators: %s: the ability to use instead */
 					: sprintf( __( 'Use %s instead.', 'albert-ai-butler' ), $name ) );
 			case Deprecation::SWITCH_ON:
+				if ( $has_switch ) {
+					return $removal;
+				}
 				/* translators: %s: the ability to use instead */
 				return $removal . ' ' . sprintf( __( 'Switch on %s and use it instead.', 'albert-ai-butler' ), $name );
 			case Deprecation::UPCOMING:

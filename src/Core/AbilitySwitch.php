@@ -26,7 +26,18 @@ use WP_Error;
 final class AbilitySwitch {
 
 	/**
+	 * Albert Premium's class that copies its rules on a switch (1.2.0 and later).
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
+	private const PREMIUM_COPIES_RULES = 'AlbertPremium\\Permissions\\SwitchRules';
+
+	/**
 	 * The replacement for an ability and the switched-on abilities it takes over, or null when there is nothing to switch to.
+	 *
+	 * Null as well when `$from` is switched off, or when `albert/abilities/disabled_list`
+	 * keeps the replacement off whatever its switch says.
 	 *
 	 * @param string $from A deprecated ability.
 	 *
@@ -35,13 +46,17 @@ final class AbilitySwitch {
 	 */
 	public static function group( string $from ): ?array {
 		$declared = Deprecations::declared();
-		if ( ! isset( $declared[ $from ] ) || ! self::switchable( $from, $declared[ $from ] ) ) {
+		$disabled = AbilitiesState::disabled();
+		if ( ! isset( $declared[ $from ] ) || in_array( $from, $disabled, true ) || ! self::switchable( $from, $declared[ $from ] ) ) {
 			return null;
 		}
 
-		$to       = $declared[ $from ]->replacement;
-		$disabled = AbilitiesState::disabled();
-		$ids      = [ $from ];
+		$to = $declared[ $from ]->replacement;
+		if ( self::forced_off( $to, $disabled ) ) {
+			return null;
+		}
+
+		$ids = [ $from ];
 		foreach ( $declared as $id => $deprecation ) {
 			if ( $id !== $from && $deprecation->replacement === $to && ! in_array( $id, $disabled, true ) && self::switchable( $id, $deprecation ) ) {
 				$ids[] = $id;
@@ -59,7 +74,7 @@ final class AbilitySwitch {
 	 *
 	 * @param string $from A deprecated ability.
 	 *
-	 * @return array{to: string, toLabel: string, from: list<array{id: string, label: string}>, items: list<array{id: string, label: string, detail: string, checked: bool, manual: list<string>}>, rulesNotCopied: bool}|null
+	 * @return array{to: string, toLabel: string, from: list<array{id: string, label: string}>, items: list<array{id: string, label: string, detail: string, copy: bool, checked: bool, manual: list<string>}>, rulesNotCopied: string|null}|null
 	 * @since 1.7.0
 	 */
 	public static function offer( string $from ): ?array {
@@ -81,16 +96,31 @@ final class AbilitySwitch {
 				$group['from']
 			),
 			'items'          => $items,
-			// An Albert Premium without the filter (before 1.2.0) leaves its rules behind.
-			'rulesNotCopied' => $items === [] && array_filter( $group['from'], [ CoreAbilityOverlap::class, 'has_premium_rules' ] ) !== [],
+			'rulesNotCopied' => self::rules_not_copied( $group['from'] ),
 		];
+	}
+
+	/**
+	 * Why Albert Premium's rules in the group are not copied: `update` for a Premium before 1.2.0, `inactive` when only its option remains; null when they are, or there are none.
+	 *
+	 * @param list<string> $from_ids The abilities to switch off.
+	 *
+	 * @return string|null
+	 * @since 1.7.0
+	 */
+	private static function rules_not_copied( array $from_ids ): ?string {
+		if ( class_exists( self::PREMIUM_COPIES_RULES ) || array_filter( $from_ids, [ CoreAbilityOverlap::class, 'has_premium_rules' ] ) === [] ) {
+			return null;
+		}
+
+		return class_exists( 'AlbertPremium\\AlbertPremiumService' ) ? 'update' : 'inactive';
 	}
 
 	/**
 	 * Switch the replacement on and the group off, then tell add-ons.
 	 *
 	 * @param string              $from    A deprecated ability.
-	 * @param array<mixed, mixed> $choices The dialog's checkboxes, by item id; an item left out keeps its default.
+	 * @param array<mixed, mixed> $choices The dialog's checkboxes, by item id; an item left out is unticked, so nothing copies that the owner did not see.
 	 *
 	 * @return array{to: string, from: list<string>}|WP_Error The switched group.
 	 * @since 1.7.0
@@ -107,12 +137,11 @@ final class AbilitySwitch {
 
 		$chosen = [];
 		foreach ( self::items( $group['from'], $group['to'] ) as $item ) {
-			$chosen[ $item['id'] ] = isset( $choices[ $item['id'] ] ) ? (bool) $choices[ $item['id'] ] : $item['checked'];
+			$chosen[ $item['id'] ] = $item['copy'] && ! empty( $choices[ $item['id'] ] );
 		}
 
 		// Saving the toggles is what outranks a default-off replacement (CoreAbilityOverlap::off_by_default()).
-		AbilitiesState::set_enabled_bulk( [ $group['to'] ], true );
-		AbilitiesState::set_enabled_bulk( $group['from'], false );
+		AbilitiesState::set_switches( [ $group['to'] ], $group['from'] );
 
 		/**
 		 * Fires after the owner switched from deprecated abilities to their replacement.
@@ -134,16 +163,17 @@ final class AbilitySwitch {
 	 * @param list<string> $from_ids The abilities to switch off.
 	 * @param string       $to_id    The replacement.
 	 *
-	 * @return list<array{id: string, label: string, detail: string, checked: bool, manual: list<string>}>
+	 * @return list<array{id: string, label: string, detail: string, copy: bool, checked: bool, manual: list<string>}>
 	 * @since 1.7.0
 	 */
 	private static function items( array $from_ids, string $to_id ): array {
 		/**
 		 * Filters the choices the Switch dialog offers, one checkbox each.
 		 *
-		 * Each item is `{ id, label, detail, checked, manual }`: `manual` lists
-		 * what cannot be carried over and the owner sets by hand. The choices
-		 * reach `albert/abilities/switched` keyed by `id`.
+		 * Each item is `{ id, label, detail, copy, checked, manual }`: `manual`
+		 * lists what cannot be carried over and the owner sets by hand. An item
+		 * with `copy` false has nothing to carry over and shows as a note, not
+		 * a checkbox. The choices reach `albert/abilities/switched` keyed by `id`.
 		 *
 		 * @since 1.7.0
 		 *
@@ -158,11 +188,13 @@ final class AbilitySwitch {
 			if ( ! is_array( $item ) || ! is_string( $item['id'] ?? null ) || $item['id'] === '' || ! is_string( $item['label'] ?? null ) ) {
 				continue;
 			}
+			$copy                 = (bool) ( $item['copy'] ?? true );
 			$items[ $item['id'] ] = [
 				'id'      => $item['id'],
 				'label'   => $item['label'],
 				'detail'  => is_string( $item['detail'] ?? null ) ? $item['detail'] : '',
-				'checked' => (bool) ( $item['checked'] ?? true ),
+				'copy'    => $copy,
+				'checked' => $copy && (bool) ( $item['checked'] ?? true ),
 				'manual'  => array_values( array_filter( (array) ( $item['manual'] ?? [] ), 'is_string' ) ),
 			];
 		}
@@ -173,6 +205,9 @@ final class AbilitySwitch {
 	/**
 	 * Whether the assistant could be pointed from an ability to its registered replacement here.
 	 *
+	 * Not for a per-user deprecation on a network: switching it off would
+	 * reach users the replacement does not cover, such as site administrators.
+	 *
 	 * @param string      $id          The ability.
 	 * @param Deprecation $deprecation Its deprecation.
 	 *
@@ -180,7 +215,30 @@ final class AbilitySwitch {
 	 * @since 1.7.0
 	 */
 	private static function switchable( string $id, Deprecation $deprecation ): bool {
-		return $id !== $deprecation->replacement && function_exists( 'wp_has_ability' ) && wp_has_ability( $id ) && in_array( $deprecation->state(), [ Deprecation::USE, Deprecation::SWITCH_ON ], true );
+		return $id !== $deprecation->replacement
+			&& ! ( $deprecation->per_user && is_multisite() )
+			&& function_exists( 'wp_has_ability' ) && wp_has_ability( $id )
+			&& in_array( $deprecation->state(), [ Deprecation::USE, Deprecation::SWITCH_ON ], true );
+	}
+
+	/**
+	 * Whether `albert/abilities/disabled_list` keeps an ability off even with its switch on.
+	 *
+	 * @param string             $id       The ability.
+	 * @param array<int, string> $disabled The saved toggles.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	private static function forced_off( string $id, array $disabled ): bool {
+		if ( AbilitiesState::is_enabled( $id ) ) {
+			return false;
+		}
+
+		/** This filter is documented in src/Core/AbilitiesState.php */
+		$filtered = apply_filters( 'albert/abilities/disabled_list', EnvironmentPolicy::apply( array_values( array_diff( $disabled, [ $id ] ) ) ) );
+
+		return in_array( $id, array_map( 'strval', (array) $filtered ), true );
 	}
 
 	/**

@@ -175,10 +175,11 @@ class AbilitiesPayload {
 		$source      = AbilitiesRegistry::get_ability_source( $id );
 		// Only for a switched-on ability: a switched-off one is not in use, so nothing needs changing.
 		$deprecation = in_array( $id, $disabled, true ) ? null : Deprecations::get( $id );
+		$switch      = $deprecation === null ? null : AbilitySwitch::offer( $id );
 		$deprecated  = $deprecation === null ? null : [
 			'since'       => $deprecation->since,
 			'replacement' => $deprecation->replacement,
-			'message'     => Deprecations::owner_message( $deprecation ),
+			'message'     => Deprecations::owner_message( $deprecation, $switch !== null ),
 		];
 
 		$row = [
@@ -216,8 +217,8 @@ class AbilitiesPayload {
 			],
 			// Where the deprecation applies: what replaces it and when it goes.
 			'deprecated'      => $deprecated,
-			// What the Switch dialog shows, so it opens without a request.
-			'switch'          => $deprecated === null ? null : AbilitySwitch::offer( $id ),
+			// Where Switch is offered. The dialog fetches it again when it opens: rules may have changed since.
+			'switch'          => $switch,
 			'inputs'          => self::inputs( $ability->get_input_schema() ),
 			'output'          => self::output( $ability->get_output_schema() ),
 			'annotations'     => array_map(

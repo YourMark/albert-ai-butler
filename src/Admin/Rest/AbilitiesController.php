@@ -132,18 +132,31 @@ class AbilitiesController implements Hookable {
 			$namespace,
 			'/abilities/switch',
 			[
-				'methods'             => WP_REST_Server::CREATABLE,
-				'callback'            => [ $this, 'switch_to_replacement' ],
-				'permission_callback' => [ $this, 'check_permission' ],
-				'args'                => [
-					'from'    => [
-						'type'     => 'string',
-						'required' => true,
+				[
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => [ $this, 'switch_offer' ],
+					'permission_callback' => [ $this, 'check_permission' ],
+					'args'                => [
+						'from' => [
+							'type'     => 'string',
+							'required' => true,
+						],
 					],
-					'choices' => [
-						'type'                 => 'object',
-						'default'              => [],
-						'additionalProperties' => [ 'type' => 'boolean' ],
+				],
+				[
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => [ $this, 'switch_to_replacement' ],
+					'permission_callback' => [ $this, 'check_permission' ],
+					'args'                => [
+						'from'    => [
+							'type'     => 'string',
+							'required' => true,
+						],
+						'choices' => [
+							'type'                 => 'object',
+							'default'              => [],
+							'additionalProperties' => [ 'type' => 'boolean' ],
+						],
 					],
 				],
 			]
@@ -260,6 +273,34 @@ class AbilitiesController implements Hookable {
 	}
 
 	/**
+	 * GET /abilities/switch — what the Switch dialog shows, as it stands now.
+	 *
+	 * The row's copy is from page load; rules or switches may have changed since.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 * @since 1.7.0
+	 */
+	public function switch_offer( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$refused = self::refuse_connection();
+		if ( $refused !== null ) {
+			return $refused;
+		}
+
+		$offer = AbilitySwitch::offer( (string) $request['from'] );
+		if ( $offer === null ) {
+			return new WP_Error(
+				'switch_not_found',
+				__( 'There is nothing to switch this ability to.', 'albert-ai-butler' ),
+				[ 'status' => 404 ]
+			);
+		}
+
+		return rest_ensure_response( $offer );
+	}
+
+	/**
 	 * POST /abilities/switch — switch a deprecated ability's replacement on and every ability it takes over off.
 	 *
 	 * The server works out the replacement and the group, so a client can only
@@ -273,12 +314,9 @@ class AbilitiesController implements Hookable {
 	 * @since 1.7.0
 	 */
 	public function switch_to_replacement( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		if ( RestRequest::is_assistant_request() || ConnectionContext::client_id() !== null ) {
-			return new WP_Error(
-				'switch_refused',
-				__( 'Only the site owner can switch abilities, from the Abilities screen.', 'albert-ai-butler' ),
-				[ 'status' => 403 ]
-			);
+		$refused = self::refuse_connection();
+		if ( $refused !== null ) {
+			return $refused;
 		}
 
 		$group = AbilitySwitch::apply( (string) $request['from'], (array) $request['choices'] );
@@ -288,6 +326,24 @@ class AbilitiesController implements Hookable {
 
 		return rest_ensure_response(
 			array_values( array_filter( array_map( [ AbilitiesPayload::class, 'row' ], [ $group['to'], ...$group['from'] ] ) ) )
+		);
+	}
+
+	/**
+	 * The refusal for Switch over a connection, or null for the owner on the screen.
+	 *
+	 * @return WP_Error|null
+	 * @since 1.7.0
+	 */
+	private static function refuse_connection(): ?WP_Error {
+		if ( ! RestRequest::is_assistant_request() && ConnectionContext::client_id() === null ) {
+			return null;
+		}
+
+		return new WP_Error(
+			'switch_refused',
+			__( 'Only the site owner can switch abilities, from the Abilities screen.', 'albert-ai-butler' ),
+			[ 'status' => 403 ]
 		);
 	}
 

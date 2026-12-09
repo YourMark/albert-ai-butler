@@ -168,7 +168,8 @@ add_filter(
   declare a deprecation with the `albert/abilities/deprecated` filter. `switch` (since 1.7.0) is
   what the Switch dialog shows where the assistant could be pointed to the replacement:
   `{ to, toLabel, from: [{ id, label }], items, rulesNotCopied }`, else `null`. `items` come from
-  the PHP `albert/abilities/switch_items` filter. `supplier`/`supplierLabel` are still present too, holding the
+  the PHP `albert/abilities/switch_items` filter; `rulesNotCopied` is `update`, `inactive` or `null`.
+  The dialog fetches the same object from `GET albert/v1/abilities/switch?from=` when it opens. `supplier`/`supplierLabel` are still present too, holding the
   same values as `source`/`sourceLabel` — deprecated since 1.4.0 in favour of the latter, kept for
   any add-on already reading them, and scheduled for removal in a future major version.
 - **`operation`**: `read`, `write` or `destructive` (`delete` before 1.6.0), or (since 1.6.0) `undeclared` for an ability

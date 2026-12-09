@@ -94,7 +94,7 @@ final class Deprecation {
 		public readonly ?string $wordpress = null,
 		public readonly bool $extended = false,
 		?callable $covers = null,
-		private readonly bool $per_user = false
+		public readonly bool $per_user = false
 	) {
 		$this->condition = $condition !== null ? Closure::fromCallable( $condition ) : null;
 		$this->covers    = $covers !== null ? Closure::fromCallable( $covers ) : null;
