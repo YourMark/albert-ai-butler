@@ -277,16 +277,19 @@ export default function AbilitiesApp() {
 							: row;
 					} )
 				);
+				// In turn: each request rewrites the whole option.
 				const switchBack = toggled
-					? Promise.all(
-							[ true, false ].map( ( state ) => {
-								const ids = previous
-									.filter( ( row ) => row.enabled === state )
-									.map( ( row ) => row.id );
-								return ids.length
-									? setAbilitiesEnabledBulk( ids, state )
-									: null;
-							} )
+					? [ true, false ].reduce(
+							( chain, state ) =>
+								chain.then( () => {
+									const ids = previous
+										.filter( ( row ) => row.enabled === state )
+										.map( ( row ) => row.id );
+									return ids.length
+										? setAbilitiesEnabledBulk( ids, state )
+										: null;
+								} ),
+							Promise.resolve()
 					  )
 					: Promise.resolve();
 				switchBack
