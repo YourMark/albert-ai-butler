@@ -120,29 +120,12 @@ class DeprecationsTest extends TestCase {
 	}
 
 	/**
-	 * Without core's query, a blocker a WordPress update does not lift gets the plain message.
-	 *
-	 * @dataProvider blockers
-	 *
-	 * @param string $blocker Which blocker.
+	 * Without core's query, the site's opt-out, which a WordPress update does not lift, gets the plain message.
 	 *
 	 * @return void
 	 */
-	public function test_promises_nothing_a_blocker_would_break( string $blocker ): void {
-		if ( $blocker === 'opt-out' ) {
-			add_filter( 'albert/core_overlap/prefer_core', '__return_false' );
-		} else {
-			// An Albert Premium that is not active (or older) keeps rules on View User that would not carry over.
-			update_option(
-				\Albert\Core\CoreAbilityOverlap::PREMIUM_RULES_OPTION,
-				[
-					'albert/view-user' => [
-						'mode'  => 'custom',
-						'rules' => [],
-					],
-				]
-			);
-		}
+	public function test_promises_nothing_the_opt_out_would_break(): void {
+		add_filter( 'albert/core_overlap/prefer_core', '__return_false' );
 		$this->remove_core();
 
 		if ( is_wp_version_compatible( '7.2' ) ) {
@@ -155,18 +138,6 @@ class DeprecationsTest extends TestCase {
 		$this->assertSame( Deprecation::NONE, $deprecation->state() );
 		$this->assertSame( 'It keeps working, and will be removed in a future release.', Deprecations::owner_message( $deprecation ) );
 		$this->assertStringNotContainsString( 'WordPress 7.2', $this->warning()['detail'] );
-	}
-
-	/**
-	 * Blockers a WordPress update does not lift.
-	 *
-	 * @return array<string, array{string}>
-	 */
-	public static function blockers(): array {
-		return [
-			'the site\'s opt-out'       => [ 'opt-out' ],
-			'Premium rules left behind' => [ 'premium-rules' ],
-		];
 	}
 
 	/**

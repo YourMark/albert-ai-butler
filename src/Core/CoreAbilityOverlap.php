@@ -15,12 +15,12 @@ defined( 'ABSPATH' ) || exit;
  * Gives an assistant one tool per job where WordPress 7.2's abilities overlap Albert's.
  *
  * Albert's ability is deprecated ({@see Deprecations}) and stays registered
- * and callable by name.
- * - {@see self::SUPERSEDED}: core's does everything Albert's does, and
- *   inherits whether Albert's was on for connections.
+ * and callable by name. Nothing switches on its own: the owner switches
+ * core's on.
+ * - {@see self::SUPERSEDED}: core's does everything Albert's does.
  * - {@see self::PHASED_OUT}: core's does it as Albert's MCP layer extends it
  *   ({@see \Albert\MCP\CoreExtensions\Extensions}), where that returns
- *   what Albert's does. The owner switches core's on.
+ *   what Albert's does.
  *
  * Decided by whether core's ability is registered, never by version: core
  * registers `core/content-query` only when a post type opts in, and a host can
@@ -31,7 +31,9 @@ defined( 'ABSPATH' ) || exit;
 class CoreAbilityOverlap {
 
 	/**
-	 * Albert's abilities that a core ability does the job of, when core has it.
+	 * Albert's abilities that a core ability does the job of, when core has it, except on a network.
+	 *
+	 * On a network core's is stricter about whom a site administrator may see.
 	 *
 	 * @since 1.7.0
 	 * @var array<string, string>
@@ -42,9 +44,6 @@ class CoreAbilityOverlap {
 
 	/**
 	 * Albert's abilities that a core ability does the job of as Albert's MCP layer extends it.
-	 *
-	 * Unlike {@see self::SUPERSEDED}, core's does not take over the switch or
-	 * Albert Premium's rules: the owner switches core's on.
 	 *
 	 * Each with the core ability and, for content, the post type core's query must expose.
 	 *
@@ -86,25 +85,6 @@ class CoreAbilityOverlap {
 	public const OFF_BY_DEFAULT = [ 'core/content-query' ];
 
 	/**
-	 * The first Albert Premium that carries an ability's role and user rules over to core's.
-	 *
-	 * An older Premium enforces its rules on Albert's ability only, so pointing
-	 * the assistant to core's would bypass them.
-	 *
-	 * @since 1.7.0
-	 * @var string
-	 */
-	public const PREMIUM_CARRIES_RULES = '1.2.0';
-
-	/**
-	 * Albert Premium's class that carries rules over to core's ability.
-	 *
-	 * @since 1.7.0
-	 * @var string
-	 */
-	public const PREMIUM_SUPERSEDED_RULES = 'AlbertPremium\\Permissions\\SupersededRules';
-
-	/**
 	 * The option Albert Premium keeps its per-ability rules in, keyed by ability id.
 	 *
 	 * @since 1.7.0
@@ -113,31 +93,12 @@ class CoreAbilityOverlap {
 	public const PREMIUM_RULES_OPTION = 'albert_premium_ability_permissions';
 
 	/**
-	 * The core ability preferred over Albert's on this site, if any.
-	 *
-	 * @param string $albert_id Albert's ability id.
-	 *
-	 * @return string|null
-	 * @since 1.7.0
-	 */
-	public static function replacement( string $albert_id ): ?string {
-		$core_id = self::SUPERSEDED[ $albert_id ] ?? null;
-
-		if ( $core_id === null || ! function_exists( 'wp_has_ability' ) || ! wp_has_ability( $core_id ) ) {
-			return null;
-		}
-
-		return self::would_prefer_core( $albert_id ) ? $core_id : null;
-	}
-
-	/**
 	 * Whether the assistant may be pointed from Albert's ability to core's, apart from core having it.
 	 *
 	 * The blockers a WordPress update does not lift: for a superseded ability,
-	 * a network; an Albert Premium too old to rule on core's abilities; Premium
-	 * rules that do not carry over on any Albert ability core's replaces
-	 * (Premium 1.2.0 carries only the disable rules of {@see self::SUPERSEDED});
-	 * the site's own opt-out.
+	 * a network; the site's own opt-out. Albert Premium rules do not block it:
+	 * core's stays off by default while they exist ({@see self::off_by_default()}),
+	 * and the owner who switches it on chooses whether to copy them.
 	 *
 	 * @param string $albert_id Albert's ability id.
 	 *
@@ -145,24 +106,9 @@ class CoreAbilityOverlap {
 	 * @since 1.7.0
 	 */
 	public static function would_prefer_core( string $albert_id ): bool {
-		$carried = isset( self::SUPERSEDED[ $albert_id ] );
-		$core_id = $carried ? self::SUPERSEDED[ $albert_id ] : ( self::PHASED_OUT[ $albert_id ]['core'] ?? null );
-		if ( $core_id === null || ( $carried && is_multisite() ) ) {
-			return false;
-		}
-
-		// Core's ability does the job of every Albert ability it replaces, so each one's rules count.
-		$has_rules = false;
-		foreach ( self::sharing( $core_id ) as $id ) {
-			if ( self::premium_rules_stay_behind( $id ) ) {
-				return false;
-			}
-			$has_rules = $has_rules || self::has_premium_rules( $id );
-		}
-
-		// Not a filter default: a filter must not be able to bypass the owner's rules.
-		$premium = defined( 'ALBERT_PREMIUM_VERSION' ) ? (string) constant( 'ALBERT_PREMIUM_VERSION' ) : null;
-		if ( ! self::premium_allows( $premium, class_exists( self::PREMIUM_SUPERSEDED_RULES ), $has_rules ) ) {
+		$superseded = isset( self::SUPERSEDED[ $albert_id ] );
+		$core_id    = $superseded ? self::SUPERSEDED[ $albert_id ] : ( self::PHASED_OUT[ $albert_id ]['core'] ?? null );
+		if ( $core_id === null || ( $superseded && is_multisite() ) ) {
 			return false;
 		}
 
@@ -170,8 +116,7 @@ class CoreAbilityOverlap {
 		 * Filters whether the assistant is pointed to a core ability instead of Albert's.
 		 *
 		 * Albert's ability stays registered and callable either way. Return false
-		 * to keep Albert's as the one to use, as before WordPress 7.2. Not asked
-		 * while Albert Premium rules on Albert's ability would not carry over.
+		 * to keep Albert's as the one to use, as before WordPress 7.2.
 		 *
 		 * @since 1.7.0
 		 *
@@ -243,28 +188,6 @@ class CoreAbilityOverlap {
 	}
 
 	/**
-	 * Whether Albert Premium's rules, if any, still apply when core's ability is preferred.
-	 *
-	 * Premium before 1.2.0 looks its rules up by exact ability id, so a rule on
-	 * Albert's ability would not reach core's.
-	 *
-	 * @param string|null $premium_version Albert Premium's version, or null when it is not active.
-	 * @param bool        $carries_rules   Whether Premium's rule carry-over class is loaded.
-	 * @param bool        $has_rules       Whether Premium rules are stored for Albert's ability.
-	 *
-	 * @return bool
-	 * @since 1.7.0
-	 */
-	public static function premium_allows( ?string $premium_version, bool $carries_rules = false, bool $has_rules = false ): bool {
-		if ( $carries_rules && ( $premium_version === null || version_compare( $premium_version, self::PREMIUM_CARRIES_RULES, '>=' ) ) ) {
-			return true;
-		}
-
-		// Without the carry-over: only when Premium is not active and has no rules waiting for it.
-		return $premium_version === null && ! $has_rules;
-	}
-
-	/**
 	 * Whether a core ability starts switched off for connections.
 	 *
 	 * Readonly abilities start on, but not one that would serve an Albert
@@ -309,41 +232,6 @@ class CoreAbilityOverlap {
 	}
 
 	/**
-	 * Whether Albert Premium rules on Albert's ability would not reach core's once preferred.
-	 *
-	 * Premium 1.2.0 carries over only the disable rules of a superseded
-	 * ability, and lets everyone they do not name through to core's own check.
-	 * So only an entry of disable rules that already does so is carried as
-	 * it stands; an enable rule (an allow-list), no rules, or refusing everyone
-	 * no rule names (every entry made before 1.2.0) would leave core's ability,
-	 * which does more than Albert's, open to users the owner kept out.
-	 *
-	 * @param string $albert_id Albert's ability id.
-	 *
-	 * @return bool
-	 * @since 1.7.0
-	 */
-	public static function premium_rules_stay_behind( string $albert_id ): bool {
-		if ( ! self::has_premium_rules( $albert_id ) ) {
-			return false;
-		}
-
-		$entry = get_option( self::PREMIUM_RULES_OPTION, [] )[ $albert_id ];
-		$rules = $entry['rules'] ?? [];
-		if ( ! isset( self::SUPERSEDED[ $albert_id ] ) || ! is_array( $rules ) || $rules === [] || ( $entry['unmatched'] ?? '' ) !== 'default' ) {
-			return true;
-		}
-
-		foreach ( $rules as $rule ) {
-			if ( ! is_array( $rule ) || ( $rule['action'] ?? '' ) !== 'disable' ) {
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	/**
 	 * Whether Albert Premium stores a custom rule for an ability, active or not.
 	 *
 	 * @param string $ability_id The ability.
@@ -351,7 +239,7 @@ class CoreAbilityOverlap {
 	 * @return bool
 	 * @since 1.7.0
 	 */
-	private static function has_premium_rules( string $ability_id ): bool {
+	public static function has_premium_rules( string $ability_id ): bool {
 		$rules = get_option( self::PREMIUM_RULES_OPTION, [] );
 
 		return is_array( $rules ) && is_array( $rules[ $ability_id ] ?? null ) && ( $rules[ $ability_id ]['mode'] ?? '' ) === 'custom';

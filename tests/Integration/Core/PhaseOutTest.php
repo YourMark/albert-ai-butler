@@ -362,97 +362,39 @@ class PhaseOutTest extends TestCase {
 	}
 
 	/**
-	 * Albert Premium rules on the ability, or the site's opt-out, keep the pointer back.
-	 *
-	 * @dataProvider blockers
-	 *
-	 * @param string $blocker Which blocker.
+	 * The site's opt-out keeps the pointer back.
 	 *
 	 * @return void
 	 */
-	public function test_a_blocker_keeps_the_pointer_back( string $blocker ): void {
+	public function test_the_opt_out_keeps_the_pointer_back(): void {
 		$this->with_core();
-		if ( $blocker === 'opt-out' ) {
-			add_filter( 'albert/core_overlap/prefer_core', '__return_false' );
-		} else {
-			update_option(
-				CoreAbilityOverlap::PREMIUM_RULES_OPTION,
-				[
-					'albert/view-post' => [
-						'mode'  => 'custom',
-						'rules' => [],
-					],
-				]
-			);
-		}
+		add_filter( 'albert/core_overlap/prefer_core', '__return_false' );
 
 		$deprecation = Deprecations::get( 'albert/view-post' );
 		$this->assertNotNull( $deprecation, 'Still announced.' );
 		$this->assertSame( Deprecation::NONE, $deprecation->state() );
 		$this->assertSame( '', $deprecation->advice() );
 		$this->assertStringNotContainsString( 'core/content-query', Deprecations::owner_message( $deprecation ) );
-
-		if ( $blocker === 'rules' ) {
-			$this->assertFalse( Deprecations::get( 'albert/find-posts' )->steers(), 'Core\'s query would do View Post\'s job past its rules, so it is not pointed to for Find Posts either.' );
-			$this->assertSame( Deprecation::NONE, Deprecations::get( 'albert/find-posts' )->state() );
-		}
 	}
 
 	/**
-	 * Rules on Find Users keep View User from handing its job, and its switch, to core's user query.
+	 * Albert Premium rules on Find Users keep core's user query off by default, and leave the rest to the owner's switch.
 	 *
 	 * @return void
 	 */
-	public function test_rules_on_a_sibling_keep_view_user(): void {
-		if ( is_multisite() || class_exists( CoreAbilityOverlap::PREMIUM_SUPERSEDED_RULES ) ) {
-			$this->markTestSkipped( 'Needs a single site without the carry-over.' );
-		}
-		$this->with_core();
-		$this->assertSame( 'core/users-query', CoreAbilityOverlap::replacement( 'albert/view-user' ) );
-
+	public function test_rules_on_find_users_keep_core_off_by_default(): void {
 		update_option(
 			CoreAbilityOverlap::PREMIUM_RULES_OPTION,
 			[
 				'albert/find-users' => [
 					'mode'  => 'custom',
-					'rules' => [
-						[
-							'action'   => 'disable',
-							'subject'  => 'role',
-							'operator' => 'is',
-							'values'   => [ 'shop_manager' ],
-						],
-					],
+					'rules' => [],
 				],
 			]
 		);
 
-		$this->assertNull( CoreAbilityOverlap::replacement( 'albert/view-user' ) );
-		$this->assertFalse( CoreAbilityOverlap::would_prefer_core( 'albert/find-users' ) );
+		$this->assertTrue( CoreAbilityOverlap::would_prefer_core( 'albert/find-users' ) );
 		$this->assertTrue( CoreAbilityOverlap::off_by_default( 'core/users-query' ), 'Core\'s query starts off until the toggles are saved.' );
-	}
-
-	/**
-	 * The blockers.
-	 *
-	 * @return array<string, array{0: string}>
-	 */
-	public static function blockers(): array {
-		return [
-			'Premium rules' => [ 'rules' ],
-			'opt-out'       => [ 'opt-out' ],
-		];
-	}
-
-	/**
-	 * An older Albert Premium, which does not rule on core's abilities, keeps the pointer back.
-	 *
-	 * @return void
-	 */
-	public function test_premium_too_old_keeps_the_pointer_back(): void {
-		$this->assertFalse( CoreAbilityOverlap::premium_allows( '1.1.0', false ) );
-		$this->assertTrue( CoreAbilityOverlap::premium_allows( null ) );
-		$this->assertTrue( CoreAbilityOverlap::premium_allows( '1.2.0', true ) );
 	}
 
 	/**

@@ -13,7 +13,10 @@ use Albert\Admin\AbilitiesPage;
 use Albert\Core\AbilitiesManager;
 use Albert\Core\AbilitiesRegistry;
 use Albert\Core\AbilitiesState;
+use Albert\Core\AbilityReview;
 use Albert\Core\CoreAbilityOverlap;
+use Albert\Core\Deprecation;
+use Albert\Core\Deprecations;
 use Albert\MCP\Server;
 use Albert\Tests\TestCase;
 use WP\MCP\Core\McpServer;
@@ -105,22 +108,13 @@ class CoreAbilityOverlapTest extends TestCase {
 	}
 
 	/**
-	 * Where core has the user query it is preferred over `view-user`; where it does not, nothing changes.
+	 * Core's user query may be preferred over `view-user`, except on a network.
 	 *
 	 * @return void
 	 */
-	public function test_core_replaces_view_user_when_it_is_there(): void {
-		if ( is_multisite() ) {
-			$this->assertNull( CoreAbilityOverlap::replacement( 'albert/view-user' ), 'On a network view-user stays.' );
-			return;
-		}
-
-		$this->assertSame( 'core/users-query', CoreAbilityOverlap::replacement( 'albert/view-user' ) );
-		$this->assertNull( CoreAbilityOverlap::replacement( 'albert/find-users' ) );
-
-		wp_unregister_ability( 'core/users-query' );
-		$this->assertNull( CoreAbilityOverlap::replacement( 'albert/view-user' ) );
-		$this->registered = array_values( array_diff( $this->registered, [ 'core/users-query' ] ) );
+	public function test_core_may_replace_view_user_on_a_single_site(): void {
+		$this->assertSame( ! is_multisite(), CoreAbilityOverlap::would_prefer_core( 'albert/view-user' ) );
+		$this->assertFalse( CoreAbilityOverlap::would_prefer_core( 'albert/view-site' ), 'Nothing replaces an ability core has no twin for.' );
 	}
 
 	/**
@@ -159,37 +153,22 @@ class CoreAbilityOverlapTest extends TestCase {
 	public function test_a_site_can_keep_view_user_as_the_one_to_use(): void {
 		add_filter( 'albert/core_overlap/prefer_core', '__return_false' );
 
-		$this->assertNull( CoreAbilityOverlap::replacement( 'albert/view-user' ) );
+		$this->assertFalse( CoreAbilityOverlap::would_prefer_core( 'albert/view-user' ) );
 		$this->assertSame( 'Retrieve a single WordPress user by ID.', $this->described( $this->register_view_user() ), 'Nothing to switch to: the assistant hears nothing.' );
 		$this->assertStringEndsWith( 'use albert/view-user.', $this->registered_id_description( new FindUsers() ) );
 	}
 
 	/**
-	 * An Albert Premium that cannot carry View User's rules over keeps View User the one to use, as in 1.6.0.
+	 * Premium rules on View User no longer keep it the one to use: they keep core's query off until the owner switches.
 	 *
 	 * @return void
 	 */
-	public function test_an_older_premium_keeps_view_user_the_one_to_use(): void {
-		$this->assertTrue( CoreAbilityOverlap::premium_allows( null ), 'Without Premium.' );
-		$this->assertFalse( CoreAbilityOverlap::premium_allows( '1.0.0' ) );
-		$this->assertFalse( CoreAbilityOverlap::premium_allows( '1.1.0' ) );
-		$this->assertFalse( CoreAbilityOverlap::premium_allows( '1.2.0' ), 'A version without the carry-over class.' );
-		$this->assertTrue( CoreAbilityOverlap::premium_allows( '1.2.0', true ) );
-		$this->assertTrue( CoreAbilityOverlap::premium_allows( '1.2.0', true, true ) );
-		$this->assertFalse( CoreAbilityOverlap::premium_allows( null, false, true ), 'Rules stored by an inactive Premium wait for it.' );
-	}
-
-	/**
-	 * A Premium rule stored on View User keeps it the one to use while nothing carries the rule over.
-	 *
-	 * @return void
-	 */
-	public function test_a_stored_premium_rule_keeps_view_user_the_one_to_use(): void {
-		if ( is_multisite() || class_exists( CoreAbilityOverlap::PREMIUM_SUPERSEDED_RULES ) ) {
-			$this->markTestSkipped( 'Needs a single site without the carry-over.' );
+	public function test_premium_rules_leave_the_switch_to_the_owner(): void {
+		if ( is_multisite() ) {
+			$this->markTestSkipped( 'On a network view-user is never steered.' );
 		}
-
-		$this->assertSame( 'core/users-query', CoreAbilityOverlap::replacement( 'albert/view-user' ) );
+		delete_option( 'albert_abilities_saved' );
+		delete_option( AbilitiesPage::DISABLED_ABILITIES_OPTION );
 
 		update_option(
 			CoreAbilityOverlap::PREMIUM_RULES_OPTION,
@@ -200,85 +179,11 @@ class CoreAbilityOverlapTest extends TestCase {
 				],
 			]
 		);
-		add_filter( 'albert/core_overlap/prefer_core', '__return_true' );
 
-		$this->assertNull( CoreAbilityOverlap::replacement( 'albert/view-user' ), 'Not even a filter can point past the rule.' );
-		$this->assertSame( 'Retrieve a single WordPress user by ID.', $this->described( $this->register_view_user() ), 'Nothing to switch to: the assistant hears nothing.' );
-	}
-
-	/**
-	 * Premium 1.2.0 carries over only an entry of disable rules that leaves everyone else to the ability's own check.
-	 *
-	 * Premium copies disable rules alone and lets everyone they do not name
-	 * through. An entry that lets only named users in (an enable rule), or
-	 * refuses everyone no rule names (as every entry before 1.2.0 does),
-	 * would leave core's query open to users the owner kept out.
-	 *
-	 * @dataProvider premium_entries
-	 *
-	 * @param array<string, mixed> $entry       The stored entry.
-	 * @param bool                 $stay_behind Whether its rules stay behind.
-	 *
-	 * @return void
-	 */
-	public function test_only_disable_rules_that_leave_the_rest_carry_over( array $entry, bool $stay_behind ): void {
-		$this->assertFalse( CoreAbilityOverlap::premium_rules_stay_behind( 'albert/view-user' ), 'No rules.' );
-
-		update_option( CoreAbilityOverlap::PREMIUM_RULES_OPTION, [ 'albert/view-user' => $entry ] );
-
-		$this->assertSame( $stay_behind, CoreAbilityOverlap::premium_rules_stay_behind( 'albert/view-user' ) );
-		if ( $stay_behind ) {
-			$this->assertFalse( CoreAbilityOverlap::would_prefer_core( 'albert/view-user' ) );
-			$this->assertNull( CoreAbilityOverlap::replacement( 'albert/view-user' ) );
-		}
-	}
-
-	/**
-	 * Stored Premium entries for View User.
-	 *
-	 * @return array<string, array{0: array<string, mixed>, 1: bool}>
-	 */
-	public static function premium_entries(): array {
-		$rule = static fn( string $action ): array => [
-			'action'   => $action,
-			'subject'  => 'user',
-			'operator' => 'is',
-			'values'   => [ 1 ],
-		];
-
-		return [
-			'disable rules, the rest left to the ability' => [
-				[
-					'mode'      => 'custom',
-					'rules'     => [ $rule( 'disable' ) ],
-					'unmatched' => 'default',
-				],
-				false,
-			],
-			'disable rules, the rest refused'             => [
-				[
-					'mode'  => 'custom',
-					'rules' => [ $rule( 'disable' ) ],
-				],
-				true,
-			],
-			'an enable rule'                              => [
-				[
-					'mode'      => 'custom',
-					'rules'     => [ $rule( 'disable' ), $rule( 'enable' ) ],
-					'unmatched' => 'default',
-				],
-				true,
-			],
-			'no rules'                                    => [
-				[
-					'mode'      => 'custom',
-					'rules'     => [],
-					'unmatched' => 'default',
-				],
-				true,
-			],
-		];
+		$this->assertTrue( CoreAbilityOverlap::would_prefer_core( 'albert/view-user' ) );
+		$this->register_view_user();
+		$this->assertSame( Deprecation::SWITCH_ON, Deprecations::get( 'albert/view-user' )->state() );
+		$this->assertSame( 'Retrieve a single WordPress user by ID.', $this->described( wp_get_ability( 'albert/view-user' ) ), 'Not pointed to core\'s while it is off.' );
 	}
 
 	/**
@@ -386,60 +291,26 @@ class CoreAbilityOverlapTest extends TestCase {
 	}
 
 	/**
-	 * The user query takes over view-user's switch when it is new to the site, and keeps a switch the owner has seen.
-	 *
-	 * @dataProvider viewUserStates
-	 *
-	 * @param bool $view_user_on Whether view-user was on before the update.
-	 * @param bool $core_known   Whether WordPress 7.2 came first, so the user query is already known and off.
+	 * A user query new to the site starts off and waits for review, whatever View User's switch: the owner switches.
 	 *
 	 * @return void
 	 */
-	public function test_the_user_query_takes_over_view_users_switch( bool $view_user_on, bool $core_known ): void {
-		if ( is_multisite() ) {
-			$this->markTestSkipped( 'On a network view-user stays, so nothing is carried over.' );
-		}
-
+	public function test_a_new_user_query_starts_off_whatever_view_users_switch(): void {
 		$registered = array_map( static fn( $ability ) => $ability->get_name(), AbilitiesRegistry::get_all_raw() );
 		$known      = array_values( array_diff( $registered, self::CORE_IDS ) );
 		$known[]    = 'albert/view-user';
-		$disabled   = $view_user_on ? [] : [ 'albert/view-user' ];
-		if ( $core_known ) {
-			$known[]    = 'core/users-query';
-			$disabled[] = 'core/users-query';
-		}
 
 		update_option( 'albert_abilities_saved', 1 );
 		update_option( 'albert_known_abilities', array_values( array_unique( $known ) ) );
-		update_option( AbilitiesPage::DISABLED_ABILITIES_OPTION, $disabled );
-		delete_transient( 'albert_new_abilities_disabled' );
+		update_option( AbilitiesPage::DISABLED_ABILITIES_OPTION, [] );
 
 		( new AbilitiesManager() )->reconcile_new_abilities();
 
 		$after = (array) get_option( AbilitiesPage::DISABLED_ABILITIES_OPTION );
-		// Already known, the owner's earlier choice (here: off) stands.
-		$this->assertSame( $core_known || ! $view_user_on, in_array( 'core/users-query', $after, true ) );
-		$this->assertContains( 'core/content-query', $after, 'A new core ability without an Albert twin still starts off.' );
-		$this->assertContains( 'core/users-query', (array) get_option( 'albert_known_abilities' ) );
-
-		// Once: the owner's later choice stands.
-		update_option( AbilitiesPage::DISABLED_ABILITIES_OPTION, $view_user_on ? [ 'core/users-query' ] : [] );
-		( new AbilitiesManager() )->reconcile_new_abilities();
-		$this->assertSame( $view_user_on, in_array( 'core/users-query', (array) get_option( AbilitiesPage::DISABLED_ABILITIES_OPTION ), true ) );
-	}
-
-	/**
-	 * View-user on and off, with Albert or WordPress updated first.
-	 *
-	 * @return array<string, array{bool, bool}>
-	 */
-	public static function viewUserStates(): array {
-		return [
-			'was on, Albert first'     => [ true, false ],
-			'was off, Albert first'    => [ false, false ],
-			'was on, WordPress first'  => [ true, true ],
-			'was off, WordPress first' => [ false, true ],
-		];
+		$this->assertContains( 'core/users-query', $after );
+		$this->assertContains( 'core/content-query', $after );
+		$this->assertNotContains( 'albert/view-user', $after );
+		$this->assertTrue( AbilityReview::is_pending( 'core/users-query' ) );
 	}
 
 	/**
