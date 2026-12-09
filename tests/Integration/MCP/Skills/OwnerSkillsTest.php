@@ -18,7 +18,7 @@ use Albert\Tests\TestCase;
 use WP_REST_Request;
 
 /**
- * Owner skills, additions and customised copies reach the registry; switched-off skills reach nothing;
+ * Owner skills and edits reach the registry; switched-off skills reach nothing;
  * an assistant can change none of it.
  *
  * @covers \Albert\MCP\Skills\OwnerSkills
@@ -100,33 +100,35 @@ class OwnerSkillsTest extends TestCase {
 	}
 
 	/**
-	 * Additions come under the original; a customised copy replaces it; deleting brings the original back.
+	 * An edit replaces what the owner changed; undoing it brings the original back.
 	 *
 	 * @return void
 	 */
-	public function test_additions_and_customised_copies(): void {
-		$original = SkillRegistry::get( 'menus' )->body();
-
-		OwnerSkills::save( 'additions', 'menus', [ 'body' => 'Our footer menu is "Legal".' ] );
-		$this->fresh();
-		$this->assertStringStartsWith( $original, SkillRegistry::get( 'menus' )->body() );
-		$this->assertStringEndsWith( "## Additions for this site\n\nOur footer menu is \"Legal\".", SkillRegistry::get( 'menus' )->body() );
+	public function test_an_edit_and_back(): void {
+		$original = SkillRegistry::get( 'menus' );
 
 		OwnerSkills::save(
 			'customised',
 			'menus',
 			[
-				'body'     => 'Our own menu guide.',
-				'original' => hash( 'sha256', $original ),
+				'title'     => '',
+				'body'      => 'Our own menu guide.',
+				'abilities' => OwnerSkills::SAME_ABILITIES,
+				'original'  => OwnerSkills::digest( $original->body() ),
 			]
 		);
 		$this->fresh();
-		$this->assertSame( 'Our own menu guide.', SkillRegistry::get( 'menus' )->body() );
+		$edited = SkillRegistry::get( 'menus' );
+		$this->assertSame( 'Our own menu guide.', $edited->body() );
+		$this->assertSame( 'Menus', $edited->title() );
+		$this->assertSame( $original->summary(), $edited->summary() );
+		$this->assertSame( $original->abilities(), $edited->abilities() );
+		$this->assertSame( $original->body(), SkillRegistry::original( 'menus' )->body() );
 
-		OwnerSkills::delete( 'customised', 'menus' );
-		OwnerSkills::delete( 'additions', 'menus' );
+		$this->assertTrue( OwnerSkills::restore( 'menus' ) );
+		$this->assertFalse( OwnerSkills::restore( 'menus' ) );
 		$this->fresh();
-		$this->assertSame( $original, SkillRegistry::get( 'menus' )->body() );
+		$this->assertSame( $original->body(), SkillRegistry::get( 'menus' )->body() );
 	}
 
 	/**
@@ -389,8 +391,8 @@ class OwnerSkillsTest extends TestCase {
 	 */
 	public function test_one_query_reads_every_kind(): void {
 		OwnerSkills::save( 'owner', 'house-style', [ 'body' => 'Text.' ] );
-		OwnerSkills::save( 'additions', 'menus', [ 'body' => 'Ours.' ] );
-		OwnerSkills::replace( 'block-editor', 'Mine.', 'digest' );
+		OwnerSkills::save( 'customised', 'menus', [ 'body' => 'Ours.' ] );
+		OwnerSkills::save( 'customised', 'block-editor', [ 'body' => 'Mine.' ] );
 		$this->fresh();
 		wp_cache_flush();
 
@@ -408,7 +410,7 @@ class OwnerSkillsTest extends TestCase {
 		remove_filter( 'query', $count );
 
 		$this->assertSame( 1, $queries );
-		$this->assertStringEndsWith( 'Ours.', SkillRegistry::get( 'menus' )->body() );
+		$this->assertSame( 'Ours.', SkillRegistry::get( 'menus' )->body() );
 		$this->assertSame( 'Mine.', SkillRegistry::get( 'block-editor' )->body() );
 		$this->assertSame( 'Text.', SkillRegistry::get( 'house-style' )->body() );
 	}

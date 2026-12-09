@@ -12,7 +12,7 @@ namespace Albert\MCP\Skills;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The templates offered under "Add skill".
+ * The examples offered under "Add skill".
  *
  * A template is only a starting text in the form: nothing reaches an
  * assistant until the owner edits and saves it.
@@ -24,16 +24,16 @@ final class SkillTemplates {
 	/**
 	 * Every template, keyed by id.
 	 *
-	 * @return array<string, array{title: string, description: string, name: string, summary: string, body: string}>
+	 * @return array<string, array{title: string, description: string, used_when: string, body: string}>
 	 * @since 1.7.0
 	 */
 	public static function all(): array {
 		/**
 		 * Filters the starting texts offered when the owner adds a skill.
 		 *
-		 * Each entry, keyed by id: `title` and `description` (shown on the
-		 * choice), `name` (the suggested skill name), `summary` and `body`.
-		 * An entry without a title or a body is left out.
+		 * Each entry, keyed by id: `title` (the choice, and the suggested
+		 * name), `description` (shown under it), `used_when` (one sentence)
+		 * and `body`. An entry without a title or a body is left out.
 		 *
 		 * @since 1.7.0
 		 *
@@ -47,12 +47,10 @@ final class SkillTemplates {
 				continue;
 			}
 
-			$name         = is_string( $template['name'] ?? null ) ? $template['name'] : '';
 			$valid[ $id ] = [
 				'title'       => $template['title'],
 				'description' => is_string( $template['description'] ?? null ) ? $template['description'] : '',
-				'name'        => OwnerSkills::is_valid_slug( $name ) ? $name : '',
-				'summary'     => is_string( $template['summary'] ?? null ) ? $template['summary'] : '',
+				'used_when'   => is_string( $template['used_when'] ?? null ) ? $template['used_when'] : '',
 				'body'        => $template['body'],
 			];
 		}
@@ -63,7 +61,7 @@ final class SkillTemplates {
 	/**
 	 * Albert's own three.
 	 *
-	 * The lines in brackets are for the owner to replace.
+	 * The words in square brackets are for the owner to replace.
 	 *
 	 * @return array<string, array<string, string>>
 	 * @since 1.7.0
@@ -72,31 +70,28 @@ final class SkillTemplates {
 		return [
 			'house-style'  => [
 				'title'       => __( 'House style', 'albert-ai-butler' ),
-				'description' => __( 'How you write: voice, words to use and avoid, formats. If a rule should apply in every conversation, put it in Instructions instead.', 'albert-ai-butler' ),
-				'name'        => 'house-style',
-				'summary'     => __( 'How this site writes: voice, words and formats. Use when writing or editing any text.', 'albert-ai-butler' ),
+				'description' => __( 'How you write: tone, words to use and avoid.', 'albert-ai-butler' ),
+				'used_when'   => __( 'When writing or editing text on this site.', 'albert-ai-butler' ),
 				'body'        => __(
-					"# House style\n\n## Voice\n- (How the text should sound, for example friendly and direct, or formal.)\n- (Who reads this site.)\n\n## Words\n- Use: (names and words you always use, spelled your way.)\n- Avoid: (words you never use.)\n\n## Formats\n- Headings: (how you write them, and how long.)\n- (How you write dates, numbers and prices.)",
+					"Write to the reader as \"you\". Keep sentences short and skip jargon.\n\nAlways write these names like this: [YOUR NAMES AND PRODUCTS]\n\nNever use these words: [YOUR WORDS TO AVOID]\n\nWrite dates like this: [YOUR WAY OF WRITING DATES]",
 					'albert-ai-butler'
 				),
 			],
 			'page-recipes' => [
 				'title'       => __( 'Page recipes', 'albert-ai-butler' ),
-				'description' => __( 'Step by step, the pages you make most often, so a new one matches the others.', 'albert-ai-butler' ),
-				'name'        => 'page-recipes',
-				'summary'     => __( 'How the pages this site makes most often are built. Use when creating a page.', 'albert-ai-butler' ),
+				'description' => __( 'Step by step, the pages you make most often.', 'albert-ai-butler' ),
+				'used_when'   => __( 'When creating a page.', 'albert-ai-butler' ),
 				'body'        => __(
-					"# Page recipes\n\n## (A page type, for example an event)\n- Start from: (a page to copy, or a pattern.)\n- Sections, in order: (for example intro, details, how to take part.)\n- Always include: (for example a featured image or a contact link.)\n- Save it as a draft for review.\n\n## (Another page type)\n- Start from: ()\n- Sections, in order: ()",
+					"For a page about [A KIND OF PAGE, FOR EXAMPLE AN EVENT]:\n1. Start from a copy of [A PAGE THAT IS A GOOD EXAMPLE].\n2. Use these sections, in this order: [YOUR SECTIONS].\n3. Always include [WHAT MAY NEVER BE MISSING, FOR EXAMPLE A CONTACT LINK].\n4. Save it as a draft, so someone can check it first.",
 					'albert-ai-butler'
 				),
 			],
 			'hands-off'    => [
 				'title'       => __( 'Hands off', 'albert-ai-butler' ),
-				'description' => __( 'Pages, menus and settings the assistant must leave alone.', 'albert-ai-butler' ),
-				'name'        => 'hands-off',
-				'summary'     => __( 'What an assistant must not change on this site. Use before changing or deleting anything.', 'albert-ai-butler' ),
+				'description' => __( 'What your assistant must leave alone.', 'albert-ai-butler' ),
+				'used_when'   => __( 'Before changing or deleting anything.', 'albert-ai-butler' ),
 				'body'        => __(
-					"# Hands off\n\nDo not change these, even when a task seems to need it. Stop and ask first.\n\n## Pages and posts\n- (Titles of pages to leave alone.)\n\n## Menus\n- (Menus that must not change.)\n\n## Anything else\n- (For example a form, the footer, or a plugin's settings.)",
+					"Do not change these, even when a task seems to need it. Stop and ask first.\n\n- Pages: [PAGES TO LEAVE ALONE]\n- Menus: [MENUS TO LEAVE ALONE]\n- Anything else: [FOR EXAMPLE A FORM OR THE FOOTER]",
 					'albert-ai-butler'
 				),
 			],

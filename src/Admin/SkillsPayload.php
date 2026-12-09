@@ -50,10 +50,10 @@ class SkillsPayload {
 		$rows = [];
 
 		// Read the owner's posts once for the whole list, not per row.
-		$own      = self::own_slugs();
-		$overlays = OwnerSkills::overlays();
+		$own   = self::own_slugs();
+		$edits = OwnerSkills::edits();
 		foreach ( SkillRegistry::all() as $skill ) {
-			$rows[] = self::row( $skill, $own, $overlays );
+			$rows[] = self::row( $skill, $own, $edits );
 		}
 
 		return [
@@ -86,7 +86,7 @@ class SkillsPayload {
 	 *
 	 * @param string $ability_id The ability.
 	 *
-	 * @return list<array{slug: string, source: string, enabled: bool, own: bool}>
+	 * @return list<array{slug: string, title: string, source: string, enabled: bool, own: bool}>
 	 * @since 1.7.0
 	 */
 	public static function for_ability( string $ability_id ): array {
@@ -96,7 +96,7 @@ class SkillsPayload {
 	/**
 	 * Every ability's linked skills, keyed by ability id.
 	 *
-	 * @return array<string, list<array{slug: string, source: string, enabled: bool, own: bool}>>
+	 * @return array<string, list<array{slug: string, title: string, source: string, enabled: bool, own: bool}>>
 	 * @since 1.7.0
 	 */
 	public static function by_ability(): array {
@@ -107,6 +107,7 @@ class SkillsPayload {
 			foreach ( $skill->abilities() as $ability_id ) {
 				$index[ $ability_id ][] = [
 					'slug'    => $skill->slug(),
+					'title'   => $skill->title(),
 					'source'  => $skill->source(),
 					'enabled' => SkillSwitch::is_on( $skill->slug() ),
 					'own'     => in_array( $skill->slug(), $own, true ),
@@ -128,46 +129,65 @@ class SkillsPayload {
 	}
 
 	/**
+	 * The owner's own skills, for the Abilities screen to link.
+	 *
+	 * @return list<array{slug: string, title: string}>
+	 * @since 1.7.0
+	 */
+	public static function own_skills(): array {
+		$list = [];
+		foreach ( self::own_slugs() as $slug ) {
+			$skill = SkillRegistry::get( $slug );
+			if ( $skill !== null ) {
+				$list[] = [
+					'slug'  => $slug,
+					'title' => $skill->title(),
+				];
+			}
+		}
+
+		return $list;
+	}
+
+	/**
 	 * Normalise one skill into a row.
 	 *
-	 * `body` is what the assistant reads. For a registered skill, `original`
-	 * is its maker's text and `additions` or `replacement` what the owner
-	 * wrote; `updated` says the maker changed the text since the owner
-	 * replaced it.
+	 * `body` is what the assistant reads. `edited` says who changed Albert's
+	 * or an add-on's skill on this site, and when; `updated` that its maker
+	 * changed the text since the owner wrote their own, and `changed` how.
 	 *
-	 * @param Skill                                     $skill    The skill.
-	 * @param list<string>|null                         $own      The owner's skill slugs; read when null.
-	 * @param array<string, array<string, string>>|null $overlays {@see OwnerSkills::overlays()}; read when null.
+	 * @param Skill                                    $skill The skill.
+	 * @param list<string>|null                        $own   The owner's skill slugs; read when null.
+	 * @param array<string, array<string, mixed>>|null $edits {@see OwnerSkills::edits()}; read when null.
 	 *
 	 * @return array<string, mixed> The row.
 	 * @since 1.4.0
-	 * @since 1.7.0 Adds the owner's text, links, the update notice and whether it may be edited.
+	 * @since 1.7.0 Adds the name and sentence for people, the owner's edit, links, the update notice and whether it may be edited.
 	 */
-	private static function row( Skill $skill, ?array $own = null, ?array $overlays = null ): array {
+	private static function row( Skill $skill, ?array $own = null, ?array $edits = null ): array {
 		$slug     = $skill->slug();
 		$status   = $skill->status();
 		$is_own   = in_array( $slug, $own ?? self::own_slugs(), true );
 		$original = $is_own ? null : SkillRegistry::original( $slug );
-		$overlay  = $is_own ? [] : ( ( $overlays ?? OwnerSkills::overlays() )[ $slug ] ?? [] );
-
-		$replacement = (string) ( $overlay['customised'] ?? '' );
+		$edit     = $is_own ? null : ( ( $edits ?? OwnerSkills::edits() )[ $slug ] ?? null );
 
 		return [
-			'slug'        => $slug,
-			'summary'     => $skill->summary(),
-			'source'      => $skill->source(),
-			'own'         => $is_own,
-			'enabled'     => SkillSwitch::is_on( $slug ),
-			'available'   => $status['available'],
-			'status'      => $status['label'],
-			'body'        => $skill->body(),
-			'original'    => $original instanceof Skill ? $original->body() : '',
-			'additions'   => (string) ( $overlay['additions'] ?? '' ),
-			'replacement' => $replacement,
-			'updated'     => $replacement !== '' && $original instanceof Skill && ( $overlay['original'] ?? '' ) !== OwnerSkills::digest( $original->body() ),
-			'editable'    => OwnerSkills::editable( $skill ),
-			'conflict'    => $is_own ? SkillRegistry::shadowed_by( $slug ) : null,
-			'abilities'   => array_map(
+			'slug'      => $slug,
+			'title'     => $skill->title(),
+			'usedWhen'  => $skill->used_when(),
+			'summary'   => $skill->summary(),
+			'source'    => $skill->source(),
+			'own'       => $is_own,
+			'enabled'   => SkillSwitch::is_on( $slug ),
+			'available' => $status['available'],
+			'status'    => $status['label'],
+			'body'      => $skill->body(),
+			'edited'    => $edit !== null ? OwnerSkills::last_edit( $slug ) : null,
+			'updated'   => $edit !== null && $original instanceof Skill && $edit['own_text'] && $edit['original'] !== OwnerSkills::digest( $original->body() ),
+			'changed'   => $original instanceof Skill ? $original->changed() : '',
+			'editable'  => OwnerSkills::editable( $skill ),
+			'conflict'  => $is_own ? SkillRegistry::shadowed_by( $slug ) : null,
+			'abilities' => array_map(
 				static fn( string $id ): array => [
 					'id'    => $id,
 					'label' => AbilitiesRegistry::label_for( $id ),

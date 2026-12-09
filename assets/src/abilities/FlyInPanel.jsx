@@ -152,7 +152,7 @@ function CollapsibleSection( {
  * @param {Object}   props                  Props.
  * @param {Object}   props.ability          The ability row.
  * @param {Array}    props.roles            Role options ({ value, label }) for add-on sections.
- * @param {Array}    [props.ownSkills]      Slugs of the owner's own skills, which can be linked here.
+ * @param {Array}    [props.ownSkills]      The owner's own skills (`{ slug, title }`), which can be linked here.
  * @param {Function} props.onClose          Close handler.
  * @param {Function} props.onToggle         Enabled toggle handler (item, nextEnabled).
  * @param {Function} [props.onSkillsChange] Called with (abilityId, linkedSkills) after a link changes.

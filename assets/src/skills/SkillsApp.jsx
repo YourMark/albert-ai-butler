@@ -1,10 +1,9 @@
 /**
  * Albert → Skills screen.
  *
- * Every skill on the site on the same DataViews table Abilities uses, with
- * the instant switch at the end of each row. Clicking a row opens its
- * fly-in: the owner's own skill to edit, or Albert's or an add-on's to add
- * lines to or replace. Data loads once over REST and is filtered client-side.
+ * Every skill on the site, with the switch at the end of each row. A name
+ * opens the panel to read or edit it. Data loads once over REST and is
+ * filtered client-side by DataViews.
  */
 import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
 import { Spinner } from '@wordpress/components';
@@ -19,13 +18,16 @@ import {
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { speak } from '@wordpress/a11y';
 import { fetchSkills, setSkillEnabled } from './api';
-import { getFields } from './fields';
+import { OWN, getFields } from './fields';
 import { viewFromUrl, syncViewToUrl } from './url';
-import Toolbar, { CreateButtons } from './Toolbar';
+import AddMenu from './AddMenu';
+import SkillList from './SkillList';
+import Toolbar from './Toolbar';
 import SkillFlyIn from './SkillFlyIn';
+import { filterValue } from '../shared/ToolbarControls';
 import UploadDialog from './UploadDialog';
 import { errorMessage } from './parts';
-import useNarrowLayout from '../shared/useNarrowLayout';
+import InfoPopover from '../shared/InfoPopover';
 
 const NEW_SKILL = '\u0000new';
 
@@ -33,26 +35,13 @@ const DEFAULT_VIEW = {
 	type: 'table',
 	search: '',
 	page: 1,
-	perPage: 20,
-	titleField: 'slug',
-	showMedia: false,
-	fields: [ 'source', 'status' ],
-	sort: { field: 'slug', direction: 'asc' },
+	perPage: 50,
+	fields: [],
+	sort: { field: 'title', direction: 'asc' },
 	filters: [],
-	layout: {
-		styles: {
-			slug: { minWidth: 240 },
-			source: { minWidth: 120, maxWidth: 200 },
-			status: { width: 84 },
-		},
-	},
 };
 
-const DEFAULT_LAYOUTS = {
-	table: {},
-	grid: {},
-	list: {},
-};
+const DEFAULT_LAYOUTS = { table: {} };
 
 export default function SkillsApp() {
 	const [ items, setItems ] = useState( [] );
@@ -62,7 +51,6 @@ export default function SkillsApp() {
 		maxBytes: 32768,
 	} );
 	const [ view, setView ] = useState( () => viewFromUrl( DEFAULT_VIEW ) );
-	const onChangeView = useNarrowLayout( view, setView );
 	const [ isLoading, setIsLoading ] = useState( true );
 	const [ error, setError ] = useState( null );
 	const [ isReachable, setIsReachable ] = useState( true );
@@ -70,6 +58,7 @@ export default function SkillsApp() {
 	const [ openSlug, setOpenSlug ] = useState( () =>
 		new URLSearchParams( window.location.search ).get( 'skill' )
 	);
+	const [ exampleId, setExampleId ] = useState( null );
 	const [ uploading, setUploading ] = useState( false );
 	const addRef = useRef( null );
 	const errorRef = useRef( null );
@@ -142,8 +131,11 @@ export default function SkillsApp() {
 							/* translators: %s: skill name. */
 							enabled
 								? __( '“%s” switched on.', 'albert-ai-butler' )
-								: __( '“%s” switched off.', 'albert-ai-butler' ),
-							item.slug
+								: __(
+										'“%s” switched off.',
+										'albert-ai-butler'
+								  ),
+							item.title
 						)
 					);
 				} )
@@ -189,6 +181,14 @@ export default function SkillsApp() {
 		setOpenSlug( slug );
 	}, [] );
 
+	const onAdd = useCallback(
+		( id ) => {
+			setExampleId( id );
+			open( NEW_SKILL );
+		},
+		[ open ]
+	);
+
 	const onDeleted = useCallback(
 		( slug, row ) => {
 			if ( row ) {
@@ -217,18 +217,24 @@ export default function SkillsApp() {
 		[ onSaved ]
 	);
 
-	const sources = useMemo( () => {
-		const seen = new Set();
-		items.forEach( ( item ) => seen.add( item.source ) );
-		return [ ...seen ]
-			.sort()
-			.map( ( value ) => ( { value, label: value } ) );
-	}, [ items ] );
-
-	const fields = useMemo(
-		() => getFields( { sources, onToggle } ),
-		[ sources, onToggle ]
+	// "This site" is always a choice: with no skills of their own yet, it explains how to write one.
+	const sources = useMemo(
+		() => [
+			...[
+				...new Set(
+					items
+						.filter( ( item ) => ! item.own )
+						.map( ( item ) => item.source )
+				),
+			]
+				.sort()
+				.map( ( value ) => ( { value, label: value } ) ),
+			{ value: OWN, label: __( 'This site', 'albert-ai-butler' ) },
+		],
+		[ items ]
 	);
+
+	const fields = useMemo( () => getFields( sources ), [ sources ] );
 
 	const { data, paginationInfo } = useMemo(
 		() => filterSortAndPaginate( items, view, fields ),
@@ -259,7 +265,6 @@ export default function SkillsApp() {
 	}, [ paginationInfo.totalItems, isLoading ] );
 
 	const getItemId = useCallback( ( item ) => item.slug, [] );
-	const onClickItem = useCallback( ( item ) => open( item.slug ), [ open ] );
 	const onCloseFlyIn = useCallback( () => {
 		setOpenSlug( null );
 		returnFocus();
@@ -271,15 +276,23 @@ export default function SkillsApp() {
 	);
 	const isOpen = openSlug === NEW_SKILL || !! openItem;
 	const hidden = isOpen || uploading;
-	const offCount = items.filter( ( item ) => ! item.enabled ).length;
+	const inUse = items.filter( ( item ) => item.enabled ).length;
+	const noneYet =
+		filterValue( view, 'source' ) === OWN &&
+		! items.some( ( item ) => item.own );
 
-	const actions = (
-		<CreateButtons
-			onUpload={ () => setUploading( true ) }
-			onAdd={ () => open( NEW_SKILL ) }
-			addRef={ addRef }
-		/>
-	);
+	const template = payload.templates[ exampleId ];
+	const example = template && {
+		title: template.title,
+		usedWhen: template.used_when,
+		body: template.body,
+	};
+
+	const addMenu = {
+		examples: payload.templates,
+		onAdd,
+		onUpload: () => setUploading( true ),
+	};
 
 	return (
 		<div className="albert-page albert-page--full albert-skills">
@@ -295,51 +308,75 @@ export default function SkillsApp() {
 					<p className="albert-page__description">
 						{ createInterpolateElement(
 							__(
-								'Skills are short guides an assistant reads when a task calls for one. Anything it should know in every conversation belongs in <a>Instructions</a> instead.',
+								'A skill is a short guide for your AI assistant, for one kind of task. For example: how you write product pages. Your assistant reads it when that task comes up. Things it should always know belong in <a>Context</a>.',
 								'albert-ai-butler'
 							),
 							// eslint-disable-next-line jsx-a11y/anchor-has-content -- Filled by createInterpolateElement.
 							{ a: <a href="admin.php?page=albert-context" /> }
-						) }
-					</p>
-					{ ! isLoading && (
-						<div className="albert-skills__summary-row">
-							<p className="albert-skills__summary">
-								<span>
-									{ createInterpolateElement(
-										sprintf(
-											/* translators: %s: number of skills, wrapped in <strong>. */
-											_n(
-												'<strong>%s</strong> skill',
-												'<strong>%s</strong> skills',
-												items.length,
-												'albert-ai-butler'
-											),
-											items.length
-										),
-										{ strong: <strong /> }
-									) }
-								</span>
-								<span>
-									{ createInterpolateElement(
-										sprintf(
-											/* translators: %s: number of skills switched off, wrapped in <strong>. */
-											_n(
-												'<strong>%s</strong> switched off',
-												'<strong>%s</strong> switched off',
-												offCount,
-												'albert-ai-butler'
-											),
-											offCount
-										),
-										{ strong: <strong /> }
-									) }
-								</span>
+						) }{ ' ' }
+						<InfoPopover
+							label={ __(
+								'More about skills',
+								'albert-ai-butler'
+							) }
+						>
+							<p>
+								{ __(
+									'A skill only tells your assistant how to do something. What it is allowed to do is set on the Abilities screen.',
+									'albert-ai-butler'
+								) }
 							</p>
-						</div>
-					) }
+							<p>
+								{ __(
+									'You can change every skill, also the ones Albert made. Assistants can read skills, never change them.',
+									'albert-ai-butler'
+								) }
+							</p>
+						</InfoPopover>
+					</p>
 				</div>
 			</header>
+
+			{ ! isLoading && (
+				<div
+					className="albert-skills__bar"
+					aria-hidden={ hidden ? true : undefined }
+					inert={ hidden ? '' : undefined }
+				>
+					<p className="albert-skills__summary">
+						<span>
+							{ createInterpolateElement(
+								sprintf(
+									/* translators: %s: number of skills, wrapped in <strong>. */
+									_n(
+										'<strong>%s</strong> skill',
+										'<strong>%s</strong> skills',
+										items.length,
+										'albert-ai-butler'
+									),
+									items.length
+								),
+								{ strong: <strong /> }
+							) }
+						</span>
+						<span aria-hidden="true">·</span>
+						<span>
+							{ createInterpolateElement(
+								sprintf(
+									/* translators: %s: number of skills switched on, wrapped in <strong>. */
+									__(
+										'<strong>%s</strong> in use',
+										'albert-ai-butler'
+									),
+									inUse
+								),
+								{ strong: <strong /> }
+							) }
+						</span>
+					</p>
+					<AddMenu { ...addMenu } addRef={ addRef } />
+				</div>
+			) }
 
 			{ error && (
 				<div
@@ -360,7 +397,7 @@ export default function SkillsApp() {
 					/>
 					<span>
 						{ __(
-							'The Get skill ability is switched off, so assistants get no skills list and cannot fetch a skill by name. Skills still reach them as prompts, with the abilities they belong to, and in apps that load skills themselves. To stop a skill, switch it off here.',
+							'The Get skill ability is switched off. Assistants that ask Albert for skills cannot read most of these now.',
 							'albert-ai-butler'
 						) }{ ' ' }
 						<a
@@ -379,18 +416,7 @@ export default function SkillsApp() {
 					<Spinner />
 				</div>
 			) }
-			{ ! isLoading && items.length === 0 && (
-				<div className="albert-skills__empty">
-					<p className="albert-hint albert-hint--info">
-						{ __(
-							'No skills are registered on this site.',
-							'albert-ai-butler'
-						) }
-					</p>
-					{ actions }
-				</div>
-			) }
-			{ ! isLoading && items.length > 0 && (
+			{ ! isLoading && (
 				<div
 					className="albert-skills__card"
 					aria-hidden={ hidden ? true : undefined }
@@ -400,19 +426,50 @@ export default function SkillsApp() {
 						data={ data }
 						fields={ fields }
 						view={ view }
-						onChangeView={ onChangeView }
+						onChangeView={ setView }
 						defaultLayouts={ DEFAULT_LAYOUTS }
 						paginationInfo={ paginationInfo }
 						getItemId={ getItemId }
-						onClickItem={ onClickItem }
 					>
 						<Toolbar
 							view={ view }
-							onChangeView={ onChangeView }
+							onChangeView={ setView }
 							sources={ sources }
-							actions={ actions }
 						/>
-						<DataViews.Layout />
+						{ data.length > 0 && (
+							<SkillList
+								skills={ data }
+								onOpen={ open }
+								onToggle={ onToggle }
+							/>
+						) }
+						{ data.length === 0 && noneYet && (
+							<div className="albert-skills__empty">
+								<h2>
+									{ __(
+										'You haven’t written a skill yet',
+										'albert-ai-butler'
+									) }
+								</h2>
+								<p>
+									{ __(
+										'Write one for something you keep explaining to your assistant. For example: how you write product pages, or which pages it must leave alone.',
+										'albert-ai-butler'
+									) }
+								</p>
+								<AddMenu { ...addMenu } align="center" />
+							</div>
+						) }
+						{ data.length === 0 && ! noneYet && (
+							<div className="albert-skills__empty">
+								<p>
+									{ __(
+										'No skill matches your search.',
+										'albert-ai-butler'
+									) }
+								</p>
+							</div>
+						) }
 						<DataViews.Footer />
 					</DataViews>
 				</div>
@@ -421,6 +478,8 @@ export default function SkillsApp() {
 			{ isOpen && (
 				<SkillFlyIn
 					skill={ openItem }
+					example={ example }
+					skills={ items }
 					payload={ payload }
 					onClose={ onCloseFlyIn }
 					onToggle={ onToggle }

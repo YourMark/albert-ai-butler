@@ -14,10 +14,9 @@ import {
 // filterBy config in fields.js — keep the two in sync if a filter is added.
 const FILTERS = {
 	source: { multiple: false, operator: 'is' },
-	status: { multiple: false, operator: 'is' },
 };
 
-const DEFAULT_SORT = { field: 'slug', direction: 'asc' };
+const DEFAULT_SORT = { field: 'title', direction: 'asc' };
 
 /**
  * Build the initial view by applying URL query overrides onto the default view.

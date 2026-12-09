@@ -288,4 +288,19 @@ class SkillFileParserTest extends TestCase {
 		$this->assertSame( 'Don\'t use "quotes" here.', $this->parser->parse( "---\nname: a\ndescription: 'Don''t use \"quotes\" here.'\n---\nB" )['description'] );
 		$this->assertSame( 'He said "hi" \\ bye', $this->parser->parse( "---\nname: a\ndescription: \"He said \\\"hi\\\" \\\\ bye\"\n---\nB" )['description'] );
 	}
+
+	/**
+	 * The name and sentences for people come from `metadata`, empty when absent.
+	 *
+	 * @return void
+	 */
+	public function test_reads_the_texts_for_people(): void {
+		$parsed = ( new SkillFileParser() )->parse( "---\nname: menus\ndescription: Menus.\nmetadata:\n  title: \"Site menus\"\n  used_when: \"When it changes a menu.\"\n  changed: \"It now covers: footers.\"\n---\nBody" );
+		$this->assertSame( 'Site menus', $parsed['title'] );
+		$this->assertSame( 'When it changes a menu.', $parsed['used_when'] );
+		$this->assertSame( 'It now covers: footers.', $parsed['changed'] );
+
+		$parsed = ( new SkillFileParser() )->parse( "---\nname: menus\n---\nBody" );
+		$this->assertSame( [ '', '', '' ], [ $parsed['title'], $parsed['used_when'], $parsed['changed'] ] );
+	}
 }

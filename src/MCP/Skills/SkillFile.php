@@ -16,7 +16,8 @@ use WP_Error;
 /**
  * Reads an uploaded skill file and writes a skill as one.
  *
- * Only `name`, `description`, the body and `metadata.abilities` are used.
+ * Only `name`, `description`, the body, `metadata.title` and
+ * `metadata.abilities` are used.
  * `allowed-tools` is read and ignored: a file never grants an assistant
  * anything, what it may do is set on the Abilities screen. `requires` is
  * ignored too, because the owner's own skills have no preconditions.
@@ -30,7 +31,7 @@ final class SkillFile {
 	 *
 	 * @param string $contents The file's text.
 	 *
-	 * @return array{name: string, summary: string, body: string, abilities: list<string>, ignored: list<string>}|WP_Error
+	 * @return array{name: string, title: string, summary: string, body: string, abilities: list<string>, ignored: list<string>}|WP_Error
 	 * @since 1.7.0
 	 */
 	public static function read( string $contents ): array|WP_Error {
@@ -74,6 +75,7 @@ final class SkillFile {
 
 		return [
 			'name'      => $name,
+			'title'     => $parsed['title'] !== '' ? $parsed['title'] : ucfirst( str_replace( '-', ' ', $name ) ),
 			'summary'   => (string) $parsed['description'],
 			'body'      => trim( $parsed['body'] ),
 			'abilities' => $parsed['abilities'],
@@ -96,8 +98,9 @@ final class SkillFile {
 			'description: ' . self::scalar( (string) preg_replace( '/\s+/', ' ', trim( $skill->summary() ) ) ),
 		];
 
+		$lines[] = 'metadata:';
+		$lines[] = '  title: ' . self::scalar( $skill->title() );
 		if ( $skill->abilities() !== [] ) {
-			$lines[] = 'metadata:';
 			$lines[] = '  abilities: ' . self::scalar( implode( ' ', $skill->abilities() ) );
 		}
 

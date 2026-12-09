@@ -90,9 +90,12 @@ class Skill {
 	 * @param list<string>                     $abilities Ability ids this skill belongs to (its maker's links).
 	 * @param int|null                         $priority  Order among skills linked to one ability, lower first.
 	 * @param array<int, array<string, mixed>> $arguments MCP prompt arguments.
+	 * @param string                           $title     Name in plain words, for people.
+	 * @param string                           $used_when When an assistant uses it, in one sentence for people.
+	 * @param string                           $changed   What the latest version of its text changed, in one sentence for people.
 	 *
 	 * @since 1.4.0
-	 * @since 1.7.0 Added `$abilities`, `$priority` and `$arguments`.
+	 * @since 1.7.0 Added the parameters from `$abilities` on.
 	 */
 	public function __construct(
 		private readonly string $slug,
@@ -104,7 +107,10 @@ class Skill {
 		private readonly string $source = '',
 		private readonly array $abilities = [],
 		private readonly ?int $priority = null,
-		private readonly array $arguments = []
+		private readonly array $arguments = [],
+		private readonly string $title = '',
+		private readonly string $used_when = '',
+		private readonly string $changed = ''
 	) {
 	}
 
@@ -148,7 +154,10 @@ class Skill {
 			isset( $definition['source'] ) ? (string) $definition['source'] : '',
 			SkillFileParser::words( $definition['abilities'] ?? [] ),
 			isset( $definition['priority'] ) && is_numeric( $definition['priority'] ) ? (int) $definition['priority'] : null,
-			isset( $definition['arguments'] ) && is_array( $definition['arguments'] ) ? array_values( array_filter( $definition['arguments'], 'is_array' ) ) : []
+			isset( $definition['arguments'] ) && is_array( $definition['arguments'] ) ? array_values( array_filter( $definition['arguments'], 'is_array' ) ) : [],
+			is_string( $definition['title'] ?? null ) ? trim( $definition['title'] ) : '',
+			is_string( $definition['used_when'] ?? null ) ? trim( $definition['used_when'] ) : '',
+			is_string( $definition['changed'] ?? null ) ? trim( $definition['changed'] ) : ''
 		);
 	}
 
@@ -160,6 +169,36 @@ class Skill {
 	 */
 	public function slug(): string {
 		return $this->slug;
+	}
+
+	/**
+	 * The name people see; made from the slug when the maker gave none.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	public function title(): string {
+		return $this->title !== '' ? $this->title : ucfirst( str_replace( '-', ' ', $this->slug ) );
+	}
+
+	/**
+	 * When an assistant uses this skill, for people; the summary when the maker gave none.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	public function used_when(): string {
+		return $this->used_when !== '' ? $this->used_when : $this->summary;
+	}
+
+	/**
+	 * What the latest version of the text changed, or an empty string.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	public function changed(): string {
+		return $this->changed;
 	}
 
 	/**

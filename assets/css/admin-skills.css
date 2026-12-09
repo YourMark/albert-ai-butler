@@ -1,14 +1,8 @@
 /**
  * Albert → Skills screen.
  *
- * DataViews + wp-components supply the table/grid/toolbar chrome (see
- * assets/src/skills/), themed to the site's WordPress admin color scheme.
- * The fly-in dialog shell (backdrop, frame, header, close, body scroll,
- * footer, the section/section-head/section-title pattern) lives in
- * albert-primitives.css, shared with Abilities. This file holds only what's
- * particular to Skills: page chrome (header, summary), the table's Skill
- * cell, and the fly-in's own content (the raw guide-text block; the locked
- * notice reuses the shared .albert-hint primitive).
+ * DataViews supplies search, filtering and paging; the rows are the screen's
+ * own. The fly-in shell lives in albert-primitives.css, shared with Abilities.
  *
  * Consumes tokens only. No raw colour, no raw size.
  *
@@ -16,8 +10,7 @@
  * @since 1.4.0
  */
 
-/* Full width, like Abilities and for the same reason: the table takes what the
-   viewport gives it. The `full` tier; see albert-primitives.css. */
+/* Full width, like Abilities. The `full` tier; see albert-primitives.css. */
 .albert-skills {
 	max-inline-size: none;
 }
@@ -26,13 +19,18 @@
 	margin: 4px 0 0;
 }
 
-.albert-skills__summary-row {
-	margin: var(--albert-space-400) 0 18px;
+.albert-skills__bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--albert-space-300);
+	margin: var(--albert-space-400) 0;
 }
 
 .albert-skills__summary {
 	display: flex;
-	gap: 18px;
+	gap: var(--albert-space-200);
 	margin: 0;
 	font-size: var(--albert-font-size-sm);
 	color: var(--albert-color-text-muted);
@@ -53,7 +51,6 @@
 	margin: 0 0 var(--albert-space-300);
 }
 
-/* White card framing the DataViews component, same shape as Abilities'. */
 .albert-skills__card {
 	background: var(--albert-color-surface);
 	border: 1px solid var(--albert-color-border);
@@ -61,162 +58,362 @@
 	overflow: hidden;
 }
 
-/* The "Skill" cell: name, one-line description underneath. Same font as
-   .albert-ability-cell__label; a skill's slug is its only name, so it is not
-   also repeated in mono the way Abilities repeats an ability's id. */
-.albert-skill-cell {
-	display: flex;
-	flex-direction: column;
-	gap: 1px;
-	min-width: 0;
-	white-space: normal;
-}
-
-/* DataViews' title field does not wrap; a long name breaks at its hyphens instead of being clipped. */
-.albert-skill-cell__title {
-	overflow-wrap: anywhere;
-}
-
-.albert-skill-cell__slug {
-	font-size: var(--albert-font-size-card-title);
-	font-weight: var(--albert-font-weight-semibold);
-	color: var(--albert-color-accent);
-}
-
-.albert-skill-cell:hover .albert-skill-cell__slug {
-	text-decoration: underline;
-}
-
-/* Wraps to two lines rather than running on one.
-
-   A nowrap line asks the table for its full unbroken width before the ellipsis
-   is ever applied, which is what made the equivalent column on Abilities 679px
-   wide and pushed that table into a horizontal scroll. Same shape here, same
-   fix, before it has the content to show it. */
-.albert-skill-cell__desc {
-	color: var(--albert-color-text-muted);
-	overflow: hidden;
-	white-space: normal;
-	display: -webkit-box;
-	-webkit-line-clamp: 2;
-	line-clamp: 2;
-	-webkit-box-orient: vertical;
-}
-
-/* The grid card and the list row both have the full width, so both afford a
-   third line. */
-.dataviews-view-grid .albert-skill-cell__desc,
-.dataviews-view-list .albert-skill-cell__desc {
-	-webkit-line-clamp: 3;
-	line-clamp: 3;
-}
-
-/* ==========================================================================
-   Fly-in content (the shell itself is in albert-primitives.css)
-   ========================================================================== */
-
-.albert-skill-flyin__summary {
-	margin: 0;
-	font-size: var(--albert-font-size-sm);
-	line-height: var(--albert-line-height-snug);
-	color: var(--albert-color-text-muted);
-}
-
-.albert-skill-flyin__body {
-	margin: 0;
-	padding: var(--albert-space-300);
-	max-height: 420px;
-	overflow: auto;
-	white-space: pre-wrap;
-	word-wrap: break-word;
-	font-family: var(--albert-font-family-mono);
-	font-size: var(--albert-font-size-sm);
-	line-height: var(--albert-line-height-snug);
-	color: var(--albert-color-text);
-	background: var(--albert-color-surface-sunken);
-	border: 1px solid var(--albert-color-border-subtle);
-	border-radius: var(--albert-radius-sm);
-}
-
-.albert-skill-flyin__hint {
-	font-size: var(--albert-font-size-sm);
-	color: var(--albert-color-text-faint);
-}
-
-/* Editing (1.7.0): the owner's own skills, their lines under Albert's, a
-   replacement and its update notice, history, upload. */
-
-.albert-skills__create {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--albert-space-200);
-}
-
 .albert-skills__empty {
 	display: flex;
 	flex-direction: column;
-	align-items: flex-start;
-	gap: var(--albert-space-300);
-}
-
-/* Shown only when a switched-on skill cannot be used now. */
-.albert-skill-cell__reason {
-	display: inline-flex;
 	align-items: center;
-	gap: var(--albert-space-100);
-	font-size: var(--albert-font-size-sm);
-	color: var(--albert-color-text);
+	gap: var(--albert-space-300);
+	padding: var(--albert-space-600) var(--albert-space-400);
+	text-align: center;
 }
 
-.albert-skill-cell__reason .dashicons {
-	inline-size: 16px;
-	block-size: 16px;
-	font-size: 16px;
-	color: var(--albert-color-neutral);
+.albert-skills__empty h2,
+.albert-skills__empty p {
+	margin: 0;
 }
 
-.albert-skill-cell__markers {
-	display: inline;
+.albert-skills__empty p {
+	max-inline-size: 30rem;
+	color: var(--albert-color-text-muted);
+}
+
+/* "Add skill" and its menu. */
+.albert-add-skill__popover .components-popover__content {
+	inline-size: 20rem;
+	max-inline-size: calc(100vw - 2rem);
+}
+
+.albert-add-skill__popover .components-menu-item__button.components-button {
+	block-size: auto;
+	padding-block: var(--albert-space-200);
+	text-align: start;
+	white-space: normal;
+}
+
+/* The rows. The whole row opens the skill, through the name's button. */
+.albert-skill-list {
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
-/* Inline flow, not flex: a badge follows the name's last word, and wraps as a word would. */
-.albert-skill-cell__markers li {
-	display: inline;
-	margin-inline-start: var(--albert-space-100);
+.albert-skill-row {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: var(--albert-space-400);
+	margin: 0;
+	padding: var(--albert-space-400);
 }
 
-.albert-skill-cell__markers .albert-badge {
+.albert-skill-row + .albert-skill-row {
+	border-block-start: 1px solid var(--albert-color-border);
+}
+
+.albert-skill-row:hover {
+	background: var(--albert-color-surface-sunken);
+}
+
+.albert-skill-row__text {
+	flex: 1;
+	min-inline-size: 0;
+}
+
+.albert-skill-row__title {
+	margin: 0;
+	padding: 0;
+	font-size: var(--albert-font-size-card-title);
+	line-height: var(--albert-line-height-snug);
+}
+
+.albert-skill-row__open {
+	padding: 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	font-weight: var(--albert-font-weight-semibold);
+	text-align: start;
+	overflow-wrap: anywhere;
+	color: var(--albert-color-accent);
+	cursor: pointer;
+}
+
+.albert-skill-row__open::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+}
+
+.albert-skill-row__open:focus-visible {
+	outline: none;
+}
+
+.albert-skill-row__open:focus-visible::after {
+	outline: var(--albert-focus-width) solid var(--albert-focus-color);
+	outline-offset: calc(-1 * var(--albert-focus-width));
+}
+
+.albert-skill-row:hover .albert-skill-row__open {
+	text-decoration: underline;
+}
+
+.albert-skill-row__when {
+	margin: var(--albert-space-100) 0 0;
+	font-size: var(--albert-font-size-base);
+	color: var(--albert-color-text);
+}
+
+.albert-skill-row__meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--albert-space-100) var(--albert-space-200);
+	margin: var(--albert-space-100) 0 0;
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text-muted);
+}
+
+.albert-skill-row__reason {
+	color: var(--albert-color-danger);
+}
+
+/* Above the button that covers the row, with a 44px target around it. */
+.albert-skill-row .components-form-toggle {
+	position: relative;
+	z-index: 1;
+	flex: none;
+}
+
+.albert-skill-row .components-form-toggle::after {
+	content: "";
+	position: absolute;
+	inset: -14px -8px;
+}
+
+.albert-skill-row .components-form-toggle__input {
+	z-index: 1;
+}
+
+/* The panel. Wider than Abilities': a text to read and write needs the room. */
+.albert-skills .albert-flyin {
+	inline-size: 50rem;
+}
+
+.albert-skills .albert-flyin__heading {
+	flex: 1;
+	min-inline-size: 0;
+}
+
+.albert-skills .albert-flyin__title {
+	margin-block-start: 0;
+	overflow-wrap: anywhere;
+}
+
+.albert-skills .albert-flyin__title .albert-badge {
 	vertical-align: middle;
 }
 
-/* Wider than the read-only fly-in: a guide's text needs the room. */
-.albert-skills .albert-flyin {
-	width: 40rem;
+.albert-skill-flyin__subtitle {
+	margin: 0;
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text-muted);
 }
 
+/* Plain words, so plain headings: not the uppercase labels Abilities uses. */
+.albert-skills .albert-flyin__section-title {
+	font-size: var(--albert-font-size-base);
+	letter-spacing: normal;
+	text-transform: none;
+	color: var(--albert-color-text);
+}
+
+.albert-skills .albert-flyin__footer {
+	flex-wrap: wrap;
+	justify-content: flex-start;
+}
+
+.albert-skill-switch {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--albert-space-300);
+}
+
+.albert-skill-view__when {
+	margin: 0;
+	font-size: var(--albert-font-size-base);
+}
+
+.albert-skill-view__abilities {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--albert-space-200);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.albert-skill-view__abilities li {
+	margin: 0;
+	padding: var(--albert-space-100) var(--albert-space-300);
+	border-radius: var(--albert-radius-sm);
+	background: var(--albert-color-neutral-surface);
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text);
+}
+
+.albert-skill-view__status {
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text-muted);
+}
+
+/* The skill's text, as reading matter. */
+.albert-skill-text {
+	padding: var(--albert-space-400);
+	border: 1px solid var(--albert-color-border);
+	border-radius: var(--albert-radius-sm);
+	background: var(--albert-color-surface-sunken);
+	font-size: var(--albert-font-size-base);
+	line-height: 1.6;
+	overflow-wrap: anywhere;
+	color: var(--albert-color-text);
+}
+
+.albert-skill-text > * {
+	margin: 0;
+}
+
+.albert-skill-text > * + * {
+	margin-block-start: var(--albert-space-300);
+}
+
+.albert-skill-text :is(h4, h5, h6) {
+	font-size: var(--albert-font-size-base);
+	font-weight: var(--albert-font-weight-semibold);
+	letter-spacing: normal;
+	text-transform: none;
+	color: var(--albert-color-text);
+}
+
+.albert-skill-text > * + :is(h4, h5, h6) {
+	margin-block-start: var(--albert-space-500);
+}
+
+.albert-skill-text :is(p, li, td, th) {
+	font-size: inherit;
+	line-height: inherit;
+}
+
+.albert-skill-text :is(ul, ol) {
+	padding-inline-start: 1.5rem;
+}
+
+.albert-skill-text ul {
+	list-style: disc;
+}
+
+.albert-skill-text li {
+	margin: var(--albert-space-100) 0 0;
+}
+
+.albert-skill-text code {
+	padding: 0 0.25em;
+	background: var(--albert-color-neutral-surface);
+	font-family: var(--albert-font-family-mono);
+	font-size: 0.92em;
+}
+
+.albert-skill-text pre {
+	padding: var(--albert-space-300);
+	overflow-x: auto;
+	border-radius: var(--albert-radius-sm);
+	background: var(--albert-color-neutral-surface);
+}
+
+.albert-skill-text pre code {
+	padding: 0;
+	background: none;
+	overflow-wrap: normal;
+}
+
+.albert-skill-text table {
+	border-collapse: collapse;
+}
+
+.albert-skill-text :is(th, td) {
+	padding: var(--albert-space-100) var(--albert-space-200);
+	border: 1px solid var(--albert-color-border);
+	text-align: start;
+	vertical-align: top;
+}
+
+/* Its maker has a newer version than the one the owner edited. */
+.albert-skill-update {
+	padding: var(--albert-space-400);
+	border: 1px solid var(--albert-color-info);
+	border-radius: var(--albert-radius-sm);
+	background: var(--albert-color-info-surface);
+}
+
+.albert-skill-update__title {
+	margin: 0;
+	font-size: var(--albert-font-size-card-title);
+}
+
+.albert-skill-update p {
+	margin: var(--albert-space-100) 0 0;
+	font-size: var(--albert-font-size-base);
+}
+
+.albert-skill-update__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--albert-space-200);
+	margin-block-start: var(--albert-space-300);
+}
+
+/* The form. */
 .albert-skill-form {
 	display: flex;
 	flex-direction: column;
 	gap: var(--albert-space-500);
 }
 
-.albert-skill-form__field {
+.albert-skill-form__note,
+.albert-skill-form__alert {
 	margin: 0;
-	padding: 0;
-	border: 0;
-	min-inline-size: 0;
+	padding: var(--albert-space-300) var(--albert-space-400);
+	border: 1px solid var(--albert-color-border);
+	border-radius: var(--albert-radius-sm);
+	background: var(--albert-color-surface-sunken);
+	font-size: var(--albert-font-size-base);
 }
 
-.albert-skill-form__label {
+.albert-skill-form__alert {
+	border-color: var(--albert-color-danger);
+	background: var(--albert-color-danger-surface);
+}
+
+.albert-skill-form__label-row {
+	display: flex;
+	align-items: center;
+	gap: var(--albert-space-100);
+	margin-block-end: var(--albert-space-100);
+}
+
+.albert-skill-form__label,
+.albert-skill-form .components-form-token-field__label {
 	display: block;
 	margin-block-end: var(--albert-space-100);
-	padding: 0;
 	font-size: var(--albert-font-size-base);
 	font-weight: var(--albert-font-weight-semibold);
+	line-height: var(--albert-line-height-snug);
+	text-transform: none;
 	color: var(--albert-color-text);
+}
+
+.albert-skill-form__label-row .albert-skill-form__label {
+	margin: 0;
 }
 
 .albert-skill-form__hint {
@@ -226,19 +423,11 @@
 	color: var(--albert-color-text-muted);
 }
 
-.albert-skill-form__hint:empty {
-	display: none;
-}
-
 .albert-skill-form__error {
 	margin: var(--albert-space-100) 0 0;
 	font-size: var(--albert-font-size-sm);
 	font-weight: var(--albert-font-weight-semibold);
 	color: var(--albert-color-danger);
-}
-
-.albert-skill-form__notice {
-	margin: 0;
 }
 
 .albert-skill-form .albert-text-input,
@@ -247,153 +436,27 @@
 	max-inline-size: none;
 }
 
-.albert-skill-form .albert-textarea--body {
-	min-block-size: 16rem;
-	font-family: var(--albert-font-family-mono);
-	font-size: var(--albert-font-size-sm);
-	line-height: var(--albert-line-height-snug);
+.albert-skill-form :is(input, textarea)[aria-invalid="true"] {
+	border: 2px solid var(--albert-color-danger);
 }
 
-.albert-skill-form__option {
-	display: flex;
-	align-items: center;
-	gap: var(--albert-space-200);
-	min-block-size: 44px;
-	margin: 0;
-	font-size: var(--albert-font-size-base);
+/* One line that grows with a long sentence, where the browser supports it. */
+.albert-skill-form .albert-skill-form__sentence {
+	block-size: auto;
+	min-block-size: var(--albert-control-height);
+	padding-block: 6px;
+	field-sizing: content;
+	resize: none;
 }
 
-/* What the assistant's list of skills shows, updated as the owner types. */
-.albert-index-preview {
-	margin: var(--albert-space-200) 0 0;
-	padding: var(--albert-space-200) var(--albert-space-300);
-	border: 1px dashed var(--albert-color-border-input);
-	border-radius: var(--albert-radius-md);
-	background: var(--albert-color-surface-sunken);
-	font-size: var(--albert-font-size-sm);
+.albert-skill-form .albert-skill-form__body {
+	block-size: auto;
+	min-block-size: 20rem;
+	padding-block: var(--albert-space-200);
+	line-height: 1.6;
+	resize: vertical;
 }
 
-.albert-index-preview__label {
-	display: block;
-	font-size: var(--albert-font-size-micro);
-	font-weight: var(--albert-font-weight-semibold);
-	letter-spacing: var(--albert-letter-spacing-micro);
-	text-transform: uppercase;
-	color: var(--albert-color-text-faint);
-}
-
-.albert-index-preview__line {
-	margin: 2px 0 0;
-	font-family: var(--albert-font-family-mono);
-	font-size: var(--albert-font-size-mono-sm);
-	overflow-wrap: anywhere;
-	color: var(--albert-color-text);
-}
-
-.albert-size {
-	margin: var(--albert-space-100) 0 0;
-	font-size: var(--albert-font-size-sm);
-	font-variant-numeric: tabular-nums;
-	color: var(--albert-color-text-muted);
-}
-
-.albert-size--over {
-	font-weight: var(--albert-font-weight-semibold);
-	color: var(--albert-color-danger);
-}
-
-/* Ability links: the chosen ones, a search, then the matches. */
-.albert-links__results {
-	max-block-size: 18rem;
-	margin-block: var(--albert-space-200);
-	border: 1px solid var(--albert-color-border);
-	border-radius: var(--albert-radius-md);
-}
-
-.albert-links__results .albert-picker__result {
-	margin: 0;
-	min-block-size: 44px;
-	padding-inline: var(--albert-space-300);
-}
-
-.albert-links__results .albert-picker__result + .albert-picker__result {
-	border-block-start: 1px solid var(--albert-color-border-subtle);
-}
-
-.albert-links__search {
-	margin-block-start: var(--albert-space-200);
-}
-
-.albert-links .albert-search__input {
-	min-block-size: 44px;
-}
-
-.albert-links__id {
-	display: block;
-	font-family: var(--albert-font-family-mono);
-	font-size: var(--albert-font-size-mono-sm);
-	color: var(--albert-color-text-faint);
-}
-
-.albert-links__readonly {
-	margin: 0;
-	padding: 0;
-	list-style: none;
-	font-size: var(--albert-font-size-sm);
-	color: var(--albert-color-text);
-}
-
-.albert-links__readonly li + li {
-	margin-block-start: var(--albert-space-100);
-}
-
-/* The maker's text, read only, above the owner's lines. */
-.albert-skill-original summary {
-	display: flex;
-	align-items: center;
-	min-block-size: 44px;
-	font-size: var(--albert-font-size-base);
-	font-weight: var(--albert-font-weight-semibold);
-	cursor: pointer;
-}
-
-.albert-skill-original summary:focus-visible {
-	outline: var(--albert-focus-width) solid var(--albert-focus-color);
-	outline-offset: var(--albert-focus-offset);
-}
-
-.albert-skill-flyin__body:focus-visible,
-.albert-compare__text:focus-visible {
-	outline: var(--albert-focus-width) solid var(--albert-focus-color);
-	outline-offset: var(--albert-focus-offset);
-}
-
-.albert-skill-replace {
-	padding-block-start: var(--albert-space-300);
-	border-block-start: 1px solid var(--albert-color-border-subtle);
-}
-
-.albert-skill-flyin__footer-start {
-	display: flex;
-	align-items: center;
-}
-
-/* Kept in the layout while empty, so the live region exists before "Saved" lands in it. */
-.albert-skill-flyin__saved {
-	align-self: center;
-	font-size: var(--albert-font-size-sm);
-	color: var(--albert-color-text-muted);
-}
-
-.albert-skill-flyin__confirm {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--albert-space-200);
-	font-size: var(--albert-font-size-sm);
-}
-
-/* The owner's saved versions. */
 .albert-skill-history {
 	margin: 0;
 	padding: 0;
@@ -408,7 +471,7 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--albert-space-200);
-	min-block-size: 44px;
+	margin: 0;
 	padding: var(--albert-space-200) var(--albert-space-300);
 	font-size: var(--albert-font-size-sm);
 	color: var(--albert-color-text-muted);
@@ -427,76 +490,10 @@
 	z-index: 100002;
 }
 
-/* Side by side: the maker's new text and the owner's. */
-.albert-compare__intro,
 .albert-upload__intro {
 	margin: 0 0 var(--albert-space-300);
 	font-size: var(--albert-font-size-sm);
 	color: var(--albert-color-text-muted);
-}
-
-.albert-compare {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: var(--albert-space-400);
-}
-
-.albert-compare__side {
-	margin: 0;
-	min-inline-size: 0;
-}
-
-.albert-compare__caption {
-	margin-block-end: var(--albert-space-200);
-	font-size: var(--albert-font-size-base);
-	font-weight: var(--albert-font-weight-semibold);
-}
-
-.albert-compare__text {
-	max-block-size: 50vh;
-	margin: 0;
-	padding: var(--albert-space-300);
-	overflow: auto;
-	border: 1px solid var(--albert-color-border);
-	border-radius: var(--albert-radius-md);
-	background: var(--albert-color-surface-sunken);
-	font-family: var(--albert-font-family-mono);
-	font-size: var(--albert-font-size-sm);
-	line-height: var(--albert-line-height-mono);
-	white-space: pre-wrap;
-	overflow-wrap: anywhere;
-}
-
-/* Marked by the element (underline, strike-through), with a tint as a second cue. */
-ins.albert-compare__changed {
-	text-decoration: underline;
-	text-decoration-thickness: 2px;
-	background: var(--albert-color-success-surface);
-}
-
-del.albert-compare__changed {
-	text-decoration: line-through;
-	background: var(--albert-color-danger-surface);
-}
-
-.albert-compare__choices {
-	margin: var(--albert-space-500) 0 0;
-	padding: 0;
-	list-style: none;
-}
-
-.albert-compare__choice {
-	display: grid;
-	grid-template-columns: 15rem minmax(0, 1fr);
-	align-items: center;
-	gap: var(--albert-space-300);
-	padding-block: var(--albert-space-200);
-	font-size: var(--albert-font-size-sm);
-	color: var(--albert-color-text-muted);
-}
-
-.albert-compare__choice + .albert-compare__choice {
-	border-block-start: 1px solid var(--albert-color-border-subtle);
 }
 
 /* Upload: the chosen file and what Albert read from it. */
@@ -542,29 +539,59 @@ del.albert-compare__changed {
 	margin-block-start: var(--albert-space-400);
 }
 
-/* 44px targets at every width, in the fly-in and its dialogs. */
-.albert-skills .albert-flyin .components-button,
-.albert-skills-modal .components-button {
-	min-block-size: 44px;
-}
-
 @media screen and (max-width: 782px) {
-	.albert-skills .albert-flyin__footer,
-	.albert-upload__actions {
-		flex-wrap: wrap;
+	.albert-skills .albert-flyin {
+		inline-size: 100%;
+		max-inline-size: none;
 	}
 
-	.albert-compare,
-	.albert-compare__choice,
+	/* Core's own buttons grow to 40px here too. */
+	.albert-add-skill .components-button,
+	.albert-skills .albert-flyin__footer > .components-button {
+		block-size: 40px;
+	}
+
+	.albert-skills .albert-flyin__footer > .components-button {
+		flex: 1;
+		justify-content: center;
+	}
+
+	.albert-skill-view__status {
+		flex-basis: 100%;
+	}
+
 	.albert-upload__read {
 		grid-template-columns: minmax(0, 1fr);
-	}
-
-	.albert-upload__read {
 		gap: 0;
 	}
 
 	.albert-upload__read dd + dt {
 		margin-block-start: var(--albert-space-200);
+	}
+}
+
+@media screen and (max-width: 600px) {
+	.albert-skills__bar,
+	.albert-add-skill {
+		display: block;
+	}
+
+	.albert-skills__bar .albert-add-skill {
+		margin-block-start: var(--albert-space-300);
+	}
+
+	.albert-add-skill .components-button.has-icon.has-text {
+		inline-size: 100%;
+		justify-content: center;
+	}
+
+	.albert-skills .albert-toolbar__group,
+	.albert-skills .albert-toolbar .components-search-control,
+	.albert-skills .albert-toolbar .components-base-control {
+		inline-size: 100%;
+	}
+
+	.albert-skills .albert-toolbar .components-select-control__input.components-select-control__input.components-select-control__input.components-select-control__input {
+		inline-size: 100%;
 	}
 }

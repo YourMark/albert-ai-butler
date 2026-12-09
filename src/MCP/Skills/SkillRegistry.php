@@ -45,7 +45,7 @@ class SkillRegistry {
 	private static ?array $skills = null;
 
 	/**
-	 * Per-request memo of each skill as registered, before the owner's additions or replacement.
+	 * Per-request memo of each skill as registered, before the owner's edits.
 	 *
 	 * @since 1.7.0
 	 * @var array<string, Skill>
@@ -91,9 +91,14 @@ class SkillRegistry {
 		 * {@see Skill::KNOWN_CONDITIONS} or `albert/skills/conditions`,
 		 * `when`, a callable for anything that vocabulary cannot express,
 		 * `abilities`, the ability ids the skill belongs to, `priority`, its
-		 * order among skills linked to one ability, and `source`, the name
-		 * shown in the Skills screen's Source column (e.g. an add-on's own
-		 * name); omitted, it falls back to a generic "Add-on" label.
+		 * order among skills linked to one ability, and `source`, who made it
+		 * (e.g. an add-on's own name); omitted, it falls back to a generic
+		 * "Add-on" label.
+		 *
+		 * For people, on the Skills screen: `title`, the name in plain words;
+		 * `used_when`, one sentence such as "When it changes a menu.";
+		 * `changed`, what the latest version of the text changed, shown to an
+		 * owner who edited it.
 		 *
 		 * Preconditions are declared, not evaluated here: this filter runs long
 		 * before discovery, and a condition answered at registration time would
@@ -103,7 +108,7 @@ class SkillRegistry {
 		 * registering the same slug.
 		 *
 		 * @since 1.4.0
-		 * @since 1.7.0 Added the `abilities` and `priority` keys.
+		 * @since 1.7.0 Added the `abilities`, `priority`, `title`, `used_when` and `changed` keys.
 		 *
 		 * @param array<string, array<string, mixed>> $definitions Skill definitions, keyed by slug.
 		 */
@@ -127,7 +132,7 @@ class SkillRegistry {
 			self::$shadowed[ (string) $slug ] = $source !== '' ? $source : __( 'Add-on', 'albert-ai-butler' );
 		}
 		$definitions = $owner + $definitions;
-		$overlays    = OwnerSkills::overlays();
+		$edits       = OwnerSkills::edits();
 
 		// Known by the definition, not the source label: an add-on may call itself "Albert".
 		self::$albert = [];
@@ -154,8 +159,8 @@ class SkillRegistry {
 				self::$originals[ $skill->slug() ] = $skill;
 			}
 
-			if ( $skill instanceof Skill && ! isset( $owner[ $skill->slug() ] ) && isset( $overlays[ $skill->slug() ] ) ) {
-				$skill = self::with_overlay( $skill, $definition, $overlays[ $skill->slug() ] );
+			if ( $skill instanceof Skill && ! isset( $owner[ $skill->slug() ] ) && isset( $edits[ $skill->slug() ] ) ) {
+				$skill = self::with_edit( $definition, $edits[ $skill->slug() ] );
 			}
 
 			if ( $skill instanceof Skill ) {
@@ -227,9 +232,9 @@ class SkillRegistry {
 	}
 
 	/**
-	 * One skill as its maker registered it, without the owner's additions or replacement.
+	 * One skill as its maker registered it, without the owner's edits.
 	 *
-	 * What the update notice compares against, and what "Albert's text" shows.
+	 * What the update notice compares against, and what "Restore" goes back to.
 	 *
 	 * @param string $slug The skill slug.
 	 *
@@ -446,34 +451,41 @@ class SkillRegistry {
 			'abilities' => $parsed['abilities'],
 			'priority'  => $parsed['priority'],
 			'arguments' => $parsed['arguments'],
+			'title'     => $parsed['title'],
+			'used_when' => $parsed['used_when'],
+			'changed'   => $parsed['changed'],
 			'source'    => $source,
 		];
 	}
 
 	/**
-	 * A registered skill with the owner's additions under it, or their customised copy instead.
+	 * A registered skill as the owner edited it.
 	 *
-	 * The original's updates still arrive under additions; a customised copy
-	 * replaces the text until the owner goes back to the original.
+	 * Only what the owner changed is replaced: the rest, including text they
+	 * left alone, follows its maker's updates. A changed `used_when` is also
+	 * what assistants read as the summary.
 	 *
-	 * @param Skill                $skill      The registered skill.
-	 * @param array<string, mixed> $definition Its definition.
-	 * @param array<string, mixed> $overlay    `additions` and/or `customised`.
+	 * @param array<string, mixed> $definition The skill's definition.
+	 * @param array<string, mixed> $edit       {@see OwnerSkills::edits()}.
 	 *
 	 * @return Skill|null
 	 * @since 1.7.0
 	 */
-	private static function with_overlay( Skill $skill, array $definition, array $overlay ): ?Skill {
-		if ( is_string( $overlay['customised'] ?? null ) ) {
-			$body = $overlay['customised'];
-		} elseif ( is_string( $overlay['additions'] ?? null ) ) {
-			$body = $skill->body() . "\n\n## Additions for this site\n\n" . trim( $overlay['additions'] );
-		} else {
-			return $skill;
+	private static function with_edit( array $definition, array $edit ): ?Skill {
+		if ( $edit['own_text'] ) {
+			unset( $definition['file'] );
+			$definition['body'] = $edit['body'];
 		}
-
-		unset( $definition['file'] );
-		$definition['body'] = $body;
+		if ( $edit['title'] !== '' ) {
+			$definition['title'] = $edit['title'];
+		}
+		if ( $edit['used_when'] !== '' ) {
+			$definition['used_when'] = $edit['used_when'];
+			$definition['summary']   = $edit['used_when'];
+		}
+		if ( $edit['abilities'] !== null ) {
+			$definition['abilities'] = $edit['abilities'];
+		}
 
 		return Skill::from_array( $definition );
 	}

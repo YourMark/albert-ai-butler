@@ -15,8 +15,15 @@ const skillPath = ( slug, part = '' ) =>
 const post = ( path, data = {} ) => apiFetch( { path, method: 'POST', data } );
 const remove = ( path ) => apiFetch( { path, method: 'DELETE' } );
 
+const toRequest = ( { title, usedWhen, body, abilities } ) => ( {
+	title,
+	used_when: usedWhen,
+	body,
+	abilities,
+} );
+
 /**
- * Every registered skill, plus templates, linkable abilities and the size limit.
+ * Every registered skill, plus examples, linkable abilities and the size limit.
  *
  * @return {Promise<Object>} The payload.
  */
@@ -36,13 +43,44 @@ export function setSkillEnabled( slug, enabled ) {
 }
 
 /**
- * Add an owner skill from the form.
+ * Add a skill of the owner's.
  *
- * @param {Object} fields `{ name, summary, body, abilities }`.
+ * @param {Object} fields `{ title, usedWhen, body, abilities }`.
  * @return {Promise<Object>} The new skill's row.
  */
 export function createSkill( fields ) {
-	return post( BASE, fields );
+	return post( BASE, toRequest( fields ) );
+}
+
+/**
+ * Save a skill, the owner's or their edit of Albert's or an add-on's.
+ *
+ * @param {string} slug   The skill.
+ * @param {Object} fields `{ title, usedWhen, body, abilities }`.
+ * @return {Promise<Object>} The skill's row.
+ */
+export function saveSkill( slug, fields ) {
+	return post( skillPath( slug, 'content' ), toRequest( fields ) );
+}
+
+/**
+ * Go back to the maker's version. The owner's stays in History.
+ *
+ * @param {string} slug The skill.
+ * @return {Promise<Object>} The skill's row.
+ */
+export function restoreSkill( slug ) {
+	return remove( skillPath( slug, 'content' ) );
+}
+
+/**
+ * Keep the owner's text after its maker changed theirs.
+ *
+ * @param {string} slug The skill.
+ * @return {Promise<Object>} The skill's row.
+ */
+export function keepEdit( slug ) {
+	return post( skillPath( slug, 'keep' ) );
 }
 
 /**
@@ -57,17 +95,6 @@ export function uploadSkill( file, dryRun ) {
 }
 
 /**
- * Save an owner skill.
- *
- * @param {string} slug   The skill.
- * @param {Object} fields `{ summary, body, abilities }`.
- * @return {Promise<Object>} The skill's row.
- */
-export function saveOwnSkill( slug, fields ) {
-	return post( skillPath( slug, 'owner' ), fields );
-}
-
-/**
  * Delete an owner skill.
  *
  * @param {string} slug The skill.
@@ -78,47 +105,10 @@ export function deleteOwnSkill( slug ) {
 }
 
 /**
- * Save, or with null clear, the owner's lines under a registered skill.
- *
- * @param {string}      slug The skill.
- * @param {string|null} body The lines, or null to remove them.
- * @return {Promise<Object>} The skill's row.
- */
-export function saveAdditions( slug, body ) {
-	return body === null
-		? remove( skillPath( slug, 'additions' ) )
-		: post( skillPath( slug, 'additions' ), { body } );
-}
-
-/**
- * Save, or with null clear, the owner's text in place of a registered skill's.
- *
- * @param {string}      slug The skill.
- * @param {string|null} body The text, or null to go back to the original.
- * @return {Promise<Object>} The skill's row.
- */
-export function saveReplacement( slug, body ) {
-	return body === null
-		? remove( skillPath( slug, 'replacement' ) )
-		: post( skillPath( slug, 'replacement' ), { body } );
-}
-
-/**
- * Answer the update notice.
- *
- * @param {string} slug   The skill.
- * @param {string} choice `keep` or `to-additions`.
- * @return {Promise<Object>} The skill's row.
- */
-export function resolveUpdate( slug, choice ) {
-	return post( skillPath( slug, `replacement/${ choice }` ) );
-}
-
-/**
- * The saved versions of a skill's text.
+ * The saved versions of a skill.
  *
  * @param {string} slug The skill.
- * @return {Promise<Object>} `{ kind, versions }`.
+ * @return {Promise<Object>} `{ versions }`.
  */
 export function fetchHistory( slug ) {
 	return apiFetch( { path: skillPath( slug, 'history' ) } );

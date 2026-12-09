@@ -1,117 +1,153 @@
 /**
- * The owner's saved versions of a skill's text.
+ * The owner's saved versions of a skill.
  *
  * Core's revisions screen cannot open this post type (it restores through
- * the post editor, which refuses a type without `show_ui`), so the versions
- * are listed here. "Use this version" puts the text in the field; nothing
- * changes until the owner saves.
+ * the post editor, which refuses a type without `show_ui`), so they are
+ * listed here. "Use this version" fills the form; nothing changes until the
+ * owner saves.
  */
 import { Button, Spinner } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { dateI18n, getSettings } from '@wordpress/date';
 import { fetchHistory } from './api';
+import { errorMessage } from './parts';
 
 /**
- * Who saved a version, and whether it removed the text.
+ * What happened, and who did it.
  *
- * @param {Object} item The version.
+ * @param {Object} version The version.
+ * @param {string} source  Who made the skill.
  * @return {string} The label.
  */
-function historyLabel( item ) {
-	if ( item.body === '' ) {
-		return item.author
-			? /* translators: %s: a person's name. */
-			  sprintf( __( 'Removed by %s', 'albert-ai-butler' ), item.author )
-			: __( 'Removed', 'albert-ai-butler' );
+function label( version, source ) {
+	if ( version.body === '' ) {
+		return sprintf(
+			/* translators: 1: who made the skill, e.g. "Albert"; 2: a person's name. */
+			__( '%1$s’s version restored by %2$s', 'albert-ai-butler' ),
+			source,
+			version.author
+		);
 	}
-	return item.author
-		? /* translators: %s: a person's name. */
-		  sprintf( __( 'Saved by %s', 'albert-ai-butler' ), item.author )
-		: __( 'Saved', 'albert-ai-butler' );
+	return sprintf(
+		/* translators: %s: a person's name. */
+		__( 'Saved by %s', 'albert-ai-butler' ),
+		version.author
+	);
 }
 
 /**
  * Render the history.
  *
- * @param {Object}   props         Props.
- * @param {string}   props.slug    The skill.
- * @param {string}   props.version Changes whenever the skill is saved, to reload.
- * @param {Function} props.onUse   Called with a version's text.
- * @return {Element|null} The section, or null with nothing saved yet.
+ * @param {Object}   props          Props.
+ * @param {Object}   props.skill    The skill row.
+ * @param {Function} props.onUse    Called with a version, to open in the form.
+ * @param {Function} props.onBack   Back to the skill.
+ * @param {Function} props.render   Called with `{ body, footer }` to place in the shell.
+ * @return {Element} The rendered shell content.
  */
-export default function History( { slug, version, onUse } ) {
+export default function History( { skill, onUse, onBack, render } ) {
 	const [ versions, setVersions ] = useState( null );
+	const [ error, setError ] = useState( null );
+	const backRef = useRef( null );
+
+	useEffect( () => {
+		backRef.current?.focus();
+	}, [] );
 
 	useEffect( () => {
 		let active = true;
-		fetchHistory( slug )
+		fetchHistory( skill.slug )
 			.then( ( result ) => active && setVersions( result.versions ) )
-			.catch( () => active && setVersions( [] ) );
+			.catch( ( err ) => active && setError( errorMessage( err ) ) );
 		return () => {
 			active = false;
 		};
-	}, [ slug, version ] );
+	}, [ skill.slug ] );
 
-	if ( versions === null ) {
-		return <Spinner />;
-	}
-	if ( versions.length < 2 ) {
-		return null;
-	}
+	const { date, time } = getSettings().formats;
 
-	const format = `${ getSettings().formats.date } ${
-		getSettings().formats.time
-	}`;
-
-	return (
-		<section
-			className="albert-flyin__section"
-			aria-labelledby="albert-skill-history-title"
-		>
-			<div className="albert-flyin__section-head">
-				<h3
-					className="albert-flyin__section-title"
-					id="albert-skill-history-title"
-				>
-					{ __( 'History', 'albert-ai-butler' ) }
-				</h3>
+	let body;
+	if ( error ) {
+		body = (
+			<div className="albert-skill-form__alert" role="alert">
+				{ error }
 			</div>
-			<ol className="albert-skill-history">
-				{ versions.map( ( item ) => (
-					<li key={ item.id } className="albert-skill-history__item">
-						<span>
-							<span className="albert-skill-history__who">
-								{ historyLabel( item ) }
-							</span>
-							{ ' · ' }
-							<time dateTime={ item.date }>
-								{ dateI18n( format, item.date ) }
-							</time>
-						</span>
-						{ item.current || item.body === '' ? (
-							<span>
-								{ item.current
-									? __( 'Current', 'albert-ai-butler' )
-									: '' }
-							</span>
-						) : (
-							<Button
-								variant="secondary"
-								onClick={ () => onUse( item.body ) }
-							>
-								{ __( 'Use this version', 'albert-ai-butler' ) }
-							</Button>
-						) }
-					</li>
-				) ) }
-			</ol>
+		);
+	} else if ( versions === null ) {
+		body = <Spinner />;
+	} else if ( versions.length === 0 ) {
+		body = (
 			<p className="albert-skill-form__hint">
 				{ __(
-					'Using a version puts its text in the field above. Save to keep it.',
+					'You have not changed this skill yet. Every version you save will be listed here.',
 					'albert-ai-butler'
 				) }
 			</p>
-		</section>
+		);
+	} else {
+		body = (
+			<>
+				<p className="albert-skill-form__hint">
+					{ __(
+						'Pick a version to open it in the form. Nothing changes until you save.',
+						'albert-ai-butler'
+					) }
+				</p>
+				<ol className="albert-skill-history">
+					{ versions.map( ( version ) => (
+						<li
+							key={ version.id }
+							className="albert-skill-history__item"
+						>
+							<span>
+								<span className="albert-skill-history__who">
+									{ label( version, skill.source ) }
+								</span>
+								<br />
+								<time dateTime={ version.date }>
+									{ dateI18n(
+										`${ date } ${ time }`,
+										version.date
+									) }
+								</time>
+							</span>
+							{ version.current && (
+								<span>
+									{ __( 'In use now', 'albert-ai-butler' ) }
+								</span>
+							) }
+							{ ! version.current &&
+								version.body !== '' &&
+								skill.editable === true && (
+									<Button
+										variant="secondary"
+										size="compact"
+										onClick={ () => onUse( version ) }
+									>
+										{ __(
+											'Use this version',
+											'albert-ai-butler'
+										) }
+									</Button>
+								) }
+						</li>
+					) ) }
+				</ol>
+			</>
+		);
+	}
+
+	const footer = (
+		<Button
+			ref={ backRef }
+			variant="secondary"
+			size="compact"
+			onClick={ onBack }
+		>
+			{ __( 'Back to the skill', 'albert-ai-butler' ) }
+		</Button>
 	);
+
+	return render( { body, footer } );
 }

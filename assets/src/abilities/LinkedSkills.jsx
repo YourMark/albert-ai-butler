@@ -1,9 +1,9 @@
 /**
  * "Skills sent along": the skills linked to this ability, and linking the owner's own.
  *
- * The other direction of the Skills screen's ability picker. Albert's and
- * add-ons' links are their maker's and shown fixed; the owner links or
- * unlinks their own skills here, saved at once like the rest of the fly-in.
+ * The other direction of the Skills screen's ability picker. Saved at
+ * once like the rest of the fly-in. The links of Albert's and add-ons' skills
+ * change in the skill's own form.
  */
 import { Button, SelectControl } from '@wordpress/components';
 import { useRef, useState } from '@wordpress/element';
@@ -16,7 +16,7 @@ import { linkSkill } from './api';
  *
  * @param {Object}   props           Props.
  * @param {Object}   props.ability   The ability row (`skills` holds the linked ones).
- * @param {Array}    props.ownSkills Slugs of the owner's own skills.
+ * @param {Array}    props.ownSkills The owner's own skills (`{ slug, title }`).
  * @param {Function} props.onChange  Called with the ability's new list of linked skills.
  * @param {Function} props.onStatus  Reports `saving`, `saved` or null for the footer.
  * @return {Element} The section.
@@ -41,7 +41,7 @@ export default function LinkedSkills( {
 		} );
 
 	const linkable = ownSkills.filter(
-		( slug ) => ! linked.some( ( skill ) => skill.slug === slug )
+		( { slug } ) => ! linked.some( ( skill ) => skill.slug === slug )
 	);
 
 	const change = ( slug, isLinked ) => {
@@ -98,7 +98,7 @@ export default function LinkedSkills( {
 											skill.slug
 										) }` }
 									>
-										{ skill.slug }
+										{ skill.title }
 									</a>
 									<span className="albert-linked-skills__meta">
 										{ [
@@ -109,23 +109,13 @@ export default function LinkedSkills( {
 														'Switched off',
 														'albert-ai-butler'
 												  ),
-											! skill.own &&
-												sprintf(
-													/* translators: %s: who ships the skill, e.g. "Albert". */
-													__(
-														'Linked by %s',
-														'albert-ai-butler'
-													),
-													skill.source
-												),
-										]
-											.filter( Boolean )
-											.join( ' · ' ) }
+										].join( ' · ' ) }
 									</span>
 								</span>
 								{ skill.own && (
 									<Button
 										variant="secondary"
+										size="compact"
 										onClick={ () =>
 											change( skill.slug, false )
 										}
@@ -134,7 +124,7 @@ export default function LinkedSkills( {
 									>
 										{ __( 'Unlink', 'albert-ai-butler' ) }
 										<span className="screen-reader-text">
-											{ ` ${ skill.slug }` }
+											{ ` ${ skill.title }` }
 										</span>
 									</Button>
 								) }
@@ -152,7 +142,7 @@ export default function LinkedSkills( {
 						<div className="albert-linked-skills__row">
 							<SelectControl
 								__nextHasNoMarginBottom
-								__next40pxDefaultSize
+								size="compact"
 								label={ __(
 									'Link one of your skills',
 									'albert-ai-butler'
@@ -166,15 +156,16 @@ export default function LinkedSkills( {
 											'albert-ai-butler'
 										),
 									},
-									...linkable.map( ( slug ) => ( {
+									...linkable.map( ( { slug, title } ) => ( {
 										value: slug,
-										label: slug,
+										label: title,
 									} ) ),
 								] }
 								onChange={ setChoice }
 							/>
 							<Button
 								variant="secondary"
+								size="compact"
 								onClick={ () => change( choice, true ) }
 								disabled={ busy || choice === '' }
 								accessibleWhenDisabled
@@ -185,7 +176,7 @@ export default function LinkedSkills( {
 					) : null }
 					<p className="albert-linked-skills__hint">
 						{ __(
-							'Only skills you wrote can be linked here. Albert’s and add-ons’ skills come with the links their maker chose.',
+							'Only skills you wrote can be linked here. To change another skill’s abilities, edit that skill.',
 							'albert-ai-butler'
 						) }{ ' ' }
 						<a href="admin.php?page=albert-skills">

@@ -89,8 +89,8 @@ class SkillsController implements Hookable {
 					'callback'            => [ $this, 'create_skill' ],
 					'permission_callback' => $write,
 					'args'                => [
-						'name'      => [ 'type' => 'string' ],
-						'summary'   => [ 'type' => 'string' ],
+						'title'     => [ 'type' => 'string' ],
+						'used_when' => [ 'type' => 'string' ],
 						'body'      => [ 'type' => 'string' ],
 						'abilities' => [
 							'type'  => 'array',
@@ -124,55 +124,47 @@ class SkillsController implements Hookable {
 
 		register_rest_route(
 			$namespace,
-			self::SLUG . '/owner',
+			self::SLUG . '/content',
 			[
 				[
 					'methods'             => WP_REST_Server::CREATABLE,
-					'callback'            => [ $this, 'update_owner_skill' ],
+					'callback'            => [ $this, 'save_content' ],
 					'permission_callback' => $write,
 					'args'                => [
-						'summary'   => [ 'type' => 'string' ],
+						'title'     => $text,
+						'used_when' => $text,
 						'body'      => $text,
 						'abilities' => [
-							'type'  => 'array',
-							'items' => [ 'type' => 'string' ],
+							'type'     => 'array',
+							'items'    => [ 'type' => 'string' ],
+							'required' => true,
 						],
 					],
 				],
 				[
 					'methods'             => WP_REST_Server::DELETABLE,
-					'callback'            => [ $this, 'delete_owner_skill' ],
+					'callback'            => [ $this, 'restore_original' ],
 					'permission_callback' => $write,
 				],
 			]
 		);
 
-		foreach ( [ 'additions', 'replacement' ] as $part ) {
-			register_rest_route(
-				$namespace,
-				self::SLUG . '/' . $part,
-				[
-					[
-						'methods'             => WP_REST_Server::CREATABLE,
-						'callback'            => [ $this, 'save_' . $part ],
-						'permission_callback' => $write,
-						'args'                => [ 'body' => $text ],
-					],
-					[
-						'methods'             => WP_REST_Server::DELETABLE,
-						'callback'            => [ $this, 'clear_' . $part ],
-						'permission_callback' => $write,
-					],
-				]
-			);
-		}
+		register_rest_route(
+			$namespace,
+			self::SLUG . '/keep',
+			[
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => [ $this, 'keep_edit' ],
+				'permission_callback' => $write,
+			]
+		);
 
 		register_rest_route(
 			$namespace,
-			self::SLUG . '/replacement/(?P<choice>keep|to-additions)',
+			self::SLUG . '/owner',
 			[
-				'methods'             => WP_REST_Server::CREATABLE,
-				'callback'            => [ $this, 'resolve_update' ],
+				'methods'             => WP_REST_Server::DELETABLE,
+				'callback'            => [ $this, 'delete_owner_skill' ],
 				'permission_callback' => $write,
 			]
 		);
@@ -276,6 +268,7 @@ class SkillsController implements Hookable {
 	 */
 	public function create_skill( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$file    = $request->get_param( 'file' );
+		$slug    = '';
 		$ignored = [];
 
 		if ( is_string( $file ) ) {
@@ -283,118 +276,181 @@ class SkillsController implements Hookable {
 			if ( is_wp_error( $read ) ) {
 				return $read;
 			}
+			$slug    = $read['name'];
 			$fields  = $read;
 			$ignored = $read['ignored'];
+
+			$existing = SkillRegistry::get( $slug );
+			if ( $existing !== null || OwnerSkills::is_taken( $slug ) ) {
+				return new WP_Error(
+					'albert_skill_taken',
+					sprintf(
+						/* translators: %s: the skill's name. */
+						__( 'This site already has this skill: %s. Edit that one instead, or change the name in the file.', 'albert-ai-butler' ),
+						$existing !== null ? $existing->title() : $slug
+					),
+					[ 'status' => 409 ]
+				);
+			}
 		} else {
 			$fields = [
-				'name'      => (string) $request->get_param( 'name' ),
-				'summary'   => (string) $request->get_param( 'summary' ),
+				'title'     => (string) $request->get_param( 'title' ),
+				'summary'   => (string) $request->get_param( 'used_when' ),
 				'body'      => (string) $request->get_param( 'body' ),
 				'abilities' => (array) $request->get_param( 'abilities' ),
 			];
 		}
 
-		$name    = $fields['name'];
-		$refused = OwnerSkills::name_error( $name );
-		if ( $refused !== null ) {
-			return $refused;
-		}
-		if ( SkillRegistry::get( $name ) !== null || OwnerSkills::find( 'owner', $name ) !== null ) {
-			return new WP_Error(
-				'albert_skill_taken',
-				sprintf(
-					/* translators: %s: the skill name. */
-					__( 'A skill named %s already exists on this site. Choose another name.', 'albert-ai-butler' ),
-					$name
-				),
-				[ 'status' => 409 ]
-			);
-		}
-
-		$checked = self::check_text( $fields['body'] );
-		if ( is_wp_error( $checked ) ) {
-			return $checked;
-		}
-
-		// Before the dry run returns, so the preview refuses what the save would.
+		$title   = sanitize_text_field( $fields['title'] );
 		$summary = sanitize_textarea_field( $fields['summary'] );
-		$refused = OwnerSkills::summary_error( $summary );
+		$refused = self::refusal( $title, $summary, $fields['body'] );
 		if ( $refused !== null ) {
 			return $refused;
 		}
 
+		$abilities = self::ability_ids( $fields['abilities'] );
 		if ( $request->get_param( 'dry_run' ) === true ) {
 			return rest_ensure_response(
 				[
-					'name'      => $name,
-					'summary'   => $summary,
+					'title'     => $title,
+					'usedWhen'  => $summary,
 					'bytes'     => strlen( $fields['body'] ),
-					'abilities' => self::ability_ids( $fields['abilities'] ),
+					'abilities' => array_map( [ AbilitiesRegistry::class, 'label_for' ], $abilities ),
 					'ignored'   => $ignored,
 				]
 			);
 		}
 
-		$id = OwnerSkills::save(
+		$slug = $slug !== '' ? $slug : OwnerSkills::slug_for( $title );
+		$id   = OwnerSkills::save(
 			'owner',
-			$name,
+			$slug,
 			[
-				'title'     => $name,
+				'title'     => $title,
 				'summary'   => $summary,
 				'body'      => $fields['body'],
-				'abilities' => self::ability_ids( $fields['abilities'] ),
+				'abilities' => $abilities,
 			]
 		);
 		if ( is_wp_error( $id ) ) {
 			return $id;
 		}
 
-		$response = self::row( $name );
+		$response = self::row( $slug );
 		$response->set_status( 201 );
 
 		return $response;
 	}
 
 	/**
-	 * POST /skills/{slug}/owner: save an owner skill's summary, text and links.
+	 * POST /skills/{slug}/content: save a skill's name, sentence, text and links.
+	 *
+	 * The same for every skill. For Albert's or an add-on's, only what differs
+	 * from the original is stored as the owner's, and a save that matches the
+	 * original in everything goes back to it.
 	 *
 	 * @param WP_REST_Request<array<string, mixed>> $request The request.
 	 *
 	 * @return WP_REST_Response|WP_Error The skill's row.
 	 * @since 1.7.0
 	 */
-	public function update_owner_skill( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+	public function save_content( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$slug  = (string) $request->get_param( 'slug' );
-		$skill = self::editable_skill( $slug, true );
+		$skill = self::editable_skill( $slug );
 		if ( is_wp_error( $skill ) ) {
 			return $skill;
 		}
 
+		$title   = sanitize_text_field( (string) $request->get_param( 'title' ) );
+		$summary = sanitize_textarea_field( (string) $request->get_param( 'used_when' ) );
 		$body    = (string) $request->get_param( 'body' );
-		$checked = self::check_text( $body );
-		if ( is_wp_error( $checked ) ) {
-			return $checked;
-		}
-
-		$summary = sanitize_textarea_field( (string) $request->get_param( 'summary' ) );
-		$refused = OwnerSkills::summary_error( $summary );
+		$refused = self::refusal( $title, $summary, $body, $slug );
 		if ( $refused !== null ) {
 			return $refused;
 		}
 
-		$abilities = $request->get_param( 'abilities' );
-		$id        = OwnerSkills::save(
-			'owner',
-			$slug,
-			[
-				'title'     => $slug,
-				'summary'   => $summary,
-				'body'      => $body,
-				'abilities' => is_array( $abilities ) ? self::ability_ids( $abilities ) : $skill->abilities(),
-			]
-		);
+		$abilities = self::ability_ids( (array) $request->get_param( 'abilities' ), $skill->abilities() );
+		$data      = [
+			'title'     => $title,
+			'summary'   => $summary,
+			'body'      => $body,
+			'abilities' => $abilities,
+		];
+
+		if ( OwnerSkills::find( 'owner', $slug ) !== null ) {
+			$id = OwnerSkills::save( 'owner', $slug, $data );
+
+			return is_wp_error( $id ) ? $id : self::row( $slug );
+		}
+
+		$original = SkillRegistry::original( $slug );
+		if ( ! $original instanceof Skill ) {
+			return self::not_found();
+		}
+
+		$same_text      = OwnerSkills::digest( $body ) === OwnerSkills::digest( $original->body() );
+		$same_abilities = array_diff( $abilities, $original->abilities() ) === [] && array_diff( $original->abilities(), $abilities ) === [];
+
+		$data['title']     = $title === $original->title() ? '' : $title;
+		$data['summary']   = $summary === sanitize_textarea_field( $original->used_when() ) ? '' : $summary;
+		$data['abilities'] = $same_abilities ? OwnerSkills::SAME_ABILITIES : $abilities;
+
+		if ( $same_text && $same_abilities && $data['title'] === '' && $data['summary'] === '' ) {
+			OwnerSkills::restore( $slug );
+
+			return self::row( $slug );
+		}
+
+		// The owner's text keeps the fingerprint it started from, so an update they have not answered still shows.
+		$edit             = OwnerSkills::edits()[ $slug ] ?? null;
+		$data['original'] = ! $same_text && $edit !== null && $edit['own_text'] ? $edit['original'] : OwnerSkills::digest( $original->body() );
+
+		$id = OwnerSkills::save( 'customised', $slug, $data );
 
 		return is_wp_error( $id ) ? $id : self::row( $slug );
+	}
+
+	/**
+	 * DELETE /skills/{slug}/content: back to the maker's version. The owner's stays in History.
+	 *
+	 * @param WP_REST_Request<array<string, mixed>> $request The request.
+	 *
+	 * @return WP_REST_Response|WP_Error The skill's row.
+	 * @since 1.7.0
+	 */
+	public function restore_original( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$slug  = (string) $request->get_param( 'slug' );
+		$skill = self::editable_skill( $slug, false );
+		if ( is_wp_error( $skill ) ) {
+			return $skill;
+		}
+
+		OwnerSkills::restore( $slug );
+
+		return self::row( $slug );
+	}
+
+	/**
+	 * POST /skills/{slug}/keep: keep the owner's text, and hide the notice until the next update.
+	 *
+	 * @param WP_REST_Request<array<string, mixed>> $request The request.
+	 *
+	 * @return WP_REST_Response|WP_Error The skill's row.
+	 * @since 1.7.0
+	 */
+	public function keep_edit( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$slug  = (string) $request->get_param( 'slug' );
+		$skill = self::editable_skill( $slug, false );
+		if ( is_wp_error( $skill ) ) {
+			return $skill;
+		}
+
+		$original = SkillRegistry::original( $slug );
+		if ( ! $original instanceof Skill || ! OwnerSkills::keep( $slug, OwnerSkills::digest( $original->body() ) ) ) {
+			return new WP_Error( 'albert_skill_not_customised', __( 'You have not edited this skill.', 'albert-ai-butler' ), [ 'status' => 404 ] );
+		}
+
+		return self::row( $slug );
 	}
 
 	/**
@@ -427,138 +483,10 @@ class SkillsController implements Hookable {
 	}
 
 	/**
-	 * POST /skills/{slug}/additions: the owner's own lines under a registered skill.
-	 *
-	 * @param WP_REST_Request<array<string, mixed>> $request The request.
-	 *
-	 * @return WP_REST_Response|WP_Error The skill's row.
-	 * @since 1.7.0
-	 */
-	public function save_additions( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$slug  = (string) $request->get_param( 'slug' );
-		$skill = self::editable_skill( $slug, false );
-		if ( is_wp_error( $skill ) ) {
-			return $skill;
-		}
-
-		$body = (string) $request->get_param( 'body' );
-		if ( trim( $body ) === '' ) {
-			OwnerSkills::clear( 'additions', $slug );
-			return self::row( $slug );
-		}
-
-		$id = OwnerSkills::save( 'additions', $slug, [ 'body' => $body ] );
-
-		return is_wp_error( $id ) ? $id : self::row( $slug );
-	}
-
-	/**
-	 * DELETE /skills/{slug}/additions: remove the owner's lines. Their history stays.
-	 *
-	 * @param WP_REST_Request<array<string, mixed>> $request The request.
-	 *
-	 * @return WP_REST_Response|WP_Error The skill's row.
-	 * @since 1.7.0
-	 */
-	public function clear_additions( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$slug  = (string) $request->get_param( 'slug' );
-		$skill = self::editable_skill( $slug, false );
-		if ( is_wp_error( $skill ) ) {
-			return $skill;
-		}
-
-		OwnerSkills::clear( 'additions', $slug );
-
-		return self::row( $slug );
-	}
-
-	/**
-	 * POST /skills/{slug}/replacement: replace a registered skill's text with the owner's.
-	 *
-	 * @param WP_REST_Request<array<string, mixed>> $request The request.
-	 *
-	 * @return WP_REST_Response|WP_Error The skill's row.
-	 * @since 1.7.0
-	 */
-	public function save_replacement( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$slug  = (string) $request->get_param( 'slug' );
-		$skill = self::editable_skill( $slug, false );
-		if ( is_wp_error( $skill ) ) {
-			return $skill;
-		}
-
-		$body    = (string) $request->get_param( 'body' );
-		$checked = self::check_text( $body );
-		if ( is_wp_error( $checked ) ) {
-			return $checked;
-		}
-
-		// A first replacement starts from today's original; a later save keeps
-		// the fingerprint, so an update in between still shows its notice.
-		$existing = OwnerSkills::overlays()[ $slug ]['original'] ?? null;
-		$original = is_string( $existing ) && $existing !== '' ? $existing : self::original_digest( $slug );
-
-		$id = OwnerSkills::replace( $slug, $body, $original );
-
-		return is_wp_error( $id ) ? $id : self::row( $slug );
-	}
-
-	/**
-	 * DELETE /skills/{slug}/replacement: back to the original text. The owner's text stays in History.
-	 *
-	 * @param WP_REST_Request<array<string, mixed>> $request The request.
-	 *
-	 * @return WP_REST_Response|WP_Error The skill's row.
-	 * @since 1.7.0
-	 */
-	public function clear_replacement( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$slug  = (string) $request->get_param( 'slug' );
-		$skill = self::editable_skill( $slug, false );
-		if ( is_wp_error( $skill ) ) {
-			return $skill;
-		}
-
-		OwnerSkills::clear( 'customised', $slug );
-
-		return self::row( $slug );
-	}
-
-	/**
-	 * POST /skills/{slug}/replacement/{keep|to-additions}: answer the update notice.
-	 *
-	 * `keep` keeps the owner's text and hides the notice until the next
-	 * update; `to-additions` uses the new original and keeps the owner's text
-	 * as additions under it.
-	 *
-	 * @param WP_REST_Request<array<string, mixed>> $request The request.
-	 *
-	 * @return WP_REST_Response|WP_Error The skill's row.
-	 * @since 1.7.0
-	 */
-	public function resolve_update( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$slug  = (string) $request->get_param( 'slug' );
-		$skill = self::editable_skill( $slug, false );
-		if ( is_wp_error( $skill ) ) {
-			return $skill;
-		}
-
-		if ( $request->get_param( 'choice' ) === 'keep' ) {
-			if ( ! OwnerSkills::keep_replacement( $slug, self::original_digest( $slug ) ) ) {
-				return new WP_Error( 'albert_skill_not_customised', __( 'This skill uses its original text.', 'albert-ai-butler' ), [ 'status' => 404 ] );
-			}
-			return self::row( $slug );
-		}
-
-		$id = OwnerSkills::replacement_to_additions( $slug );
-
-		return is_wp_error( $id ) ? $id : self::row( $slug );
-	}
-
-	/**
 	 * POST /skills/{slug}/abilities: link or unlink one of the owner's skills and an ability.
 	 *
-	 * The Abilities screen's panel uses this; a bundled or add-on skill's
-	 * links are its maker's and cannot be changed.
+	 * The Abilities screen's panel uses this. The links of Albert's and
+	 * add-ons' skills change only in the skill's own form.
 	 *
 	 * @param WP_REST_Request<array<string, mixed>> $request The request.
 	 *
@@ -591,7 +519,9 @@ class SkillsController implements Hookable {
 	}
 
 	/**
-	 * GET /skills/{slug}/history: the owner's saved versions of this skill's text.
+	 * GET /skills/{slug}/history: the owner's saved versions of this skill.
+	 *
+	 * What a version left as the original's is filled in from it.
 	 *
 	 * @param WP_REST_Request<array<string, mixed>> $request The request.
 	 *
@@ -604,21 +534,24 @@ class SkillsController implements Hookable {
 			return self::not_found();
 		}
 
-		foreach ( [ 'owner', 'customised', 'additions' ] as $kind ) {
-			if ( OwnerSkills::find( $kind, $slug ) !== null ) {
-				return rest_ensure_response(
-					[
-						'kind'     => $kind,
-						'versions' => OwnerSkills::history( $kind, $slug ),
-					]
-				);
-			}
-		}
+		$own      = OwnerSkills::find( 'owner', $slug ) !== null;
+		$original = SkillRegistry::original( $slug );
 
 		return rest_ensure_response(
 			[
-				'kind'     => '',
-				'versions' => [],
+				'versions' => array_map(
+					static fn( array $version ): array => [
+						'id'        => $version['id'],
+						'date'      => $version['date'],
+						'author'    => $version['author'],
+						'current'   => $version['current'],
+						'title'     => $version['title'] === '' && $original !== null ? $original->title() : $version['title'],
+						'usedWhen'  => $version['summary'] === '' && $original !== null ? $original->used_when() : $version['summary'],
+						'body'      => $version['body'],
+						'abilities' => $version['abilities'] ?? ( $original !== null ? $original->abilities() : [] ),
+					],
+					OwnerSkills::history( $own ? 'owner' : 'customised', $slug )
+				),
 			]
 		);
 	}
@@ -648,21 +581,21 @@ class SkillsController implements Hookable {
 	/**
 	 * The skill a write is about, when it exists, is of the right kind and may be edited.
 	 *
-	 * @param string $slug The skill.
-	 * @param bool   $own  True for the owner's own skill, false for a registered one.
+	 * @param string    $slug The skill.
+	 * @param bool|null $own  True for the owner's own skill, false for a registered one, null for either.
 	 *
 	 * @return Skill|WP_Error
 	 * @since 1.7.0
 	 */
-	private static function editable_skill( string $slug, bool $own ): Skill|WP_Error {
+	private static function editable_skill( string $slug, ?bool $own = null ): Skill|WP_Error {
 		$skill = SkillRegistry::get( $slug );
 		$owned = OwnerSkills::find( 'owner', $slug ) !== null;
 
-		if ( $skill === null || ( $own && ! $owned ) ) {
+		if ( $skill === null || ( $own === true && ! $owned ) ) {
 			return self::not_found();
 		}
-		if ( ! $own && $owned ) {
-			return new WP_Error( 'albert_skill_is_own', __( 'This is your own skill: edit its text directly.', 'albert-ai-butler' ), [ 'status' => 400 ] );
+		if ( $own === false && $owned ) {
+			return new WP_Error( 'albert_skill_is_own', __( 'This is your own skill: there is no other version to go back to.', 'albert-ai-butler' ), [ 'status' => 400 ] );
 		}
 
 		$editable = OwnerSkills::editable( $skill );
@@ -674,55 +607,46 @@ class SkillsController implements Hookable {
 	}
 
 	/**
-	 * Refuse empty or oversize guide text.
+	 * Why a skill cannot be saved with these fields, or null when it can.
 	 *
-	 * @param string $body The text.
+	 * @param string $title   The name.
+	 * @param string $summary When to use it.
+	 * @param string $body    The text.
+	 * @param string $except  The skill being saved, when it exists.
 	 *
-	 * @return true|WP_Error
+	 * @return WP_Error|null
 	 * @since 1.7.0
 	 */
-	private static function check_text( string $body ): bool|WP_Error {
-		if ( trim( $body ) === '' ) {
-			return new WP_Error( 'albert_skill_empty', __( 'Write the guide text first.', 'albert-ai-butler' ), [ 'status' => 400 ] );
+	private static function refusal( string $title, string $summary, string $body, string $except = '' ): ?WP_Error {
+		$refused = OwnerSkills::title_error( $title, $except ) ?? OwnerSkills::summary_error( $summary );
+		if ( $refused !== null ) {
+			return $refused;
 		}
-		if ( strlen( $body ) > OwnerSkills::MAX_BYTES ) {
-			return OwnerSkills::too_large( strlen( $body ) );
+		if ( trim( $body ) === '' ) {
+			return new WP_Error( 'albert_skill_empty', __( 'Write what your assistant should do.', 'albert-ai-butler' ), [ 'status' => 400 ] );
 		}
 
-		return true;
+		return strlen( $body ) > OwnerSkills::MAX_BYTES ? OwnerSkills::too_large( strlen( $body ) ) : null;
 	}
 
 	/**
 	 * The registered ability ids among the ones given, without the MCP transport's own.
 	 *
-	 * @param array<mixed> $ids Ability ids.
+	 * @param array<mixed> $ids    Ability ids.
+	 * @param list<string> $linked Ids the skill already has: kept while their plugin is away.
 	 *
 	 * @return list<string>
 	 * @since 1.7.0
 	 */
-	private static function ability_ids( array $ids ): array {
+	private static function ability_ids( array $ids, array $linked = [] ): array {
 		$protected = AbilitiesRegistry::get_protected_abilities();
 
 		return array_values(
 			array_filter(
 				array_map( static fn( $id ): string => is_string( $id ) ? $id : '', $ids ),
-				static fn( string $id ): bool => $id !== '' && ! in_array( $id, $protected, true ) && function_exists( 'wp_has_ability' ) && wp_has_ability( $id )
+				static fn( string $id ): bool => $id !== '' && ! in_array( $id, $protected, true ) && ( in_array( $id, $linked, true ) || ( function_exists( 'wp_has_ability' ) && wp_has_ability( $id ) ) )
 			)
 		);
-	}
-
-	/**
-	 * The fingerprint of a registered skill's current original.
-	 *
-	 * @param string $slug The skill.
-	 *
-	 * @return string
-	 * @since 1.7.0
-	 */
-	private static function original_digest( string $slug ): string {
-		$original = SkillRegistry::original( $slug );
-
-		return $original instanceof Skill ? OwnerSkills::digest( $original->body() ) : '';
 	}
 
 	/**

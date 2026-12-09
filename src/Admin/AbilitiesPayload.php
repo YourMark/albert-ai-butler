@@ -40,7 +40,7 @@ class AbilitiesPayload {
 	 *     sources: array<int, array{value: string, label: string}>,
 	 *     counts: array{total: int, enabled: int},
 	 *     policy: array{environment: string, policy: string, source: string}|null,
-	 *     ownSkills: list<string>
+	 *     ownSkills: list<array{slug: string, title: string}>
 	 * }
 	 * @since 1.3.0
 	 * @since 1.7.0 Adds `ownSkills`, the owner's skills an ability can be linked to.
@@ -115,7 +115,7 @@ class AbilitiesPayload {
 				'enabled' => $enabled_count,
 			],
 			'policy'     => EnvironmentPolicy::is_active() ? EnvironmentPolicy::current() : null,
-			'ownSkills'  => SkillsPayload::own_slugs(),
+			'ownSkills'  => SkillsPayload::own_skills(),
 		];
 	}
 

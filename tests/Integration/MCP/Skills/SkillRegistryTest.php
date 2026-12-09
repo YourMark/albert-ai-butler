@@ -73,7 +73,10 @@ class SkillRegistryTest extends TestCase {
 			$slug = basename( $folder );
 
 			$this->assertSame( [], SkillCheck::problems( $folder . '/SKILL.md' ), $slug );
-			$this->assertNotNull( SkillRegistry::get( $slug ), "{$slug}: not in the registry." );
+			$skill = SkillRegistry::get( $slug );
+			$this->assertNotNull( $skill, "{$slug}: not in the registry." );
+			$this->assertNotSame( $skill->summary(), $skill->used_when(), "{$slug}: no used_when for people." );
+			$this->assertMatchesRegularExpression( '/^(When|Before) it .+\.$/', $skill->used_when(), "{$slug}: the list turns this form into \"Used when your assistant…\"." );
 		}
 	}
 

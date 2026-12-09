@@ -31,20 +31,23 @@ class SkillFileParser {
 	 *
 	 * Recognises `name`, `description`, an optional `arguments` block, and
 	 * Albert's own keys under `metadata` (the spec's extension point):
-	 * `requires`, `abilities` and `priority`. A top-level `requires` still
-	 * works. When no valid frontmatter fence is present, the whole input is
+	 * `requires`, `abilities`, `priority`, and for the Skills screen `title`,
+	 * `used_when` and `changed`. A top-level `requires` still works. When no valid frontmatter fence is present, the whole input is
 	 * treated as the body and the field keys are returned empty.
 	 *
 	 * @param string $contents The raw file contents.
 	 *
-	 * @return array{name: ?string, description: ?string, requires: list<string>, abilities: list<string>, priority: ?int, arguments: array<int, array<string, mixed>>, body: string}
+	 * @return array{name: ?string, description: ?string, title: string, used_when: string, changed: string, requires: list<string>, abilities: list<string>, priority: ?int, arguments: array<int, array<string, mixed>>, body: string}
 	 * @since 1.2.0
-	 * @since 1.7.0 Reads `metadata`: `requires`, `abilities` and `priority`.
+	 * @since 1.7.0 Reads `metadata`.
 	 */
 	public function parse( string $contents ): array {
 		$result = [
 			'name'        => null,
 			'description' => null,
+			'title'       => '',
+			'used_when'   => '',
+			'changed'     => '',
 			'requires'    => [],
 			'abilities'   => [],
 			'priority'    => null,
@@ -70,6 +73,9 @@ class SkillFileParser {
 		$parsed                = $this->parse_frontmatter( $frontmatter );
 		$result['name']        = $parsed['name'];
 		$result['description'] = $parsed['description'];
+		$result['title']       = $parsed['title'];
+		$result['used_when']   = $parsed['used_when'];
+		$result['changed']     = $parsed['changed'];
 		$result['requires']    = $parsed['requires'];
 		$result['abilities']   = $parsed['abilities'];
 		$result['priority']    = $parsed['priority'];
@@ -83,7 +89,7 @@ class SkillFileParser {
 	 *
 	 * @param string $frontmatter The text between the opening and closing fences.
 	 *
-	 * @return array{name: ?string, description: ?string, requires: list<string>, abilities: list<string>, priority: ?int, arguments: array<int, array<string, mixed>>}
+	 * @return array{name: ?string, description: ?string, title: string, used_when: string, changed: string, requires: list<string>, abilities: list<string>, priority: ?int, arguments: array<int, array<string, mixed>>}
 	 * @since 1.2.0
 	 * @since 1.7.0 Reads the `metadata` map and lists.
 	 */
@@ -150,6 +156,9 @@ class SkillFileParser {
 		return [
 			'name'        => $name,
 			'description' => $description,
+			'title'       => (string) ( $metadata['title'] ?? '' ),
+			'used_when'   => (string) ( $metadata['used_when'] ?? '' ),
+			'changed'     => (string) ( $metadata['changed'] ?? '' ),
 			'requires'    => array_map( 'strtolower', self::words( $requires ) ),
 			'abilities'   => self::words( $value( 'abilities', $metadata, 'metadata.' ) ?? [] ),
 			'priority'    => is_string( $priority ) && is_numeric( $priority ) ? (int) $priority : null,

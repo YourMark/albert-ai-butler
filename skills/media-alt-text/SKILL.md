@@ -2,6 +2,8 @@
 name: media-alt-text
 description: How to set alt text for each place an image is used, which ability changes which placement, and what to do when you have not seen the image. Read this before setting alt text on any image.
 metadata:
+  title: "Image descriptions"
+  used_when: "When it adds or changes the description of an image."
   abilities: "albert/find-media albert/view-media albert/update-media"
 ---
 

@@ -82,7 +82,7 @@ export default function UploadDialog( { maxBytes, onAdded, onClose } ) {
 
 	return (
 		<Modal
-			title={ __( 'Upload a skill', 'albert-ai-butler' ) }
+			title={ __( 'Upload a skill file', 'albert-ai-butler' ) }
 			onRequestClose={ onClose }
 			className="albert-skills-modal albert-upload-dialog"
 			size="medium"
@@ -91,7 +91,7 @@ export default function UploadDialog( { maxBytes, onAdded, onClose } ) {
 				{ sprintf(
 					/* translators: %s: the size limit in KB. */
 					__(
-						'One .md file in the Agent Skills format, which other AI tools use too. Up to %s KB.',
+						'Choose one .md file, up to %s KB. Skill files made for other AI tools work too.',
 						'albert-ai-butler'
 					),
 					Math.round( maxBytes / 1024 )
@@ -100,6 +100,7 @@ export default function UploadDialog( { maxBytes, onAdded, onClose } ) {
 			<div className="albert-upload__picker">
 				<Button
 					variant="secondary"
+					size="compact"
 					icon="upload"
 					onClick={ () => inputRef.current?.click() }
 				>
@@ -136,25 +137,19 @@ export default function UploadDialog( { maxBytes, onAdded, onClose } ) {
 				<>
 					<dl className="albert-upload__read">
 						<dt>{ __( 'Name', 'albert-ai-butler' ) }</dt>
-						<dd>{ read.name }</dd>
-						<dt>{ __( 'Summary', 'albert-ai-butler' ) }</dt>
-						<dd>
-							{ read.summary ||
-								__( 'None in the file.', 'albert-ai-butler' ) }
-						</dd>
-						<dt>{ __( 'Guide text', 'albert-ai-butler' ) }</dt>
-						<dd>
-							{ sprintf(
-								/* translators: %s: size in KB. */
-								__( '%s KB', 'albert-ai-butler' ),
-								formatKb( read.bytes )
+						<dd>{ read.title }</dd>
+						<dt>
+							{ __(
+								'When the assistant uses this',
+								'albert-ai-butler'
 							) }
-						</dd>
+						</dt>
+						<dd>{ read.usedWhen }</dd>
 						{ read.abilities.length > 0 && (
 							<>
 								<dt>
 									{ __(
-										'Sent along with',
+										'Always read before',
 										'albert-ai-butler'
 									) }
 								</dt>
@@ -194,11 +189,12 @@ export default function UploadDialog( { maxBytes, onAdded, onClose } ) {
 			) }
 
 			<div className="albert-upload__actions">
-				<Button variant="tertiary" onClick={ onClose }>
+				<Button variant="tertiary" size="compact" onClick={ onClose }>
 					{ __( 'Cancel', 'albert-ai-butler' ) }
 				</Button>
 				<Button
 					variant="primary"
+					size="compact"
 					onClick={ add }
 					disabled={ ! read || busy }
 					isBusy={ busy }

@@ -1,8 +1,6 @@
 /**
- * Small pieces the Skills fly-ins share.
+ * Small pieces the Skills screen shares.
  */
-import { Button } from '@wordpress/components';
-import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 const KB_OPTIONS = { minimumFractionDigits: 1, maximumFractionDigits: 1 };
@@ -15,7 +13,10 @@ const KB_OPTIONS = { minimumFractionDigits: 1, maximumFractionDigits: 1 };
  */
 function kbFormat() {
 	try {
-		return new Intl.NumberFormat( document.documentElement.lang || undefined, KB_OPTIONS );
+		return new Intl.NumberFormat(
+			document.documentElement.lang || undefined,
+			KB_OPTIONS
+		);
 	} catch {
 		return new Intl.NumberFormat( undefined, KB_OPTIONS );
 	}
@@ -44,19 +45,6 @@ export function byteLength( text ) {
 }
 
 /**
- * The first sentence of a summary, as the assistant's list of skills shows it
- * (SkillIndex::summary()).
- *
- * @param {string} summary The summary.
- * @return {string} The first sentence.
- */
-export function firstSentence( summary ) {
-	const trimmed = summary.trim();
-	const match = trimmed.match( /^(.+?[.!?])(?:\s|$)/u );
-	return match ? match[ 1 ].trim() : trimmed;
-}
-
-/**
  * A REST error's message, or a general one.
  *
  * @param {Object} error The error api-fetch rejected with.
@@ -73,149 +61,67 @@ export function errorMessage( error ) {
 }
 
 /**
- * "0.4 KB of 32 KB", and a refusal once the text is over the limit.
+ * The size against the limit, shown only once the text gets near it.
  *
  * @param {Object} props          Props.
  * @param {string} props.id       Id for aria-describedby.
  * @param {string} props.text     The text.
  * @param {number} props.maxBytes The limit.
- * @return {Element} The count.
+ * @return {Element|null} The count.
  */
 export function SizeCount( { id, text, maxBytes } ) {
 	const bytes = byteLength( text );
-	const over = bytes > maxBytes;
+	if ( bytes < maxBytes * 0.8 || bytes > maxBytes ) {
+		return null;
+	}
 	return (
-		<>
-			<p
-				className={ `albert-size${ over ? ' albert-size--over' : '' }` }
-				id={ id }
-			>
-				{ sprintf(
-					/* translators: 1: size of the text, 2: the limit, both in KB. */
-					__( '%1$s KB of %2$s KB', 'albert-ai-butler' ),
-					formatKb( bytes ),
-					Math.round( maxBytes / 1024 )
-				) }
-			</p>
-			{ over && (
-				<p
-					className="albert-skill-form__error"
-					id={ `${ id }-error` }
-					role="alert"
-				>
-					{ __(
-						'This is too long to save. Shorten it, or split it into two skills.',
-						'albert-ai-butler'
-					) }
-				</p>
+		<p className="albert-skill-form__hint" id={ id }>
+			{ sprintf(
+				/* translators: 1: size of the text, 2: the limit, both in KB. */
+				__( '%1$s KB of %2$s KB used', 'albert-ai-butler' ),
+				formatKb( bytes ),
+				Math.round( maxBytes / 1024 )
 			) }
-		</>
-	);
-}
-
-/**
- * The note that an app may ask to approve a changed skill again.
- *
- * @return {Element} The note.
- */
-export function ReapprovalNote() {
-	return (
-		<p className="albert-hint">
-			<span
-				className="dashicons dashicons-info-outline"
-				aria-hidden="true"
-			/>
-			<span>
-				{ __(
-					'Some apps ask you to approve a skill again after it changes. That is the app checking, not an error.',
-					'albert-ai-butler'
-				) }
-			</span>
 		</p>
 	);
 }
 
 /**
- * Whether a skill can be used now, and if not a short reason; empty when it can.
+ * Why a switched-on skill does not reach assistants, or an empty string.
  *
  * @param {Object} skill The skill row.
- * @return {string} The reason, or ''.
+ * @return {string} The reason.
  */
-export function unusableReason( skill ) {
-	return skill.available ? '' : skill.status;
+export function notOffered( skill ) {
+	if ( ! skill.enabled || skill.available ) {
+		return '';
+	}
+	const { status } = skill;
+	return sprintf(
+		/* translators: %s: why, continuing the sentence, e.g. "requires WooCommerce." */
+		__( 'Not offered now: %s', 'albert-ai-butler' ),
+		status.charAt( 0 ).toLowerCase() + status.slice( 1 )
+	);
 }
 
 /**
- * A button that asks before it acts, in place: the question and two buttons replace it.
+ * The list's line on when a skill is used.
  *
- * Focus moves to the confirm button when the question opens and back to the
- * trigger when the owner keeps things as they are, so it is never lost on
- * an element that has gone.
+ * "When it changes a menu." becomes "Used when your assistant changes a menu."
+ * Only for sentences in that English form, which Albert's own have; anything
+ * else, such as a sentence in the owner's language, is shown as written.
  *
- * @param {Object}   props               Props.
- * @param {string}   props.label         The trigger's text.
- * @param {string}   props.question      The question, also the group's name.
- * @param {string}   props.confirmLabel  The confirm button's text.
- * @param {Function} props.onConfirm     Called on confirm.
- * @param {boolean}  [props.busy]        Whether the action is running.
- * @param {boolean}  [props.destructive] Style the trigger as destructive.
- * @return {Element} The control.
+ * @param {string} sentence The skill's sentence.
+ * @return {string} The line.
  */
-export function ConfirmButton( {
-	label,
-	question,
-	confirmLabel,
-	onConfirm,
-	busy = false,
-	destructive = false,
-} ) {
-	const [ open, setOpen ] = useState( false );
-	const triggerRef = useRef( null );
-	const confirmRef = useRef( null );
-	const wasOpen = useRef( false );
-
-	useEffect( () => {
-		if ( open ) {
-			confirmRef.current?.focus();
-		} else if ( wasOpen.current ) {
-			triggerRef.current?.focus();
-		}
-		wasOpen.current = open;
-	}, [ open ] );
-
-	if ( ! open ) {
-		return (
-			<Button
-				ref={ triggerRef }
-				variant="link"
-				isDestructive={ destructive }
-				onClick={ () => setOpen( true ) }
-			>
-				{ label }
-			</Button>
-		);
-	}
-
-	return (
-		<span
-			className="albert-skill-flyin__confirm"
-			role="group"
-			aria-label={ question }
-		>
-			<span>{ question }</span>
-			<Button
-				ref={ confirmRef }
-				variant="secondary"
-				isDestructive
-				onClick={ onConfirm }
-				disabled={ busy }
-				accessibleWhenDisabled
-			>
-				{ confirmLabel }
-			</Button>
-			<Button variant="tertiary" onClick={ () => setOpen( false ) }>
-				{ __( 'Keep it', 'albert-ai-butler' ) }
-			</Button>
-		</span>
-	);
+export function usedWhenLine( sentence ) {
+	const match = sentence
+		.trim()
+		.match( /^(when|before|after|while)\s+(.+)$/is );
+	return match
+		? `Used ${ match[ 1 ].toLowerCase() } ${ match[ 2 ].replace(
+				/^it\b/i,
+				'your assistant'
+		  ) }`
+		: sentence;
 }

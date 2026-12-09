@@ -43,6 +43,18 @@ class SkillsControllerTest extends TestCase {
 	private array $changes = [];
 
 	/**
+	 * A complete save of a skill, for the routes that must refuse it.
+	 *
+	 * @var array<string, mixed>
+	 */
+	private const CONTENT = [
+		'title'     => 'Injected',
+		'used_when' => 'Always.',
+		'body'      => 'Injected.',
+		'abilities' => [],
+	];
+
+	/**
 	 * Log in as an administrator, register a test skill, record the change hook.
 	 *
 	 * @return void
@@ -110,29 +122,33 @@ class SkillsControllerTest extends TestCase {
 			'POST',
 			'/albert/v1/skills',
 			[
-				'name'      => 'house-style',
-				'summary'   => 'How we write. Use when writing.',
+				'title'     => 'House style',
+				'used_when' => 'When writing text.',
 				'body'      => 'Short sentences.',
 				'abilities' => [ 'albert/create-post', 'not/registered' ],
 			]
 		);
 		$this->assertSame( 201, $created->get_status() );
 		$this->assertTrue( $created->get_data()['own'] );
+		$this->assertSame( 'house-style', $created->get_data()['slug'] );
+		$this->assertSame( 'House style', $created->get_data()['title'] );
+		$this->assertSame( 'When writing text.', $created->get_data()['usedWhen'] );
 		$this->assertSame( [ 'albert/create-post' ], array_column( $created->get_data()['abilities'], 'id' ) );
 		$this->assertSame( 'Short sentences.', SkillRegistry::get( 'house-style' )->body() );
 
-		$updated = $this->call(
-			'POST',
-			'/albert/v1/skills/house-style/owner',
+		$updated = $this->save(
+			'house-style',
 			[
-				'summary' => 'How we write.',
-				'body'    => 'Short sentences. No jargon.',
+				'title' => 'Writing style',
+				'body'  => 'No jargon.',
 			]
 		);
 		$this->assertSame( 200, $updated->get_status() );
-		$this->assertSame( 'Short sentences. No jargon.', $updated->get_data()['body'] );
-		$this->assertSame( [ 'albert/create-post' ], array_column( $updated->get_data()['abilities'], 'id' ), 'Links stay when none are sent.' );
+		$this->assertSame( 'No jargon.', $updated->get_data()['body'] );
+		$this->assertSame( 'Writing style', $updated->get_data()['title'] );
+		$this->assertSame( 'house-style', $updated->get_data()['slug'], 'Renaming keeps the name assistants ask for.' );
 
+		$this->assertSame( 400, $this->call( 'DELETE', '/albert/v1/skills/house-style/content' )->get_status(), 'An own skill has no other version.' );
 		$this->assertSame( 200, $this->call( 'DELETE', '/albert/v1/skills/house-style/owner' )->get_status() );
 		$this->fresh();
 		$this->assertNull( SkillRegistry::get( 'house-style' ) );
@@ -145,152 +161,143 @@ class SkillsControllerTest extends TestCase {
 	 * @return void
 	 */
 	public function test_create_refuses_bad_input(): void {
-		$taken = $this->call(
+		$create = fn( string $title, string $body ): array => $this->call(
 			'POST',
 			'/albert/v1/skills',
 			[
-				'name'    => 'menus',
-				'summary' => 'Use when testing.',
-				'body'    => 'x',
+				'title'     => $title,
+				'used_when' => 'When testing.',
+				'body'      => $body,
 			]
-		);
-		$this->assertSame( 409, $taken->get_status() );
+		)->get_data();
 
-		$empty = $this->call(
-			'POST',
-			'/albert/v1/skills',
-			[
-				'name'    => 'blank',
-				'summary' => 'Use when testing.',
-				'body'    => ' ',
-			]
-		);
-		$this->assertSame( 400, $empty->get_status() );
-
-		$large = $this->call(
-			'POST',
-			'/albert/v1/skills',
-			[
-				'name'    => 'large',
-				'summary' => 'Use when testing.',
-				'body'    => str_repeat( 'x', OwnerSkills::MAX_BYTES + 1 ),
-			]
-		);
-		$this->assertSame( 'albert_skill_too_large', $large->get_data()['code'] );
+		$this->assertSame( 'albert_skill_taken', $create( 'menus', 'x' )['code'] );
+		$this->assertSame( 'albert_skill_taken', $create( 'Image descriptions', 'x' )['code'], 'The name people see counts, not the slug.' );
+		$this->assertSame( 'albert_skill_no_title', $create( ' ', 'x' )['code'] );
+		$this->assertSame( 'albert_skill_title_too_long', $create( str_repeat( 'x', OwnerSkills::MAX_TITLE + 1 ), 'x' )['code'] );
+		$this->assertSame( 'albert_skill_empty', $create( 'Blank', ' ' )['code'] );
+		$this->assertSame( 'albert_skill_too_large', $create( 'Large', str_repeat( 'x', OwnerSkills::MAX_BYTES + 1 ) )['code'] );
 	}
 
 	/**
-	 * Additions are set under the original and cleared again.
+	 * The slug comes from the name, and is always free and valid.
 	 *
 	 * @return void
 	 */
-	public function test_set_and_clear_additions(): void {
-		$row = $this->call( 'POST', '/albert/v1/skills/test-guide/additions', [ 'body' => 'Our own line.' ] )->get_data();
-
-		$this->assertSame( 'Our own line.', $row['additions'] );
-		$this->assertSame( $this->original, $row['original'] );
-		$this->assertStringStartsWith( $this->original, $row['body'] );
-		$this->assertStringEndsWith( 'Our own line.', $row['body'] );
-
-		$post    = OwnerSkills::find( 'additions', 'test-guide' );
-		$cleared = $this->call( 'DELETE', '/albert/v1/skills/test-guide/additions' )->get_data();
-		$this->assertSame( '', $cleared['additions'] );
-		$this->assertSame( $this->original, $cleared['body'] );
-		$this->assertSame( [ 'saved', 'reset' ], array_column( $this->changes, 1 ) );
-
-		// The post and its history survive the removal.
-		$this->assertSame( $post->ID, OwnerSkills::find( 'additions', 'test-guide' )->ID );
-		$this->assertContains( 'Our own line.', array_column( OwnerSkills::history( 'additions', 'test-guide' ), 'body' ) );
-
-		$this->call( 'POST', '/albert/v1/skills/test-guide/additions', [ 'body' => 'Back again.' ] );
-		$this->call( 'POST', '/albert/v1/skills/test-guide/additions', [ 'body' => ' ' ] );
-		$this->assertSame( $post->ID, OwnerSkills::find( 'additions', 'test-guide' )->ID, 'Saving blank lines clears them the same way.' );
+	public function test_slugs_come_from_the_name(): void {
+		$this->assertSame( 'cafe-menus', OwnerSkills::slug_for( 'Café & menus!' ) );
+		$this->assertSame( 'media-alt-text-2', OwnerSkills::slug_for( 'Media alt text' ) );
+		$this->assertSame( 'skill', OwnerSkills::slug_for( 'スキル' ) );
+		$this->assertTrue( OwnerSkills::is_valid_slug( OwnerSkills::slug_for( str_repeat( 'long name ', 8 ) ) ) );
 	}
 
 	/**
-	 * Replacing the text and going back to the original.
+	 * Editing a registered skill, and going back: one post, and the owner's text stays in History.
 	 *
 	 * @return void
 	 */
-	public function test_replace_and_back(): void {
-		$row = $this->call( 'POST', '/albert/v1/skills/test-guide/replacement', [ 'body' => 'All mine.' ] )->get_data();
+	public function test_edit_and_restore(): void {
+		$row = $this->save(
+			'test-guide',
+			[
+				'title'     => 'Our guide',
+				'body'      => 'All mine.',
+				'abilities' => [ 'albert/create-post' ],
+			]
+		)->get_data();
 		$this->assertSame( 'All mine.', $row['body'] );
-		$this->assertSame( 'All mine.', $row['replacement'] );
+		$this->assertSame( 'Our guide', $row['title'] );
+		$this->assertSame( [ 'albert/create-post' ], array_column( $row['abilities'], 'id' ) );
+		$this->assertTrue( $row['edited']['you'] );
 		$this->assertFalse( $row['updated'] );
+		$this->assertFalse( $row['own'] );
 
 		$id   = OwnerSkills::find( 'customised', 'test-guide' )->ID;
-		$back = $this->call( 'DELETE', '/albert/v1/skills/test-guide/replacement' )->get_data();
+		$back = $this->call( 'DELETE', '/albert/v1/skills/test-guide/content' )->get_data();
 		$this->assertSame( $this->original, $back['body'] );
-		$this->assertSame( '', $back['replacement'] );
-		$this->assertSame( '', $back['additions'] );
+		$this->assertSame( 'Test guide', $back['title'] );
+		$this->assertSame( [], $back['abilities'] );
+		$this->assertNull( $back['edited'] );
 		$this->assertSame( [ 'customised', 'reset' ], array_column( $this->changes, 1 ) );
 
-		// Back to the original keeps one post, now empty additions, with the replacement in its history.
-		$this->assertNull( OwnerSkills::find( 'customised', 'test-guide' ) );
-		$this->assertSame( $id, OwnerSkills::find( 'additions', 'test-guide' )->ID );
-		$this->assertSame( '', get_post_meta( $id, OwnerSkills::META_ORIGINAL, true ) );
-		$history = $this->call( 'GET', '/albert/v1/skills/test-guide/history' )->get_data();
-		$this->assertContains( 'All mine.', array_column( $history['versions'], 'body' ) );
+		$versions = $this->call( 'GET', '/albert/v1/skills/test-guide/history' )->get_data()['versions'];
+		$this->assertSame( [ '', 'All mine.' ], array_column( $versions, 'body' ) );
+		$this->assertSame( [ true, false ], array_column( $versions, 'current' ) );
+		$this->assertSame( 'Our guide', $versions[1]['title'] );
+		$this->assertSame( 'A registered test skill.', $versions[1]['usedWhen'], 'What was not edited is filled in from the original.' );
+		$this->assertSame( [ 'albert/create-post' ], $versions[1]['abilities'], 'The links come back with the text.' );
+		$this->assertNotSame( '', $versions[1]['author'] );
+
+		$this->save( 'test-guide', [ 'body' => 'Mine again.' ] );
+		$this->assertSame( $id, OwnerSkills::find( 'customised', 'test-guide' )->ID, 'One post, one history.' );
 	}
 
 	/**
-	 * Replacing reuses the additions post, so the skill keeps one history.
+	 * Saving a skill as its maker wrote it is not an edit, and undoes one.
 	 *
 	 * @return void
 	 */
-	public function test_replacing_reuses_the_additions_post(): void {
-		$this->call( 'POST', '/albert/v1/skills/test-guide/additions', [ 'body' => 'A line.' ] );
-		$additions = OwnerSkills::find( 'additions', 'test-guide' );
+	public function test_saving_the_original_is_no_edit(): void {
+		$this->assertNull( $this->save( 'test-guide' )->get_data()['edited'] );
+		$this->assertSame( [], $this->changes );
 
-		$this->call( 'POST', '/albert/v1/skills/test-guide/replacement', [ 'body' => 'All mine.' ] );
-
-		$this->assertNull( OwnerSkills::find( 'additions', 'test-guide' ) );
-		$this->assertSame( $additions->ID, OwnerSkills::find( 'customised', 'test-guide' )->ID );
+		$this->assertNotNull( $this->save( 'test-guide', [ 'abilities' => [ 'albert/create-post' ] ] )->get_data()['edited'], 'Other abilities are an edit too.' );
+		$this->assertNull( $this->save( 'test-guide' )->get_data()['edited'] );
 	}
 
 	/**
-	 * The update notice shows when the original's sha256 no longer matches the one stored; Keep mine hides it.
+	 * What the owner did not change keeps following the maker's updates.
+	 *
+	 * @return void
+	 */
+	public function test_untouched_parts_follow_updates(): void {
+		$this->save( 'test-guide', [ 'used_when' => 'When testing a thing.' ] );
+		$this->assertSame( 'When testing a thing.', SkillRegistry::get( 'test-guide' )->summary(), 'Assistants read the owner\'s sentence.' );
+
+		$this->original = "# Test guide\n\nAlbert's better text.";
+		$this->fresh();
+
+		$row = $this->row( 'test-guide' );
+		$this->assertSame( $this->original, $row['body'] );
+		$this->assertFalse( $row['updated'] );
+		$this->assertSame( 'When testing a thing.', $row['usedWhen'] );
+	}
+
+	/**
+	 * Renaming a bundled skill keeps the description assistants choose it by.
+	 *
+	 * @return void
+	 */
+	public function test_a_new_name_keeps_the_description(): void {
+		$description = SkillRegistry::get( 'menus' )->summary();
+		$this->assertSame( 'When it changes a menu.', $this->row( 'menus' )['usedWhen'] );
+
+		$this->save( 'menus', [ 'title' => 'Site menus' ] );
+
+		$this->assertSame( 'Site menus', SkillRegistry::get( 'menus' )->title() );
+		$this->assertSame( $description, SkillRegistry::get( 'menus' )->summary() );
+	}
+
+	/**
+	 * The update notice shows when the original changed under the owner's text; Keep mine hides it.
 	 *
 	 * @return void
 	 */
 	public function test_update_notice_and_keep_mine(): void {
-		$this->call( 'POST', '/albert/v1/skills/test-guide/replacement', [ 'body' => 'All mine.' ] );
-		$post = OwnerSkills::find( 'customised', 'test-guide' );
-		$this->assertSame( OwnerSkills::digest( $this->original ), get_post_meta( $post->ID, OwnerSkills::META_ORIGINAL, true ) );
+		$this->assertSame( 404, $this->call( 'POST', '/albert/v1/skills/test-guide/keep' )->get_status() );
+		$this->save( 'test-guide', [ 'body' => 'All mine.' ] );
 
 		$this->original = "# Test guide\n\nAlbert's better text.";
 		$this->fresh();
 		$this->assertTrue( $this->row( 'test-guide' )['updated'] );
 
-		// Saving again keeps the old fingerprint: the owner has not seen the update yet.
-		$this->call( 'POST', '/albert/v1/skills/test-guide/replacement', [ 'body' => 'All mine, edited.' ] );
+		// Saving again keeps the old fingerprint: the owner has not answered the update yet.
+		$this->save( 'test-guide', [ 'body' => 'All mine, edited.' ] );
 		$this->assertTrue( $this->row( 'test-guide' )['updated'] );
 
-		$kept = $this->call( 'POST', '/albert/v1/skills/test-guide/replacement/keep' )->get_data();
+		$kept = $this->call( 'POST', '/albert/v1/skills/test-guide/keep' )->get_data();
 		$this->assertFalse( $kept['updated'] );
 		$this->assertSame( 'All mine, edited.', $kept['body'] );
-	}
-
-	/**
-	 * "Use Albert's new version" keeps the owner's text as additions under the new original.
-	 *
-	 * @return void
-	 */
-	public function test_convert_replacement_to_additions(): void {
-		$this->call( 'POST', '/albert/v1/skills/test-guide/replacement', [ 'body' => 'All mine.' ] );
-		$id             = OwnerSkills::find( 'customised', 'test-guide' )->ID;
-		$this->original = "# Test guide\n\nAlbert's better text.";
-		$this->fresh();
-
-		$row = $this->call( 'POST', '/albert/v1/skills/test-guide/replacement/to-additions' )->get_data();
-
-		$this->assertSame( '', $row['replacement'] );
-		$this->assertSame( 'All mine.', $row['additions'] );
-		$this->assertFalse( $row['updated'] );
-		$this->assertStringStartsWith( $this->original, $row['body'] );
-		$this->assertSame( $id, OwnerSkills::find( 'additions', 'test-guide' )->ID );
-		$this->assertSame( '', get_post_meta( $id, OwnerSkills::META_ORIGINAL, true ) );
-		$this->assertSame( 404, $this->call( 'POST', '/albert/v1/skills/test-guide/replacement/to-additions' )->get_status() );
 	}
 
 	/**
@@ -299,19 +306,14 @@ class SkillsControllerTest extends TestCase {
 	 * @return void
 	 */
 	public function test_history(): void {
-		$this->call( 'POST', '/albert/v1/skills/test-guide/additions', [ 'body' => 'First.' ] );
-		$this->call( 'POST', '/albert/v1/skills/test-guide/additions', [ 'body' => 'Second.' ] );
+		$this->save( 'test-guide', [ 'body' => 'First.' ] );
+		$this->save( 'test-guide', [ 'body' => 'Second.' ] );
 
-		$history = $this->call( 'GET', '/albert/v1/skills/test-guide/history' )->get_data();
+		$versions = $this->call( 'GET', '/albert/v1/skills/test-guide/history' )->get_data()['versions'];
 
-		$this->assertSame( 'additions', $history['kind'] );
-		$this->assertSame( [ 'Second.', 'First.' ], array_column( $history['versions'], 'body' ) );
-		$this->assertTrue( $history['versions'][0]['current'] );
-		$this->assertFalse( $history['versions'][1]['current'] );
-		$this->assertNotSame( '', $history['versions'][0]['author'] );
-
-		$none = $this->call( 'GET', '/albert/v1/skills/menus/history' )->get_data();
-		$this->assertSame( [], $none['versions'] );
+		$this->assertSame( [ 'Second.', 'First.' ], array_column( $versions, 'body' ) );
+		$this->assertSame( [ true, false ], array_column( $versions, 'current' ) );
+		$this->assertSame( [], $this->call( 'GET', '/albert/v1/skills/menus/history' )->get_data()['versions'] );
 	}
 
 	/**
@@ -331,7 +333,7 @@ class SkillsControllerTest extends TestCase {
 			]
 		);
 		$this->assertSame( 200, $preview->get_status() );
-		$this->assertSame( 'page-recipes', $preview->get_data()['name'] );
+		$this->assertSame( 'Page recipes', $preview->get_data()['title'] );
 		$this->assertSame( [ 'allowed-tools' ], $preview->get_data()['ignored'] );
 		$this->assertNull( SkillRegistry::get( 'page-recipes' ), 'A dry run saves nothing.' );
 
@@ -373,8 +375,8 @@ class SkillsControllerTest extends TestCase {
 			'POST',
 			'/albert/v1/skills',
 			[
-				'name'      => 'house-style',
-				'summary'   => 'It\'s how we write: "short" \\ plain.',
+				'title'     => 'House style',
+				'used_when' => 'It\'s how we write: "short" \\ plain.',
 				'body'      => "# House style\n\nShort sentences.",
 				'abilities' => [ 'albert/create-post' ],
 			]
@@ -390,6 +392,7 @@ class SkillsControllerTest extends TestCase {
 
 		$this->assertSame( 'It\'s how we write: "short" \\ plain.', $skill->summary() );
 		$this->assertSame( "# House style\n\nShort sentences.", $skill->body() );
+		$this->assertSame( 'House style', $skill->title() );
 		$this->assertSame( [ 'albert/create-post' ], $skill->abilities() );
 		$this->assertSame( 404, $this->call( 'GET', '/albert/v1/skills/nothing/download' )->get_status() );
 	}
@@ -401,15 +404,15 @@ class SkillsControllerTest extends TestCase {
 	 */
 	public function test_an_over_long_summary_is_refused(): void {
 		$fields = [
-			'name' => 'long-summary',
-			'body' => 'Text.',
+			'title' => 'Long summary',
+			'body'  => 'Text.',
 		];
 
-		$refused = $this->call( 'POST', '/albert/v1/skills', $fields + [ 'summary' => str_repeat( 'a', OwnerSkills::MAX_SUMMARY + 1 ) ] );
+		$refused = $this->call( 'POST', '/albert/v1/skills', $fields + [ 'used_when' => str_repeat( 'a', OwnerSkills::MAX_SUMMARY + 1 ) ] );
 		$this->assertSame( 400, $refused->get_status() );
 		$this->assertSame( 'albert_skill_summary_too_long', $refused->get_data()['code'] );
 
-		$this->assertSame( 201, $this->call( 'POST', '/albert/v1/skills', $fields + [ 'summary' => str_repeat( 'é', OwnerSkills::MAX_SUMMARY ) ] )->get_status() );
+		$this->assertSame( 201, $this->call( 'POST', '/albert/v1/skills', $fields + [ 'used_when' => str_repeat( 'é', OwnerSkills::MAX_SUMMARY ) ] )->get_status() );
 	}
 
 	/**
@@ -444,9 +447,9 @@ class SkillsControllerTest extends TestCase {
 			'POST',
 			'/albert/v1/skills',
 			[
-				'name'    => 'house-style',
-				'summary' => 'Use when testing.',
-				'body'    => 'Text.',
+				'title'     => 'House style',
+				'used_when' => 'Use when testing.',
+				'body'      => 'Text.',
 			]
 		);
 
@@ -467,7 +470,7 @@ class SkillsControllerTest extends TestCase {
 		$theirs    = current( array_filter( $row['skills'], static fn( array $s ): bool => $s['slug'] === 'block-editor' ) );
 		$this->assertTrue( $mine['own'] );
 		$this->assertFalse( $theirs['own'] );
-		$this->assertSame( [ 'house-style' ], $abilities['ownSkills'] );
+		$this->assertSame( [ 'house-style' ], array_column( $abilities['ownSkills'], 'slug' ) );
 
 		$unlinked = $this->call(
 			'POST',
@@ -501,19 +504,12 @@ class SkillsControllerTest extends TestCase {
 			'POST',
 			'/albert/v1/skills',
 			[
-				'name'    => 'house-style',
-				'summary' => 'Use when testing.',
-				'body'    => 'One.',
+				'title'     => 'House style',
+				'used_when' => 'Use when testing.',
+				'body'      => 'One.',
 			]
 		);
-		$this->call(
-			'POST',
-			'/albert/v1/skills/house-style/owner',
-			[
-				'summary' => 'Use when testing.',
-				'body'    => 'Two.',
-			]
-		);
+		$this->save( 'house-style', [ 'body' => 'Two.' ] );
 		$this->call( 'POST', '/albert/v1/skills/house-style', [ 'enabled' => false ] );
 		$this->call( 'POST', '/albert/v1/skills/house-style', [ 'enabled' => false ] );
 		$this->call( 'POST', '/albert/v1/skills/house-style', [ 'enabled' => true ] );
@@ -536,7 +532,7 @@ class SkillsControllerTest extends TestCase {
 		add_filter( 'albert/skills/editable', $filter, 10, 2 );
 
 		$row     = $this->row( 'test-guide' );
-		$refused = $this->call( 'POST', '/albert/v1/skills/test-guide/additions', [ 'body' => 'A line.' ] );
+		$refused = $this->save( 'test-guide', [ 'body' => 'A line.' ] );
 		$switch  = $this->call( 'POST', '/albert/v1/skills/test-guide', [ 'enabled' => false ] );
 		remove_filter( 'albert/skills/editable', $filter );
 
@@ -561,13 +557,13 @@ class SkillsControllerTest extends TestCase {
 				'POST',
 				'/albert/v1/skills',
 				[
-					'name'    => 'x',
-					'summary' => 'Use when testing.',
-					'body'    => 'x',
+					'title'     => 'X',
+					'used_when' => 'Use when testing.',
+					'body'      => 'x',
 				]
 			)->get_status()
 		);
-		$this->assertSame( 403, $this->call( 'POST', '/albert/v1/skills/test-guide/additions', [ 'body' => 'x' ] )->get_status() );
+		$this->assertSame( 403, $this->call( 'POST', '/albert/v1/skills/test-guide/content', self::CONTENT )->get_status() );
 		$this->assertSame( 403, $this->call( 'GET', '/albert/v1/skills/test-guide/download' )->get_status() );
 	}
 
@@ -581,9 +577,9 @@ class SkillsControllerTest extends TestCase {
 			'POST',
 			'/albert/v1/skills',
 			[
-				'name'    => 'house-style',
-				'summary' => 'Use when testing.',
-				'body'    => 'Original.',
+				'title'     => 'House style',
+				'used_when' => 'Use when testing.',
+				'body'      => 'Original.',
 			]
 		);
 		$this->changes = [];
@@ -595,18 +591,18 @@ class SkillsControllerTest extends TestCase {
 				'POST',
 				'/albert/v1/skills',
 				[
-					'name'    => 'sneaky',
-					'summary' => 'Use when testing.',
-					'body'    => 'Injected.',
+					'title'     => 'Sneaky',
+					'used_when' => 'Use when testing.',
+					'body'      => 'Injected.',
 				],
 			],
 			[ 'POST', '/albert/v1/skills', [ 'file' => "---\nname: sneaky\ndescription: x\n---\n\nInjected." ] ],
-			[ 'POST', '/albert/v1/skills/house-style/owner', [ 'body' => 'Injected.' ] ],
+			[ 'POST', '/albert/v1/skills/house-style/content', self::CONTENT ],
 			[ 'DELETE', '/albert/v1/skills/house-style/owner', [] ],
 			[ 'POST', '/albert/v1/skills/house-style', [ 'enabled' => false ] ],
-			[ 'POST', '/albert/v1/skills/test-guide/additions', [ 'body' => 'Injected.' ] ],
-			[ 'POST', '/albert/v1/skills/test-guide/replacement', [ 'body' => 'Injected.' ] ],
-			[ 'POST', '/albert/v1/skills/test-guide/replacement/to-additions', [] ],
+			[ 'POST', '/albert/v1/skills/test-guide/content', self::CONTENT ],
+			[ 'DELETE', '/albert/v1/skills/test-guide/content', [] ],
+			[ 'POST', '/albert/v1/skills/test-guide/keep', [] ],
 			[
 				'POST',
 				'/albert/v1/skills/house-style/abilities',
@@ -637,16 +633,20 @@ class SkillsControllerTest extends TestCase {
 	 */
 	public function test_storage_refuses_an_assistant(): void {
 		OwnerSkills::save( 'owner', 'house-style', [ 'body' => 'Original.' ] );
-		OwnerSkills::replace( 'test-guide', 'Mine.', OwnerSkills::digest( $this->original ) );
+		$mine = [
+			'body'     => 'Mine.',
+			'original' => OwnerSkills::digest( $this->original ),
+		];
+		OwnerSkills::save( 'customised', 'test-guide', $mine );
 		$this->changes = [];
 
 		ConnectionContext::set( 'client-1' );
 
-		$this->assertWPError( OwnerSkills::replace( 'test-guide', 'Injected.', 'x' ) );
-		$this->assertWPError( OwnerSkills::replacement_to_additions( 'test-guide' ) );
+		$this->assertWPError( OwnerSkills::save( 'customised', 'test-guide', [ 'body' => 'Injected.' ] ) );
+		$this->assertFalse( OwnerSkills::restore( 'test-guide' ) );
 		$this->assertFalse( OwnerSkills::link( 'house-style', 'albert/delete-user', true ) );
 		$this->assertFalse( OwnerSkills::delete( 'owner', 'house-style' ) );
-		OwnerSkills::keep_replacement( 'test-guide', 'forged' );
+		OwnerSkills::keep( 'test-guide', 'forged' );
 
 		ConnectionContext::reset();
 		$this->fresh();
@@ -673,15 +673,15 @@ class SkillsControllerTest extends TestCase {
 			'POST',
 			'/albert/v1/skills',
 			[
-				'name'    => 'raw-text',
-				'summary' => 'Use <name> & more.',
-				'body'    => $text,
+				'title'     => 'Raw text',
+				'used_when' => 'Use <name> & more.',
+				'body'      => $text,
 			]
 		);
-		$this->call( 'POST', '/albert/v1/skills/test-guide/additions', [ 'body' => 'Keep <this>.' ] );
+		$this->save( 'test-guide', [ 'body' => 'Keep <this>.' ] );
 
 		$this->assertSame( $text, SkillRegistry::get( 'raw-text' )->body() );
-		$this->assertSame( 'Keep <this>.', OwnerSkills::find( 'additions', 'test-guide' )->post_content );
+		$this->assertSame( 'Keep <this>.', OwnerSkills::find( 'customised', 'test-guide' )->post_content );
 		$this->assertContains( $text, array_column( OwnerSkills::history( 'owner', 'raw-text' ), 'body' ) );
 		$this->assertNotFalse( has_filter( 'content_save_pre', 'wp_filter_post_kses' ), 'kses is back on after the save.' );
 		remove_filter( 'map_meta_cap', $no_html );
@@ -704,8 +704,8 @@ class SkillsControllerTest extends TestCase {
 		)->get_data();
 		$this->call( 'POST', '/albert/v1/skills', [ 'file' => $file ] );
 
-		$this->assertSame( [ 'albert/create-page' ], $preview['abilities'] );
-		$this->assertSame( $preview['abilities'], SkillRegistry::get( 'recipes' )->abilities() );
+		$this->assertCount( 1, $preview['abilities'], 'Shown by name.' );
+		$this->assertSame( [ 'albert/create-page' ], SkillRegistry::get( 'recipes' )->abilities() );
 
 		$long = $this->call(
 			'POST',
@@ -746,9 +746,9 @@ class SkillsControllerTest extends TestCase {
 			'POST',
 			'/albert/v1/skills',
 			[
-				'name'    => 'no-summary',
-				'summary' => '  ',
-				'body'    => 'Text.',
+				'title'     => 'No summary',
+				'used_when' => '  ',
+				'body'      => 'Text.',
 			]
 		);
 		$this->assertSame( 400, $form->get_status() );
@@ -770,19 +770,12 @@ class SkillsControllerTest extends TestCase {
 			'POST',
 			'/albert/v1/skills',
 			[
-				'name'    => 'has-summary',
-				'summary' => 'Use when testing.',
-				'body'    => 'Text.',
+				'title'     => 'Has summary',
+				'used_when' => 'Use when testing.',
+				'body'      => 'Text.',
 			]
 		);
-		$cleared = $this->call(
-			'POST',
-			'/albert/v1/skills/has-summary/owner',
-			[
-				'summary' => '',
-				'body'    => 'Text.',
-			]
-		);
+		$cleared = $this->save( 'has-summary', [ 'used_when' => '' ] );
 		$this->assertSame( 400, $cleared->get_status() );
 		$this->assertSame( 'Use when testing.', SkillRegistry::get( 'has-summary' )->summary() );
 	}
@@ -797,8 +790,8 @@ class SkillsControllerTest extends TestCase {
 			'POST',
 			'/albert/v1/skills',
 			[
-				'name'      => 'house-style',
-				'summary'   => 'Use when testing.',
+				'title'     => 'House style',
+				'used_when' => 'Use when testing.',
 				'body'      => 'Text.',
 				'abilities' => [ 'mcp-adapter/execute-ability', 'albert/create-post' ],
 			]
@@ -873,6 +866,31 @@ class SkillsControllerTest extends TestCase {
 		$this->fresh();
 
 		return $response;
+	}
+
+	/**
+	 * Save a skill as the form does: every field, as it is now, with some changed.
+	 *
+	 * Starting from the original for the test skill, so a test names only what it edits.
+	 *
+	 * @param string               $slug   The skill.
+	 * @param array<string, mixed> $change The fields that differ.
+	 *
+	 * @return WP_REST_Response
+	 */
+	private function save( string $slug, array $change = [] ): WP_REST_Response {
+		$skill = SkillRegistry::original( $slug ) ?? SkillRegistry::get( $slug );
+
+		return $this->call(
+			'POST',
+			"/albert/v1/skills/{$slug}/content",
+			$change + [
+				'title'     => $skill->title(),
+				'used_when' => $skill->used_when(),
+				'body'      => $skill->body(),
+				'abilities' => $skill->abilities(),
+			]
+		);
 	}
 
 	/**
