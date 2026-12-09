@@ -253,6 +253,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * When the endpoint address set in your site's code can't be used, Needs your attention names the address, says why (for example "it uses port 3000") and what Albert needs, and links to Connections, which gives the same reason. Assistants still connect through the site's own address, so it is now a warning you can dismiss.
 * The item about skills your assistant can't reach says which ability it switches on.
 * Problems and warnings now have one home: a bell right after Albert's tabs opens a list of them on every Albert screen, problems first. Needs your attention on the Dashboard lists the same items in the same order, and when assistants can't connect, the status card says so in its heading.
+* The request to install the MCP Adapter plugin is in that list too, instead of in a separate notice above every Albert screen. The Plugins screen and Site Health still show it.
 * Every notification says how long ago it appeared, in WordPress's own words ("3 hours ago"). Albert notes when it first saw each one, and starts over when one goes and comes back.
 * Notification buttons name what they do, without an article or a count: "Review new abilities", "Change permalinks", "Install and activate MCP Adapter". The count is in the title.
 * Labels such as Deprecated and an ability's Read or Write follow its name on the same line, on the Abilities screen and in an ability's panel, instead of sitting above or below it.
