@@ -34,10 +34,12 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { speak } from '@wordpress/a11y';
 import {
 	fetchAbilities,
+	fetchSwitchOffer,
 	markAbilitiesReviewed,
 	restoreUnreviewed,
 	setAbilityEnabled,
 	setAbilitiesEnabledBulk,
+	switchToReplacement,
 } from './api';
 import { getFields } from './fields';
 import { viewFromUrl, syncViewToUrl, openIdFromUrl } from './url';
@@ -45,6 +47,7 @@ import Toolbar from './Toolbar';
 import { withRowTransition } from './rowTransition';
 import useNarrowLayout from '../shared/useNarrowLayout';
 import FlyInPanel from './FlyInPanel';
+import SwitchDialog from './SwitchDialog';
 import PolicyNotice from './PolicyNotice';
 import ReviewBar from './ReviewBar';
 import SummaryCount from './SummaryCount';
@@ -111,8 +114,8 @@ export default function AbilitiesApp() {
 	const [ roles, setRoles ] = useState( [] );
 	const [ policy, setPolicy ] = useState( null );
 	/*
-	 * Rows switched on or off on this page load, as `id => { isNew, enabled }`
-	 * before the first change. Filtering keeps using those, so a row switched
+	 * Rows switched on or off on this page load, as `id => { isNew, enabled,
+	 * badges }` before the first change. Filtering keeps using those, so a row switched
 	 * on in the review list stays there, with its new state, until the page
 	 * reloads: a row that vanishes on a slip of the mouse takes focus and the
 	 * chance to notice with it (WCAG 3.2.2). Marking as reviewed is deliberate,
@@ -127,6 +130,9 @@ export default function AbilitiesApp() {
 					next[ row.id ] ??= {
 						isNew: row.isNew,
 						enabled: row.enabled,
+						badges: ( row.badges || [] ).map(
+							( badge ) => badge.id
+						),
 					};
 				} );
 				return next;
@@ -161,6 +167,13 @@ export default function AbilitiesApp() {
 	const [ openId, setOpenId ] = useState( () => openIdFromUrl() );
 	// 'enable' | 'disable' | null — drives the bulk "all" confirm dialog.
 	const [ bulkConfirm, setBulkConfirm ] = useState( null );
+	// The deprecated row whose Switch dialog is open, what the server offers
+	// for it now (null while loading), and whether it is saving.
+	const [ switchFrom, setSwitchFrom ] = useState( null );
+	const [ switchOffer, setSwitchOffer ] = useState( null );
+	const [ isSwitching, setIsSwitching ] = useState( false );
+	// Ignores an offer that arrives after its dialog closed.
+	const switchRequest = useRef( 0 );
 
 	/*
 	 * A review can remove the control that had focus: the row's menu. Set
@@ -181,6 +194,8 @@ export default function AbilitiesApp() {
 	const cardRef = useRef( null );
 	const summaryRef = useRef( null );
 	const dataRef = useRef( [] );
+	const itemsRef = useRef( [] );
+	itemsRef.current = items;
 
 	// Move focus to the error banner when one appears so it isn't missed.
 	const errorRef = useRef( null );
@@ -262,16 +277,21 @@ export default function AbilitiesApp() {
 							: row;
 					} )
 				);
+				// In turn: each request rewrites the whole option.
 				const switchBack = toggled
-					? Promise.all(
-							[ true, false ].map( ( state ) => {
-								const ids = previous
-									.filter( ( row ) => row.enabled === state )
-									.map( ( row ) => row.id );
-								return ids.length
-									? setAbilitiesEnabledBulk( ids, state )
-									: null;
-							} )
+					? [ true, false ].reduce(
+							( chain, state ) =>
+								chain.then( () => {
+									const ids = previous
+										.filter(
+											( row ) => row.enabled === state
+										)
+										.map( ( row ) => row.id );
+									return ids.length
+										? setAbilitiesEnabledBulk( ids, state )
+										: null;
+								} ),
+							Promise.resolve()
 					  )
 					: Promise.resolve();
 				switchBack
@@ -319,13 +339,25 @@ export default function AbilitiesApp() {
 				true
 			);
 			setAbilityEnabled( item.id, enabled )
-				.then( ( updated ) =>
+				.then( ( updated ) => {
 					setItems( ( prev ) =>
 						prev.map( ( row ) =>
 							row.id === updated.id ? updated : row
 						)
-					)
-				)
+					);
+					// What a deprecated ability's fly-in advises depends on its replacement's switch.
+					if (
+						itemsRef.current.some(
+							( row ) => row.deprecated?.replacement === item.id
+						)
+					) {
+						fetchAbilities()
+							.then( ( payload ) =>
+								setItems( payload.abilities )
+							)
+							.catch( () => {} );
+					}
+				} )
 				.catch( ( err ) => {
 					// Revert the optimistic change, and the Undo it offered.
 					setUndo( null );
@@ -478,6 +510,175 @@ export default function AbilitiesApp() {
 		setBulkConfirm( null );
 	}, [ items, bulkConfirm, bulkToggle ] );
 
+	const openSwitch = useCallback( ( item ) => {
+		const request = ++switchRequest.current;
+		setError( null );
+		setSwitchOffer( null );
+		setSwitchFrom( item );
+		// The row's offer is from page load; rules or switches may have changed since.
+		fetchSwitchOffer( item.id )
+			.then( ( offer ) => {
+				if ( request !== switchRequest.current ) {
+					return;
+				}
+				setSwitchOffer( offer );
+				// The dialog opened on a spinner; say its content is there.
+				speak( __( 'Switch details loaded.', 'albert-ai-butler' ) );
+			} )
+			.catch( ( err ) => {
+				if ( request !== switchRequest.current ) {
+					return;
+				}
+				setSwitchFrom( null );
+				setError( err.message || String( err ) );
+				fetchAbilities()
+					.then( ( payload ) => setItems( payload.abilities ) )
+					.catch( () => {} );
+			} );
+	}, [] );
+
+	const closeSwitch = useCallback( () => {
+		switchRequest.current++;
+		setSwitchFrom( null );
+		setSwitchOffer( null );
+	}, [] );
+
+	/*
+	 * Undo puts back the switches the server reported, the replacement first:
+	 * should the second request fail, less is on than before, not more. What
+	 * an add-on copied stays. On a replacement switched off again that changes
+	 * nothing; on one that stays on it does, so the message says so.
+	 */
+	const confirmSwitch = useCallback(
+		( choices ) => {
+			const offer = switchOffer;
+			const copied = offer.items.some(
+				( item ) => item.copy !== false && choices[ item.id ]
+			);
+			setError( null );
+			setIsSwitching( true );
+			switchToReplacement( switchFrom.id, choices )
+				.then( ( rows ) => {
+					const before = itemsRef.current.filter( ( row ) =>
+						rows.some( ( next ) => next.id === row.id )
+					);
+					const wasOn = !! before.find(
+						( row ) => row.id === offer.to
+					)?.enabled;
+					const switchedOff = rows
+						.filter(
+							( row ) => row.id !== offer.to && ! row.enabled
+						)
+						.map( ( row ) => row.id );
+					// Switching reviews them; Undo puts them back on the review list.
+					const wasNew = before.filter( ( row ) => row.isNew );
+					keepInView( before );
+					setItems( ( prev ) =>
+						prev.map(
+							( row ) =>
+								rows.find( ( next ) => next.id === row.id ) ??
+								row
+						)
+					);
+					closeSwitch();
+					setOpenId( null );
+					const revert = () => {
+						setItems( ( prev ) =>
+							prev.map( ( row ) => {
+								const old = before.find(
+									( { id } ) => id === row.id
+								);
+								if (
+									! old ||
+									( row.id !== offer.to &&
+										! switchedOff.includes( row.id ) )
+								) {
+									return row;
+								}
+								return {
+									...row,
+									enabled: row.id === offer.to ? wasOn : true,
+									isNew: old.isNew,
+									newSince: old.newSince,
+								};
+							} )
+						);
+						// In turn: each request rewrites the whole option.
+						( wasOn
+							? Promise.resolve()
+							: setAbilitiesEnabledBulk( [ offer.to ], false )
+						)
+							.then( () =>
+								switchedOff.length
+									? setAbilitiesEnabledBulk(
+											switchedOff,
+											true
+									  )
+									: null
+							)
+							.then( () =>
+								wasNew.length
+									? restoreUnreviewed(
+											Object.fromEntries(
+												wasNew.map( ( row ) => [
+													row.id,
+													row.newSince,
+												] )
+											)
+									  )
+									: null
+							)
+							.then( fetchAbilities )
+							.then( ( payload ) =>
+								setItems( payload.abilities )
+							)
+							.catch( failed );
+					};
+					// The snackbar announces its message through wp.a11y.speak().
+					setUndo( {
+						key: Date.now(),
+						message:
+							wasOn && copied
+								? sprintf(
+										/* translators: %s: label of the ability switched to */
+										__(
+											'Switched to %s. Undo leaves the rules copied to it in place.',
+											'albert-ai-butler'
+										),
+										offer.toLabel
+								  )
+								: sprintf(
+										/* translators: %s: label of the ability switched to */
+										__(
+											'Switched to %s.',
+											'albert-ai-butler'
+										),
+										offer.toLabel
+								  ),
+						revert,
+					} );
+					// The replacement's row, or where it is not listed, the row switched from.
+					window.requestAnimationFrame( () =>
+						focusItem(
+							document.querySelector(
+								`[data-item-id="${ window.CSS.escape(
+									offer.to
+								) }"]`
+							)
+								? offer.to
+								: switchFrom.id
+						)
+					);
+				} )
+				.catch( ( err ) => {
+					closeSwitch();
+					setError( err.message || String( err ) );
+				} )
+				.finally( () => setIsSwitching( false ) );
+		},
+		[ switchFrom, switchOffer, keepInView, failed, closeSwitch ]
+	);
+
 	const actions = useMemo(
 		() => [
 			{
@@ -513,6 +714,7 @@ export default function AbilitiesApp() {
 				categories,
 				sources,
 				onToggle,
+				onSwitch: openSwitch,
 				onMarkReviewed: ( item ) =>
 					markReviewed(
 						[ item ],
@@ -521,7 +723,7 @@ export default function AbilitiesApp() {
 						)
 					),
 			} ),
-		[ categories, sources, onToggle, markReviewed ]
+		[ categories, sources, onToggle, markReviewed, openSwitch ]
 	);
 
 	const rows = useMemo(
@@ -692,6 +894,13 @@ export default function AbilitiesApp() {
 	);
 	newCountRef.current = newCount;
 
+	// The same rule as the badge and the notification: deprecated here and switched on.
+	const deprecatedCount = useMemo(
+		() =>
+			items.filter( ( item ) => item.enabled && item.deprecated ).length,
+		[ items ]
+	);
+
 	// The data views only count a selection on rows that are on screen.
 	const hasSelection = selection.some( ( id ) =>
 		data.some( ( item ) => item.id === id )
@@ -832,6 +1041,21 @@ export default function AbilitiesApp() {
 								/>
 							</>
 						) }
+						{ deprecatedCount > 0 && (
+							<>
+								<span aria-hidden="true">·</span>
+								<SummaryCount
+									count={ deprecatedCount }
+									label={ __(
+										'deprecated',
+										'albert-ai-butler'
+									) }
+									isActive={ list === 'deprecated' }
+									href={ `${ SUMMARY_PAGE }&review=deprecated` }
+									onSelect={ () => showList( 'deprecated' ) }
+								/>
+							</>
+						) }
 					</p>
 					<div className="albert-abilities__bulk-all">
 						<Button
@@ -935,6 +1159,22 @@ export default function AbilitiesApp() {
 					onMarkReviewed={ ( ability ) =>
 						markReviewed( [ ability ] )
 					}
+					onSwitch={ openSwitch }
+				/>
+			) }
+
+			{ switchFrom?.switch && (
+				<SwitchDialog
+					toLabel={ switchFrom.switch.toLabel }
+					offer={ switchOffer }
+					replacementEnabled={
+						!! items.find(
+							( item ) => item.id === switchFrom.switch.to
+						)?.enabled
+					}
+					isBusy={ isSwitching }
+					onConfirm={ confirmSwitch }
+					onCancel={ closeSwitch }
 				/>
 			) }
 

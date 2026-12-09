@@ -12,10 +12,6 @@ use Albert\MCP\CoreExtensions\ExtendedCallScope;
 use Albert\MCP\Server;
 use Albert\OAuth\Server\ConnectionContext;
 use Albert\Tests\TestCase;
-use WP\MCP\Abilities\DiscoverAbilitiesAbility;
-use WP\MCP\Abilities\ExecuteAbilityAbility;
-use WP\MCP\Abilities\GetAbilityInfoAbility;
-use WP\MCP\Core\McpServer;
 use WP_Error;
 
 /**
@@ -32,12 +28,7 @@ use WP_Error;
  */
 class CoreExtensionsTest extends TestCase {
 
-	/**
-	 * Abilities registered here, to remove afterwards.
-	 *
-	 * @var list<string>
-	 */
-	private array $registered = [];
+	use CoreAbilityCalls;
 
 	/**
 	 * The user searched for.
@@ -282,6 +273,31 @@ class CoreExtensionsTest extends TestCase {
 			'off, part of an address'     => [ 'off', '@albert.test', true, false ],
 			'off, closed by filter'       => [ 'off', '@albert.test', false, false, false ],
 		];
+	}
+
+	/**
+	 * A call refused for its extra input is logged, its search term masked.
+	 *
+	 * @return void
+	 */
+	public function test_a_refused_extension_call_is_logged_masked(): void {
+		$seen = [];
+		add_action(
+			'albert/abilities/after_execute',
+			static function ( $ability, $args, $result ) use ( &$seen ): void {
+				$seen[] = [ $ability, wp_json_encode( $args ), is_wp_error( $result ) ];
+			},
+			10,
+			3
+		);
+
+		$refused = $this->call( 'core/users-query', [ 'where' => [ 'search' => '***jane@person.test' . str_repeat( 'x', 300 ) ] ], Server::SERVER_ID );
+
+		$this->assertWPError( $refused );
+		$this->assertCount( 1, $seen );
+		$this->assertSame( 'core/users-query', $seen[0][0] );
+		$this->assertTrue( $seen[0][2] );
+		$this->assertStringNotContainsString( 'jane@person.test', $seen[0][1] );
 	}
 
 	/**
@@ -700,169 +716,5 @@ class CoreExtensionsTest extends TestCase {
 			'where'  => [ 'search' => $term ],
 			'fields' => [ 'id', 'name' ],
 		];
-	}
-
-	/**
-	 * Execute-ability arguments.
-	 *
-	 * @param string               $ability    The ability.
-	 * @param array<string, mixed> $parameters Its input.
-	 *
-	 * @return array<string, mixed>
-	 */
-	private function execute_args( string $ability, array $parameters ): array {
-		return [
-			'ability_name' => $ability,
-			'parameters'   => $parameters,
-		];
-	}
-
-	/**
-	 * Call an ability through execute-ability as the adapter does.
-	 *
-	 * @param string               $ability    The ability.
-	 * @param array<string, mixed> $parameters Its input.
-	 * @param string               $server_id  The server's id.
-	 *
-	 * @return mixed The meta-tool result, or the WP_Error the pre-call filter returned.
-	 */
-	private function call( string $ability, array $parameters, string $server_id ): mixed {
-		$server = $this->server( $server_id );
-		$args   = apply_filters( 'mcp_adapter_pre_tool_call', $this->execute_args( $ability, $parameters ), 'mcp-adapter-execute-ability', null, $server );
-		if ( is_wp_error( $args ) ) {
-			return $args;
-		}
-
-		return apply_filters( 'mcp_adapter_tool_call_result', ExecuteAbilityAbility::execute( $args ), $args, 'mcp-adapter-execute-ability', null, $server );
-	}
-
-	/**
-	 * Get-ability-info as the adapter returns it.
-	 *
-	 * @param string $ability   The ability.
-	 * @param string $server_id The server's id.
-	 *
-	 * @return array<string, mixed>
-	 */
-	private function info( string $ability, string $server_id ): array {
-		$args = [ 'ability_name' => $ability ];
-
-		return apply_filters( 'mcp_adapter_tool_call_result', GetAbilityInfoAbility::execute( $args ), $args, 'mcp-adapter-get-ability-info', null, $this->server( $server_id ) );
-	}
-
-	/**
-	 * Discover-abilities as the adapter returns it.
-	 *
-	 * @param string $server_id The server's id.
-	 *
-	 * @return array<string, mixed>
-	 */
-	private function discover( string $server_id ): array {
-		return apply_filters( 'mcp_adapter_tool_call_result', DiscoverAbilitiesAbility::execute( [] ), [], 'mcp-adapter-discover-abilities', null, $this->server( $server_id ) );
-	}
-
-	/**
-	 * A server with the given id.
-	 *
-	 * @param string $id Server id.
-	 *
-	 * @return McpServer
-	 */
-	private function server( string $id ): McpServer {
-		$server = $this->createMock( McpServer::class );
-		$server->method( 'get_server_id' )->willReturn( $id );
-
-		return $server;
-	}
-
-	/**
-	 * Whether a closure, as the extensions add, is hooked on an action.
-	 *
-	 * @param string $hook The action.
-	 *
-	 * @return bool
-	 */
-	private function has_closure( string $hook ): bool {
-		global $wp_filter;
-
-		foreach ( isset( $wp_filter[ $hook ] ) ? $wp_filter[ $hook ]->callbacks : [] as $callbacks ) {
-			foreach ( $callbacks as $callback ) {
-				if ( $callback['function'] instanceof \Closure ) {
-					return true;
-				}
-			}
-		}
-
-		return false;
-	}
-
-	/**
-	 * Register core's two queries, which the test suite unhooks.
-	 *
-	 * @return void
-	 */
-	private function register_core(): void {
-		$this->during(
-			'wp_abilities_api_categories_init',
-			static function (): void {
-				foreach ( [ 'user', 'content' ] as $slug ) {
-					if ( ! wp_has_ability_category( $slug ) ) {
-						wp_register_ability_category(
-							$slug,
-							[
-								'label'       => ucfirst( $slug ),
-								'description' => 'Test category.',
-							]
-						);
-					}
-				}
-			}
-		);
-
-		$this->reregister( 'core/users-query', 'WP_Abilities_Users' );
-		$this->reregister( 'core/content-query', 'WP_Abilities_Content' );
-	}
-
-	/**
-	 * Register one of core's classes afresh.
-	 *
-	 * @param string $id         The ability it registers.
-	 * @param string $core_class The core class.
-	 *
-	 * @return void
-	 */
-	private function reregister( string $id, string $core_class ): void {
-		if ( wp_has_ability( $id ) ) {
-			wp_unregister_ability( $id );
-		}
-
-		$this->during(
-			'wp_abilities_api_init',
-			function () use ( $id, $core_class ): void {
-				$before = array_keys( wp_get_abilities() );
-				( new $core_class() )->register();
-				$this->registered = array_values( array_unique( array_merge( $this->registered, array_diff( array_keys( wp_get_abilities() ), $before ), [ $id ] ) ) );
-			}
-		);
-	}
-
-	/**
-	 * Run a callback while the given one-shot action reports as in progress.
-	 *
-	 * @param string   $action   Action name.
-	 * @param callable $callback What to run.
-	 *
-	 * @return void
-	 */
-	private function during( string $action, callable $callback ): void {
-		global $wp_current_filter;
-		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WP core's own abilities tests use this pattern.
-		$wp_current_filter[] = $action;
-
-		try {
-			$callback();
-		} finally {
-			array_pop( $wp_current_filter );
-		}
 	}
 }

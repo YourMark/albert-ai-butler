@@ -190,6 +190,26 @@ class ContentFormatterTest extends TestCase {
 		$this->assertSame( "Block 2\n\nBlock 3\n\nBlock 4", $out['plaintext'] );
 	}
 
+	/**
+	 * A window's paths count from the start of the post, as the block-edit abilities address blocks.
+	 *
+	 * @return void
+	 */
+	public function test_window_paths_address_the_whole_post(): void {
+		$out = ContentFormatter::build(
+			$this->paragraphs( 5 ),
+			[ 'blocks' ],
+			[
+				'paginate' => true,
+				'offset'   => 3,
+				'limit'    => 2,
+			]
+		);
+
+		$this->assertSame( [ 3 ], $out['blocks'][0]['path'] );
+		$this->assertSame( [ 4 ], $out['blocks'][1]['path'] );
+	}
+
 	public function test_window_meta_totals_and_next_offset(): void {
 		$out  = ContentFormatter::build(
 			$this->paragraphs( 10 ),

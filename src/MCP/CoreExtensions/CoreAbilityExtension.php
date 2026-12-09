@@ -18,8 +18,12 @@ use WP_Error;
  * Optional input and output a core ability gets on MCP calls Albert extends.
  *
  * Core runs with core's own input; the extension only shapes the query core
- * makes while its callback runs, and adds optional output afterwards. A
- * property core (or another plugin) already declares is left to them.
+ * makes while its callback runs, and adds optional output afterwards, to the
+ * result or to each of its items. A property core (or another plugin) already
+ * declares is left to them. Several extensions may extend one ability.
+ * {@see BaseCoreAbilityExtension} does nothing by default.
+ *
+ * @internal Albert's own; not an API for other plugins.
  *
  * @since 1.7.0
  */
@@ -48,6 +52,14 @@ interface CoreAbilityExtension {
 	 * @since 1.7.0
 	 */
 	public function output_properties(): array;
+
+	/**
+	 * Extra properties of each item in core's `items` list.
+	 *
+	 * @return array<string, array<string, mixed>>
+	 * @since 1.7.0
+	 */
+	public function item_properties(): array;
 
 	/**
 	 * The line added to the description, naming only the properties offered.
@@ -85,10 +97,23 @@ interface CoreAbilityExtension {
 	 * Add the extra output to core's result.
 	 *
 	 * @param array<string, mixed> $extra  The extra input.
+	 * @param array<string, mixed> $input  Core's own input.
 	 * @param array<string, mixed> $result Core's result, already masked by privacy mode.
 	 *
 	 * @return array<string, mixed>
 	 * @since 1.7.0
 	 */
-	public function apply( array $extra, array $result ): array;
+	public function apply( array $extra, array $input, array $result ): array;
+
+	/**
+	 * The extra output for core's items, by their index in `items`.
+	 *
+	 * @param array<string, mixed>             $extra The extra input.
+	 * @param array<string, mixed>             $input Core's own input.
+	 * @param array<int, array<string, mixed>> $items Core's items, already masked by privacy mode.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 * @since 1.7.0
+	 */
+	public function apply_items( array $extra, array $input, array $items ): array;
 }

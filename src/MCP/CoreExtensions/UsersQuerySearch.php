@@ -27,7 +27,7 @@ use WP_User_Query;
  *
  * @since 1.7.0
  */
-final class UsersQuerySearch implements CoreAbilityExtension {
+final class UsersQuerySearch extends BaseCoreAbilityExtension {
 
 	/**
 	 * The note for the assistant from the last search planned, if any.
@@ -169,11 +169,12 @@ final class UsersQuerySearch implements CoreAbilityExtension {
 	 * {@inheritDoc}
 	 *
 	 * @param array<string, mixed> $extra  The extra input.
+	 * @param array<string, mixed> $input  Core's own input.
 	 * @param array<string, mixed> $result Core's result.
 	 *
 	 * @since 1.7.0
 	 */
-	public function apply( array $extra, array $result ): array {
+	public function apply( array $extra, array $input, array $result ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- Interface signature.
 		if ( $this->notice !== '' ) {
 			$result['search_notice'] = $this->notice;
 		}

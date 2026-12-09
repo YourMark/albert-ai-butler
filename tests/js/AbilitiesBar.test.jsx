@@ -357,6 +357,60 @@ test( 'Enable all and Disable all are tertiary', async () => {
 	expect( button( 'Disable all' ).dataset.variant ).toBe( 'tertiary' );
 } );
 
+const withDeprecated = () => [
+	...abilities(),
+	{
+		...row( 'albert/find-media', 'Find Media', { enabled: true } ),
+		deprecated: { replacement: 'core/find-media' },
+		badges: [ { id: 'deprecated', label: 'Deprecated', tone: 'warning' } ],
+	},
+];
+
+test( 'the deprecated count opens its list', async () => {
+	await load( '?page=albert-abilities', withDeprecated() );
+
+	click( link( '1 deprecated' ) );
+	await frame();
+
+	expect( current().textContent ).toBe( '1 deprecated' );
+	expect( window.location.search ).toContain( 'review=deprecated' );
+	expect( container.querySelectorAll( 'tbody tr' ) ).toHaveLength( 1 );
+	expect( bars() ).toHaveLength( 0 );
+	expect(
+		[ ...container.querySelectorAll( 'select option' ) ].filter(
+			( option ) => /deprecated|review/i.test( option.textContent )
+		)
+	).toHaveLength( 0 );
+
+	click( link( '2 new, to review' ) );
+	await frame();
+
+	expect( current().textContent ).toBe( '2 new, to review' );
+	expect( links() ).toContain( '1 deprecated' );
+	expect( window.location.search ).toContain( 'review=new' );
+} );
+
+test( 'a link naming both lists opens the review list; badges= is ignored', async () => {
+	await load(
+		'?page=albert-abilities&review=new,deprecated&badges=deprecated',
+		withDeprecated()
+	);
+
+	expect( current().textContent ).toBe( '2 new, to review' );
+	expect( container.querySelectorAll( 'tbody tr' ) ).toHaveLength( 2 );
+	expect( container.querySelector( '.albert-abilities__empty' ) ).toBeNull();
+	expect( barText() ).toContain( '2 new abilities' );
+	expect( window.location.search ).toContain( 'review=new' );
+	expect( window.location.search ).not.toMatch( /deprecated|badges=/ );
+} );
+
+test( 'badges=deprecated is ignored like any other badges= value', async () => {
+	await load( '?page=albert-abilities&badges=deprecated', withDeprecated() );
+
+	expect( current().textContent ).toBe( '5 registered' );
+	expect( window.location.search ).not.toContain( 'badges=' );
+} );
+
 test( 'badges label rows; there is no badge filter and an old badges= link is ignored', async () => {
 	const rows = abilities();
 	rows[ 1 ] = {

@@ -153,6 +153,7 @@ function CollapsibleSection( {
  * @param {Function} props.onClose  Close handler.
  * @param {Function} props.onToggle Enabled toggle handler (item, nextEnabled).
  * @param {Function} props.onMarkReviewed Marks a new ability as reviewed, leaving it as it is.
+ * @param {Function} props.onSwitch Opens the Switch dialog for a deprecated ability.
  * @return {Element} The fly-in.
  */
 export default function FlyInPanel( {
@@ -161,6 +162,7 @@ export default function FlyInPanel( {
 	onClose,
 	onToggle,
 	onMarkReviewed,
+	onSwitch,
 } ) {
 	// An add-on (e.g. Premium) can register a close guard via the seam api. On a
 	// close attempt the guard may return a confirmation descriptor; if so we show
@@ -385,12 +387,54 @@ export default function FlyInPanel( {
 
 				<Section title={ __( 'Description', 'albert-ai-butler' ) }>
 					{ ability.deprecated && (
-						<p className="albert-flyin__deprecated">
-							<strong>
-								{ __( 'Deprecated.', 'albert-ai-butler' ) }
-							</strong>{ ' ' }
-							{ ability.deprecated.message }
-						</p>
+						<div className="albert-flyin__deprecated">
+							<p>
+								<strong>
+									{ __( 'Deprecated.', 'albert-ai-butler' ) }
+								</strong>{ ' ' }
+								{ ability.deprecated.message }
+							</p>
+							<div className="albert-flyin__deprecated-actions">
+								{ ability.switch && (
+									<Button
+										variant="secondary"
+										size="compact"
+										onClick={ () => onSwitch( ability ) }
+									>
+										{ sprintf(
+											/* translators: %s: label of the ability that replaces this one */
+											__(
+												'Switch to %s',
+												'albert-ai-butler'
+											),
+											ability.switch.toLabel
+										) }
+									</Button>
+								) }
+								<Button
+									variant="tertiary"
+									size="compact"
+									onClick={ () => {
+										onToggle( ability, false );
+										// The deprecation goes with the switch; the switch stays.
+										window.requestAnimationFrame( () =>
+											enabledRef.current
+												?.querySelector( 'input' )
+												?.focus()
+										);
+									} }
+								>
+									{ sprintf(
+										/* translators: %s: ability label */
+										__(
+											'Switch off %s',
+											'albert-ai-butler'
+										),
+										ability.label
+									) }
+								</Button>
+							</div>
+						</div>
 					) }
 					<p className="albert-flyin__description">
 						{ ability.description }

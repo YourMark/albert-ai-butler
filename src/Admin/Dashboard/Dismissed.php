@@ -18,12 +18,17 @@ defined( 'ABSPATH' ) || exit;
  * the site. No time limit either: a dismissed warning returns only when its
  * fingerprint changes, because then there is something new to decide.
  *
+ * A fingerprint is a string, or a set: a list of strings, such as the ids of
+ * the abilities a warning covers. A set returns only when something enters it
+ * that the dismissal did not cover; one leaving narrows the dismissal, so it
+ * returns when it comes back. See {@see self::narrow()}.
+ *
  * @since 1.7.0
  */
 final class Dismissed {
 
 	/**
-	 * Option holding `item id => fingerprint`.
+	 * Option holding `item id => fingerprint or set`.
 	 *
 	 * @since 1.7.0
 	 * @var string
@@ -60,6 +65,12 @@ final class Dismissed {
 	 * @return string
 	 */
 	public static function fingerprint( array $item ): string {
+		$set = self::fingerprint_set( $item );
+
+		if ( $set !== null ) {
+			return implode( ',', $set );
+		}
+
 		$own = $item['fingerprint'] ?? null;
 
 		if ( is_scalar( $own ) && (string) $own !== '' ) {
@@ -73,7 +84,24 @@ final class Dismissed {
 	}
 
 	/**
+	 * The item's fingerprint set, sorted and unique, or null when its fingerprint is not a set.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @param array<string, mixed> $item Attention item.
+	 *
+	 * @return array<int, string>|null
+	 */
+	public static function fingerprint_set( array $item ): ?array {
+		$own = $item['fingerprint'] ?? null;
+
+		return is_array( $own ) ? self::normalize_set( $own ) : null;
+	}
+
+	/**
 	 * Whether the item was dismissed in the state it is in now.
+	 *
+	 * A set counts as dismissed while everything in it was in the dismissed set.
 	 *
 	 * @since 1.7.0
 	 *
@@ -84,7 +112,18 @@ final class Dismissed {
 	public static function is_dismissed( array $item ): bool {
 		$id = (string) ( $item['id'] ?? '' );
 
-		return $id !== '' && ( self::all()[ $id ] ?? null ) === self::fingerprint( $item );
+		if ( $id === '' ) {
+			return false;
+		}
+
+		$stored = self::all()[ $id ] ?? null;
+		$set    = self::fingerprint_set( $item );
+
+		if ( $set !== null ) {
+			return is_array( $stored ) && array_diff( $set, $stored ) === [];
+		}
+
+		return $stored === self::fingerprint( $item );
 	}
 
 	/**
@@ -104,9 +143,54 @@ final class Dismissed {
 		}
 
 		$all        = self::all();
-		$all[ $id ] = self::fingerprint( $item );
+		$all[ $id ] = self::fingerprint_set( $item ) ?? self::fingerprint( $item );
 
 		update_option( self::OPTION, $all, false );
+	}
+
+	/**
+	 * Narrow each dismissed set to what is still in it, so what left and comes back returns the warning.
+	 *
+	 * A set dismissal whose item is not current at all is dropped. Only for
+	 * set fingerprints, so use them for conditions that hold for the whole
+	 * site, not for one user. String fingerprints are left as they are.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @param array<int, array<string, mixed>> $items Every current item, dismissed or not.
+	 *
+	 * @return void
+	 */
+	public static function narrow( array $items ): void {
+		$all     = self::all();
+		$current = [];
+
+		foreach ( $items as $item ) {
+			$set = self::fingerprint_set( $item );
+
+			if ( $set !== null ) {
+				$current[ (string) ( $item['id'] ?? '' ) ] = $set;
+			}
+		}
+
+		$narrowed = $all;
+
+		foreach ( $all as $id => $stored ) {
+			if ( ! is_array( $stored ) ) {
+				continue;
+			}
+
+			if ( ! isset( $current[ $id ] ) ) {
+				unset( $narrowed[ $id ] );
+				continue;
+			}
+
+			$narrowed[ $id ] = array_values( array_intersect( $stored, $current[ $id ] ) );
+		}
+
+		if ( $narrowed !== $all ) {
+			update_option( self::OPTION, $narrowed, false );
+		}
 	}
 
 	/**
@@ -171,11 +255,11 @@ final class Dismissed {
 	}
 
 	/**
-	 * Every dismissed item, as `id => fingerprint`.
+	 * Every dismissed item, as `id => fingerprint` or `id => set`.
 	 *
 	 * @since 1.7.0
 	 *
-	 * @return array<string, string>
+	 * @return array<string, string|array<int, string>>
 	 */
 	public static function all(): array {
 		$raw = get_option( self::OPTION, [] );
@@ -187,11 +271,31 @@ final class Dismissed {
 		$all = [];
 
 		foreach ( $raw as $id => $fingerprint ) {
-			if ( is_string( $id ) && is_string( $fingerprint ) ) {
+			if ( ! is_string( $id ) ) {
+				continue;
+			}
+
+			if ( is_string( $fingerprint ) ) {
 				$all[ $id ] = $fingerprint;
+			} elseif ( is_array( $fingerprint ) ) {
+				$all[ $id ] = self::normalize_set( $fingerprint );
 			}
 		}
 
 		return $all;
+	}
+
+	/**
+	 * The strings in a set, sorted and unique.
+	 *
+	 * @param array<mixed> $set Raw set.
+	 *
+	 * @return array<int, string>
+	 */
+	private static function normalize_set( array $set ): array {
+		$set = array_unique( array_map( 'strval', array_filter( $set, 'is_scalar' ) ) );
+		sort( $set );
+
+		return $set;
 	}
 }

@@ -12,6 +12,8 @@ namespace Albert\MCP\CoreExtensions;
 defined( 'ABSPATH' ) || exit;
 
 use Albert\Contracts\Interfaces\Hookable;
+use Albert\Logging\UnloggedInput;
+use Albert\Privacy\ConnectedResultRedactor;
 use Closure;
 use WP_Error;
 
@@ -26,7 +28,7 @@ use WP_Error;
  * - `execute-ability` takes the extra input out of the parameters, so core
  *   validates and runs its own input, lets each extension shape core's query
  *   once core's permission check (and Albert Premium's rules) passed, and adds
- *   the extra output to the masked result.
+ *   the extra output to the masked result and its items, masked in turn.
  *
  * A property core or another plugin already declares at call time is theirs:
  * the extension leaves it alone, so a future core that adds it wins without a
@@ -52,15 +54,15 @@ class Extensions implements Hookable {
 	 * Extensions by the core ability they extend.
 	 *
 	 * @since 1.7.0
-	 * @var array<string, CoreAbilityExtension>
+	 * @var array<string, list<CoreAbilityExtension>>
 	 */
 	private array $extensions = [];
 
 	/**
-	 * The execute-ability call in progress.
+	 * The execute-ability call in progress: each extension given extra input, with that input.
 	 *
 	 * @since 1.7.0
-	 * @var array{ability: string, input: array<string, mixed>, extra: array<string, mixed>, stop: Closure|null}|null
+	 * @var array{ability: string, input: array<string, mixed>, parts: list<array{extension: CoreAbilityExtension, extra: array<string, mixed>}>, reveal: bool, stops: list<Closure>|null}|null
 	 */
 	private ?array $call = null;
 
@@ -68,13 +70,13 @@ class Extensions implements Hookable {
 	 * Set up the extensions.
 	 *
 	 * @param ExtendedCallScope          $scope      Which MCP calls are extended.
-	 * @param list<CoreAbilityExtension> $extensions The extensions, one per core ability.
+	 * @param list<CoreAbilityExtension> $extensions The extensions; several may extend one ability.
 	 *
 	 * @since 1.7.0
 	 */
 	public function __construct( private readonly ExtendedCallScope $scope, array $extensions ) {
 		foreach ( $extensions as $extension ) {
-			$this->extensions[ $extension->ability() ] = $extension;
+			$this->extensions[ $extension->ability() ][] = $extension;
 		}
 	}
 
@@ -85,7 +87,7 @@ class Extensions implements Hookable {
 	 * @since 1.7.0
 	 */
 	public static function create(): self {
-		return new self( new ExtendedCallScope(), [ new UsersQuerySearch(), new ContentQueryFilters() ] );
+		return new self( new ExtendedCallScope(), [ new UsersQuerySearch(), new ContentQueryFilters(), new ContentQueryFields() ] );
 	}
 
 	/**
@@ -101,7 +103,8 @@ class Extensions implements Hookable {
 		add_filter( 'mcp_adapter_tool_call_result', [ $this, 'describe' ], 5, 5 );
 		// Last, so a call another filter refuses never leaves an extension waiting.
 		add_filter( 'mcp_adapter_pre_tool_call', [ $this, 'take_extra_input' ], PHP_INT_MAX, 4 );
-		add_action( 'wp_before_execute_ability', [ $this, 'start' ], 10, 1 );
+		// Last, so a hook before it that runs a query of its own never meets the shaping.
+		add_action( 'wp_before_execute_ability', [ $this, 'start' ], PHP_INT_MAX, 1 );
 		add_filter( 'mcp_adapter_tool_call_result', [ $this, 'finish' ], 5, 5 );
 	}
 
@@ -125,40 +128,68 @@ class Extensions implements Hookable {
 
 		if ( $tool === 'discover' ) {
 			foreach ( (array) ( $result['abilities'] ?? [] ) as $i => $entry ) {
-				$extension = is_array( $entry ) ? $this->for_ability( (string) ( $entry['name'] ?? '' ) ) : null;
-				$offered   = $extension !== null ? $this->offered( $extension ) : [];
-				if ( $offered !== [] && is_string( $entry['description'] ?? null ) ) {
-					$result['abilities'][ $i ]['description'] = rtrim( $entry['description'] ) . ' ' . $extension->description( self::names( $offered ) );
+				$lines = is_array( $entry ) ? $this->description_lines( (string) ( $entry['name'] ?? '' ) ) : '';
+				if ( $lines !== '' && is_string( $entry['description'] ?? null ) ) {
+					$result['abilities'][ $i ]['description'] = rtrim( $entry['description'] ) . ' ' . $lines;
 				}
 			}
 
 			return $result;
 		}
 
-		$extension = $this->for_ability( is_array( $args ) ? (string) ( $args['ability_name'] ?? '' ) : '' );
-		$offered   = $extension !== null ? $this->offered( $extension ) : [];
-		if ( $offered === [] || ! is_array( $result['input_schema'] ?? null ) ) {
+		$ability = is_array( $args ) ? (string) ( $args['ability_name'] ?? '' ) : '';
+		$lines   = $this->description_lines( $ability );
+		if ( $lines === '' || ! is_array( $result['input_schema'] ?? null ) ) {
 			return $result;
 		}
 
-		foreach ( $offered as $location => $properties ) {
-			if ( $location === '' ) {
-				$result['input_schema']['properties'] = array_merge( (array) ( $result['input_schema']['properties'] ?? [] ), $properties );
+		foreach ( $this->for_ability( $ability ) as $extension ) {
+			foreach ( $this->offered( $extension ) as $location => $properties ) {
+				if ( $location === '' ) {
+					$result['input_schema']['properties'] = array_merge( (array) ( $result['input_schema']['properties'] ?? [] ), $properties );
+					continue;
+				}
+				$result['input_schema']['properties'][ $location ]['properties'] = array_merge( (array) ( $result['input_schema']['properties'][ $location ]['properties'] ?? [] ), $properties );
+			}
+
+			if ( ! is_array( $result['output_schema'] ?? null ) ) {
 				continue;
 			}
-			$result['input_schema']['properties'][ $location ]['properties'] = array_merge( (array) ( $result['input_schema']['properties'][ $location ]['properties'] ?? [] ), $properties );
-		}
-
-		$output = $this->offered_output( $extension );
-		if ( $output !== [] && is_array( $result['output_schema'] ?? null ) ) {
-			$result['output_schema']['properties'] = array_merge( (array) ( $result['output_schema']['properties'] ?? [] ), $output );
+			$output = $this->offered_output( $extension );
+			if ( $output !== [] ) {
+				$result['output_schema']['properties'] = array_merge( (array) ( $result['output_schema']['properties'] ?? [] ), $output );
+			}
+			$items = $this->offered_item_output( $extension );
+			if ( $items !== [] && is_array( $result['output_schema']['properties']['items']['items'] ?? null ) ) {
+				$result['output_schema']['properties']['items']['items']['properties'] = array_merge( (array) ( $result['output_schema']['properties']['items']['items']['properties'] ?? [] ), $items );
+			}
 		}
 
 		if ( is_string( $result['description'] ?? null ) ) {
-			$result['description'] = rtrim( $result['description'] ) . ' ' . $extension->description( self::names( $offered ) );
+			$result['description'] = rtrim( $result['description'] ) . ' ' . $lines;
 		}
 
 		return $result;
+	}
+
+	/**
+	 * The description lines of an ability's extensions that offer anything, joined.
+	 *
+	 * @param string $ability_name The ability.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	private function description_lines( string $ability_name ): string {
+		$lines = [];
+		foreach ( $this->for_ability( $ability_name ) as $extension ) {
+			$offered = $this->offered( $extension );
+			if ( $offered !== [] ) {
+				$lines[] = $extension->description( self::names( $offered ) );
+			}
+		}
+
+		return implode( ' ', $lines );
 	}
 
 	/**
@@ -177,8 +208,8 @@ class Extensions implements Hookable {
 	 */
 	public function take_extra_input( $args, string $tool_name, $mcp_tool = null, $server = null ): mixed { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- Hook signature.
 		// A previous call that never reached its result, as when it threw, must not shape this one.
-		if ( $this->call !== null && $this->call['stop'] !== null ) {
-			( $this->call['stop'] )();
+		foreach ( $this->call['stops'] ?? [] as $stop ) {
+			$stop();
 		}
 		$this->call = null;
 
@@ -186,56 +217,91 @@ class Extensions implements Hookable {
 			return $args;
 		}
 
-		$extension = $this->for_ability( (string) ( $args['ability_name'] ?? '' ) );
-		if ( $extension === null || ! $this->scope->applies( $server ) ) {
+		$ability    = (string) ( $args['ability_name'] ?? '' );
+		$extensions = $this->for_ability( $ability );
+		if ( $extensions === [] || ! $this->scope->applies( $server ) ) {
 			return $args;
 		}
 
 		$input = $args['parameters'];
-		$extra = [];
-		foreach ( $this->offered( $extension ) as $location => $properties ) {
-			foreach ( $properties as $name => $schema ) {
-				$holder = $location === '' ? $input : ( $input[ $location ] ?? null );
-				if ( ! is_array( $holder ) || ! array_key_exists( $name, $holder ) ) {
-					continue;
-				}
+		$parts = [];
+		foreach ( $extensions as $extension ) {
+			$extra = [];
+			foreach ( $this->offered( $extension ) as $location => $properties ) {
+				foreach ( $properties as $name => $schema ) {
+					$holder = $location === '' ? $input : ( $input[ $location ] ?? null );
+					if ( ! is_array( $holder ) || ! array_key_exists( $name, $holder ) ) {
+						continue;
+					}
 
-				$valid = rest_validate_value_from_schema( $holder[ $name ], $schema, $name );
-				if ( is_wp_error( $valid ) ) {
-					return $valid;
-				}
-				$extra[ $name ] = rest_sanitize_value_from_schema( $holder[ $name ], $schema, $name );
+					$valid = rest_validate_value_from_schema( $holder[ $name ], $schema, $name );
+					if ( is_wp_error( $valid ) ) {
+						return self::refused( $ability, $args['parameters'], $valid );
+					}
+					$extra[ $name ] = rest_sanitize_value_from_schema( $holder[ $name ], $schema, $name );
 
-				if ( $location === '' ) {
-					unset( $input[ $name ] );
-					continue;
+					if ( $location === '' ) {
+						unset( $input[ $name ] );
+						continue;
+					}
+					unset( $input[ $location ][ $name ] );
+					// A `where` left empty is the same request to core as none at all.
+					if ( $input[ $location ] === [] ) {
+						unset( $input[ $location ] );
+					}
 				}
-				unset( $input[ $location ][ $name ] );
-				// A `where` left empty is the same request to core as none at all.
-				if ( $input[ $location ] === [] ) {
-					unset( $input[ $location ] );
-				}
+			}
+
+			if ( $extra !== [] ) {
+				$parts[] = [
+					'extension' => $extension,
+					'extra'     => $extra,
+				];
 			}
 		}
 
-		if ( $extra === [] ) {
+		if ( $parts === [] ) {
 			return $args;
 		}
 
-		$refusal = $extension->check( $extra, $input );
-		if ( $refusal !== null ) {
-			return $refusal;
+		// Checked once every extension took its input, so each sees only core's.
+		foreach ( $parts as $part ) {
+			$refusal = $part['extension']->check( $part['extra'], $input );
+			if ( $refusal !== null ) {
+				return self::refused( $ability, $args['parameters'], $refusal );
+			}
 		}
 
 		$this->call         = [
-			'ability' => $extension->ability(),
+			'ability' => $ability,
 			'input'   => $input,
-			'extra'   => $extra,
-			'stop'    => null,
+			'parts'   => $parts,
+			'reveal'  => ! empty( $input[ ConnectedResultRedactor::REVEAL_INPUT ] ),
+			'stops'   => null,
 		];
 		$args['parameters'] = $input;
 
 		return $args;
+	}
+
+	/**
+	 * Log a call refused for its extra input, which ends it before the ability is invoked.
+	 *
+	 * As {@see \Albert\MCP\DisabledAbilities} logs its refusals: the input
+	 * masked, so a search term never reaches the log.
+	 *
+	 * @param string               $ability    The ability called.
+	 * @param array<string, mixed> $parameters The input as sent.
+	 * @param WP_Error             $error      The refusal.
+	 *
+	 * @return WP_Error
+	 * @since 1.7.0
+	 */
+	private static function refused( string $ability, array $parameters, WP_Error $error ): WP_Error {
+		/** This action is documented in src/Abstracts/BaseAbility.php */
+		do_action( 'albert/abilities/after_execute', $ability, UnloggedInput::mask( $ability, $parameters ), $error, get_current_user_id() );
+
+		return $error;
 	}
 
 	/**
@@ -247,11 +313,14 @@ class Extensions implements Hookable {
 	 * @since 1.7.0
 	 */
 	public function start( string $ability_name ): void {
-		if ( $this->call === null || $this->call['stop'] !== null || $this->call['ability'] !== $ability_name ) {
+		if ( $this->call === null || $this->call['stops'] !== null || $this->call['ability'] !== $ability_name ) {
 			return;
 		}
 
-		$this->call['stop'] = $this->extensions[ $ability_name ]->start( $this->call['extra'], $this->call['input'] );
+		$this->call['stops'] = [];
+		foreach ( $this->call['parts'] as $part ) {
+			$this->call['stops'][] = $part['extension']->start( $part['extra'], $this->call['input'] );
+		}
 	}
 
 	/**
@@ -274,22 +343,54 @@ class Extensions implements Hookable {
 		$call       = $this->call;
 		$this->call = null;
 
-		if ( $call['stop'] === null ) {
+		if ( $call['stops'] === null ) {
 			// Refused before core's callback ran: nothing to stop, nothing to add.
 			return $result;
 		}
-		( $call['stop'] )();
+		foreach ( $call['stops'] as $stop ) {
+			$stop();
+		}
 
 		if ( ! is_array( $result ) || ( $result['success'] ?? false ) !== true || ! is_array( $result['data'] ?? null ) ) {
 			return $result;
 		}
 
 		// Only new keys the extension still offers: core's own output is never changed.
-		$extension = $this->extensions[ $call['ability'] ];
-		$offered   = $this->offered_output( $extension );
-		foreach ( array_diff_key( $extension->apply( $call['extra'], $result['data'] ), $result['data'] ) as $key => $value ) {
-			if ( isset( $offered[ $key ] ) ) {
-				$result['data'][ $key ] = $value;
+		$added = [];
+		$items = [];
+		foreach ( $call['parts'] as $part ) {
+			$extension = $part['extension'];
+			$offered   = $this->offered_output( $extension );
+			foreach ( array_diff_key( $extension->apply( $part['extra'], $call['input'], $result['data'] ), $result['data'] ) as $key => $value ) {
+				if ( isset( $offered[ $key ] ) ) {
+					$added[ $key ] = $value;
+				}
+			}
+
+			$per_item = $this->offered_item_output( $extension );
+			if ( $per_item === [] || ! is_array( $result['data']['items'] ?? null ) ) {
+				continue;
+			}
+			foreach ( $extension->apply_items( $part['extra'], $call['input'], $result['data']['items'] ) as $index => $fields ) {
+				if ( is_array( $result['data']['items'][ $index ] ?? null ) ) {
+					$items[ $index ] = array_merge( $items[ $index ] ?? [], array_intersect_key( array_diff_key( $fields, $result['data']['items'][ $index ] ), $per_item ) );
+				}
+			}
+		}
+
+		// Core's result was masked as core ran; what Albert adds is masked here.
+		$masked         = ConnectedResultRedactor::redact_added(
+			[
+				'added' => $added,
+				'items' => $items,
+			],
+			$call['ability'],
+			$call['reveal']
+		);
+		$result['data'] = array_merge( $result['data'], is_array( $masked['added'] ?? null ) ? $masked['added'] : [] );
+		foreach ( is_array( $masked['items'] ?? null ) ? $masked['items'] : [] as $index => $fields ) {
+			if ( is_array( $fields ) ) {
+				$result['data']['items'][ $index ] = array_merge( $result['data']['items'][ $index ], $fields );
 			}
 		}
 
@@ -297,17 +398,17 @@ class Extensions implements Hookable {
 	}
 
 	/**
-	 * The extension for a core ability, if any.
+	 * The extensions for a core ability, while core has it.
 	 *
 	 * @param string $ability_name The ability.
 	 *
-	 * @return CoreAbilityExtension|null
+	 * @return list<CoreAbilityExtension>
 	 * @since 1.7.0
 	 */
-	private function for_ability( string $ability_name ): ?CoreAbilityExtension {
-		$extension = $this->extensions[ $ability_name ] ?? null;
+	private function for_ability( string $ability_name ): array {
+		$extensions = $this->extensions[ $ability_name ] ?? [];
 
-		return $extension !== null && wp_has_ability( $ability_name ) ? $extension : null;
+		return $extensions !== [] && wp_has_ability( $ability_name ) ? $extensions : [];
 	}
 
 	/**
@@ -354,6 +455,31 @@ class Extensions implements Hookable {
 		$schema  = $ability !== null ? $ability->get_output_schema() : [];
 
 		return array_diff_key( $extension->output_properties(), is_array( $schema['properties'] ?? null ) ? $schema['properties'] : [] );
+	}
+
+	/**
+	 * The extra item properties the registered output schema's items do not already have.
+	 *
+	 * @param CoreAbilityExtension $extension The extension.
+	 *
+	 * @return array<string, array<string, mixed>>
+	 * @since 1.7.0
+	 */
+	private function offered_item_output( CoreAbilityExtension $extension ): array {
+		$properties = $extension->item_properties();
+		if ( $properties === [] ) {
+			return [];
+		}
+
+		$ability = wp_get_ability( $extension->ability() );
+		$schema  = $ability !== null ? $ability->get_output_schema() : [];
+		$items   = $schema['properties']['items']['items'] ?? null;
+		// Core's list of objects must be there to extend.
+		if ( ! is_array( $items ) ) {
+			return [];
+		}
+
+		return array_diff_key( $properties, is_array( $items['properties'] ?? null ) ? $items['properties'] : [] );
 	}
 
 	/**

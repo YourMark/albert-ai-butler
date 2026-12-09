@@ -13,6 +13,8 @@ defined( 'ABSPATH' ) || exit;
 
 use Albert\Abstracts\BaseAbility;
 use Albert\Core\Annotations;
+use Albert\Core\CoreAbilityOverlap;
+use Albert\Core\Deprecation;
 use Albert\Privacy\UserSearch;
 use WP_Error;
 use WP_REST_Request;
@@ -48,6 +50,16 @@ class FindUsers extends BaseAbility {
 		];
 
 		parent::__construct();
+	}
+
+	/**
+	 * Phased out for core's query as Albert's MCP connection extends it.
+	 *
+	 * @return Deprecation
+	 * @since 1.7.0
+	 */
+	public function deprecation(): Deprecation {
+		return CoreAbilityOverlap::phase_out( $this->id );
 	}
 
 	/**

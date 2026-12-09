@@ -12,6 +12,21 @@ import apiFetch from '@wordpress/api-fetch';
 const BASE = `/${ window.albertAbilities?.restBase || 'albert/v1/abilities' }`;
 
 /**
+ * Send a change, then tell the notification center it may have changed too.
+ *
+ * @param {Object} options apiFetch options.
+ * @return {Promise<Object>} The response.
+ */
+function change( options ) {
+	return apiFetch( options ).then( ( response ) => {
+		document.dispatchEvent(
+			new window.CustomEvent( 'albert:notifications-changed' )
+		);
+		return response;
+	} );
+}
+
+/**
  * Fetch the full abilities dataset (abilities, categories, sources, counts).
  *
  * @return {Promise<Object>} The payload.
@@ -28,7 +43,7 @@ export function fetchAbilities() {
  * @return {Promise<Object>} The updated ability row.
  */
 export function setAbilityEnabled( id, enabled ) {
-	return apiFetch( {
+	return change( {
 		path: `${ BASE }/${ id }`,
 		method: 'POST',
 		data: { enabled },
@@ -42,7 +57,7 @@ export function setAbilityEnabled( id, enabled ) {
  * @return {Promise<Object>} { reviewed }.
  */
 export function markAbilitiesReviewed( ids ) {
-	return apiFetch( {
+	return change( {
 		path: `${ BASE }/reviewed`,
 		method: 'POST',
 		data: { ids },
@@ -56,7 +71,7 @@ export function markAbilitiesReviewed( ids ) {
  * @return {Promise<Object>} { restored }.
  */
 export function restoreUnreviewed( abilities ) {
-	return apiFetch( {
+	return change( {
 		path: `${ BASE }/unreviewed`,
 		method: 'POST',
 		data: { abilities },
@@ -71,9 +86,38 @@ export function restoreUnreviewed( abilities ) {
  * @return {Promise<Object>} { updated, enabled }.
  */
 export function setAbilitiesEnabledBulk( ids, enabled ) {
-	return apiFetch( {
+	return change( {
 		path: `${ BASE }/bulk`,
 		method: 'POST',
 		data: { ids, enabled },
+	} );
+}
+
+/**
+ * What the Switch dialog shows for a deprecated ability, as it stands now.
+ *
+ * @param {string} from The deprecated ability.
+ * @return {Promise<Object>} { to, toLabel, from, items, rulesNotCopied }.
+ */
+export function fetchSwitchOffer( from ) {
+	return apiFetch( {
+		path: `${ BASE }/switch?from=${ encodeURIComponent( from ) }`,
+	} );
+}
+
+/**
+ * Switch from a deprecated ability to its replacement.
+ *
+ * The server works out the replacement and every ability it takes over.
+ *
+ * @param {string}                  from    The deprecated ability.
+ * @param {Object<string, boolean>} choices The dialog's checkboxes, by item id; one left out counts as unticked.
+ * @return {Promise<Object[]>} The rows of the replacement and the abilities switched off.
+ */
+export function switchToReplacement( from, choices ) {
+	return change( {
+		path: `${ BASE }/switch`,
+		method: 'POST',
+		data: { from, choices },
 	} );
 }

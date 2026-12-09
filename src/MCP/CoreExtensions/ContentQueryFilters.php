@@ -32,7 +32,7 @@ use WP_Query;
  *
  * @since 1.7.0
  */
-final class ContentQueryFilters implements CoreAbilityExtension {
+final class ContentQueryFilters extends BaseCoreAbilityExtension {
 
 	/**
 	 * The `orderby` values, mapped to WP_Query's.
@@ -106,15 +106,6 @@ final class ContentQueryFilters implements CoreAbilityExtension {
 	/**
 	 * {@inheritDoc}
 	 *
-	 * @since 1.7.0
-	 */
-	public function output_properties(): array {
-		return [];
-	}
-
-	/**
-	 * {@inheritDoc}
-	 *
 	 * @param list<string> $properties The extra input properties offered.
 	 *
 	 * @since 1.7.0
@@ -122,7 +113,7 @@ final class ContentQueryFilters implements CoreAbilityExtension {
 	public function description( array $properties ): string {
 		$names = array_map( static fn( string $name ): string => in_array( $name, [ 'search', 'terms' ], true ) ? 'where.' . $name : $name, $properties );
 
-		return sprintf( 'Through this connection it also takes %s. To read or edit a post\'s blocks, use albert/view-post or albert/view-page.', implode( ', ', $names ) );
+		return sprintf( 'Through this connection it also takes %s.', implode( ', ', $names ) );
 	}
 
 	/**
@@ -302,17 +293,5 @@ final class ContentQueryFilters implements CoreAbilityExtension {
 
 		// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The placeholders are built for the statuses.
 		return $wpdb->prepare( " AND ( {$wpdb->posts}.post_status IN ( {$placeholders} ) OR {$wpdb->posts}.post_author = %d )", ...array_merge( $statuses, [ get_current_user_id() ] ) );
-	}
-
-	/**
-	 * {@inheritDoc}
-	 *
-	 * @param array<string, mixed> $extra  The extra input.
-	 * @param array<string, mixed> $result Core's result.
-	 *
-	 * @since 1.7.0
-	 */
-	public function apply( array $extra, array $result ): array {
-		return $result;
 	}
 }

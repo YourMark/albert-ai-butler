@@ -14,6 +14,7 @@ namespace Albert\Admin;
 use Albert\Core\AbilitiesRegistry;
 use Albert\Core\AbilitiesState;
 use Albert\Core\AbilityReview;
+use Albert\Core\AbilitySwitch;
 use Albert\Core\AnnotationPresenter;
 use Albert\Core\Deprecations;
 use Albert\Core\EnvironmentPolicy;
@@ -164,7 +165,7 @@ class AbilitiesPayload {
 	 *
 	 * @return array<string, mixed>
 	 * @since 1.3.0
-	 * @since 1.7.0 Takes the abilities awaiting review and sets `isNew`; sets `deprecated` and its badge.
+	 * @since 1.7.0 Takes the abilities awaiting review and sets `isNew`; sets `deprecated`, its badge and `switch`.
 	 */
 	private static function row_from_ability( \WP_Ability $ability, array $categories, array $disabled, array $pending, ?object $log = null ): array {
 		$id          = $ability->get_name();
@@ -174,11 +175,11 @@ class AbilitiesPayload {
 		$source      = AbilitiesRegistry::get_ability_source( $id );
 		// Only for a switched-on ability: a switched-off one is not in use, so nothing needs changing.
 		$deprecation = in_array( $id, $disabled, true ) ? null : Deprecations::get( $id );
+		$switch      = $deprecation === null ? null : AbilitySwitch::target( $id );
 		$deprecated  = $deprecation === null ? null : [
 			'since'       => $deprecation->since,
 			'replacement' => $deprecation->replacement,
-			'removal'     => $deprecation->removal,
-			'message'     => Deprecations::owner_message( $deprecation ),
+			'message'     => Deprecations::owner_message( $deprecation, $switch !== null ),
 		];
 
 		$row = [
@@ -216,6 +217,8 @@ class AbilitiesPayload {
 			],
 			// Where the deprecation applies: what replaces it and when it goes.
 			'deprecated'      => $deprecated,
+			// Where Switch leads; the dialog fetches the rest when it opens, as it stands then.
+			'switch'          => $switch,
 			'inputs'          => self::inputs( $ability->get_input_schema() ),
 			'output'          => self::output( $ability->get_output_schema() ),
 			'annotations'     => array_map(

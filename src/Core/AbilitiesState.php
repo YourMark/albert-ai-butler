@@ -173,22 +173,38 @@ class AbilitiesState {
 	 * @since 1.7.0 Marks the abilities as reviewed.
 	 */
 	public static function set_enabled_bulk( array $ability_ids, bool $enabled ): void {
-		if ( empty( $ability_ids ) ) {
+		if ( $enabled ) {
+			self::set_switches( $ability_ids, [] );
+		} else {
+			self::set_switches( [], $ability_ids );
+		}
+	}
+
+	/**
+	 * Switch some abilities on and others off with a single option write, and mark them all as reviewed.
+	 *
+	 * @param array<int, string> $on_ids  Ability IDs to switch on.
+	 * @param array<int, string> $off_ids Ability IDs to switch off; they win over `$on_ids`.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	public static function set_switches( array $on_ids, array $off_ids ): void {
+		if ( empty( $on_ids ) && empty( $off_ids ) ) {
 			return;
 		}
 
 		$disabled = array_fill_keys( self::disabled(), true );
 
-		foreach ( $ability_ids as $ability_id ) {
-			if ( $enabled ) {
-				unset( $disabled[ $ability_id ] );
-			} else {
-				$disabled[ $ability_id ] = true;
-			}
+		foreach ( $on_ids as $ability_id ) {
+			unset( $disabled[ $ability_id ] );
+		}
+		foreach ( $off_ids as $ability_id ) {
+			$disabled[ $ability_id ] = true;
 		}
 
 		update_option( self::OPTION, array_values( array_map( 'strval', array_keys( $disabled ) ) ) );
 		update_option( self::SAVED_OPTION, true );
-		AbilityReview::mark_reviewed( $ability_ids );
+		AbilityReview::mark_reviewed( array_values( array_unique( [ ...$on_ids, ...$off_ids ] ) ) );
 	}
 }
