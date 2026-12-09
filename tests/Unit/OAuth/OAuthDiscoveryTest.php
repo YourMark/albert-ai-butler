@@ -51,7 +51,7 @@ class OAuthDiscoveryTest extends TestCase {
 	 * @return void
 	 */
 	protected function tearDown(): void {
-		unset( $_SERVER['REQUEST_URI'] );
+		unset( $_SERVER['REQUEST_URI'], $GLOBALS['albert_test_home_url'] );
 		parent::tearDown();
 	}
 
@@ -135,6 +135,64 @@ class OAuthDiscoveryTest extends TestCase {
 	}
 
 	/**
+	 * Discovery URLs per site, and the document each one gets.
+	 *
+	 * @return array<string, array{string, string, string|null}>
+	 */
+	public static function path_insertion_urls(): array {
+		$root = 'https://example.test';
+		$sub  = 'https://example.test/payment-demo';
+		$as   = '/.well-known/oauth-authorization-server/';
+		$pr   = '/.well-known/oauth-protected-resource/';
+
+		return [
+			'root, own issuer, trailing slash'     => [ $root, $as . 'wp-json/albert/v1/oauth/', 'authorization-server' ],
+			'root, own resource, trailing slash'   => [ $root, $pr . 'wp-json/albert/v1/mcp/', 'protected-resource' ],
+			'root, issuer looked up by endpoint'   => [ $root, $as . 'wp-json/albert/v1/mcp', 'authorization-server' ],
+			'root, other install issuer'           => [ $root, $as . 'payment-demo/wp-json/albert/v1/oauth', null ],
+			'root, other install issuer, slash'    => [ $root, $as . 'payment-demo/wp-json/albert/v1/oauth/', null ],
+			'root, other install resource'         => [ $root, $pr . 'payment-demo/wp-json/albert/v1/mcp', null ],
+			'root, longer than own path'           => [ $root, $as . 'wp-json/albert/v1/oauth/extra', null ],
+			'subdirectory, own issuer'             => [ $sub, $as . 'payment-demo/wp-json/albert/v1/oauth', 'authorization-server' ],
+			'subdirectory, own resource'           => [ $sub, $pr . 'payment-demo/wp-json/albert/v1/mcp', 'protected-resource' ],
+			'subdirectory, under its own path'     => [ $sub, '/payment-demo' . $as . 'wp-json/albert/v1/oauth', 'authorization-server' ],
+			'subdirectory, encoded directory name' => [ 'https://example.test/café', $as . 'caf%C3%A9/wp-json/albert/v1/oauth', 'authorization-server' ],
+		];
+	}
+
+	/**
+	 * The path-insertion form is answered for this site's own paths only.
+	 *
+	 * @dataProvider path_insertion_urls
+	 *
+	 * @param string      $home     The site's home URL.
+	 * @param string      $uri      The request URI.
+	 * @param string|null $expected The document served, or null for none.
+	 *
+	 * @return void
+	 */
+	public function test_path_insertion_form_is_limited_to_own_paths( string $home, string $uri, ?string $expected ): void {
+		$GLOBALS['albert_test_home_url'] = $home;
+
+		$this->assertSame( $expected, $this->intercept( $uri )->query_vars['albert_oauth_discovery'] ?? null );
+	}
+
+	/**
+	 * An answered request drops the 404 WordPress set when no rewrite rule matched.
+	 *
+	 * @return void
+	 */
+	public function test_intercepting_clears_the_404(): void {
+		$_SERVER['REQUEST_URI'] = '/.well-known/oauth-authorization-server/wp-json/albert/v1/oauth';
+		$wp                     = new WP();
+		$wp->query_vars         = [ 'error' => '404' ];
+
+		$this->discovery->maybe_intercept_well_known( $wp );
+
+		$this->assertSame( [ 'albert_oauth_discovery' => 'authorization-server' ], $wp->query_vars );
+	}
+
+	/**
 	 * A query string after the path does not block interception.
 	 *
 	 * @return void
@@ -191,6 +249,8 @@ class OAuthDiscoveryTest extends TestCase {
 			'https://example.test/.well-known/oauth-authorization-server/',
 			'https://example.test/.well-known/oauth-authorization-server/wp-json/albert/v1/oauth',
 			'https://example.test/.well-known/oauth-protected-resource/wp-json/albert/v1/mcp',
+			// Another install's URL: the client needs the 404, not a guessed post.
+			'https://example.test/.well-known/oauth-authorization-server/payment-demo/wp-json/albert/v1/oauth',
 		];
 
 		foreach ( $urls as $url ) {
