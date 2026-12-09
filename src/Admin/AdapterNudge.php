@@ -18,9 +18,10 @@ use Albert\MCP\AdapterSource;
 /**
  * Puts "install the MCP Adapter plugin" wherever an owner will see it.
  *
- * The Dashboard's attention card, a notice on every other Albert screen, a
- * notice on Albert's row on the Plugins screen, and Site Health. Each goes away
- * by itself once the plugin is active, so none is dismissible.
+ * The attention items, which the Dashboard card and the notification panel on
+ * every Albert screen both list, a notice on Albert's row on the Plugins screen,
+ * and Site Health. Each goes away by itself once the plugin is active, so none
+ * is dismissible.
  *
  * @since 1.5.0
  */
@@ -72,7 +73,6 @@ class AdapterNudge implements Hookable {
 		}
 
 		add_filter( 'albert/dashboard/attention', [ $this, 'add_attention_item' ] );
-		add_action( 'admin_notices', [ $this, 'render_screen_notice' ] );
 		add_action( 'after_plugin_row_' . ALBERT_PLUGIN_BASENAME, [ $this, 'render_plugin_row' ] );
 		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_script' ] );
 	}
@@ -112,36 +112,6 @@ class AdapterNudge implements Hookable {
 		];
 
 		return $items;
-	}
-
-	/**
-	 * The notice on every Albert screen except the Dashboard, which has its card.
-	 *
-	 * Administrators only: anyone else reaching Albert has only the Connect
-	 * page, and a warning they cannot act on reads as a fault in their setup.
-	 *
-	 * @return void
-	 * @since 1.5.0
-	 */
-	public function render_screen_notice(): void {
-		if ( ! Menu::is_albert_screen() || ! current_user_can( 'manage_options' ) ) {
-			return;
-		}
-
-		$screen = get_current_screen();
-
-		if ( $screen !== null && $screen->id === 'toplevel_page_' . Menu::PARENT_SLUG ) {
-			return;
-		}
-
-		wp_admin_notice(
-			$this->message(),
-			[
-				'type'               => 'warning',
-				'additional_classes' => [ 'albert-adapter-notice' ],
-				'paragraph_wrap'     => false,
-			]
-		);
 	}
 
 	/**
@@ -402,30 +372,5 @@ class AdapterNudge implements Hookable {
 		}
 
 		return $html;
-	}
-
-	/**
-	 * The notice body: title, explanation, and the button or what to do instead.
-	 *
-	 * @return string Escaped HTML.
-	 * @since 1.5.0
-	 */
-	private function message(): string {
-		$html = sprintf(
-			'<p><strong>%1$s</strong> %2$s</p>',
-			esc_html( AdapterPlugin::title() . '.' ),
-			esc_html( AdapterPlugin::explanation() )
-		);
-
-		if ( ! AdapterPlugin::current_user_can_fix() ) {
-			return $html . '<p>' . esc_html( AdapterPlugin::guidance() ) . '</p>';
-		}
-
-		return $html . sprintf(
-			'<p><a class="button button-primary" href="%1$s"%2$s>%3$s</a></p>',
-			esc_url( AdapterPlugin::fix_url() ),
-			self::attribute_string(),
-			esc_html( AdapterPlugin::action_label() )
-		);
 	}
 }
