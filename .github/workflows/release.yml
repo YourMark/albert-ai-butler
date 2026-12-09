@@ -115,13 +115,23 @@ jobs:
             vendor \
             lib/mcp-adapter/vendor/composer/jetpack_autoload_classmap.php \
             assets/build/js \
-            skills/block-editor.md
+            assets/claude-desktop/bridge.mjs \
+            assets/claude-desktop/proxy.mjs \
+            assets/claude-desktop/oauth.mjs \
+            assets/claude-desktop/store.mjs \
+            assets/claude-desktop/browser.mjs
           do
             if [ ! -e "build/albert-ai-butler/$required" ]; then
               echo "::error::missing from the package: $required"
               missing=1
             fi
           done
+
+          # Either skill layout: a flat file, or the Agent Skills folder.
+          if [ ! -e build/albert-ai-butler/skills/block-editor.md ] && [ ! -e build/albert-ai-butler/skills/block-editor/SKILL.md ]; then
+            echo "::error::missing from the package: skills/block-editor"
+            missing=1
+          fi
 
           for forbidden in tests .github node_modules assets/src docs
           do
