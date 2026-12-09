@@ -33,28 +33,23 @@ function AbilityItem( { id, label } ) {
 }
 
 /**
- * What an item leaves to set by hand.
+ * One ability's rules to set by hand, as a sentence led by its label.
  *
- * @param {Object}   props        Props.
- * @param {string[]} props.manual The lines.
- * @return {Element|null} The list, or nothing.
+ * @param {Object} item An item with `manual` lines.
+ * @return {string} The line.
  */
-function Manual( { manual } ) {
-	if ( manual.length === 0 ) {
-		return null;
-	}
-	return (
-		<>
-			<h3 className="albert-switch-dialog__subheading">
-				{ __( 'Set these by hand', 'albert-ai-butler' ) }
-			</h3>
-			<ul className="albert-switch-dialog__list">
-				{ manual.map( ( line ) => (
-					<li key={ line }>{ line }</li>
-				) ) }
-			</ul>
-		</>
-	);
+function manualLine( item ) {
+	const rules = item.manual
+		.map( ( line ) => line.replace( /\.$/, '' ) )
+		.join( '. ' );
+	return item.ability
+		? sprintf(
+				/* translators: 1: ability label, 2: its rules, as sentences */
+				__( '%1$s: %2$s.', 'albert-ai-butler' ),
+				item.ability,
+				rules
+		  )
+		: `${ rules }.`;
 }
 
 /**
@@ -109,11 +104,12 @@ function SwitchOffer( {
 				.map( ( item ) => [ item.id, item.checked ] )
 		)
 	);
-	const hasCheckbox = offer.items.some( ( item ) => item.copy !== false );
-	const hasManual = offer.items.some( ( item ) => item.manual.length > 0 );
+	const copyable = offer.items.filter( ( item ) => item.copy !== false );
+	const notes = offer.items.filter( ( item ) => item.copy === false );
+	const manual = offer.items.filter( ( item ) => item.manual.length > 0 );
 	// A fieldset groups checkboxes; with only notes it is a plain section.
-	const Group = hasCheckbox ? 'fieldset' : 'section';
-	const Heading = hasCheckbox ? 'legend' : 'h2';
+	const Group = copyable.length > 0 ? 'fieldset' : 'section';
+	const Heading = copyable.length > 0 ? 'legend' : 'h2';
 
 	return (
 		<>
@@ -144,14 +140,10 @@ function SwitchOffer( {
 					<Heading className="albert-switch-dialog__heading">
 						{ __( 'Permission rules', 'albert-ai-butler' ) }
 					</Heading>
-					<ul className="albert-switch-dialog__items">
-						{ offer.items.map( ( item ) => (
-							<li key={ item.id }>
-								{ item.copy === false ? (
-									<p className="albert-switch-dialog__note">
-										{ item.label }
-									</p>
-								) : (
+					{ copyable.length > 0 && (
+						<ul className="albert-switch-dialog__items">
+							{ copyable.map( ( item ) => (
+								<li key={ item.id }>
 									<CheckboxControl
 										__nextHasNoMarginBottom
 										label={ item.label }
@@ -164,22 +156,41 @@ function SwitchOffer( {
 											} ) )
 										}
 									/>
-								) }
-								<Manual manual={ item.manual } />
-							</li>
-						) ) }
-					</ul>
-					{ hasManual && (
-						<p className="albert-switch-dialog__note">
-							{ sprintf(
-								/* translators: %s: label of the ability that replaces the deprecated one */
-								__(
-									'Until you set them, %s does not apply these rules.',
-									'albert-ai-butler'
-								),
-								offer.toLabel
-							) }
+								</li>
+							) ) }
+						</ul>
+					) }
+					{ notes.map( ( item ) => (
+						<p
+							key={ item.id }
+							className="albert-switch-dialog__note"
+						>
+							{ item.label }
 						</p>
+					) ) }
+					{ manual.length > 0 && (
+						<>
+							<h3 className="albert-switch-dialog__subheading">
+								{ __( 'Set these by hand', 'albert-ai-butler' ) }
+							</h3>
+							<ul className="albert-switch-dialog__list">
+								{ manual.map( ( item ) => (
+									<li key={ item.id }>
+										{ manualLine( item ) }
+									</li>
+								) ) }
+							</ul>
+							<p className="albert-switch-dialog__note">
+								{ sprintf(
+									/* translators: %s: label of the ability that replaces the deprecated one */
+									__(
+										'Until you set them, %s does not apply these rules.',
+										'albert-ai-butler'
+									),
+									offer.toLabel
+								) }
+							</p>
+						</>
 					) }
 				</Group>
 			) }

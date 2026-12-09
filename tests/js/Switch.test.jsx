@@ -123,10 +123,11 @@ const offer = ( extra = {} ) => ( {
 		{
 			id: 'rules',
 			label: 'Copy the rules of Find Users to Query Users',
+			ability: 'Find Users',
 			detail: 'Editors may not use it.',
 			copy: true,
 			checked: true,
-			manual: [ 'View User refuses authors.' ],
+			manual: [ 'Allow roles: Editor', 'Refuse everyone else' ],
 		},
 	],
 	rulesNotCopied: null,
@@ -149,7 +150,9 @@ const row = ( id, label, { enabled = true, deprecated = false } = {} ) => ( {
 	deprecated: deprecated
 		? { replacement: 'core/users-query', message: 'Deprecated.' }
 		: null,
-	switch: deprecated ? offer() : null,
+	switch: deprecated
+		? { to: 'core/users-query', toLabel: 'Query Users' }
+		: null,
 	annotations: [],
 	lastUsed: null,
 	inputs: [],
@@ -238,10 +241,10 @@ test( 'the dialog says what switches on and off, and what carries over', async (
 	expect( text ).toContain( 'Find Users albert/find-users' );
 	expect( text ).toContain( 'View User albert/view-user' );
 	expect( text ).toContain( 'Set these by hand' );
-	expect( text ).toContain( 'View User refuses authors.' );
 	expect( text ).toContain( 'Permission rules' );
+	// Checkboxes first, then what to set by hand, with what that means right under it.
 	expect( text ).toContain(
-		'Until you set them, Query Users does not apply these rules.'
+		'Editors may not use it.Set these by handFind Users: Allow roles: Editor. Refuse everyone else.Until you set them, Query Users does not apply these rules.'
 	);
 	expect( dialog().querySelector( 'a' ) ).toBeNull();
 	expect( dialog().querySelector( 'input' ).checked ).toBe( true );
@@ -273,12 +276,13 @@ test( 'an item with nothing to copy is a note, not a checkbox', async () => {
 		offer( {
 			items: [
 				{
-					id: 'rules',
+					id: 'rules:find',
 					label: 'The rules of Find Users cannot be copied to Query Users.',
+					ability: 'Find Users',
 					detail: '',
 					copy: false,
 					checked: false,
-					manual: [ 'Allow roles: Editor' ],
+					manual: [ 'Allow roles: Editor', 'Refuse everyone else' ],
 				},
 			],
 		} )
@@ -286,10 +290,49 @@ test( 'an item with nothing to copy is a note, not a checkbox', async () => {
 
 	expect( dialog().querySelector( 'input' ) ).toBeNull();
 	expect( dialog().querySelector( 'fieldset' ) ).toBeNull();
+	expect(
+		[ ...dialog().querySelectorAll( 'h2' ) ].map( ( h ) => h.textContent )
+	).toEqual( [ 'Switches on', 'Switches off', 'Permission rules' ] );
 	expect( dialog().textContent ).toContain(
-		'The rules of Find Users cannot be copied to Query Users.'
+		'The rules of Find Users cannot be copied to Query Users.Set these by handFind Users: Allow roles: Editor. Refuse everyone else.'
 	);
-	expect( dialog().textContent ).toContain( 'Allow roles: Editor' );
+} );
+
+test( 'copyable items come before notes', async () => {
+	await load();
+	await openDialog(
+		offer( {
+			items: [
+				{
+					id: 'rules:find',
+					label: 'The rules of Find Users cannot be copied to Query Users.',
+					ability: 'Find Users',
+					detail: '',
+					copy: false,
+					checked: false,
+					manual: [ 'Allow roles: Editor' ],
+				},
+				{
+					id: 'rules:view',
+					label: 'Copy the rules of View User to Query Users',
+					ability: 'View User',
+					detail: 'Refuse roles: Author.',
+					copy: true,
+					checked: true,
+					manual: [],
+				},
+			],
+		} )
+	);
+
+	const text = dialog().textContent;
+	expect( dialog().querySelector( 'fieldset legend' ).textContent ).toBe(
+		'Permission rules'
+	);
+	expect( text.indexOf( 'Copy the rules of View User' ) ).toBeLessThan(
+		text.indexOf( 'cannot be copied' )
+	);
+	expect( text ).toContain( 'Find Users: Allow roles: Editor.' );
 } );
 
 test( 'an older or inactive Albert Premium is named when its rules are not copied', async () => {
