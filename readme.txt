@@ -200,7 +200,7 @@ Yes. Connections use OAuth 2.0, the same standard as Google and GitHub. Your ass
 
 = What is in the Claude Desktop install file? =
 
-Claude Desktop cannot reach a site that only runs on your computer through its usual connectors, so for a local site Albert offers a small install file instead. It holds your site's address and a copy of [mcp-remote](https://github.com/geelen/mcp-remote) (MIT licence), which Claude Desktop runs on its own built-in Node.js. There is no password or key inside: Claude still asks you to approve the connection in your browser. The bridge is built from `tools/claude-desktop/` in [Albert's source](https://github.com/YourMark/albert-ai-butler).
+Claude Desktop cannot reach a site that only runs on your computer through its usual connectors, so for a local site Albert offers a small install file instead. It holds your site's address and Albert's small connector, which Claude Desktop runs on its own built-in Node.js. There is no password or key inside: Claude still asks you to approve the connection in your browser. The connector remembers that approval in the `.albert-ai-butler/claude-desktop` folder in your home folder. Revoking Claude Desktop on the Connections screen ends the connection, and deleting that folder removes what it saved. The connector is plain, readable code in `assets/claude-desktop/`.
 
 = Does it cost anything? =
 
@@ -255,6 +255,9 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * Updating a user, term or pattern without changing anything no longer reports a success: the result says nothing changed. For these and for posts and pages, your assistant is told up front which fields count as a change.
 * Every skill your assistant can read as a prompt is also in its skills list, and a skill about abilities that are all switched off is no longer offered.
 * Site Health > Info lists what each connected assistant reports about itself: its app and version, the protocol version it speaks and whether it supports skills.
+* The connection guides match how each app connects today. ChatGPT now uses Add custom MCP server instead of Developer mode, which ChatGPT removed, and says which plans can add one. Claude uses its new Customize menu and warns when the site's address has its own port number.
+* The Claude Desktop install file is much smaller, and so is Albert: it now carries Albert's own small connector instead of a general-purpose one. A file you installed before keeps working as it is. To switch, download the file again from Connections and install it: Claude Desktop asks you to approve the connection once, and after that it stays connected across restarts.
+* Your assistant only sees the abilities your account may run. Abilities it cannot run are left out of the list and of its suggestions. Asking about or running one by name still answers as before, with the reason it was refused.
 
 **Fixes**
 
@@ -281,6 +284,8 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * Abilities screen rows carry `skills`, the skills sent along with that ability; the payload carries `ownSkills`.
 * New filter `albert/skills/ability_links` and action `albert/skills/served`.
 * New filter `albert/skills/native` turns native MCP skills (the `io.modelcontextprotocol/skills` extension, for clients on protocol 2026-07-28 that declare it) off. They stand down by themselves when the MCP adapter serves the extension.
+* Removed: the bundled mcp-remote build and its `tools/claude-desktop/` build project. The Claude Desktop bridge is now plain Node.js modules in `assets/claude-desktop/` with no dependencies, tested with `npm run test:bridge`. It keeps its sign-in in `~/.albert-ai-butler/claude-desktop/`. `ClaudeDesktopBundle::BRIDGE_VERSION` is deprecated: use `ClientSetupGuides::MCP_REMOTE_VERSION`.
+* Discovery on Albert's server, and the suggestions for an unknown name, leave out abilities the connected user may not run, checked without input. `get-ability-info` and `execute-ability` answer as in 1.6.0. For a check that needs input to answer, `albert/mcp/ability_visible` can show the ability again. Return false from `albert/mcp/hide_unauthorized_tools` to list everything, as before. See `Albert\MCP\PermittedAbilities`.
 
 **Credits**
 
@@ -443,7 +448,7 @@ Albert has no service of its own. It makes these requests, and only these:
 
 == Source code ==
 
-The admin screens' JavaScript is compiled from `assets/src/` with `npm run build`, and the Claude Desktop bridge from `tools/claude-desktop/`. Both are in [Albert's source](https://github.com/YourMark/albert-ai-butler).
+The admin screens' JavaScript is compiled from `assets/src/` with `npm run build`; the source is in [Albert's repository](https://github.com/YourMark/albert-ai-butler). The Claude Desktop connector in `assets/claude-desktop/` is not compiled: it ships as written.
 
 == Credits ==
 
