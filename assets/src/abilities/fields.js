@@ -425,6 +425,16 @@ export function getFields( {
 							<Button
 								variant="tertiary"
 								size="compact"
+								// Several rows can switch to the same ability: name the row's too.
+								aria-label={ sprintf(
+									/* translators: 1: label of the ability that replaces this one, 2: this ability's label */
+									__(
+										'Switch to %1$s, from %2$s',
+										'albert-ai-butler'
+									),
+									item.switch.toLabel,
+									item.label
+								) }
 								onClick={ () => onSwitch( item ) }
 							>
 								{ sprintf(

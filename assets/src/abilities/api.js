@@ -94,12 +94,24 @@ export function setAbilitiesEnabledBulk( ids, enabled ) {
 }
 
 /**
+ * What the Switch dialog shows for a deprecated ability, as it stands now.
+ *
+ * @param {string} from The deprecated ability.
+ * @return {Promise<Object>} { to, toLabel, from, items, rulesNotCopied }.
+ */
+export function fetchSwitchOffer( from ) {
+	return apiFetch( {
+		path: `${ BASE }/switch?from=${ encodeURIComponent( from ) }`,
+	} );
+}
+
+/**
  * Switch from a deprecated ability to its replacement.
  *
  * The server works out the replacement and every ability it takes over.
  *
  * @param {string}                  from    The deprecated ability.
- * @param {Object<string, boolean>} choices The dialog's checkboxes, by item id.
+ * @param {Object<string, boolean>} choices The dialog's checkboxes, by item id; one left out counts as unticked.
  * @return {Promise<Object[]>} The rows of the replacement and the abilities switched off.
  */
 export function switchToReplacement( from, choices ) {

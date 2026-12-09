@@ -34,6 +34,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { speak } from '@wordpress/a11y';
 import {
 	fetchAbilities,
+	fetchSwitchOffer,
 	markAbilitiesReviewed,
 	restoreUnreviewed,
 	setAbilityEnabled,
@@ -166,9 +167,13 @@ export default function AbilitiesApp() {
 	const [ openId, setOpenId ] = useState( () => openIdFromUrl() );
 	// 'enable' | 'disable' | null — drives the bulk "all" confirm dialog.
 	const [ bulkConfirm, setBulkConfirm ] = useState( null );
-	// The deprecated row whose Switch dialog is open, and whether it is saving.
+	// The deprecated row whose Switch dialog is open, what the server offers
+	// for it now (null while loading), and whether it is saving.
 	const [ switchFrom, setSwitchFrom ] = useState( null );
+	const [ switchOffer, setSwitchOffer ] = useState( null );
 	const [ isSwitching, setIsSwitching ] = useState( false );
+	// Ignores an offer that arrives after its dialog closed.
+	const switchRequest = useRef( 0 );
 
 	/*
 	 * A review can remove the control that had focus: the row's menu. Set
@@ -500,23 +505,62 @@ export default function AbilitiesApp() {
 		setBulkConfirm( null );
 	}, [ items, bulkConfirm, bulkToggle ] );
 
+	const openSwitch = useCallback( ( item ) => {
+		const request = ++switchRequest.current;
+		setError( null );
+		setSwitchOffer( null );
+		setSwitchFrom( item );
+		// The row's offer is from page load; rules or switches may have changed since.
+		fetchSwitchOffer( item.id )
+			.then(
+				( offer ) =>
+					request === switchRequest.current && setSwitchOffer( offer )
+			)
+			.catch( ( err ) => {
+				if ( request !== switchRequest.current ) {
+					return;
+				}
+				setSwitchFrom( null );
+				setError( err.message || String( err ) );
+				fetchAbilities()
+					.then( ( payload ) => setItems( payload.abilities ) )
+					.catch( () => {} );
+			} );
+	}, [] );
+
+	const closeSwitch = useCallback( () => {
+		switchRequest.current++;
+		setSwitchFrom( null );
+		setSwitchOffer( null );
+	}, [] );
+
 	/*
-	 * Undo puts the switches back and nothing else: what an add-on copied
-	 * stays on the replacement, which is off again, so it changes nothing.
+	 * Undo puts back the switches the server reported, the replacement first:
+	 * should the second request fail, less is on than before, not more. What
+	 * an add-on copied stays. On a replacement switched off again that changes
+	 * nothing; on one that stays on it does, so the message says so.
 	 */
 	const confirmSwitch = useCallback(
 		( choices ) => {
-			const offer = switchFrom.switch;
-			const fromIds = offer.from.map( ( ability ) => ability.id );
-			const before = itemsRef.current.filter(
-				( row ) => row.id === offer.to || fromIds.includes( row.id )
+			const offer = switchOffer;
+			const copied = offer.items.some(
+				( item ) => item.copy !== false && choices[ item.id ]
 			);
-			const wasOn = !! before.find( ( row ) => row.id === offer.to )
-				?.enabled;
 			setError( null );
 			setIsSwitching( true );
 			switchToReplacement( switchFrom.id, choices )
 				.then( ( rows ) => {
+					const before = itemsRef.current.filter( ( row ) =>
+						rows.some( ( next ) => next.id === row.id )
+					);
+					const wasOn = !! before.find(
+						( row ) => row.id === offer.to
+					)?.enabled;
+					const switchedOff = rows
+						.filter( ( row ) => row.id !== offer.to && ! row.enabled )
+						.map( ( row ) => row.id );
+					// Switching reviews them; Undo puts them back on the review list.
+					const wasNew = before.filter( ( row ) => row.isNew );
 					keepInView( before );
 					setItems( ( prev ) =>
 						prev.map(
@@ -525,28 +569,50 @@ export default function AbilitiesApp() {
 								row
 						)
 					);
-					setSwitchFrom( null );
+					closeSwitch();
 					setOpenId( null );
 					const revert = () => {
 						setItems( ( prev ) =>
 							prev.map( ( row ) => {
-								if ( fromIds.includes( row.id ) ) {
-									return { ...row, enabled: true };
+								const old = before.find(
+									( { id } ) => id === row.id
+								);
+								if (
+									! old ||
+									( row.id !== offer.to &&
+										! switchedOff.includes( row.id ) )
+								) {
+									return row;
 								}
-								return row.id === offer.to
-									? { ...row, enabled: wasOn }
-									: row;
+								return {
+									...row,
+									enabled: row.id === offer.to ? wasOn : true,
+									isNew: old.isNew,
+									newSince: old.newSince,
+								};
 							} )
 						);
 						// In turn: each request rewrites the whole option.
-						setAbilitiesEnabledBulk( fromIds, true )
+						( wasOn
+							? Promise.resolve()
+							: setAbilitiesEnabledBulk( [ offer.to ], false )
+						)
 							.then( () =>
-								wasOn
-									? null
-									: setAbilitiesEnabledBulk(
-											[ offer.to ],
-											false
+								switchedOff.length
+									? setAbilitiesEnabledBulk( switchedOff, true )
+									: null
+							)
+							.then( () =>
+								wasNew.length
+									? restoreUnreviewed(
+											Object.fromEntries(
+												wasNew.map( ( row ) => [
+													row.id,
+													row.newSince,
+												] )
+											)
 									  )
+									: null
 							)
 							.then( fetchAbilities )
 							.then( ( payload ) =>
@@ -557,11 +623,24 @@ export default function AbilitiesApp() {
 					// The snackbar announces its message through wp.a11y.speak().
 					setUndo( {
 						key: Date.now(),
-						message: sprintf(
-							/* translators: %s: label of the ability switched to */
-							__( 'Switched to %s.', 'albert-ai-butler' ),
-							offer.toLabel
-						),
+						message:
+							wasOn && copied
+								? sprintf(
+										/* translators: %s: label of the ability switched to */
+										__(
+											'Switched to %s. Undo leaves the rules copied to it in place.',
+											'albert-ai-butler'
+										),
+										offer.toLabel
+								  )
+								: sprintf(
+										/* translators: %s: label of the ability switched to */
+										__(
+											'Switched to %s.',
+											'albert-ai-butler'
+										),
+										offer.toLabel
+								  ),
 						revert,
 					} );
 					// The replacement's row, or where it is not listed, the row switched from.
@@ -578,12 +657,12 @@ export default function AbilitiesApp() {
 					);
 				} )
 				.catch( ( err ) => {
-					setSwitchFrom( null );
+					closeSwitch();
 					setError( err.message || String( err ) );
 				} )
 				.finally( () => setIsSwitching( false ) );
 		},
-		[ switchFrom, keepInView, failed ]
+		[ switchFrom, switchOffer, keepInView, failed, closeSwitch ]
 	);
 
 	const actions = useMemo(
@@ -621,7 +700,7 @@ export default function AbilitiesApp() {
 				categories,
 				sources,
 				onToggle,
-				onSwitch: setSwitchFrom,
+				onSwitch: openSwitch,
 				onMarkReviewed: ( item ) =>
 					markReviewed(
 						[ item ],
@@ -630,7 +709,7 @@ export default function AbilitiesApp() {
 						)
 					),
 			} ),
-		[ categories, sources, onToggle, markReviewed ]
+		[ categories, sources, onToggle, markReviewed, openSwitch ]
 	);
 
 	const rows = useMemo(
@@ -1066,13 +1145,14 @@ export default function AbilitiesApp() {
 					onMarkReviewed={ ( ability ) =>
 						markReviewed( [ ability ] )
 					}
-					onSwitch={ setSwitchFrom }
+					onSwitch={ openSwitch }
 				/>
 			) }
 
 			{ switchFrom?.switch && (
 				<SwitchDialog
-					offer={ switchFrom.switch }
+					toLabel={ switchFrom.switch.toLabel }
+					offer={ switchOffer }
 					replacementEnabled={
 						!! items.find(
 							( item ) => item.id === switchFrom.switch.to
@@ -1080,7 +1160,7 @@ export default function AbilitiesApp() {
 					}
 					isBusy={ isSwitching }
 					onConfirm={ confirmSwitch }
-					onCancel={ () => setSwitchFrom( null ) }
+					onCancel={ closeSwitch }
 				/>
 			) }
 

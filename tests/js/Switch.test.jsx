@@ -6,6 +6,8 @@ import { createRoot } from '@wordpress/element';
 import AbilitiesApp from '../../assets/src/abilities/AbilitiesApp';
 import {
 	fetchAbilities,
+	fetchSwitchOffer,
+	restoreUnreviewed,
 	setAbilitiesEnabledBulk,
 	switchToReplacement,
 } from '../../assets/src/abilities/api';
@@ -14,6 +16,7 @@ jest.mock( '@wordpress/a11y', () => ( { speak: jest.fn() } ) );
 jest.mock( '@wordpress/icons', () => ( {} ) );
 jest.mock( '../../assets/src/abilities/api', () => ( {
 	fetchAbilities: jest.fn(),
+	fetchSwitchOffer: jest.fn(),
 	markAbilitiesReviewed: jest.fn( () => Promise.resolve( {} ) ),
 	restoreUnreviewed: jest.fn( () => Promise.resolve( {} ) ),
 	setAbilityEnabled: jest.fn( () => new Promise( () => {} ) ),
@@ -121,11 +124,12 @@ const offer = ( extra = {} ) => ( {
 			id: 'rules',
 			label: 'Copy the rules of Find Users to Query Users',
 			detail: 'Editors may not use it.',
+			copy: true,
 			checked: true,
 			manual: [ 'View User refuses authors.' ],
 		},
 	],
-	rulesNotCopied: false,
+	rulesNotCopied: null,
 	...extra,
 } );
 
@@ -185,8 +189,21 @@ const button = ( name, scope = document.body ) =>
 	);
 const dialog = () => document.querySelector( '[role="dialog"].modal' );
 
+// Opens the dialog from the first row and waits for the server's offer.
+const openDialog = async ( served = offer() ) => {
+	fetchSwitchOffer.mockResolvedValue( served );
+	await act( async () =>
+		button(
+			'Switch to Query Users',
+			container.querySelector( '.albert-row-actions' )
+		).click()
+	);
+};
+
 beforeEach( () => {
 	setAbilitiesEnabledBulk.mockClear();
+	restoreUnreviewed.mockClear();
+	fetchSwitchOffer.mockReset();
 	switchToReplacement.mockReset();
 	container = document.createElement( 'div' );
 	document.body.append( container );
@@ -210,13 +227,9 @@ test( 'a deprecated row offers Switch as a tertiary action', async () => {
 
 test( 'the dialog says what switches on and off, and what carries over', async () => {
 	await load();
-	act( () =>
-		button(
-			'Switch to Query Users',
-			container.querySelector( '.albert-row-actions' )
-		).click()
-	);
+	await openDialog();
 
+	expect( fetchSwitchOffer ).toHaveBeenCalledWith( 'albert/find-users' );
 	const text = dialog().textContent;
 	expect( dialog().querySelector( 'h1' ).textContent ).toBe(
 		'Switch to Query Users'
@@ -226,9 +239,11 @@ test( 'the dialog says what switches on and off, and what carries over', async (
 	expect( text ).toContain( 'View User albert/view-user' );
 	expect( text ).toContain( 'Set these by hand' );
 	expect( text ).toContain( 'View User refuses authors.' );
-	expect( dialog().querySelector( 'a' ).getAttribute( 'href' ) ).toBe(
-		'admin.php?page=albert-abilities&ability=core%2Fusers-query'
+	expect( text ).toContain( 'Permission rules' );
+	expect( text ).toContain(
+		'Until you set them, Query Users does not apply these rules.'
 	);
+	expect( dialog().querySelector( 'a' ) ).toBeNull();
 	expect( dialog().querySelector( 'input' ).checked ).toBe( true );
 	expect( text ).not.toContain( 'are not copied' );
 	expect( button( 'Switch', dialog() ).dataset.variant ).toBe( 'primary' );
@@ -239,21 +254,58 @@ test( 'the dialog says what switches on and off, and what carries over', async (
 	expect( switchToReplacement ).not.toHaveBeenCalled();
 } );
 
-test( 'an older Albert Premium is named when its rules are not copied', async () => {
-	const rows = abilities();
-	rows[ 0 ].switch = offer( { items: [], rulesNotCopied: true } );
-	await load( rows );
-	act( () =>
-		button(
-			'Switch to Query Users',
-			container.querySelector( '.albert-row-actions' )
-		).click()
+test( 'the dialog shows what the server offers now, not the row from page load', async () => {
+	await load();
+	await openDialog(
+		offer( {
+			from: [ { id: 'albert/find-users', label: 'Find Users' } ],
+			items: [],
+		} )
 	);
+
+	expect( dialog().textContent ).not.toContain( 'View User' );
+	expect( dialog().textContent ).not.toContain( 'Permission rules' );
+} );
+
+test( 'an item with nothing to copy is a note, not a checkbox', async () => {
+	await load();
+	await openDialog(
+		offer( {
+			items: [
+				{
+					id: 'rules',
+					label: 'The rules of Find Users cannot be copied to Query Users.',
+					detail: '',
+					copy: false,
+					checked: false,
+					manual: [ 'Allow roles: Editor' ],
+				},
+			],
+		} )
+	);
+
+	expect( dialog().querySelector( 'input' ) ).toBeNull();
+	expect( dialog().querySelector( 'fieldset' ) ).toBeNull();
+	expect( dialog().textContent ).toContain(
+		'The rules of Find Users cannot be copied to Query Users.'
+	);
+	expect( dialog().textContent ).toContain( 'Allow roles: Editor' );
+} );
+
+test( 'an older or inactive Albert Premium is named when its rules are not copied', async () => {
+	await load();
+	await openDialog( offer( { items: [], rulesNotCopied: 'update' } ) );
 
 	expect( dialog().querySelector( '.notice' ).textContent ).toBe(
 		'Albert Premium’s rules on these abilities are not copied. Update Albert Premium to copy them, or set them on Query Users by hand.'
 	);
-	expect( dialog().textContent ).not.toContain( 'Carry over' );
+	expect( dialog().textContent ).not.toContain( 'Permission rules' );
+	act( () => button( 'Cancel', dialog() ).click() );
+
+	await openDialog( offer( { items: [], rulesNotCopied: 'inactive' } ) );
+	expect( dialog().querySelector( '.notice' ).textContent ).toBe(
+		'Albert Premium’s rules on these abilities do not apply to Query Users.'
+	);
 } );
 
 test( 'Switch sends the choices, shows the result, and Undo puts the switches back', async () => {
@@ -264,12 +316,7 @@ test( 'Switch sends the choices, shows the result, and Undo puts the switches ba
 		{ ...row( 'albert/view-user', 'View User', { enabled: false } ) },
 	] );
 
-	act( () =>
-		button(
-			'Switch to Query Users',
-			container.querySelector( '.albert-row-actions' )
-		).click()
-	);
+	await openDialog();
 	act( () => dialog().querySelector( 'input' ).click() );
 	await act( async () => button( 'Switch', dialog() ).click() );
 
@@ -293,12 +340,59 @@ test( 'Switch sends the choices, shows the result, and Undo puts the switches ba
 	await act( async () =>
 		button( 'Undo', container.querySelector( '.snackbar' ) ).click()
 	);
-	expect( setAbilitiesEnabledBulk ).toHaveBeenCalledWith(
-		[ 'albert/find-users', 'albert/view-user' ],
-		true
+	// The replacement goes off first: a failed second request leaves less on.
+	expect( setAbilitiesEnabledBulk.mock.calls ).toEqual( [
+		[ [ 'core/users-query' ], false ],
+		[ [ 'albert/find-users', 'albert/view-user' ], true ],
+	] );
+} );
+
+test( 'Undo switches on only what the server switched off, and puts a new replacement back on the review list', async () => {
+	const rows = abilities();
+	rows[ 2 ] = { ...rows[ 2 ], isNew: true, newSince: 1700000000 };
+	await load( rows );
+	// View User was switched off since page load: the server leaves it out.
+	switchToReplacement.mockResolvedValue( [
+		{ ...row( 'core/users-query', 'Query Users' ) },
+		{ ...row( 'albert/find-users', 'Find Users', { enabled: false } ) },
+	] );
+
+	await openDialog();
+	await act( async () => button( 'Switch', dialog() ).click() );
+	await act( async () =>
+		button( 'Undo', container.querySelector( '.snackbar' ) ).click()
 	);
-	expect( setAbilitiesEnabledBulk ).toHaveBeenCalledWith(
-		[ 'core/users-query' ],
-		false
+
+	expect( setAbilitiesEnabledBulk.mock.calls ).toEqual( [
+		[ [ 'core/users-query' ], false ],
+		[ [ 'albert/find-users' ], true ],
+	] );
+	expect( restoreUnreviewed ).toHaveBeenCalledWith( {
+		'core/users-query': 1700000000,
+	} );
+} );
+
+test( 'with the replacement already on, the message says copied rules stay', async () => {
+	const rows = abilities();
+	rows[ 2 ] = { ...rows[ 2 ], enabled: true };
+	await load( rows );
+	switchToReplacement.mockResolvedValue( [
+		{ ...row( 'core/users-query', 'Query Users' ) },
+		{ ...row( 'albert/find-users', 'Find Users', { enabled: false } ) },
+		{ ...row( 'albert/view-user', 'View User', { enabled: false } ) },
+	] );
+
+	await openDialog();
+	expect( dialog().textContent ).toContain( 'Stays on' );
+	await act( async () => button( 'Switch', dialog() ).click() );
+
+	expect( container.querySelector( '.snackbar' ).textContent ).toContain(
+		'Switched to Query Users. Undo leaves the rules copied to it in place.'
 	);
+	await act( async () =>
+		button( 'Undo', container.querySelector( '.snackbar' ) ).click()
+	);
+	expect( setAbilitiesEnabledBulk.mock.calls ).toEqual( [
+		[ [ 'albert/find-users', 'albert/view-user' ], true ],
+	] );
 } );
