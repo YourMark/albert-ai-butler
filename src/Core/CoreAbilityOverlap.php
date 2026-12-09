@@ -15,8 +15,8 @@ defined( 'ABSPATH' ) || exit;
  * Gives an assistant one tool per job where WordPress 7.2's abilities overlap Albert's.
  *
  * Albert's ability is deprecated ({@see Deprecations}) and stays registered
- * and callable by name. Nothing switches on its own: the owner switches
- * core's on.
+ * and callable by name. Nothing switches on its own: the owner moves to
+ * core's with Switch ({@see AbilitySwitch}).
  * - {@see self::SUPERSEDED}: core's does everything Albert's does.
  * - {@see self::PHASED_OUT}: core's does it as Albert's MCP layer extends it
  *   ({@see \Albert\MCP\CoreExtensions\Extensions}), where that returns

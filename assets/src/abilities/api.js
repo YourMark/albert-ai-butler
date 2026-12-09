@@ -92,3 +92,20 @@ export function setAbilitiesEnabledBulk( ids, enabled ) {
 		data: { ids, enabled },
 	} );
 }
+
+/**
+ * Switch from a deprecated ability to its replacement.
+ *
+ * The server works out the replacement and every ability it takes over.
+ *
+ * @param {string}                  from    The deprecated ability.
+ * @param {Object<string, boolean>} choices The dialog's checkboxes, by item id.
+ * @return {Promise<Object[]>} The rows of the replacement and the abilities switched off.
+ */
+export function switchToReplacement( from, choices ) {
+	return change( {
+		path: `${ BASE }/switch`,
+		method: 'POST',
+		data: { from, choices },
+	} );
+}

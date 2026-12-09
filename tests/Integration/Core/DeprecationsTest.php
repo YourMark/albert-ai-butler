@@ -213,25 +213,24 @@ class DeprecationsTest extends TestCase {
 		$this->assertArrayNotHasKey( 'removal', $row['deprecated'] );
 		$this->assertStringContainsString( 'will be removed in a future release', $row['deprecated']['message'] );
 		$this->assertStringContainsString( 'core/users-query', $row['deprecated']['message'] );
-		$this->assertFalse( $row['deprecated']['offerReplacementSwitch'], 'Already switched on.' );
+		$this->assertSame( 'core/users-query', $row['switch']['to'], 'Switch also when the replacement is on: it switches View User off.' );
 	}
 
 	/**
-	 * The fly-in offers to switch the replacement on only when that switch is all that stands in the way.
+	 * The row offers Switch only where the assistant could be pointed to the replacement.
 	 *
 	 * @return void
 	 */
-	public function test_the_fly_in_offers_the_replacement_switch_only_when_it_helps(): void {
+	public function test_the_row_offers_switch_only_where_it_helps(): void {
 		AbilitiesState::set_enabled( 'core/users-query', false );
-		$this->assertTrue( AbilitiesPayload::row( 'albert/view-user' )['deprecated']['offerReplacementSwitch'] );
+		$this->assertSame( 'core/users-query', AbilitiesPayload::row( 'albert/view-user' )['switch']['to'] );
 
 		add_filter( 'albert/core_overlap/prefer_core', '__return_false' );
-		$this->assertFalse( AbilitiesPayload::row( 'albert/view-user' )['deprecated']['offerReplacementSwitch'], 'Not where the site opted out.' );
+		$this->assertNull( AbilitiesPayload::row( 'albert/view-user' )['switch'], 'Not where the site opted out.' );
 		remove_filter( 'albert/core_overlap/prefer_core', '__return_false' );
 
 		$this->remove_core();
-		$row = AbilitiesPayload::row( 'albert/view-user' );
-		$this->assertFalse( (bool) ( $row['deprecated']['offerReplacementSwitch'] ?? false ), 'Not before core has it.' );
+		$this->assertNull( AbilitiesPayload::row( 'albert/view-user' )['switch'], 'Not before core has it.' );
 	}
 
 	/**

@@ -149,27 +149,26 @@ function CollapsibleSection( {
  *
  * @param {Object}   props          Props.
  * @param {Object}   props.ability  The ability row.
- * @param {Object}   props.replacement The row of the ability that replaces it, when deprecated and listed.
  * @param {Array}    props.roles    Role options ({ value, label }) for add-on sections.
  * @param {Function} props.onClose  Close handler.
  * @param {Function} props.onToggle Enabled toggle handler (item, nextEnabled).
  * @param {Function} props.onMarkReviewed Marks a new ability as reviewed, leaving it as it is.
+ * @param {Function} props.onSwitch Opens the Switch dialog for a deprecated ability.
  * @return {Element} The fly-in.
  */
 export default function FlyInPanel( {
 	ability,
-	replacement = null,
 	roles,
 	onClose,
 	onToggle,
 	onMarkReviewed,
+	onSwitch,
 } ) {
 	// An add-on (e.g. Premium) can register a close guard via the seam api. On a
 	// close attempt the guard may return a confirmation descriptor; if so we show
 	// a styled dialog instead of closing immediately.
 	const closeGuardRef = useRef( null );
 	const enabledRef = useRef( null );
-	const switchOffRef = useRef( null );
 	const [ closePrompt, setClosePrompt ] = useState( null );
 
 	// Panel-level save status, reported by an add-on via api.setSaveStatus and
@@ -396,34 +395,24 @@ export default function FlyInPanel( {
 								{ ability.deprecated.message }
 							</p>
 							<div className="albert-flyin__deprecated-actions">
-								{ ability.deprecated.offerReplacementSwitch &&
-									replacement &&
-									! replacement.enabled && (
-										<Button
-											variant="secondary"
-											size="compact"
-											onClick={ () => {
-												onToggle( replacement, true );
-												// This button is about to go; the one beside it stays.
-												window.requestAnimationFrame(
-													() =>
-														switchOffRef.current?.focus()
-												);
-											} }
-										>
-											{ sprintf(
-												/* translators: %s: label of the ability that replaces this one */
-												__(
-													'Switch on %s',
-													'albert-ai-butler'
-												),
-												replacement.label
-											) }
-										</Button>
-									) }
+								{ ability.switch && (
+									<Button
+										variant="secondary"
+										size="compact"
+										onClick={ () => onSwitch( ability ) }
+									>
+										{ sprintf(
+											/* translators: %s: label of the ability that replaces this one */
+											__(
+												'Switch to %s',
+												'albert-ai-butler'
+											),
+											ability.switch.toLabel
+										) }
+									</Button>
+								) }
 								<Button
-									ref={ switchOffRef }
-									variant="secondary"
+									variant="tertiary"
 									size="compact"
 									onClick={ () => {
 										onToggle( ability, false );

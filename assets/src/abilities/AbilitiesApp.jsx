@@ -38,6 +38,7 @@ import {
 	restoreUnreviewed,
 	setAbilityEnabled,
 	setAbilitiesEnabledBulk,
+	switchToReplacement,
 } from './api';
 import { getFields } from './fields';
 import { viewFromUrl, syncViewToUrl, openIdFromUrl } from './url';
@@ -45,6 +46,7 @@ import Toolbar from './Toolbar';
 import { withRowTransition } from './rowTransition';
 import useNarrowLayout from '../shared/useNarrowLayout';
 import FlyInPanel from './FlyInPanel';
+import SwitchDialog from './SwitchDialog';
 import PolicyNotice from './PolicyNotice';
 import ReviewBar from './ReviewBar';
 import SummaryCount from './SummaryCount';
@@ -164,6 +166,9 @@ export default function AbilitiesApp() {
 	const [ openId, setOpenId ] = useState( () => openIdFromUrl() );
 	// 'enable' | 'disable' | null — drives the bulk "all" confirm dialog.
 	const [ bulkConfirm, setBulkConfirm ] = useState( null );
+	// The deprecated row whose Switch dialog is open, and whether it is saving.
+	const [ switchFrom, setSwitchFrom ] = useState( null );
+	const [ isSwitching, setIsSwitching ] = useState( false );
 
 	/*
 	 * A review can remove the control that had focus: the row's menu. Set
@@ -495,6 +500,92 @@ export default function AbilitiesApp() {
 		setBulkConfirm( null );
 	}, [ items, bulkConfirm, bulkToggle ] );
 
+	/*
+	 * Undo puts the switches back and nothing else: what an add-on copied
+	 * stays on the replacement, which is off again, so it changes nothing.
+	 */
+	const confirmSwitch = useCallback(
+		( choices ) => {
+			const offer = switchFrom.switch;
+			const fromIds = offer.from.map( ( ability ) => ability.id );
+			const before = itemsRef.current.filter(
+				( row ) => row.id === offer.to || fromIds.includes( row.id )
+			);
+			const wasOn = !! before.find( ( row ) => row.id === offer.to )
+				?.enabled;
+			setError( null );
+			setIsSwitching( true );
+			switchToReplacement( switchFrom.id, choices )
+				.then( ( rows ) => {
+					keepInView( before );
+					setItems( ( prev ) =>
+						prev.map(
+							( row ) =>
+								rows.find( ( next ) => next.id === row.id ) ??
+								row
+						)
+					);
+					setSwitchFrom( null );
+					setOpenId( null );
+					const revert = () => {
+						setItems( ( prev ) =>
+							prev.map( ( row ) => {
+								if ( fromIds.includes( row.id ) ) {
+									return { ...row, enabled: true };
+								}
+								return row.id === offer.to
+									? { ...row, enabled: wasOn }
+									: row;
+							} )
+						);
+						// In turn: each request rewrites the whole option.
+						setAbilitiesEnabledBulk( fromIds, true )
+							.then( () =>
+								wasOn
+									? null
+									: setAbilitiesEnabledBulk(
+											[ offer.to ],
+											false
+									  )
+							)
+							.then( fetchAbilities )
+							.then( ( payload ) =>
+								setItems( payload.abilities )
+							)
+							.catch( failed );
+					};
+					// The snackbar announces its message through wp.a11y.speak().
+					setUndo( {
+						key: Date.now(),
+						message: sprintf(
+							/* translators: %s: label of the ability switched to */
+							__( 'Switched to %s.', 'albert-ai-butler' ),
+							offer.toLabel
+						),
+						revert,
+					} );
+					// The replacement's row, or where it is not listed, the row switched from.
+					window.requestAnimationFrame( () =>
+						focusItem(
+							document.querySelector(
+								`[data-item-id="${ window.CSS.escape(
+									offer.to
+								) }"]`
+							)
+								? offer.to
+								: switchFrom.id
+						)
+					);
+				} )
+				.catch( ( err ) => {
+					setSwitchFrom( null );
+					setError( err.message || String( err ) );
+				} )
+				.finally( () => setIsSwitching( false ) );
+		},
+		[ switchFrom, keepInView, failed ]
+	);
+
 	const actions = useMemo(
 		() => [
 			{
@@ -530,6 +621,7 @@ export default function AbilitiesApp() {
 				categories,
 				sources,
 				onToggle,
+				onSwitch: setSwitchFrom,
 				onMarkReviewed: ( item ) =>
 					markReviewed(
 						[ item ],
@@ -968,18 +1060,27 @@ export default function AbilitiesApp() {
 			{ openItem && (
 				<FlyInPanel
 					ability={ openItem }
-					replacement={
-						items.find(
-							( item ) =>
-								item.id === openItem.deprecated?.replacement
-						) || null
-					}
 					roles={ roles }
 					onClose={ onCloseFlyIn }
 					onToggle={ onToggle }
 					onMarkReviewed={ ( ability ) =>
 						markReviewed( [ ability ] )
 					}
+					onSwitch={ setSwitchFrom }
+				/>
+			) }
+
+			{ switchFrom?.switch && (
+				<SwitchDialog
+					offer={ switchFrom.switch }
+					replacementEnabled={
+						!! items.find(
+							( item ) => item.id === switchFrom.switch.to
+						)?.enabled
+					}
+					isBusy={ isSwitching }
+					onConfirm={ confirmSwitch }
+					onCancel={ () => setSwitchFrom( null ) }
 				/>
 			) }
 

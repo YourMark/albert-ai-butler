@@ -7,6 +7,7 @@
  * Description feed global search only.
  */
 import {
+	Button,
 	DropdownMenu,
 	FormToggle,
 	MenuItem,
@@ -241,34 +242,27 @@ function EnabledToggle( { item, onToggle } ) {
  */
 function ReviewMenu( { item, onMarkReviewed } ) {
 	return (
-		// The row opens the detail panel on click.
-		// eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
-		<span
-			className="albert-row-actions"
-			onClick={ ( event ) => event.stopPropagation() }
+		<DropdownMenu
+			icon={ moreVertical }
+			label={ sprintf(
+				// translators: %s: ability label.
+				__( 'Actions for %s', 'albert-ai-butler' ),
+				item.label
+			) }
+			toggleProps={ { size: 'compact' } }
+			popoverProps={ { placement: 'bottom-end' } }
 		>
-			<DropdownMenu
-				icon={ moreVertical }
-				label={ sprintf(
-					// translators: %s: ability label.
-					__( 'Actions for %s', 'albert-ai-butler' ),
-					item.label
-				) }
-				toggleProps={ { size: 'compact' } }
-				popoverProps={ { placement: 'bottom-end' } }
-			>
-				{ ( { onClose } ) => (
-					<MenuItem
-						onClick={ () => {
-							onMarkReviewed( item );
-							onClose();
-						} }
-					>
-						{ __( 'Mark as reviewed', 'albert-ai-butler' ) }
-					</MenuItem>
-				) }
-			</DropdownMenu>
-		</span>
+			{ ( { onClose } ) => (
+				<MenuItem
+					onClick={ () => {
+						onMarkReviewed( item );
+						onClose();
+					} }
+				>
+					{ __( 'Mark as reviewed', 'albert-ai-butler' ) }
+				</MenuItem>
+			) }
+		</DropdownMenu>
 	);
 }
 
@@ -280,9 +274,16 @@ function ReviewMenu( { item, onMarkReviewed } ) {
  * @param {Array}    options.sources        Source filter elements ({ value, label }).
  * @param {Function} options.onToggle       Toggle handler (item, nextEnabled).
  * @param {Function} options.onMarkReviewed Marks one new ability as reviewed.
+ * @param {Function} options.onSwitch       Opens the Switch dialog for a deprecated ability.
  * @return {Array} DataViews fields.
  */
-export function getFields( { categories, sources, onToggle, onMarkReviewed } ) {
+export function getFields( {
+	categories,
+	sources,
+	onToggle,
+	onMarkReviewed,
+	onSwitch,
+} ) {
 	return [
 		{
 			id: 'label',
@@ -413,11 +414,33 @@ export function getFields( { categories, sources, onToggle, onMarkReviewed } ) {
 			enableSorting: false,
 			filterBy: false,
 			render: ( { item } ) =>
-				item.isNew ? (
-					<ReviewMenu
-						item={ item }
-						onMarkReviewed={ onMarkReviewed }
-					/>
+				item.switch || item.isNew ? (
+					// The row opens the detail panel on click.
+					// eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+					<span
+						className="albert-row-actions"
+						onClick={ ( event ) => event.stopPropagation() }
+					>
+						{ item.switch && (
+							<Button
+								variant="tertiary"
+								size="compact"
+								onClick={ () => onSwitch( item ) }
+							>
+								{ sprintf(
+									/* translators: %s: label of the ability that replaces this one */
+									__( 'Switch to %s', 'albert-ai-butler' ),
+									item.switch.toLabel
+								) }
+							</Button>
+						) }
+						{ item.isNew && (
+							<ReviewMenu
+								item={ item }
+								onMarkReviewed={ onMarkReviewed }
+							/>
+						) }
+					</span>
 				) : null,
 		},
 	];

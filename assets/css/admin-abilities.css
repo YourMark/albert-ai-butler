@@ -117,10 +117,13 @@
 	min-width: 0;
 }
 
-/* The review kebab, against the row's end like a table's own actions. */
+/* Switch and the review kebab, against the row's end like a table's own actions. */
 .albert-row-actions {
 	display: flex;
+	align-items: center;
 	justify-content: flex-end;
+	gap: var(--albert-space-100);
+	white-space: nowrap;
 }
 
 /* The kebab column. The table gives every cell a 15ch minimum, which made
@@ -950,4 +953,60 @@ code.albert-flyin__card-value {
 	html[dir="rtl"] {
 		--albert-row-leave-shift: 24px;
 	}
+}
+
+/* The Switch dialog: what switches on, what switches off, what carries over. */
+.albert-switch {
+	max-inline-size: 36rem;
+}
+
+.albert-switch__group {
+	margin: 0 0 var(--albert-space-400);
+	padding: 0;
+	border: 0;
+}
+
+.albert-switch__heading {
+	margin: 0 0 var(--albert-space-200);
+	padding: 0;
+	font-size: var(--albert-font-size-card-title);
+	font-weight: var(--albert-font-weight-semibold);
+}
+
+.albert-switch__subheading {
+	margin: var(--albert-space-200) 0 var(--albert-space-100);
+	font-size: var(--albert-font-size-body);
+	font-weight: var(--albert-font-weight-semibold);
+}
+
+.albert-switch__list,
+.albert-switch__items {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.albert-switch__list li,
+.albert-switch__items > li {
+	margin: 0 0 var(--albert-space-100);
+}
+
+.albert-switch__list code {
+	font-size: var(--albert-font-size-mono-sm);
+	overflow-wrap: anywhere;
+}
+
+.albert-switch__items > li + li {
+	margin-block-start: var(--albert-space-300);
+}
+
+.albert-switch .components-notice {
+	margin: 0 0 var(--albert-space-400);
+}
+
+.albert-switch__actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--albert-space-200);
 }

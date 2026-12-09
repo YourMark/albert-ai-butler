@@ -156,7 +156,7 @@ add_filter(
 ```
 
 - **`$row`** — `{ id, label, description, category, categoryLabel, source, sourceLabel,
-  operation, enabled, isNew, newSince, capability, capabilityRoles, lastUsed, badges, deprecated, inputs, output, annotations }`.
+  operation, enabled, isNew, newSince, capability, capabilityRoles, lastUsed, badges, deprecated, switch, inputs, output, annotations }`.
   `isNew` (since 1.7.0) is true for an ability added after the toggles were saved that the owner
   has not reviewed yet; the screen lists it from the summary line's "new, to review" count and offers it in the row menu, not as a pill.
   `newSince` is the Unix time it was first seen, or `null`.
@@ -164,9 +164,11 @@ add_filter(
   code, so no capability can be read from it. Both keys are deprecated and will be removed.
   `operation` is `read`, `write` or `destructive` (`delete` before 1.6.0).
   Free sets `badges` to `[]`, or (since 1.7.0) to one `deprecated` badge for an ability
-  deprecated on this site. `deprecated` is then `{ since, replacement, removal, message }` (`removal` is `null` while none
-  is scheduled), else `null`;
-  declare a deprecation with the `albert/abilities/deprecated` filter. `supplier`/`supplierLabel` are still present too, holding the
+  deprecated on this site. `deprecated` is then `{ since, replacement, message }`, else `null`;
+  declare a deprecation with the `albert/abilities/deprecated` filter. `switch` (since 1.7.0) is
+  what the Switch dialog shows where the assistant could be pointed to the replacement:
+  `{ to, toLabel, from: [{ id, label }], items, rulesNotCopied }`, else `null`. `items` come from
+  the PHP `albert/abilities/switch_items` filter. `supplier`/`supplierLabel` are still present too, holding the
   same values as `source`/`sourceLabel` — deprecated since 1.4.0 in favour of the latter, kept for
   any add-on already reading them, and scheduled for removal in a future major version.
 - **`operation`**: `read`, `write` or `destructive` (`delete` before 1.6.0), or (since 1.6.0) `undeclared` for an ability

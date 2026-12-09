@@ -31,7 +31,7 @@ jest.mock(
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const ability = ( deprecated ) => ( {
+const ability = ( deprecated, offer = null ) => ( {
 	id: 'albert/find-posts',
 	label: 'Find Posts',
 	description: 'Finds posts.',
@@ -42,19 +42,21 @@ const ability = ( deprecated ) => ( {
 	inputs: [],
 	output: null,
 	deprecated,
+	switch: offer,
 } );
 
-const deprecation = ( offer ) => ( {
+const deprecation = {
 	replacement: 'core/content-query',
 	message: 'It keeps working, and will be removed in a future release.',
-	offerReplacementSwitch: offer,
-} );
+};
 
-const replacementRow = ( enabled ) => ( {
-	id: 'core/content-query',
-	label: 'Query Content',
-	enabled,
-} );
+const offer = {
+	to: 'core/content-query',
+	toLabel: 'Query Content',
+	from: [ { id: 'albert/find-posts', label: 'Find Posts' } ],
+	items: [],
+	rulesNotCopied: false,
+};
 
 let container;
 let root;
@@ -89,16 +91,13 @@ afterEach( () => {
 } );
 
 describe( 'the deprecation in the fly-in', () => {
-	it( 'offers to switch the replacement on while only its switch is in the way', () => {
-		const onToggle = jest.fn();
-		render( {
-			ability: ability( deprecation( true ) ),
-			replacement: replacementRow( false ),
-			onToggle,
-		} );
+	it( 'offers to switch to the replacement, and to switch the ability off', () => {
+		const onSwitch = jest.fn();
+		const row = ability( deprecation, offer );
+		render( { ability: row, onToggle: () => {}, onSwitch } );
 
 		expect( buttons() ).toEqual( [
-			'Switch on Query Content',
+			'Switch to Query Content',
 			'Switch off Find Posts',
 		] );
 
@@ -107,27 +106,14 @@ describe( 'the deprecation in the fly-in', () => {
 				.querySelector( '.albert-flyin__deprecated button' )
 				.click()
 		);
-		expect( onToggle ).toHaveBeenCalledWith(
-			replacementRow( false ),
-			true
-		);
+		expect( onSwitch ).toHaveBeenCalledWith( row );
 	} );
 
-	it( 'offers only to switch it off once the replacement is on', () => {
+	it( 'offers only to switch it off where there is nothing to switch to', () => {
 		render( {
-			ability: ability( deprecation( true ) ),
-			replacement: replacementRow( true ),
+			ability: ability( deprecation ),
 			onToggle: () => {},
-		} );
-
-		expect( buttons() ).toEqual( [ 'Switch off Find Posts' ] );
-	} );
-
-	it( 'offers only to switch it off where the replacement would not be steered to', () => {
-		render( {
-			ability: ability( deprecation( false ) ),
-			replacement: replacementRow( false ),
-			onToggle: () => {},
+			onSwitch: () => {},
 		} );
 
 		expect( buttons() ).toEqual( [ 'Switch off Find Posts' ] );
@@ -135,8 +121,8 @@ describe( 'the deprecation in the fly-in', () => {
 
 	it( 'switches the ability itself off', () => {
 		const onToggle = jest.fn();
-		const row = ability( deprecation( false ) );
-		render( { ability: row, replacement: null, onToggle } );
+		const row = ability( deprecation );
+		render( { ability: row, onToggle, onSwitch: () => {} } );
 
 		act( () =>
 			container
@@ -149,8 +135,8 @@ describe( 'the deprecation in the fly-in', () => {
 	it( 'shows nothing for an ability that is not deprecated', () => {
 		render( {
 			ability: ability( null ),
-			replacement: null,
 			onToggle: () => {},
+			onSwitch: () => {},
 		} );
 
 		expect( container.querySelector( '.albert-flyin__deprecated' ) ).toBe(
