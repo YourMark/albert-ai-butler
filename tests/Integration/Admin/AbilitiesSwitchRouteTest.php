@@ -225,7 +225,7 @@ class AbilitiesSwitchRouteTest extends TestCase {
 	 * @return void
 	 */
 	public function test_get_returns_the_offer_as_it_is_now(): void {
-		$at_load = AbilitiesPayload::row( 'albert/view-user' )['switch'];
+		$at_load = AbilitySwitch::offer( 'albert/view-user' );
 		AbilitiesState::set_enabled( 'albert/find-users', false );
 
 		$response = $this->post( [ 'from' => 'albert/view-user' ], 'GET' );
@@ -260,7 +260,7 @@ class AbilitiesSwitchRouteTest extends TestCase {
 	}
 
 	/**
-	 * Add-ons' items reach the row and the action; a choice left out, or for an item with nothing to copy, is false.
+	 * Add-ons' items reach the offer and the action; a choice left out, or for an item with nothing to copy, is false.
 	 *
 	 * @return void
 	 */
@@ -272,6 +272,7 @@ class AbilitiesSwitchRouteTest extends TestCase {
 					$items[] = [
 						'id'      => 'rules:' . $id,
 						'label'   => "Copy {$id} to {$to_id}",
+						'ability' => $id,
 						'detail'  => 'One rule.',
 						'checked' => true,
 						'manual'  => [ 'Editors differ.', 3 ],
@@ -291,12 +292,21 @@ class AbilitiesSwitchRouteTest extends TestCase {
 			3
 		);
 
-		$offer = AbilitiesPayload::row( 'albert/view-user' )['switch'];
+		$this->assertSame(
+			[
+				'to'      => 'core/users-query',
+				'toLabel' => 'Query Users',
+			],
+			AbilitiesPayload::row( 'albert/view-user' )['switch'],
+			'The row only says where Switch leads.'
+		);
+		$offer = AbilitySwitch::offer( 'albert/view-user' );
 		$this->assertSame( 'core/users-query', $offer['to'] );
 		$this->assertSame( 'Query Users', $offer['toLabel'] );
 		$this->assertSame( [ 'albert/view-user', 'albert/find-users' ], array_column( $offer['from'], 'id' ) );
 		$this->assertSame( [ 'rules:albert/view-user', 'rules:albert/find-users', 'note' ], array_column( $offer['items'], 'id' ) );
 		$this->assertSame( [ 'Editors differ.' ], $offer['items'][0]['manual'] );
+		$this->assertSame( [ 'albert/view-user', 'albert/find-users', '' ], array_column( $offer['items'], 'ability' ) );
 		$this->assertSame( [ true, true, false ], array_column( $offer['items'], 'copy' ) );
 		$this->assertFalse( $offer['items'][2]['checked'], 'Nothing to copy: never ticked.' );
 		$this->assertNull( $offer['rulesNotCopied'] );
@@ -330,7 +340,7 @@ class AbilitiesSwitchRouteTest extends TestCase {
 	 * @return void
 	 */
 	public function test_says_when_rules_are_not_copied(): void {
-		$this->assertNull( AbilitiesPayload::row( 'albert/view-user' )['switch']['rulesNotCopied'] );
+		$this->assertNull( AbilitySwitch::offer( 'albert/view-user' )['rulesNotCopied'] );
 
 		update_option(
 			CoreAbilityOverlap::PREMIUM_RULES_OPTION,
@@ -353,7 +363,7 @@ class AbilitiesSwitchRouteTest extends TestCase {
 			]
 		);
 
-		$this->assertSame( 'inactive', AbilitiesPayload::row( 'albert/view-user' )['switch']['rulesNotCopied'] );
+		$this->assertSame( 'inactive', AbilitySwitch::offer( 'albert/view-user' )['rulesNotCopied'] );
 	}
 
 	/**

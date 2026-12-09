@@ -70,11 +70,28 @@ final class AbilitySwitch {
 	}
 
 	/**
+	 * Where Switch leads from an ability, for its row and panel button, or null when there is nothing to switch to.
+	 *
+	 * @param string $from A deprecated ability.
+	 *
+	 * @return array{to: string, toLabel: string}|null
+	 * @since 1.7.0
+	 */
+	public static function target( string $from ): ?array {
+		$group = self::group( $from );
+
+		return $group === null ? null : [
+			'to'      => $group['to'],
+			'toLabel' => self::label( $group['to'] ),
+		];
+	}
+
+	/**
 	 * What the Switch dialog shows for an ability, or null when there is nothing to switch to.
 	 *
 	 * @param string $from A deprecated ability.
 	 *
-	 * @return array{to: string, toLabel: string, from: list<array{id: string, label: string}>, items: list<array{id: string, label: string, detail: string, copy: bool, checked: bool, manual: list<string>}>, rulesNotCopied: string|null}|null
+	 * @return array{to: string, toLabel: string, from: list<array{id: string, label: string}>, items: list<array{id: string, label: string, ability: string, detail: string, copy: bool, checked: bool, manual: list<string>}>, rulesNotCopied: string|null}|null
 	 * @since 1.7.0
 	 */
 	public static function offer( string $from ): ?array {
@@ -163,15 +180,16 @@ final class AbilitySwitch {
 	 * @param list<string> $from_ids The abilities to switch off.
 	 * @param string       $to_id    The replacement.
 	 *
-	 * @return list<array{id: string, label: string, detail: string, copy: bool, checked: bool, manual: list<string>}>
+	 * @return list<array{id: string, label: string, ability: string, detail: string, copy: bool, checked: bool, manual: list<string>}>
 	 * @since 1.7.0
 	 */
 	private static function items( array $from_ids, string $to_id ): array {
 		/**
 		 * Filters the choices the Switch dialog offers, one checkbox each.
 		 *
-		 * Each item is `{ id, label, detail, copy, checked, manual }`: `manual`
-		 * lists what cannot be carried over and the owner sets by hand. An item
+		 * Each item is `{ id, label, ability, detail, copy, checked, manual }`:
+		 * `manual` lists what cannot be carried over and the owner sets by
+		 * hand, under the label `ability` names, if any. An item
 		 * with `copy` false has nothing to carry over and shows as a note, not
 		 * a checkbox. The choices reach `albert/abilities/switched` keyed by `id`.
 		 *
@@ -192,6 +210,7 @@ final class AbilitySwitch {
 			$items[ $item['id'] ] = [
 				'id'      => $item['id'],
 				'label'   => $item['label'],
+				'ability' => is_string( $item['ability'] ?? null ) ? $item['ability'] : '',
 				'detail'  => is_string( $item['detail'] ?? null ) ? $item['detail'] : '',
 				'copy'    => $copy,
 				'checked' => $copy && (bool) ( $item['checked'] ?? true ),

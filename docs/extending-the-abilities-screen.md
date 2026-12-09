@@ -166,10 +166,10 @@ add_filter(
   Free sets `badges` to `[]`, or (since 1.7.0) to one `deprecated` badge for an ability
   deprecated on this site. `deprecated` is then `{ since, replacement, message }`, else `null`;
   declare a deprecation with the `albert/abilities/deprecated` filter. `switch` (since 1.7.0) is
-  what the Switch dialog shows where the assistant could be pointed to the replacement:
-  `{ to, toLabel, from: [{ id, label }], items, rulesNotCopied }`, else `null`. `items` come from
-  the PHP `albert/abilities/switch_items` filter; `rulesNotCopied` is `update`, `inactive` or `null`.
-  The dialog fetches the same object from `GET albert/v1/abilities/switch?from=` when it opens. `supplier`/`supplierLabel` are still present too, holding the
+  where Switch leads, where the assistant could be pointed to the replacement: `{ to, toLabel }`,
+  else `null`. The dialog fetches the rest from `GET albert/v1/abilities/switch?from=` when it opens:
+  `{ to, toLabel, from: [{ id, label }], items, rulesNotCopied }`. `items` come from the PHP
+  `albert/abilities/switch_items` filter; `rulesNotCopied` is `update`, `inactive` or `null`. `supplier`/`supplierLabel` are still present too, holding the
   same values as `source`/`sourceLabel` — deprecated since 1.4.0 in favour of the latter, kept for
   any add-on already reading them, and scheduled for removal in a future major version.
 - **`operation`**: `read`, `write` or `destructive` (`delete` before 1.6.0), or (since 1.6.0) `undeclared` for an ability
