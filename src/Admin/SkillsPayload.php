@@ -14,7 +14,6 @@ defined( 'ABSPATH' ) || exit;
 use Albert\Context\SkillIndex;
 use Albert\Core\AbilitiesRegistry;
 use Albert\Core\AbilitiesState;
-use Albert\Core\AnnotationPresenter;
 use Albert\MCP\Skills\OwnerSkills;
 use Albert\MCP\Skills\Skill;
 use Albert\MCP\Skills\SkillRegistry;
@@ -42,7 +41,7 @@ class SkillsPayload {
 	 * knows exists should never silently disappear from the list
 	 * (`test_unavailable_skills_are_listed_with_a_false_flag`).
 	 *
-	 * @return array{skills: list<array<string, mixed>>, reachable: bool, templates: array<string, array<string, string>>, abilities: list<array{id: string, label: string, operation: string}>, maxBytes: int} The screen payload.
+	 * @return array{skills: list<array<string, mixed>>, reachable: bool, templates: array<string, array<string, string>>, abilities: list<array{id: string, label: string, category: string}>, maxBytes: int} The screen payload.
 	 * @since 1.4.0
 	 * @since 1.7.0 Adds what the editor needs: templates, abilities to link, the size limit.
 	 */
@@ -198,14 +197,15 @@ class SkillsPayload {
 	}
 
 	/**
-	 * Every ability an owner skill can be linked to.
+	 * Every ability a skill can be linked to, by category and name.
 	 *
-	 * @return list<array{id: string, label: string, operation: string}>
+	 * @return list<array{id: string, label: string, category: string}>
 	 * @since 1.7.0
 	 */
 	private static function abilities(): array {
-		$protected = AbilitiesRegistry::get_protected_abilities();
-		$list      = [];
+		$protected  = AbilitiesRegistry::get_protected_abilities();
+		$categories = function_exists( 'wp_get_ability_categories' ) ? wp_get_ability_categories() : [];
+		$list       = [];
 
 		foreach ( AbilitiesRegistry::get_all_raw() as $ability ) {
 			$id = $ability->get_name();
@@ -213,16 +213,14 @@ class SkillsPayload {
 				continue;
 			}
 
-			$meta   = (array) $ability->get_meta();
-			$chips  = AnnotationPresenter::chips_for( isset( $meta['annotations'] ) && is_array( $meta['annotations'] ) ? $meta['annotations'] : [], $id );
 			$list[] = [
-				'id'        => $id,
-				'label'     => $ability->get_label(),
-				'operation' => (string) ( $chips[0]['key'] ?? 'undeclared' ),
+				'id'       => $id,
+				'label'    => $ability->get_label(),
+				'category' => AbilitiesPayload::category_label( $ability->get_category(), $categories ),
 			];
 		}
 
-		usort( $list, static fn( array $a, array $b ): int => strcasecmp( $a['label'], $b['label'] ) );
+		usort( $list, static fn( array $a, array $b ): int => [ strtolower( $a['category'] ), strtolower( $a['label'] ) ] <=> [ strtolower( $b['category'] ), strtolower( $b['label'] ) ] );
 
 		return $list;
 	}

@@ -103,6 +103,23 @@ class SkillsController implements Hookable {
 						],
 					],
 				],
+				[
+					// Not a `/skills/bulk` path: a skill can have that slug.
+					'methods'             => 'PUT, PATCH',
+					'callback'            => [ $this, 'update_skills' ],
+					'permission_callback' => $write,
+					'args'                => [
+						'slugs'   => [
+							'type'     => 'array',
+							'items'    => [ 'type' => 'string' ],
+							'required' => true,
+						],
+						'enabled' => [
+							'type'     => 'boolean',
+							'required' => true,
+						],
+					],
+				],
 			]
 		);
 
@@ -242,18 +259,39 @@ class SkillsController implements Hookable {
 			return self::not_found();
 		}
 
-		// Refused, so the screen puts the switch back instead of announcing a change.
 		if ( SkillSwitch::is_pinned() ) {
-			return new WP_Error(
-				'albert_skill_switch_pinned',
-				__( 'Which skills are on is set in code on this site, so it cannot be changed here.', 'albert-ai-butler' ),
-				[ 'status' => 409 ]
-			);
+			return self::pinned();
 		}
 
 		SkillSwitch::set( $slug, (bool) $request->get_param( 'enabled' ) );
 
 		return self::row( $slug );
+	}
+
+	/**
+	 * PATCH /skills: switch several skills on or off. Unknown slugs are ignored.
+	 *
+	 * @param WP_REST_Request<array<string, mixed>> $request The request.
+	 *
+	 * @return WP_REST_Response|WP_Error The changed skills' rows as `skills`.
+	 * @since 1.7.0
+	 */
+	public function update_skills( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		if ( SkillSwitch::is_pinned() ) {
+			return self::pinned();
+		}
+
+		$slugs = array_values(
+			array_filter(
+				array_unique( (array) $request->get_param( 'slugs' ) ),
+				static fn( string $slug ): bool => SkillRegistry::get( $slug ) !== null
+			)
+		);
+		foreach ( $slugs as $slug ) {
+			SkillSwitch::set( $slug, (bool) $request->get_param( 'enabled' ) );
+		}
+
+		return rest_ensure_response( [ 'skills' => array_map( [ SkillsPayload::class, 'row_for' ], $slugs ) ] );
 	}
 
 	/**
@@ -659,6 +697,22 @@ class SkillsController implements Hookable {
 	 */
 	private static function row( string $slug ): WP_REST_Response {
 		return rest_ensure_response( SkillsPayload::row_for( $slug ) ?? [] );
+	}
+
+	/**
+	 * The error when the switches are set in code.
+	 *
+	 * Refused, so the screen puts the switch back instead of announcing a change.
+	 *
+	 * @return WP_Error
+	 * @since 1.7.0
+	 */
+	private static function pinned(): WP_Error {
+		return new WP_Error(
+			'albert_skill_switch_pinned',
+			__( 'Which skills are on is set in code on this site, so it cannot be changed here.', 'albert-ai-butler' ),
+			[ 'status' => 409 ]
+		);
 	}
 
 	/**

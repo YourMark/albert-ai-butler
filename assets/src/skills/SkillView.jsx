@@ -126,7 +126,7 @@ export default function SkillView( {
 			<div className="albert-flyin__enabled albert-skill-switch">
 				<ToggleControl
 					__nextHasNoMarginBottom
-					label={ __( 'Use this skill', 'albert-ai-butler' ) }
+					label={ __( 'Enabled', 'albert-ai-butler' ) }
 					help={ reason || undefined }
 					checked={ skill.enabled }
 					onChange={ ( value ) => onToggle( skill, value ) }

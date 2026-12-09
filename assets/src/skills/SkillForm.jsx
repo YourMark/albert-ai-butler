@@ -1,9 +1,12 @@
 /**
  * The form for every skill: a new one, the owner's own, Albert's or an add-on's.
  */
-import { Button } from '@wordpress/components';
 import {
-	createInterpolateElement,
+	Button,
+	__experimentalConfirmDialog as ConfirmDialog,
+} from '@wordpress/components';
+import { speak } from '@wordpress/a11y';
+import {
 	useEffect,
 	useLayoutEffect,
 	useRef,
@@ -12,6 +15,8 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 import InfoPopover from '../shared/InfoPopover';
 import AbilityField from './AbilityField';
+import MarkdownField from './MarkdownField';
+import StartFrom from './StartFrom';
 import { SizeCount, byteLength, errorMessage, formatKb } from './parts';
 import { createSkill, saveSkill } from './api';
 
@@ -34,6 +39,20 @@ const FIELD_OF = {
 	albert_skill_empty: 'body',
 	albert_skill_too_large: 'body',
 };
+
+/**
+ * The texts an example fills in; all empty without one.
+ *
+ * @param {Object} [example] The example.
+ * @return {Object} `{ title, usedWhen, body }`.
+ */
+function textOf( example ) {
+	return {
+		title: example?.title || '',
+		usedWhen: example?.used_when || '',
+		body: example?.body || '',
+	};
+}
 
 /**
  * The line above a form that could not be saved.
@@ -64,8 +83,9 @@ function attention( count ) {
  *
  * @param {Object}   props           Props.
  * @param {Object}   [props.skill]   The skill row; absent when adding one.
- * @param {Object}   props.initial   `{ title, usedWhen, body, abilities }` to start with.
- * @param {string}   [props.example] The example's name, when started from one.
+ * @param {Object}   [props.version] The version to start with; the skill as it is when absent.
+ * @param {Object}   props.examples  Examples a new skill can start from, keyed by id.
+ * @param {string}   [props.startId] The example to start from; null for an empty page.
  * @param {Array}    props.skills    Every skill row, to tell a name is taken.
  * @param {Array}    props.abilities Every linkable ability.
  * @param {number}   props.maxBytes  The size limit.
@@ -77,8 +97,9 @@ function attention( count ) {
  */
 export default function SkillForm( {
 	skill,
-	initial,
-	example,
+	version,
+	examples,
+	startId = null,
 	skills,
 	abilities,
 	maxBytes,
@@ -87,22 +108,26 @@ export default function SkillForm( {
 	setDirty,
 	render,
 } ) {
-	const [ fields, setFields ] = useState( initial );
+	const [ exampleId, setExampleId ] = useState( startId );
+	// The example whose text waits for an answer, as `{ id }`.
+	const [ replacing, setReplacing ] = useState( null );
+	// What is saved now, or for a new skill what it started from. A version from
+	// History differs from it, so it counts as a change.
+	const saved = skill
+		? { ...skill, abilities: skill.abilities.map( ( { id } ) => id ) }
+		: { ...textOf( examples[ exampleId ] ), abilities: [] };
+	const [ fields, setFields ] = useState( () => {
+		const { title, usedWhen, body, abilities: ids } = version || saved;
+		return { title, usedWhen, body, abilities: ids };
+	} );
 	const [ problems, setProblems ] = useState( {} );
 	const [ error, setError ] = useState( null );
 	const [ busy, setBusy ] = useState( false );
+	// Whether Save was tried: only then is "Not saved yet" news.
+	const [ refused, setRefused ] = useState( false );
 	const noticeRef = useRef( null );
 	const titleRef = useRef( null );
 
-	// What is saved now. A version from History differs from it, so it counts as a change.
-	const saved = skill
-		? {
-				title: skill.title,
-				usedWhen: skill.usedWhen,
-				body: skill.body,
-				abilities: skill.abilities.map( ( { id } ) => id ),
-		  }
-		: initial;
 	const dirty =
 		FIELDS.some( ( field ) => fields[ field ] !== saved[ field ] ) ||
 		[ ...fields.abilities ].sort().join() !==
@@ -122,25 +147,69 @@ export default function SkillForm( {
 		setProblems( ( prev ) => ( { ...prev, [ field ]: undefined } ) );
 	};
 
-	const findProblems = () => {
-		const found = {};
-		const title = fields.title.trim();
+	// Only the texts change; chosen abilities stay.
+	const startFrom = ( id ) => {
+		setExampleId( id );
+		setFields( ( prev ) => ( { ...prev, ...textOf( examples[ id ] ) } ) );
+		setProblems( {} );
+		setError( null );
+		setRefused( false );
+		setReplacing( null );
+		speak( __( 'The text is replaced.', 'albert-ai-butler' ) );
+	};
+
+	// Ask only when something the owner typed would go.
+	const chooseStart = ( id ) => {
+		const next = textOf( examples[ id ] );
+		const loses = FIELDS.some(
+			( field ) =>
+				fields[ field ].trim() !== '' &&
+				fields[ field ] !== saved[ field ] &&
+				fields[ field ] !== next[ field ]
+		);
+		if ( loses ) {
+			setReplacing( { id } );
+		} else {
+			startFrom( id );
+		}
+	};
+
+	const takenProblem = () => {
+		const title = fields.title.trim().toLowerCase();
 		const taken = skills.find(
 			( other ) =>
 				other.slug !== skill?.slug &&
-				other.title.toLowerCase() === title.toLowerCase()
+				other.title.toLowerCase() === title
 		);
-		if ( title === '' ) {
-			found.title = __( 'Give the skill a name.', 'albert-ai-butler' );
-		} else if ( taken ) {
-			found.title = sprintf(
+		return (
+			taken &&
+			sprintf(
 				/* translators: %s: the skill's name. */
 				__(
 					'There is already a skill called %s. Choose another name.',
 					'albert-ai-butler'
 				),
 				taken.title
-			);
+			)
+		);
+	};
+
+	// On leaving the name, so nobody writes a whole skill first.
+	const checkTitle = () => {
+		const title = takenProblem();
+		if ( title && title !== problems.title ) {
+			setProblems( ( prev ) => ( { ...prev, title } ) );
+			speak( title, 'assertive' );
+		}
+	};
+
+	const findProblems = () => {
+		const found = {};
+		const taken = takenProblem();
+		if ( fields.title.trim() === '' ) {
+			found.title = __( 'Give the skill a name.', 'albert-ai-butler' );
+		} else if ( taken ) {
+			found.title = taken;
 		}
 		if ( fields.usedWhen.trim() === '' ) {
 			found.usedWhen = __(
@@ -177,6 +246,7 @@ export default function SkillForm( {
 			return;
 		}
 		const found = findProblems();
+		setRefused( true );
 		setProblems( found );
 		setError( null );
 		if ( Object.keys( found ).length > 0 ) {
@@ -232,7 +302,7 @@ export default function SkillForm( {
 			onSubmit={ save }
 			noValidate
 		>
-			{ ( count > 0 || error ) && (
+			{ refused && ( count > 0 || error ) && (
 				<div
 					className="albert-skill-form__alert"
 					role="alert"
@@ -258,20 +328,12 @@ export default function SkillForm( {
 					) }
 				</p>
 			) }
-			{ example && (
-				<p className="albert-skill-form__note">
-					{ createInterpolateElement(
-						sprintf(
-							/* translators: %s: the example's name. */
-							__(
-								'This is the example <strong>%s</strong>. Replace the text with your own rules, then save.',
-								'albert-ai-butler'
-							),
-							example
-						),
-						{ strong: <strong /> }
-					) }
-				</p>
+			{ ! skill && (
+				<StartFrom
+					examples={ examples }
+					value={ exampleId }
+					onChange={ chooseStart }
+				/>
 			) }
 
 			<div className="albert-skill-form__field">
@@ -288,6 +350,7 @@ export default function SkillForm( {
 					maxLength={ TITLE_MAX }
 					autoComplete="off"
 					{ ...control( 'title' ) }
+					onBlur={ checkTitle }
 				/>
 				{ problem( 'title' ) }
 			</div>
@@ -325,52 +388,45 @@ export default function SkillForm( {
 			</div>
 
 			<div className="albert-skill-form__field">
-				<div className="albert-skill-form__label-row">
-					<label
-						className="albert-skill-form__label"
-						htmlFor="albert-skill-body"
-					>
-						{ __( 'What should it do?', 'albert-ai-butler' ) }
-					</label>
-					<InfoPopover
-						inline
-						label={ __(
-							'How long can this text be?',
-							'albert-ai-butler'
-						) }
-					>
-						<p>
-							{ sprintf(
-								/* translators: 1: the limit in KB, 2: about how many words that is. */
-								__(
-									'Up to %1$s KB, which is about %2$s words. Shorter works better: your assistant reads all of it each time.',
-									'albert-ai-butler'
-								),
-								Math.round( maxBytes / 1024 ),
-								(
-									Math.round( maxBytes / 6500 ) * 1000
-								).toLocaleString(
-									document.documentElement.lang || undefined
-								)
-							) }
-						</p>
-					</InfoPopover>
-				</div>
-				<textarea
-					className="albert-textarea albert-skill-form__body"
-					{ ...control(
+				<MarkdownField
+					control={ control(
 						'body',
 						'albert-skill-body-hint',
 						'albert-skill-body-size'
 					) }
+					error={ problem( 'body' ) }
+					info={
+						<InfoPopover
+							inline
+							label={ __(
+								'How long can this text be?',
+								'albert-ai-butler'
+							) }
+						>
+							<p>
+								{ sprintf(
+									/* translators: %s: a number of words. */
+									__(
+										'Up to about %s words. Shorter works better: your assistant reads all of it each time.',
+										'albert-ai-butler'
+									),
+									(
+										Math.round( maxBytes / 6500 ) * 1000
+									).toLocaleString(
+										document.documentElement.lang ||
+											undefined
+									)
+								) }
+							</p>
+						</InfoPopover>
+					}
 				/>
-				{ problem( 'body' ) }
 				<p
 					className="albert-skill-form__hint"
 					id="albert-skill-body-hint"
 				>
 					{ __(
-						'Write it the way you would explain it to a new colleague.',
+						'Write it the way you would explain it to a new colleague. Markdown works: # for a heading, - for a list, **bold**.',
 						'albert-ai-butler'
 					) }
 				</p>
@@ -409,5 +465,36 @@ export default function SkillForm( {
 		</>
 	);
 
-	return render( { body, footer } );
+	return (
+		<>
+			{ render( { body, footer } ) }
+			{ replacing && (
+				<ConfirmDialog
+					isOpen
+					className="albert-skills-modal"
+					confirmButtonText={ __( 'Replace', 'albert-ai-butler' ) }
+					cancelButtonText={ __(
+						'Keep my text',
+						'albert-ai-butler'
+					) }
+					onConfirm={ () => startFrom( replacing.id ) }
+					onCancel={ () => setReplacing( null ) }
+				>
+					{ replacing.id === null
+						? __(
+								'Start with an empty page? What you wrote will be removed.',
+								'albert-ai-butler'
+						  )
+						: sprintf(
+								/* translators: %s: the example's name. */
+								__(
+									'Use the example %s? It replaces what you wrote.',
+									'albert-ai-butler'
+								),
+								examples[ replacing.id ].title
+						  ) }
+				</ConfirmDialog>
+			) }
+		</>
+	);
 }

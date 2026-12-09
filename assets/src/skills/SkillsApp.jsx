@@ -17,7 +17,7 @@ import {
 } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { speak } from '@wordpress/a11y';
-import { fetchSkills, setSkillEnabled } from './api';
+import { fetchSkills, setSkillEnabled, setSkillsEnabled } from './api';
 import { OWN, getFields } from './fields';
 import { viewFromUrl, syncViewToUrl } from './url';
 import AddMenu from './AddMenu';
@@ -60,6 +60,7 @@ export default function SkillsApp() {
 	);
 	const [ exampleId, setExampleId ] = useState( null );
 	const [ uploading, setUploading ] = useState( false );
+	const [ selection, setSelection ] = useState( [] );
 	const addRef = useRef( null );
 	const errorRef = useRef( null );
 	// What opened the fly-in, to take focus back on close.
@@ -130,11 +131,8 @@ export default function SkillsApp() {
 						sprintf(
 							/* translators: %s: skill name. */
 							enabled
-								? __( '“%s” switched on.', 'albert-ai-butler' )
-								: __(
-										'“%s” switched off.',
-										'albert-ai-butler'
-								  ),
+								? __( '“%s” enabled.', 'albert-ai-butler' )
+								: __( '“%s” disabled.', 'albert-ai-butler' ),
 							item.title
 						)
 					);
@@ -146,6 +144,48 @@ export default function SkillsApp() {
 		},
 		[ replaceRow ]
 	);
+
+	const onToggleMany = useCallback( ( skills, enabled ) => {
+		const slugs = skills.map( ( item ) => item.slug );
+		// Puts each given row in place of the one with its slug.
+		const place = ( rows ) =>
+			setItems( ( prev ) =>
+				prev.map(
+					( item ) =>
+						rows.find( ( row ) => row.slug === item.slug ) || item
+				)
+			);
+		setError( null );
+		setSelection( [] );
+		place( skills.map( ( item ) => ( { ...item, enabled } ) ) );
+		setSkillsEnabled( slugs, enabled )
+			.then( ( result ) => {
+				place( result.skills );
+				speak(
+					sprintf(
+						/* translators: %d: number of skills. */
+						enabled
+							? _n(
+									'%d skill enabled.',
+									'%d skills enabled.',
+									slugs.length,
+									'albert-ai-butler'
+							  )
+							: _n(
+									'%d skill disabled.',
+									'%d skills disabled.',
+									slugs.length,
+									'albert-ai-butler'
+							  ),
+						slugs.length
+					)
+				);
+			} )
+			.catch( ( err ) => {
+				place( skills );
+				setError( errorMessage( err ) );
+			} );
+	}, [] );
 
 	const onSaved = useCallback(
 		( row ) => {
@@ -276,17 +316,10 @@ export default function SkillsApp() {
 	);
 	const isOpen = openSlug === NEW_SKILL || !! openItem;
 	const hidden = isOpen || uploading;
-	const inUse = items.filter( ( item ) => item.enabled ).length;
+	const enabledCount = items.filter( ( item ) => item.enabled ).length;
 	const noneYet =
 		filterValue( view, 'source' ) === OWN &&
 		! items.some( ( item ) => item.own );
-
-	const template = payload.templates[ exampleId ];
-	const example = template && {
-		title: template.title,
-		usedWhen: template.used_when,
-		body: template.body,
-	};
 
 	const addMenu = {
 		examples: payload.templates,
@@ -363,12 +396,12 @@ export default function SkillsApp() {
 						<span>
 							{ createInterpolateElement(
 								sprintf(
-									/* translators: %s: number of skills switched on, wrapped in <strong>. */
+									/* translators: %s: number of enabled skills, wrapped in <strong>. */
 									__(
-										'<strong>%s</strong> in use',
+										'<strong>%s</strong> enabled',
 										'albert-ai-butler'
 									),
-									inUse
+									enabledCount
 								),
 								{ strong: <strong /> }
 							) }
@@ -441,6 +474,9 @@ export default function SkillsApp() {
 								skills={ data }
 								onOpen={ open }
 								onToggle={ onToggle }
+								selection={ selection }
+								onSelect={ setSelection }
+								onToggleMany={ onToggleMany }
 							/>
 						) }
 						{ data.length === 0 && noneYet && (
@@ -478,7 +514,7 @@ export default function SkillsApp() {
 			{ isOpen && (
 				<SkillFlyIn
 					skill={ openItem }
-					example={ example }
+					startId={ exampleId }
 					skills={ items }
 					payload={ payload }
 					onClose={ onCloseFlyIn }

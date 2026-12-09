@@ -179,7 +179,7 @@ export default function UploadDialog( { maxBytes, onAdded, onClose } ) {
 							/>
 							<span>
 								{ __(
-									'The conditions in this file are not used: your own skills are always offered while they are switched on.',
+									'The conditions in this file are not used: your own skills are always offered while they are enabled.',
 									'albert-ai-butler'
 								) }
 							</span>

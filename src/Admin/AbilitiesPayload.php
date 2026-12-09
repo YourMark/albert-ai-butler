@@ -280,7 +280,7 @@ class AbilitiesPayload {
 	 * @return string
 	 * @since 1.3.0
 	 */
-	private static function category_label( string $slug, array $categories ): string {
+	public static function category_label( string $slug, array $categories ): string {
 		if ( $slug === '' ) {
 			return '';
 		}

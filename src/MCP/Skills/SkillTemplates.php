@@ -73,7 +73,7 @@ final class SkillTemplates {
 				'description' => __( 'How you write: tone, words to use and avoid.', 'albert-ai-butler' ),
 				'used_when'   => __( 'When writing or editing text on this site.', 'albert-ai-butler' ),
 				'body'        => __(
-					"Write to the reader as \"you\". Keep sentences short and skip jargon.\n\nAlways write these names like this: [YOUR NAMES AND PRODUCTS]\n\nNever use these words: [YOUR WORDS TO AVOID]\n\nWrite dates like this: [YOUR WAY OF WRITING DATES]",
+					"# Tone\n\n- Write to the reader as \"you\".\n- Keep sentences short and skip jargon.\n\n# Words\n\n- Always write these names like this: [YOUR NAMES AND PRODUCTS]\n- Never use: [YOUR WORDS TO AVOID]\n\n# Dates and numbers\n\n- Write dates like this: [YOUR WAY OF WRITING DATES]",
 					'albert-ai-butler'
 				),
 			],
@@ -82,7 +82,7 @@ final class SkillTemplates {
 				'description' => __( 'Step by step, the pages you make most often.', 'albert-ai-butler' ),
 				'used_when'   => __( 'When creating a page.', 'albert-ai-butler' ),
 				'body'        => __(
-					"For a page about [A KIND OF PAGE, FOR EXAMPLE AN EVENT]:\n1. Start from a copy of [A PAGE THAT IS A GOOD EXAMPLE].\n2. Use these sections, in this order: [YOUR SECTIONS].\n3. Always include [WHAT MAY NEVER BE MISSING, FOR EXAMPLE A CONTACT LINK].\n4. Save it as a draft, so someone can check it first.",
+					"# [A KIND OF PAGE, FOR EXAMPLE AN EVENT]\n\n1. Start from a copy of [A PAGE THAT IS A GOOD EXAMPLE].\n2. Use these sections, in this order: [YOUR SECTIONS].\n3. Always include [WHAT MAY NEVER BE MISSING, FOR EXAMPLE A CONTACT LINK].\n4. Save it as a draft, so someone can check it first.",
 					'albert-ai-butler'
 				),
 			],
@@ -91,7 +91,7 @@ final class SkillTemplates {
 				'description' => __( 'What your assistant must leave alone.', 'albert-ai-butler' ),
 				'used_when'   => __( 'Before changing or deleting anything.', 'albert-ai-butler' ),
 				'body'        => __(
-					"Do not change these, even when a task seems to need it. Stop and ask first.\n\n- Pages: [PAGES TO LEAVE ALONE]\n- Menus: [MENUS TO LEAVE ALONE]\n- Anything else: [FOR EXAMPLE A FORM OR THE FOOTER]",
+					"Do not change these, even when a task seems to need it. **Stop and ask first.**\n\n- Pages: [PAGES TO LEAVE ALONE]\n- Menus: [MENUS TO LEAVE ALONE]\n- Anything else: [FOR EXAMPLE A FORM OR THE FOOTER]",
 					'albert-ai-butler'
 				),
 			],

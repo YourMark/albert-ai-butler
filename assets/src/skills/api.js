@@ -43,6 +43,21 @@ export function setSkillEnabled( slug, enabled ) {
 }
 
 /**
+ * Switch several skills on or off.
+ *
+ * @param {Array}   slugs   The skills.
+ * @param {boolean} enabled Whether they are on.
+ * @return {Promise<Object>} `{ skills }`, the changed rows.
+ */
+export function setSkillsEnabled( slugs, enabled ) {
+	return apiFetch( {
+		path: BASE,
+		method: 'PATCH',
+		data: { slugs, enabled },
+	} );
+}
+
+/**
  * Add a skill of the owner's.
  *
  * @param {Object} fields `{ title, usedWhen, body, abilities }`.

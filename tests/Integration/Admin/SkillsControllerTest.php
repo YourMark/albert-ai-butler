@@ -438,6 +438,23 @@ class SkillsControllerTest extends TestCase {
 	}
 
 	/**
+	 * The abilities to choose from come grouped by category, without the MCP transport's own.
+	 *
+	 * @return void
+	 */
+	public function test_linkable_abilities_come_by_category(): void {
+		$abilities  = $this->call( 'GET', '/albert/v1/skills' )->get_data()['abilities'];
+		$categories = array_map( 'strtolower', array_column( $abilities, 'category' ) );
+		$sorted     = $categories;
+		sort( $sorted );
+
+		$this->assertContains( 'albert/create-post', array_column( $abilities, 'id' ) );
+		$this->assertNotContains( 'mcp-adapter/execute-ability', array_column( $abilities, 'id' ) );
+		$this->assertNotContains( '', $categories );
+		$this->assertSame( $sorted, $categories );
+	}
+
+	/**
 	 * The Abilities panel links and unlinks the owner's own skills, and never a registered one.
 	 *
 	 * @return void
@@ -523,6 +540,31 @@ class SkillsControllerTest extends TestCase {
 	}
 
 	/**
+	 * Several skills are switched at once; unknown slugs are ignored and only real changes are reported.
+	 *
+	 * @return void
+	 */
+	public function test_several_skills_are_switched_at_once(): void {
+		SkillSwitch::set( 'menus', false );
+		$this->changes = [];
+
+		$response = $this->call(
+			'PATCH',
+			'/albert/v1/skills',
+			[
+				'slugs'   => [ 'menus', 'test-guide', 'nothing' ],
+				'enabled' => false,
+			]
+		);
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( [ 'menus', 'test-guide' ], array_column( $response->get_data()['skills'], 'slug' ) );
+		$this->assertSame( [ false, false ], array_column( $response->get_data()['skills'], 'enabled' ) );
+		$this->assertEqualsCanonicalizing( [ 'menus', 'test-guide' ], SkillSwitch::off() );
+		$this->assertSame( [ [ 'test-guide', 'switched_off', get_current_user_id() ] ], $this->changes );
+	}
+
+	/**
 	 * `albert/skills/editable` refuses edits with its reason, and never the switch.
 	 *
 	 * @return void
@@ -600,6 +642,14 @@ class SkillsControllerTest extends TestCase {
 			[ 'POST', '/albert/v1/skills/house-style/content', self::CONTENT ],
 			[ 'DELETE', '/albert/v1/skills/house-style/owner', [] ],
 			[ 'POST', '/albert/v1/skills/house-style', [ 'enabled' => false ] ],
+			[
+				'PATCH',
+				'/albert/v1/skills',
+				[
+					'slugs'   => [ 'house-style' ],
+					'enabled' => false,
+				],
+			],
 			[ 'POST', '/albert/v1/skills/test-guide/content', self::CONTENT ],
 			[ 'DELETE', '/albert/v1/skills/test-guide/content', [] ],
 			[ 'POST', '/albert/v1/skills/test-guide/keep', [] ],

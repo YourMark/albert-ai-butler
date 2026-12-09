@@ -57,16 +57,14 @@ function madeBy( skill ) {
 		  );
 }
 
-const EMPTY = { title: '', usedWhen: '', body: '', abilities: [] };
-
 /**
  * Render the panel.
  *
  * @param {Object}   props           Props.
  * @param {Object}   [props.skill]   The skill row; absent when adding one.
- * @param {Object}   [props.example] The example a new skill starts from.
+ * @param {string}   [props.startId] The example a new skill starts from; null for an empty page.
  * @param {Array}    props.skills    Every skill row.
- * @param {Object}   props.payload   `{ abilities, maxBytes }`.
+ * @param {Object}   props.payload   `{ templates, abilities, maxBytes }`.
  * @param {Function} props.onClose   Close handler.
  * @param {Function} props.onToggle  Switch handler (skill, enabled).
  * @param {Function} props.onSaved   Called with a saved row.
@@ -75,7 +73,7 @@ const EMPTY = { title: '', usedWhen: '', body: '', abilities: [] };
  */
 export default function SkillFlyIn( {
 	skill,
-	example,
+	startId = null,
 	skills,
 	payload,
 	onClose,
@@ -226,23 +224,12 @@ export default function SkillFlyIn( {
 
 	let content;
 	if ( mode === 'edit' ) {
-		let initial = { ...EMPTY, ...example };
-		if ( skill ) {
-			initial = version || {
-				...skill,
-				abilities: skill.abilities.map( ( { id } ) => id ),
-			};
-		}
 		content = (
 			<SkillForm
 				skill={ skill }
-				initial={ {
-					title: initial.title,
-					usedWhen: initial.usedWhen,
-					body: initial.body,
-					abilities: initial.abilities,
-				} }
-				example={ skill ? undefined : example?.title }
+				version={ version }
+				examples={ payload.templates }
+				startId={ startId }
 				skills={ skills }
 				abilities={ payload.abilities }
 				maxBytes={ payload.maxBytes }

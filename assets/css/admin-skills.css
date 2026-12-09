@@ -91,6 +91,25 @@
 }
 
 /* The rows. The whole row opens the skill, through the name's button. */
+/* As high with its buttons as without, so selecting moves nothing. */
+.albert-skill-select-bar {
+	display: flex;
+	align-items: center;
+	gap: var(--albert-space-400);
+	min-block-size: 48px;
+	padding-inline: var(--albert-space-400);
+	border-block-end: 1px solid var(--albert-color-border);
+}
+
+.albert-skill-select-bar.is-active {
+	background: var(--albert-color-accent-surface);
+}
+
+.albert-skill-select-bar__actions {
+	display: flex;
+	gap: var(--albert-space-200);
+}
+
 .albert-skill-list {
 	margin: 0;
 	padding: 0;
@@ -177,11 +196,22 @@
 	color: var(--albert-color-danger);
 }
 
-/* Above the button that covers the row, with a 44px target around it. */
+/* Above the button that covers the row, each with a 44px target around it. */
+.albert-skill-row .components-checkbox-control,
 .albert-skill-row .components-form-toggle {
 	position: relative;
 	z-index: 1;
 	flex: none;
+}
+
+.albert-skill-row .components-checkbox-control__input-container {
+	margin: 0;
+}
+
+.albert-skill-row .components-checkbox-control__input::after {
+	content: "";
+	position: absolute;
+	inset: -14px;
 }
 
 .albert-skill-row .components-form-toggle::after {
@@ -401,8 +431,7 @@
 	margin-block-end: var(--albert-space-100);
 }
 
-.albert-skill-form__label,
-.albert-skill-form .components-form-token-field__label {
+.albert-skill-form__label {
 	display: block;
 	margin-block-end: var(--albert-space-100);
 	font-size: var(--albert-font-size-base);
@@ -453,8 +482,130 @@
 	block-size: auto;
 	min-block-size: 20rem;
 	padding-block: var(--albert-space-200);
+	font-family: var(--albert-font-family-mono);
+	font-size: var(--albert-font-size-sm);
 	line-height: 1.6;
 	resize: vertical;
+}
+
+.albert-skill-form__mode {
+	margin-inline-start: auto;
+}
+
+.albert-skill-form [hidden] {
+	display: none;
+}
+
+/* A button that opens a list, drawn as the select it stands in for. */
+.albert-skill-select {
+	display: block;
+}
+
+.albert-skills .albert-skill-select__toggle.components-button {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--albert-space-200);
+	inline-size: 100%;
+	block-size: auto;
+	min-block-size: var(--albert-control-height);
+	padding: var(--albert-space-100) var(--albert-space-200) var(--albert-space-100) var(--albert-space-300);
+	border: 1px solid var(--albert-color-border-input);
+	border-radius: var(--albert-radius-md);
+	background: var(--albert-color-surface);
+	font-weight: var(--albert-font-weight-normal);
+	text-align: start;
+	white-space: normal;
+	color: var(--albert-color-text);
+}
+
+.albert-skill-select__toggle .dashicons {
+	flex: none;
+	inline-size: 16px;
+	block-size: 16px;
+	font-size: 16px;
+}
+
+.albert-skill-select__title,
+.albert-skill-select__info {
+	display: block;
+}
+
+.albert-skill-select__title {
+	font-weight: var(--albert-font-weight-semibold);
+}
+
+.albert-skill-select__info {
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text-muted);
+}
+
+.albert-skill-select__popover .components-popover__content {
+	inline-size: 24rem;
+	max-inline-size: calc(100vw - 3rem);
+}
+
+.albert-skill-select__popover .components-menu-item__button.components-button {
+	block-size: auto;
+	padding-block: var(--albert-space-200);
+	text-align: start;
+	white-space: normal;
+}
+
+/* The abilities to choose from, open under their button. */
+.albert-ability-list {
+	margin-block-start: var(--albert-space-100);
+	border: 1px solid var(--albert-color-border-input);
+	border-radius: var(--albert-radius-md);
+}
+
+.albert-ability-list__search {
+	margin: var(--albert-space-200);
+}
+
+.albert-ability-list__scroll {
+	max-block-size: 18rem;
+	overflow-y: auto;
+	border-block-start: 1px solid var(--albert-color-border);
+}
+
+.albert-ability-list__group {
+	margin: 0;
+	padding: var(--albert-space-200) 0 0;
+	border: 0;
+	min-inline-size: 0;
+}
+
+.albert-ability-list__group legend {
+	padding: 0 var(--albert-space-300);
+	font-size: var(--albert-font-size-sm);
+	font-weight: var(--albert-font-weight-semibold);
+	color: var(--albert-color-text-muted);
+}
+
+.albert-ability-list__group ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.albert-ability-list__group li {
+	margin: 0;
+	padding-inline: var(--albert-space-300);
+}
+
+.albert-ability-list__group input[type="checkbox"] {
+	margin: 0;
+}
+
+.albert-ability-list__none {
+	margin: 0;
+	padding: 0 var(--albert-space-300);
+	font-size: var(--albert-font-size-sm);
+	color: var(--albert-color-text-muted);
+}
+
+.albert-ability-list__none:not(:empty) {
+	padding-block: var(--albert-space-300);
 }
 
 .albert-skill-history {
