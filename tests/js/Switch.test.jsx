@@ -3,6 +3,7 @@
  */
 import { act } from 'react';
 import { createRoot } from '@wordpress/element';
+import { speak } from '@wordpress/a11y';
 import AbilitiesApp from '../../assets/src/abilities/AbilitiesApp';
 import {
 	fetchAbilities,
@@ -233,6 +234,7 @@ test( 'the dialog says what switches on and off, and what carries over', async (
 	await openDialog();
 
 	expect( fetchSwitchOffer ).toHaveBeenCalledWith( 'albert/find-users' );
+	expect( speak ).toHaveBeenCalledWith( 'Switch details loaded.' );
 	const text = dialog().textContent;
 	expect( dialog().querySelector( 'h1' ).textContent ).toBe(
 		'Switch to Query Users'

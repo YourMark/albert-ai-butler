@@ -283,7 +283,9 @@ export default function AbilitiesApp() {
 							( chain, state ) =>
 								chain.then( () => {
 									const ids = previous
-										.filter( ( row ) => row.enabled === state )
+										.filter(
+											( row ) => row.enabled === state
+										)
 										.map( ( row ) => row.id );
 									return ids.length
 										? setAbilitiesEnabledBulk( ids, state )
@@ -515,10 +517,14 @@ export default function AbilitiesApp() {
 		setSwitchFrom( item );
 		// The row's offer is from page load; rules or switches may have changed since.
 		fetchSwitchOffer( item.id )
-			.then(
-				( offer ) =>
-					request === switchRequest.current && setSwitchOffer( offer )
-			)
+			.then( ( offer ) => {
+				if ( request !== switchRequest.current ) {
+					return;
+				}
+				setSwitchOffer( offer );
+				// The dialog opened on a spinner; say its content is there.
+				speak( __( 'Switch details loaded.', 'albert-ai-butler' ) );
+			} )
 			.catch( ( err ) => {
 				if ( request !== switchRequest.current ) {
 					return;
@@ -560,7 +566,9 @@ export default function AbilitiesApp() {
 						( row ) => row.id === offer.to
 					)?.enabled;
 					const switchedOff = rows
-						.filter( ( row ) => row.id !== offer.to && ! row.enabled )
+						.filter(
+							( row ) => row.id !== offer.to && ! row.enabled
+						)
 						.map( ( row ) => row.id );
 					// Switching reviews them; Undo puts them back on the review list.
 					const wasNew = before.filter( ( row ) => row.isNew );
@@ -602,7 +610,10 @@ export default function AbilitiesApp() {
 						)
 							.then( () =>
 								switchedOff.length
-									? setAbilitiesEnabledBulk( switchedOff, true )
+									? setAbilitiesEnabledBulk(
+											switchedOff,
+											true
+									  )
 									: null
 							)
 							.then( () =>
