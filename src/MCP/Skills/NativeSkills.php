@@ -11,6 +11,7 @@ namespace Albert\MCP\Skills;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Context\SkillIndex;
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\Core\Plugin;
 use Albert\MCP\Server;
@@ -318,7 +319,7 @@ class NativeSkills implements Hookable {
 	}
 
 	/**
-	 * Add the extension to the adapter's discovery result.
+	 * Add the extension, and the rule for conflicting skills, to the adapter's discovery result.
 	 *
 	 * Left alone when the adapter declares it already: it serves skills itself.
 	 * Not declared when no skill is servable.
@@ -344,6 +345,10 @@ class NativeSkills implements Hookable {
 		// An empty object: supported, without `directoryRead`.
 		$extensions->{self::EXTENSION} = new \stdClass();
 		$capabilities->extensions      = $extensions;
+
+		// A native client loads a skill without the index, so the rule rides in the server's instructions.
+		$instructions                 = $answer->result->instructions ?? '';
+		$answer->result->instructions = trim( ( is_string( $instructions ) ? $instructions : '' ) . "\n\n" . SkillIndex::CONFLICT_RULE );
 
 		$response->set_data( $answer );
 	}

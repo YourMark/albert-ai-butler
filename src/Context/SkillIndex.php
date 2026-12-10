@@ -42,6 +42,19 @@ class SkillIndex {
 	public const FETCH_ABILITY = 'albert/get-skill';
 
 	/**
+	 * What to do when a guide contradicts a skill the assistant has from elsewhere.
+	 *
+	 * Albert cannot see those skills, so it can only say how to decide. Names
+	 * other skills and nothing broader: a site must not claim priority over the
+	 * assistant's own instructions. Left out of the prompts, which the user
+	 * picks by hand.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
+	public const CONFLICT_RULE = 'If a guide from this site conflicts with another skill you have, do what the user asked for in this conversation. If they did not say, and the difference would clearly change the result, name the conflict and ask which one to follow. If it is minor, or you cannot ask, follow this site\'s guide for work on this site.';
+
+	/**
 	 * The built index, or null before it has been built.
 	 *
 	 * Memoised because one screen render reads this four times over: {@see

@@ -7,6 +7,7 @@
 
 namespace Albert\Tests\Integration\MCP\Skills;
 
+use Albert\Context\SkillIndex;
 use Albert\MCP\Server;
 use Albert\MCP\Skills\AbilitySkills;
 use Albert\MCP\Skills\SkillRegistry;
@@ -69,6 +70,22 @@ class AbilitySkillsTest extends TestCase {
 		$this->assertStringContainsString( "## Skill: short-guide\n\n" . str_repeat( 'a', 100 ), $text );
 		$this->assertStringContainsString( 'Read the `long-guide` skill with albert/get-skill before calling this.', $text );
 		$this->assertStringNotContainsString( 'bbbb', $text );
+	}
+
+	/**
+	 * What to do with a conflicting skill is said once, and only when a skill comes along.
+	 *
+	 * @return void
+	 */
+	public function test_the_conflict_rule_comes_once_with_the_skills(): void {
+		$this->link( 'a-first', 'One.' );
+		$this->link( 'b-second', 'Two.' );
+
+		$text = AbilitySkills::render( self::ABILITY );
+
+		$this->assertStringStartsWith( SkillIndex::CONFLICT_RULE, $text );
+		$this->assertSame( 1, substr_count( $text, SkillIndex::CONFLICT_RULE ) );
+		$this->assertSame( '', AbilitySkills::render( 'albert/no-linked-skills' ) );
 	}
 
 	/**

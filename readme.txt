@@ -247,6 +247,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * The Abilities screen shows the skills sent along with each ability, and lets you link or unlink your own skills there.
 * Skills reach your assistant right before it uses the abilities they are about: a short guide comes in full, a longer one, such as the menus and block editor guides, as a pointer to read it first.
 * **Native skills.** Assistants that support MCP skills, such as Claude Code, now list and load Albert's skills as their own. Every other assistant gets the same skills as before.
+* When a skill from your site contradicts a skill your assistant already has, it is told to do what you asked, or to ask you when the difference matters.
 * A skill on changing a live site safely: which deletes go to the trash and which are permanent, not working around a change held for approval, and never writing a masked value back.
 * A skill on alt text: set it for each place an image is used, with the right tool for each, and sweep the media library without inventing descriptions for images the assistant has not seen.
 

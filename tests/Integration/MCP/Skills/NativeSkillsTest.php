@@ -7,6 +7,7 @@
 
 namespace Albert\Tests\Integration\MCP\Skills;
 
+use Albert\Context\SkillIndex;
 use Albert\Core\Plugin;
 use Albert\Database\Tables;
 use Albert\MCP\Server;
@@ -147,6 +148,8 @@ class NativeSkillsTest extends TestCase {
 		$this->assertSame( 200, $response['status'] );
 		$this->assertArrayHasKey( 'resources', $capabilities );
 		$this->assertSame( [], $capabilities['extensions'][ NativeSkills::EXTENSION ] );
+		$this->assertStringStartsWith( 'MCP server for AI assistants', $response['data']['result']['instructions'] );
+		$this->assertStringEndsWith( SkillIndex::CONFLICT_RULE, $response['data']['result']['instructions'] );
 		$this->assertStringContainsString( '"' . NativeSkills::EXTENSION . '":{}', $response['json'], 'Sent as an empty object.' );
 	}
 
@@ -160,6 +163,7 @@ class NativeSkillsTest extends TestCase {
 
 		$this->assertSame( 200, $response['status'] );
 		$this->assertArrayNotHasKey( 'extensions', $response['data']['result']['capabilities'] );
+		$this->assertStringNotContainsString( SkillIndex::CONFLICT_RULE, $response['data']['result']['instructions'] );
 	}
 
 	/**

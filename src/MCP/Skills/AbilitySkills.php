@@ -221,7 +221,12 @@ class AbilitySkills {
 			$parts[] = 'More skills for this ability, read with ' . SkillIndex::FETCH_ABILITY . ': ' . implode( ', ', $names ) . '.';
 		}
 
-		return implode( "\n\n", $parts );
+		if ( $parts === [] ) {
+			return '';
+		}
+
+		// Outside the budget, which is for skill text.
+		return implode( "\n\n", [ SkillIndex::CONFLICT_RULE, ...$parts ] );
 	}
 
 	/**
