@@ -387,7 +387,7 @@ class Plugin {
 		// Say why assistants cannot connect when OpenSSL could not create the signing keys.
 		( new KeyHealth() )->register_hooks();
 
-		// What each connected client reports about itself, for Site Health and native skills.
+		// What each connected client reports about itself, for Site Health.
 		( new ClientDiagnostics() )->register_hooks();
 
 		// Register MCP server (uses OAuth for authentication).

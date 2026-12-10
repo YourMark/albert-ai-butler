@@ -20,12 +20,10 @@ use WP_REST_Request;
 /**
  * Records, per connection, the protocol version, client capabilities and client info a client sends.
  *
- * Which clients would see native MCP skills is not knowable in advance: it
- * takes protocol 2026-07-28 and the `io.modelcontextprotocol/skills`
- * capability, declared per request in `_meta` or at `initialize`. This keeps
- * the latest of each per connection so that decision rests on real clients.
- * Shown in Site Health > Info. Holds no personal data: client info is the
- * app's own name and version.
+ * For support: which app and version connects, and what it can do, decides how
+ * it gets skills. Declared per request in `_meta`, or at `initialize`; the
+ * latest per connection is shown in Site Health > Info. Holds no personal
+ * data: client info is the app's own name and version.
  *
  * @since 1.7.0
  */
@@ -163,7 +161,7 @@ class ClientDiagnostics implements Hookable {
 			$names = self::capability_names( $capabilities );
 			// Skills support is read from the full list; only the stored copy is cut.
 			$seen['skills']       = in_array( 'extensions.io.modelcontextprotocol/skills', $names, true ) || in_array( 'io.modelcontextprotocol/skills', $names, true );
-			$seen['capabilities'] = array_map( static fn( string $name ): string => mb_substr( $name, 0, self::MAX_LENGTH ), array_slice( $names, 0, self::MAX_CAPABILITIES ) );
+			$seen['capabilities'] = array_map( static fn( string $name ): string => mb_substr( sanitize_text_field( $name ), 0, self::MAX_LENGTH ), array_slice( $names, 0, self::MAX_CAPABILITIES ) );
 		}
 
 		$client = $meta[ self::META_KEYS['client'] ] ?? ( ( $message['method'] ?? '' ) === 'initialize' ? ( $params['clientInfo'] ?? null ) : null );

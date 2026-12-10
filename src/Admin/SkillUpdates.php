@@ -106,8 +106,14 @@ class SkillUpdates implements Hookable {
 		$edits     = OwnerSkills::edits();
 
 		foreach ( self::versions() as $slug => $version ) {
+			// Not registered when {@see self::record()} ran: start counting here.
+			if ( ! isset( $accepted[ $slug ] ) ) {
+				self::accept( $slug );
+				continue;
+			}
+
 			$skill = $available[ $slug ] ?? null;
-			if ( ! $skill instanceof Skill || ! isset( $accepted[ $slug ] ) || ! version_compare( $version, $accepted[ $slug ], '>' ) ) {
+			if ( ! $skill instanceof Skill || ! version_compare( $version, $accepted[ $slug ], '>' ) ) {
 				continue;
 			}
 

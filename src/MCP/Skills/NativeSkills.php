@@ -47,7 +47,7 @@ class NativeSkills implements Hookable {
 	public const EXTENSION = 'io.modelcontextprotocol/skills';
 
 	/**
-	 * The only protocol revision the extension exists in.
+	 * The protocol revision served. The extension needs at least this one, and the adapter speaks no later one yet.
 	 *
 	 * @since 1.7.0
 	 * @var string

@@ -35,7 +35,7 @@ defined( 'ABSPATH' ) || exit;
  * Every route needs `manage_options` and, through REST cookie auth, a nonce.
  * Writes are also refused over an assistant's connection, here and again at
  * the storage layer ({@see \Albert\SafeMode\SkillGuard}). The switch is never
- * subject to `albert/skills/editable`; every other write is.
+ * subject to `albert/skills/editable`; every other write to an existing skill is.
  *
  * @since 1.4.0
  */
@@ -520,7 +520,7 @@ class SkillsController implements Hookable {
 			return $skill;
 		}
 
-		OwnerSkills::delete( 'owner', $slug );
+		OwnerSkills::delete( $slug );
 
 		// `row`: the registered skill the owner's had shadowed, which now answers to the name.
 		return rest_ensure_response(
@@ -631,8 +631,9 @@ class SkillsController implements Hookable {
 						'title_left'             => esc_html__( 'Your text', 'albert-ai-butler' ),
 						/* translators: %s: who made the skill, e.g. "Albert". */
 						'title_right'            => esc_html( sprintf( __( '%s’s version', 'albert-ai-butler' ), $original->source() ) ),
-						'leading_context_lines'  => 2,
-						'trailing_context_lines' => 2,
+						// Unchanged lines would run on from one change to the next: core marks no gap.
+						'leading_context_lines'  => 0,
+						'trailing_context_lines' => 0,
 					]
 				),
 			]

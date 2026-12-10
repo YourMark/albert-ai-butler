@@ -21,7 +21,7 @@ use Albert\MCP\Skills\SkillSwitch;
 use Albert\MCP\Skills\SkillTemplates;
 
 /**
- * Normalises the doc-21 skill registry into rows the Albert → Skills screen renders.
+ * Normalises the skill registry into rows the Albert → Skills screen renders.
  *
  * One invariant is test-asserted: every skill this class marks `available` is a
  * skill {@see \Albert\Context\SkillIndex::entries()} also lists, and every skill

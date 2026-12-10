@@ -301,6 +301,38 @@ class SkillsControllerTest extends TestCase {
 	}
 
 	/**
+	 * Keep mine on an edit of only the name changes nothing: the maker's text keeps coming through.
+	 *
+	 * @return void
+	 */
+	public function test_keep_never_freezes_a_text_the_owner_did_not_change(): void {
+		$this->save( 'test-guide', [ 'title' => 'My name for it' ] );
+		$this->original = "# Test guide\n\nAlbert's better text.";
+		$this->fresh();
+
+		$this->assertSame( 404, $this->call( 'POST', '/albert/v1/skills/test-guide/keep' )->get_status() );
+		$this->assertSame( $this->original, SkillRegistry::get( 'test-guide' )->body() );
+	}
+
+	/**
+	 * Another site of a network never gets this site's skills from memory.
+	 *
+	 * @return void
+	 */
+	public function test_switching_site_forgets_the_skills(): void {
+		( new OwnerSkills() )->register_hooks();
+		OwnerSkills::save( 'owner', 'house-style', [ 'body' => 'Original.' ] );
+		$this->assertNotNull( SkillRegistry::get( 'house-style' ) );
+
+		global $wpdb;
+		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE post_type = %s', $wpdb->posts, OwnerSkills::POST_TYPE ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Behind the cache's back, as another site's table would be.
+		wp_cache_flush();
+		do_action( 'switch_blog', 2, 1, 'switch' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's hook.
+
+		$this->assertNull( SkillRegistry::get( 'house-style' ) );
+	}
+
+	/**
 	 * Compare shows only the lines that differ, escaped, and only for a text the owner changed.
 	 *
 	 * @return void
@@ -323,8 +355,7 @@ class SkillsControllerTest extends TestCase {
 		$this->assertStringContainsString( 'Your text', $diff );
 		$this->assertStringContainsString( 'Test Add-on', $diff );
 		$this->assertStringContainsString( 'better', $diff );
-		$this->assertStringContainsString( 'Shared line 9.', $diff );
-		$this->assertStringNotContainsString( 'Shared line 1.', $diff );
+		$this->assertStringNotContainsString( 'Shared line', $diff );
 		$this->assertStringNotContainsString( '<script', $diff );
 	}
 
@@ -412,7 +443,7 @@ class SkillsControllerTest extends TestCase {
 
 		$download = $this->call( 'GET', '/albert/v1/skills/house-style/download' )->get_data();
 		$this->assertSame( 'house-style.md', $download['filename'] );
-		$this->assertStringStartsWith( "---\nname: house-style\n", $download['content'] );
+		$this->assertStringStartsWith( "---\nname: 'house-style'\n", $download['content'] );
 
 		$this->call( 'DELETE', '/albert/v1/skills/house-style/owner' );
 		$this->call( 'POST', '/albert/v1/skills', [ 'file' => $download['content'] ] );
@@ -724,7 +755,7 @@ class SkillsControllerTest extends TestCase {
 		$this->assertWPError( OwnerSkills::save( 'customised', 'test-guide', [ 'body' => 'Injected.' ] ) );
 		$this->assertFalse( OwnerSkills::restore( 'test-guide' ) );
 		$this->assertFalse( OwnerSkills::link( 'house-style', 'albert/delete-user', true ) );
-		$this->assertFalse( OwnerSkills::delete( 'owner', 'house-style' ) );
+		$this->assertFalse( OwnerSkills::delete( 'house-style' ) );
 		OwnerSkills::keep( 'test-guide', 'forged' );
 
 		ConnectionContext::reset();

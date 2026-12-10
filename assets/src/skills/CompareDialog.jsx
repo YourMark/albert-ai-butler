@@ -59,7 +59,7 @@ export default function CompareDialog( { skill, onClose } ) {
 				<>
 					<p>
 						{ __(
-							'Only the parts that differ are shown, with the lines around them.',
+							'Only the lines that differ are shown.',
 							'albert-ai-butler'
 						) }
 					</p>

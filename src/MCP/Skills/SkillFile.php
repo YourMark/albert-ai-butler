@@ -94,7 +94,7 @@ final class SkillFile {
 	public static function write( Skill $skill ): string {
 		$lines = [
 			'---',
-			'name: ' . $skill->slug(),
+			'name: ' . self::scalar( $skill->slug() ),
 			'description: ' . self::scalar( (string) preg_replace( '/\s+/', ' ', trim( $skill->summary() ) ) ),
 		];
 

@@ -43,7 +43,7 @@ final class SkillCheck {
 
 		if ( $name === '' ) {
 			$problems[] = 'It has no name.';
-		} elseif ( preg_match( '/^[a-z0-9]+(-[a-z0-9]+)*$/', $name ) !== 1 || strlen( $name ) > 64 ) {
+		} elseif ( preg_match( '/^[a-z0-9]+(-[a-z0-9]+)*$/D', $name ) !== 1 || strlen( $name ) > 64 ) {
 			$problems[] = "Its name \"{$name}\" is not lowercase letters, digits and single hyphens, at most 64 characters.";
 		} elseif ( basename( $file ) === 'SKILL.md' && basename( dirname( $file ) ) !== $name ) {
 			$problems[] = "Its name \"{$name}\" does not match its folder.";

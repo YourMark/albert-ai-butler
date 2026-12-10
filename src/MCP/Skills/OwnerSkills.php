@@ -136,6 +136,8 @@ class OwnerSkills implements Hookable {
 	public function register_hooks(): void {
 		add_action( 'init', [ self::class, 'register_post_type' ] );
 		add_action( 'clean_post_cache', [ self::class, 'forget_post' ], 10, 2 );
+		// Each site of a network has its own skills.
+		add_action( 'switch_blog', [ SkillRegistry::class, 'reset_cache' ] );
 	}
 
 	/**
@@ -306,12 +308,13 @@ class OwnerSkills implements Hookable {
 	 * @param string $slug     The registered skill.
 	 * @param string $original sha256 of the current original.
 	 *
-	 * @return bool Whether there was an edit to mark.
+	 * @return bool Whether there was an edited text to mark.
 	 * @since 1.7.0
 	 */
 	public static function keep( string $slug, string $original ): bool {
+		// Not `find()` alone: an edit of only the name holds the original's text, and marking that would freeze it.
 		$post = self::find( 'customised', $slug );
-		if ( $post === null || trim( $post->post_content ) === '' ) {
+		if ( $post === null || ! ( self::edits()[ $slug ]['own_text'] ?? false ) ) {
 			return false;
 		}
 
@@ -380,7 +383,13 @@ class OwnerSkills implements Hookable {
 		}
 
 		$versions = [];
-		foreach ( array_slice( wp_get_post_revisions( $post->ID, [ 'order' => 'DESC' ] ), 0, $limit ) as $revision ) {
+		foreach ( wp_get_post_revisions(
+			$post->ID,
+			[
+				'order'          => 'DESC',
+				'posts_per_page' => $limit,
+			]
+		) as $revision ) {
 			if ( ! $revision instanceof WP_Post ) {
 				continue;
 			}
@@ -464,19 +473,15 @@ class OwnerSkills implements Hookable {
 	}
 
 	/**
-	 * Delete an owner skill, or an edit with its history, for good.
+	 * Delete an owner skill with its history, for good. Fires `albert/skills/changed`.
 	 *
-	 * Fires `albert/skills/changed`: `deleted` for an owner skill, `reset`
-	 * when a registered skill goes back to its original.
-	 *
-	 * @param string $kind One of {@see self::KINDS}.
-	 * @param string $slug The owner skill's slug, or the target's.
+	 * @param string $slug The owner skill.
 	 *
 	 * @return bool Whether something was deleted.
 	 * @since 1.7.0
 	 */
-	public static function delete( string $kind, string $slug ): bool {
-		$post = self::find( $kind, $slug );
+	public static function delete( string $slug ): bool {
+		$post = self::find( 'owner', $slug );
 		if ( $post === null ) {
 			return false;
 		}
@@ -486,10 +491,10 @@ class OwnerSkills implements Hookable {
 
 		if ( $deleted ) {
 			// Only when nothing else answers to the name now: a skill the owner's had shadowed keeps its switch.
-			if ( $kind === 'owner' && SkillRegistry::get( $slug ) === null ) {
+			if ( SkillRegistry::get( $slug ) === null ) {
 				SkillSwitch::forget( $slug );
 			}
-			self::changed( $slug, $kind === 'owner' ? 'deleted' : 'reset' );
+			self::changed( $slug, 'deleted' );
 		}
 
 		return $deleted;
@@ -771,7 +776,7 @@ class OwnerSkills implements Hookable {
 	 * @since 1.7.0
 	 */
 	public static function is_valid_slug( string $slug ): bool {
-		return preg_match( '/^[a-z0-9]+(-[a-z0-9]+)*$/', $slug ) === 1 && strlen( $slug ) <= 64;
+		return preg_match( '/^[a-z0-9]+(-[a-z0-9]+)*$/D', $slug ) === 1 && strlen( $slug ) <= 64;
 	}
 
 	/**

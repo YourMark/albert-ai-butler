@@ -414,7 +414,7 @@ class Installer {
 	}
 
 	/**
-	 * Remove the owner's skills and the skill switch, on every site of a network.
+	 * Remove the owner's skills and what Albert keeps about skills and clients, on every site of a network.
 	 *
 	 * Queried, not get_posts(): the post type is not registered while uninstalling.
 	 *
@@ -439,7 +439,9 @@ class Installer {
 			foreach ( $skills as $skill_id ) {
 				wp_delete_post( (int) $skill_id, true );
 			}
-			delete_option( 'albert_disabled_skills' );
+			foreach ( [ 'albert_disabled_skills', 'albert_skill_versions', 'albert_client_diagnostics' ] as $option ) {
+				delete_option( $option );
+			}
 
 			if ( $switched ) {
 				restore_current_blog();
