@@ -107,8 +107,9 @@ class RevisionDiff {
 			];
 		}
 
-		if ( ! class_exists( 'Text_Diff', false ) ) {
-			require_once ABSPATH . 'wp-includes/Text/Diff.php';
+		// All of it: with only `Text_Diff` loaded, a later `wp_text_diff()` in this process fatals.
+		if ( ! class_exists( 'WP_Text_Diff_Renderer_Table', false ) ) {
+			require_once ABSPATH . 'wp-includes/wp-diff.php';
 		}
 
 		$from_lines = self::lines( $from );
