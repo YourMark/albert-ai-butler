@@ -1,10 +1,10 @@
 ---
 name: safe-changes
-description: Which deletes on this site can be undone, what to do when a change is held for approval, and why masked values are never written back. Read this before any update or delete.
+description: Which deletes on this site can be undone, what to do when a change is held for approval, and why masked values are never written back. Read this before deleting anything or updating a user.
 metadata:
   title: "Safe changes"
-  used_when: "Before it updates or deletes anything."
-  abilities: "albert/update-post albert/update-page albert/update-media albert/update-term albert/update-pattern albert/update-menu-item albert/update-user albert/delete-post albert/delete-page albert/delete-media albert/delete-comment albert/delete-term albert/delete-pattern albert/delete-menu albert/delete-user"
+  used_when: "Before it deletes anything or changes a user."
+  abilities: "albert/delete-post albert/delete-page albert/delete-media albert/delete-comment albert/delete-term albert/delete-pattern albert/delete-menu albert/delete-user albert/update-user"
 ---
 
 # Changing a live site safely

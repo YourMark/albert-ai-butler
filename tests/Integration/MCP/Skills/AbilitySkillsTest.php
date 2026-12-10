@@ -182,12 +182,12 @@ class AbilitySkillsTest extends TestCase {
 		foreach ( [ 'a-addon', 'a-posing' ] as $slug ) {
 			$this->skills[ $slug ] = [
 				'body'      => 'Add-on.',
-				'abilities' => 'albert/find-menus',
+				'abilities' => 'albert/add-menu-item',
 				'source'    => $slug === 'a-posing' ? 'Albert' : 'Some Add-on',
 			];
 		}
 
-		$slugs = array_map( static fn( $skill ): string => $skill->slug(), AbilitySkills::for_ability( 'albert/find-menus' ) );
+		$slugs = array_map( static fn( $skill ): string => $skill->slug(), AbilitySkills::for_ability( 'albert/add-menu-item' ) );
 
 		$this->assertSame( [ 'menus', 'a-addon', 'a-posing' ], array_values( array_intersect( $slugs, [ 'menus', 'a-addon', 'a-posing' ] ) ) );
 	}

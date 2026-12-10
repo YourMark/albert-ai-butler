@@ -14,6 +14,7 @@ use Albert\Context\Payload;
 use Albert\Context\PayloadRenderer;
 use Albert\Context\SkillIndex;
 use Albert\Context\SiteContext;
+use Albert\Core\AbilitiesState;
 use Albert\MCP\DiscoveryContext;
 use Albert\MCP\Server;
 use Albert\MCP\Skills\SkillRegistry;
@@ -41,6 +42,8 @@ class AgentContextTest extends TestCase {
 	public function set_up(): void {
 		parent::set_up();
 
+		// Writing is off by default, and a skill about abilities that are all off is not offered.
+		update_option( AbilitiesState::SAVED_OPTION, true );
 		delete_option( ContextSettings::OPTION );
 		ContextSettings::reset_cache();
 		SiteContext::reset_cache();

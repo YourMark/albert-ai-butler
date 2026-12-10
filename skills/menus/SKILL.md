@@ -4,7 +4,7 @@ description: How to find the menu visitors actually see, and change it without e
 metadata:
   title: "Menus"
   used_when: "When it changes a menu."
-  abilities: "albert/find-menus albert/view-menu albert/create-menu albert/delete-menu albert/add-menu-item albert/update-menu-item albert/move-menu-item albert/remove-menu-item albert/assign-menu-location albert/unassign-menu-location"
+  abilities: "albert/add-menu-item albert/update-menu-item albert/move-menu-item albert/remove-menu-item"
 ---
 
 # Changing a site's menus through Albert

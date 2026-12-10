@@ -4,7 +4,7 @@ description: How to set alt text for each place an image is used, which ability 
 metadata:
   title: "Image descriptions"
   used_when: "When it adds or changes the description of an image."
-  abilities: "albert/find-media albert/view-media albert/update-media"
+  abilities: "albert/update-media"
 ---
 
 # Alt text through Albert

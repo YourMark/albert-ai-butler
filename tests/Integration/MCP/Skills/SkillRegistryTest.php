@@ -122,13 +122,24 @@ class SkillRegistryTest extends TestCase {
 	}
 
 	/**
-	 * Bundled skills carry their links from `metadata`.
+	 * Each bundled skill comes only with abilities that cannot be used well without it.
+	 *
+	 * Every link costs the assistant context each time it looks the ability up,
+	 * so reading, and whatever an ability already explains itself, has none.
 	 *
 	 * @return void
 	 */
-	public function test_bundled_skills_carry_their_links(): void {
-		$this->assertContains( 'albert/find-menus', SkillRegistry::get( 'menus' )->abilities() );
-		$this->assertContains( 'albert/edit-post-block', SkillRegistry::get( 'block-editor' )->abilities() );
+	public function test_bundled_skills_link_only_where_needed(): void {
+		$expected = [
+			'block-editor'   => [ 'albert/create-post', 'albert/update-post', 'albert/create-page', 'albert/update-page', 'albert/add-post-block', 'albert/edit-post-block', 'albert/add-page-block', 'albert/edit-page-block', 'albert/create-pattern', 'albert/update-pattern' ],
+			'menus'          => [ 'albert/add-menu-item', 'albert/update-menu-item', 'albert/move-menu-item', 'albert/remove-menu-item' ],
+			'media-alt-text' => [ 'albert/update-media' ],
+			'safe-changes'   => [ 'albert/delete-post', 'albert/delete-page', 'albert/delete-media', 'albert/delete-comment', 'albert/delete-term', 'albert/delete-pattern', 'albert/delete-menu', 'albert/delete-user', 'albert/update-user' ],
+		];
+
+		foreach ( $expected as $slug => $abilities ) {
+			$this->assertSame( $abilities, SkillRegistry::get( $slug )->abilities(), $slug );
+		}
 	}
 
 	/**
@@ -465,15 +476,6 @@ class SkillRegistryTest extends TestCase {
 		$this->assertTrue( SkillRegistry::get( 'block-editor' )->is_albert() );
 		$this->assertFalse( SkillRegistry::get( 'menus' )->is_albert() );
 		$this->assertFalse( SkillRegistry::get( 'posing' )->is_albert() );
-	}
-
-	/**
-	 * The alt text skill is linked to the media abilities only, not to every post and page edit.
-	 *
-	 * @return void
-	 */
-	public function test_the_alt_text_skill_links_only_media(): void {
-		$this->assertSame( [ 'albert/find-media', 'albert/view-media', 'albert/update-media' ], SkillRegistry::get( 'media-alt-text' )->abilities() );
 	}
 
 	/**
