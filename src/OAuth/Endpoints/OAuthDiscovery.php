@@ -12,6 +12,7 @@ namespace Albert\OAuth\Endpoints;
 defined( 'ABSPATH' ) || exit;
 
 use Albert\Contracts\Interfaces\Hookable;
+use Albert\Core\Plugin;
 use Albert\OAuth\ServerMetadata;
 use WP;
 
@@ -54,9 +55,9 @@ class OAuthDiscovery implements Hookable {
 	 * the rewrite rule has not matched yet (for example, with a stale stored
 	 * rewrite-rules option).
 	 *
-	 * Covers discovery URLs of other installs on the domain too. WordPress could
-	 * otherwise guess a post for them, and a client needs the 404 to try the next
-	 * URL on its list.
+	 * Covers discovery URLs that are not Albert's too. WordPress could otherwise
+	 * guess a post for them, and a client needs the 404 to try the next URL on
+	 * its list.
 	 *
 	 * @param string $redirect_url  The redirect URL.
 	 * @param string $requested_url The requested URL.
@@ -82,9 +83,11 @@ class OAuthDiscovery implements Hookable {
 	 * `handle_discovery_request()` callback on `template_redirect` runs as
 	 * normal.
 	 *
-	 * Replaces the query vars instead of adding to them: no rewrite rule matches
-	 * the path-insertion form, so WordPress has already set `error` to 404 and
-	 * would send that status with the document.
+	 * Replaces the query vars instead of adding to them: WordPress has already
+	 * set `error` to 404 or, depending on the permalink structure, guessed a
+	 * `pagename`. Either would send a 404 status with the document.
+	 *
+	 * A path at another address on this domain is redirected there.
 	 *
 	 * @param WP $wp Current WordPress environment instance.
 	 *
@@ -102,7 +105,51 @@ class OAuthDiscovery implements Hookable {
 
 		if ( $discovery !== '' ) {
 			$wp->query_vars = [ 'albert_oauth_discovery' => $discovery ];
+			return;
 		}
+
+		$location = $this->other_address_location( $request_uri );
+
+		if ( $location !== '' ) {
+			// phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Always this site's own origin, which the external URL filter may set to a host wp_safe_redirect() rejects.
+			wp_redirect( $location, 302, 'Albert' );
+			header( 'Access-Control-Allow-Origin: *' );
+			exit;
+		}
+	}
+
+	/**
+	 * Where the document for another Albert address on this domain is served.
+	 *
+	 * Every address on a domain shares one root `.well-known`: installs in a
+	 * subdirectory, multisite subsites and the language versions some translation
+	 * plugins put under `/nl/`. This site cannot tell which of them a path belongs
+	 * to, so it sends the client to the REST route at that path, where whoever
+	 * answers names its own issuer.
+	 *
+	 * @param string $url The requested URL.
+	 *
+	 * @return string The URL to redirect to, or an empty string when the path is not an Albert path.
+	 * @since 1.7.0
+	 */
+	private function other_address_location( string $url ): string {
+		[ 'type' => $type, 'path' => $path ] = $this->split_well_known( $url );
+
+		$namespace = rest_get_url_prefix() . '/' . Plugin::rest_namespace();
+
+		if ( $type === '' || preg_match( '#^(.+/' . preg_quote( $namespace, '#' ) . ')/(?:oauth|mcp)$#', $path, $matches ) !== 1 ) {
+			return '';
+		}
+
+		$route = $type === 'protected-resource' ? '/oauth/resource' : '/oauth/metadata';
+		$base  = wp_parse_url( ServerMetadata::base_url() );
+
+		if ( ! isset( $base['scheme'], $base['host'] ) ) {
+			return '';
+		}
+
+		return $base['scheme'] . '://' . $base['host'] . ( isset( $base['port'] ) ? ':' . $base['port'] : '' )
+			. '/' . implode( '/', array_map( 'rawurlencode', explode( '/', ltrim( $matches[1], '/' ) ) ) ) . $route;
 	}
 
 	/**
@@ -111,9 +158,8 @@ class OAuthDiscovery implements Hookable {
 	 * Recognises the empty-path root form (`oauth-authorization-server`) and the
 	 * RFC 8414 §3.1 / RFC 9728 §3.1 path-insertion form, where the issuer or
 	 * resource path follows the well-known type. The inserted path must be this
-	 * site's own: another WordPress install in a subdirectory has its discovery
-	 * URLs at the same domain root, and answering those sends its clients to the
-	 * wrong sign-in.
+	 * site's own: answering for another install on the domain sends its clients to
+	 * the wrong sign-in. See other_address_location().
 	 *
 	 * @param string $url The URL to inspect.
 	 *

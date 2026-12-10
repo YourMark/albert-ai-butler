@@ -149,9 +149,8 @@ class OAuthDiscoveryTest extends TestCase {
 			'root, own issuer, trailing slash'     => [ $root, $as . 'wp-json/albert/v1/oauth/', 'authorization-server' ],
 			'root, own resource, trailing slash'   => [ $root, $pr . 'wp-json/albert/v1/mcp/', 'protected-resource' ],
 			'root, issuer looked up by endpoint'   => [ $root, $as . 'wp-json/albert/v1/mcp', 'authorization-server' ],
-			'root, other install issuer'           => [ $root, $as . 'payment-demo/wp-json/albert/v1/oauth', null ],
-			'root, other install issuer, slash'    => [ $root, $as . 'payment-demo/wp-json/albert/v1/oauth/', null ],
-			'root, other install resource'         => [ $root, $pr . 'payment-demo/wp-json/albert/v1/mcp', null ],
+			'root, path that is not Albert\'s'     => [ $root, $as . 'shop/issuer', null ],
+			'root, other namespace'                => [ $root, $as . 'shop/wp-json/other/v1/oauth', null ],
 			'root, longer than own path'           => [ $root, $as . 'wp-json/albert/v1/oauth/extra', null ],
 			'subdirectory, own issuer'             => [ $sub, $as . 'payment-demo/wp-json/albert/v1/oauth', 'authorization-server' ],
 			'subdirectory, own resource'           => [ $sub, $pr . 'payment-demo/wp-json/albert/v1/mcp', 'protected-resource' ],
@@ -249,8 +248,8 @@ class OAuthDiscoveryTest extends TestCase {
 			'https://example.test/.well-known/oauth-authorization-server/',
 			'https://example.test/.well-known/oauth-authorization-server/wp-json/albert/v1/oauth',
 			'https://example.test/.well-known/oauth-protected-resource/wp-json/albert/v1/mcp',
-			// Another install's URL: the client needs the 404, not a guessed post.
-			'https://example.test/.well-known/oauth-authorization-server/payment-demo/wp-json/albert/v1/oauth',
+			// Not Albert's: the client needs the 404, not a guessed post.
+			'https://example.test/.well-known/oauth-authorization-server/shop/issuer',
 		];
 
 		foreach ( $urls as $url ) {
