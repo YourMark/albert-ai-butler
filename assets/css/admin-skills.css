@@ -90,15 +90,29 @@
 	white-space: normal;
 }
 
-/* The rows. The whole row opens the skill, through the name's button. */
+/* One inline edge for the toolbar, the selection bar, the rows and the footer. */
+.albert-skills__card .albert-toolbar,
+.albert-skills__card .dataviews-footer {
+	padding-inline: var(--albert-card-padding);
+}
+
 /* As high with its buttons as without, so selecting moves nothing. */
 .albert-skill-select-bar {
 	display: flex;
 	align-items: center;
 	gap: var(--albert-space-400);
 	min-block-size: 48px;
-	padding-inline: var(--albert-space-400);
+	padding-inline: var(--albert-card-padding);
 	border-block-end: 1px solid var(--albert-color-border);
+}
+
+/* The label starts where the skills' names do. */
+.albert-skill-select-bar .components-checkbox-control .components-h-stack {
+	gap: var(--albert-space-400);
+}
+
+.albert-skill-select-bar .components-checkbox-control__input-container {
+	margin: 0;
 }
 
 .albert-skill-select-bar.is-active {
@@ -116,13 +130,14 @@
 	list-style: none;
 }
 
+/* The rows. The whole row opens the skill, through the name's button. */
 .albert-skill-row {
 	position: relative;
 	display: flex;
-	align-items: center;
+	align-items: flex-start;
 	gap: var(--albert-space-400);
 	margin: 0;
-	padding: var(--albert-space-400);
+	padding: var(--albert-space-400) var(--albert-card-padding);
 }
 
 .albert-skill-row + .albert-skill-row {
@@ -199,6 +214,8 @@
 /* Above the button that covers the row, each with a 44px target around it. */
 .albert-skill-row .components-checkbox-control,
 .albert-skill-row .components-form-toggle {
+	/* Centred on the name's line: both controls are 16px high. */
+	margin-block-start: calc((var(--albert-font-size-card-title) * var(--albert-line-height-snug) - 16px) / 2);
 	position: relative;
 	z-index: 1;
 	flex: none;
