@@ -24,9 +24,8 @@
  * narrow column can trap it. Everywhere without a focus trap, let it portal and
  * let floating-ui do collision handling properly.
  *
- * Server-rendered Albert screens cannot use this and have their own CSS-anchored
- * equivalent (`.albert-tip` in the primitives). That split is by rendering
- * context, not by screen, and it is the only reason two implementations exist.
+ * Server-rendered screens use `Admin\InfoTip` instead. Both take their look from
+ * one set of rules in `albert-primitives.css`.
  */
 import { Button, Dropdown } from '@wordpress/components';
 
@@ -47,6 +46,8 @@ export default function InfoPopover( { label, children, inline = false } ) {
 			focusOnMount={ true }
 			popoverProps={ {
 				placement: 'bottom-start',
+				// Keeps it on a narrow screen when the trigger sits halfway.
+				shift: true,
 				inline,
 				offset: 10,
 				className: 'albert-info__popover',

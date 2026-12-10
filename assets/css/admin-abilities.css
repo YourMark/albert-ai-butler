@@ -451,12 +451,6 @@ code.albert-flyin__card-value {
 	gap: 2px;
 }
 
-/* The info control moved into albert-primitives.css: both React screens use it. */
-
-.albert-info__content p:last-child {
-	margin: 0;
-}
-
 /* "Last used" cell: outcome on the first line, time on the second.
 
    Stacked rather than wrapped. Wrapping only breaks when the text happens not
