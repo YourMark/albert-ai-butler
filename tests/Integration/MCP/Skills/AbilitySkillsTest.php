@@ -8,6 +8,7 @@
 namespace Albert\Tests\Integration\MCP\Skills;
 
 use Albert\Context\SkillIndex;
+use Albert\Core\AbilitiesState;
 use Albert\MCP\Server;
 use Albert\MCP\Skills\AbilitySkills;
 use Albert\MCP\Skills\SkillRegistry;
@@ -42,6 +43,9 @@ class AbilitySkillsTest extends TestCase {
 	 */
 	public function set_up(): void {
 		parent::set_up();
+
+		// Writing is off by default, and a skill about abilities that are all off is not offered.
+		update_option( AbilitiesState::SAVED_OPTION, true );
 		SkillRegistry::reset_cache();
 		add_filter( 'albert/skills/registry', fn( array $skills ): array => $skills + $this->skills );
 	}

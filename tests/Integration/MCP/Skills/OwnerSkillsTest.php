@@ -8,6 +8,7 @@
 namespace Albert\Tests\Integration\MCP\Skills;
 
 use Albert\Context\SkillIndex;
+use Albert\Core\AbilitiesState;
 use Albert\Database\Installer;
 use Albert\MCP\Skills\OwnerSkills;
 use Albert\MCP\Skills\SkillLoader;
@@ -34,6 +35,9 @@ class OwnerSkillsTest extends TestCase {
 	 */
 	public function set_up(): void {
 		parent::set_up();
+
+		// Writing is off by default, and a skill about abilities that are all off is not offered.
+		update_option( AbilitiesState::SAVED_OPTION, true );
 		OwnerSkills::register_post_type();
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
 		$this->fresh();
