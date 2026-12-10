@@ -238,7 +238,8 @@ export default function SkillsApp() {
 					prev.filter( ( item ) => item.slug !== slug )
 				);
 			}
-			setOpenSlug( null );
+			// Unless they closed it and opened another since.
+			setOpenSlug( ( current ) => ( current === slug ? null : current ) );
 			speak( __( 'Skill deleted.', 'albert-ai-butler' ) );
 			returnFocus();
 		},
@@ -250,11 +251,12 @@ export default function SkillsApp() {
 			setUploading( false );
 			// After the dialog has returned focus, so the fly-in can take it.
 			window.requestAnimationFrame( () => {
-				onSaved( row );
+				replaceRow( row );
+				setOpenSlug( ( current ) => current || row.slug );
 				speak( __( 'Skill added.', 'albert-ai-butler' ) );
 			} );
 		},
-		[ onSaved ]
+		[ replaceRow ]
 	);
 
 	// "This site" is always a choice: with no skills of their own yet, it explains how to write one.
@@ -527,6 +529,7 @@ export default function SkillsApp() {
 					onClose={ onCloseFlyIn }
 					onToggle={ onToggle }
 					onSaved={ onSaved }
+					onChanged={ replaceRow }
 					onDeleted={ onDeleted }
 				/>
 			) }

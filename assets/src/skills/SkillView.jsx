@@ -105,7 +105,12 @@ export default function SkillView( {
 					/>
 					<span>{ editedBy( skill.edited ) }</span>
 					{ skill.ownText && ! skill.updated && (
-						<Button variant="link" onClick={ onCompare }>
+						<Button
+							variant="link"
+							onClick={ onCompare }
+							disabled={ busy }
+							accessibleWhenDisabled
+						>
 							{ __( 'Compare', 'albert-ai-butler' ) }
 						</Button>
 					) }
@@ -176,6 +181,8 @@ export default function SkillView( {
 							variant="tertiary"
 							size="compact"
 							onClick={ onCompare }
+							disabled={ busy }
+							accessibleWhenDisabled
 						>
 							{ __( 'Compare', 'albert-ai-butler' ) }
 						</Button>

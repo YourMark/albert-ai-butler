@@ -55,7 +55,8 @@ function madeBy( skill ) {
  * @param {Object}   props.payload   `{ templates, abilities, maxBytes }`.
  * @param {Function} props.onClose   Close handler.
  * @param {Function} props.onToggle  Switch handler (skill, enabled).
- * @param {Function} props.onSaved   Called with a saved row.
+ * @param {Function} props.onSaved   Called with a saved row, to show it.
+ * @param {Function} props.onChanged Called with a row that changed, which may be after the panel closed.
  * @param {Function} props.onDeleted Called with the deleted slug and the row now answering to it, if any.
  * @return {Element} The panel.
  */
@@ -67,12 +68,15 @@ export default function SkillFlyIn( {
 	onClose,
 	onToggle,
 	onSaved,
+	onChanged,
 	onDeleted,
 } ) {
 	const [ mode, setMode ] = useState( skill ? 'read' : 'edit' );
 	const [ version, setVersion ] = useState( null );
 	// A ref, not state: closing right after typing must already see the change.
 	const dirty = useRef( false );
+	// The answer to a save belongs to this panel, so it stays until that is in.
+	const saving = useRef( false );
 	const [ status, setStatus ] = useState( '' );
 	const [ error, setError ] = useState( null );
 	// What to do once the owner agrees to lose unsaved changes.
@@ -100,10 +104,20 @@ export default function SkillFlyIn( {
 		dirty.current = value;
 	}, [] );
 
-	const leave = useCallback(
-		( then ) => ( dirty.current ? setLeaving( () => then ) : then() ),
-		[]
-	);
+	const setSaving = useCallback( ( value ) => {
+		saving.current = value;
+	}, [] );
+
+	const leave = useCallback( ( then ) => {
+		if ( saving.current ) {
+			return;
+		}
+		if ( dirty.current ) {
+			setLeaving( () => then );
+		} else {
+			then();
+		}
+	}, [] );
 
 	const requestClose = useCallback(
 		() => leave( onClose ),
@@ -225,6 +239,7 @@ export default function SkillFlyIn( {
 				onSaved={ saved }
 				onCancel={ () => leave( skill ? () => go( 'read' ) : onClose ) }
 				setDirty={ setDirty }
+				setSaving={ setSaving }
 				render={ render }
 			/>
 		);
@@ -251,7 +266,7 @@ export default function SkillFlyIn( {
 					go( 'edit' );
 				} }
 				onToggle={ onToggle }
-				onChanged={ onSaved }
+				onChanged={ onChanged }
 				onCompare={ () => setComparing( true ) }
 				editRef={ editRef }
 				render={ render }

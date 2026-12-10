@@ -92,6 +92,7 @@ function attention( count ) {
  * @param {Function} props.onSaved   Called with the saved row.
  * @param {Function} props.onCancel  Called on Cancel.
  * @param {Function} props.setDirty  Reports unsaved changes.
+ * @param {Function} props.setSaving Reports a save that is running.
  * @param {Function} props.render    Called with `{ body, footer }` to place in the shell.
  * @return {Element} The rendered shell content.
  */
@@ -106,6 +107,7 @@ export default function SkillForm( {
 	onSaved,
 	onCancel,
 	setDirty,
+	setSaving,
 	render,
 } ) {
 	const [ exampleId, setExampleId ] = useState( startId );
@@ -255,7 +257,9 @@ export default function SkillForm( {
 		}
 
 		setBusy( true );
+		setSaving( true );
 		( skill ? saveSkill( skill.slug, fields ) : createSkill( fields ) )
+			.finally( () => setSaving( false ) )
 			.then( onSaved )
 			.catch( ( err ) => {
 				const field = FIELD_OF[ err?.code ];

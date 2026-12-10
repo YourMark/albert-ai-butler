@@ -120,8 +120,8 @@ export function usedWhenLine( sentence ) {
 		.match( /^(when|before|after|while)\s+(.+)$/is );
 	return match
 		? `Used ${ match[ 1 ].toLowerCase() } ${ match[ 2 ].replace(
-				/^it\b/i,
-				'your assistant'
+				/^it\s/i,
+				'your assistant '
 		  ) }`
 		: sentence;
 }

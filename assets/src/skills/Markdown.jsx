@@ -5,6 +5,7 @@
  * markup or scripts along. Covers what skill texts use: headings, lists,
  * tables, code, bold, italic and links. Anything else is shown as written.
  */
+import { ExternalLink } from '@wordpress/components';
 import { Fragment } from '@wordpress/element';
 
 const FENCE = /^\s*```/;
@@ -37,9 +38,10 @@ function inline( text ) {
 		}
 		const [ , label, url ] = part.match( /^\[([^\]]+)\]\(([^)]+)\)$/ );
 		return /^https?:\/\//i.test( url ) ? (
-			<a key={ index } href={ url }>
+			// In a new tab: the form below a preview may hold unsaved text.
+			<ExternalLink key={ index } href={ url }>
 				{ label }
-			</a>
+			</ExternalLink>
 		) : (
 			label
 		);
