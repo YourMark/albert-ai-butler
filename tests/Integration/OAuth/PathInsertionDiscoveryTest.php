@@ -1,0 +1,101 @@
+<?php
+/**
+ * Integration tests for the path-insertion form of the discovery URLs.
+ *
+ * No rewrite rule covers this form, so only a request through WordPress shows
+ * that it is served without the 404 WordPress set for it, or sent on.
+ *
+ * @package Albert
+ */
+
+namespace Albert\Tests\Integration\OAuth;
+
+use Albert\Tests\TestCase;
+use RuntimeException;
+
+/**
+ * Path-insertion discovery tests.
+ *
+ * @covers \Albert\OAuth\Endpoints\OAuthDiscovery
+ */
+class PathInsertionDiscoveryTest extends TestCase {
+
+	/**
+	 * Use pretty permalinks.
+	 *
+	 * @return void
+	 */
+	public function set_up(): void {
+		parent::set_up();
+
+		$this->set_permalink_structure( '/%postname%/' );
+	}
+
+	/**
+	 * This site's own issuer path is served, not a 404.
+	 *
+	 * @return void
+	 */
+	public function test_own_issuer_path_is_served(): void {
+		$this->go_to( home_url( '/.well-known/oauth-authorization-server/wp-json/albert/v1/oauth' ) );
+
+		$this->assertSame( 'authorization-server', get_query_var( 'albert_oauth_discovery' ) );
+		$this->assertFalse( is_404() );
+	}
+
+	/**
+	 * Requests for another Albert address on the domain, and where each is sent.
+	 *
+	 * @return array<string, array{string, string}>
+	 */
+	public static function other_addresses(): array {
+		$as = '/.well-known/oauth-authorization-server/';
+		$pr = '/.well-known/oauth-protected-resource/';
+
+		return [
+			'subdirectory issuer'          => [ $as . 'payment-demo/wp-json/albert/v1/oauth', '/payment-demo/wp-json/albert/v1/oauth/metadata' ],
+			'subdirectory issuer, slash'   => [ $as . 'payment-demo/wp-json/albert/v1/oauth/', '/payment-demo/wp-json/albert/v1/oauth/metadata' ],
+			'subdirectory resource'        => [ $pr . 'payment-demo/wp-json/albert/v1/mcp', '/payment-demo/wp-json/albert/v1/oauth/resource' ],
+			'language, issuer by endpoint' => [ $as . 'nl/wp-json/albert/v1/mcp', '/nl/wp-json/albert/v1/oauth/metadata' ],
+			'encoded directory name'       => [ $as . 'caf%C3%A9/wp-json/albert/v1/oauth', '/caf%C3%A9/wp-json/albert/v1/oauth/metadata' ],
+			'another host in the path'     => [ $as . '/evil.test/wp-json/albert/v1/oauth', '/evil.test/wp-json/albert/v1/oauth/metadata' ],
+		];
+	}
+
+	/**
+	 * Another Albert address is sent to its own document, on this domain.
+	 *
+	 * @dataProvider other_addresses
+	 *
+	 * @param string $uri      The request URI.
+	 * @param string $expected The path redirected to.
+	 *
+	 * @return void
+	 */
+	public function test_other_address_is_redirected_to_its_own_document( string $uri, string $expected ): void {
+		// Stops before the exit that follows the redirect.
+		add_filter(
+			'wp_redirect',
+			static function ( string $location ): never {
+				throw new RuntimeException( $location ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Read by the test.
+			}
+		);
+
+		$this->expectException( RuntimeException::class );
+		$this->expectExceptionMessageMatches( '#^' . preg_quote( home_url( $expected ), '#' ) . '$#' );
+
+		$this->go_to( home_url( $uri ) );
+	}
+
+	/**
+	 * A path that is not an Albert address is a 404.
+	 *
+	 * @return void
+	 */
+	public function test_path_that_is_not_alberts_is_a_404(): void {
+		$this->go_to( home_url( '/.well-known/oauth-authorization-server/shop/issuer' ) );
+
+		$this->assertSame( '', get_query_var( 'albert_oauth_discovery' ) );
+		$this->assertTrue( is_404() );
+	}
+}
