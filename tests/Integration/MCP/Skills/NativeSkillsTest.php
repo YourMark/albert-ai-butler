@@ -30,7 +30,7 @@ use WP\MCP\Transport\HttpTransport;
 use WP_REST_Request;
 
 /**
- * A 2026-07-28 client that declares the skills extension lists and reads the
+ * A client on 2026-07-28 lists and reads the
  * registry's skills natively; every other client sees what it saw before.
  *
  * Real requests to `/albert/v1/mcp` with a connection's token, through the adapter.
@@ -154,16 +154,18 @@ class NativeSkillsTest extends TestCase {
 	}
 
 	/**
-	 * A 2026-07-28 client that does not declare the extension is not told about it.
+	 * Claude's chat connects without declaring the extension, so the server names it regardless.
 	 *
 	 * @return void
 	 */
-	public function test_discover_leaves_out_the_extension_without_the_client_opting_in(): void {
+	public function test_discover_advertises_the_extension_without_the_client_declaring_it(): void {
 		$response = $this->call( 'server/discover', [], false );
 
 		$this->assertSame( 200, $response['status'] );
-		$this->assertArrayNotHasKey( 'extensions', $response['data']['result']['capabilities'] );
-		$this->assertStringNotContainsString( SkillIndex::CONFLICT_RULE, $response['data']['result']['instructions'] );
+		$this->assertSame( [], $response['data']['result']['capabilities']['extensions'][ NativeSkills::EXTENSION ] );
+		$this->assertStringEndsWith( SkillIndex::CONFLICT_RULE, $response['data']['result']['instructions'] );
+		$this->assertCount( 1, $this->call( 'skills/list', [], false )['data']['result']['skills'] );
+		$this->assertSame( 200, $this->call( 'resources/read', [ 'uri' => self::URI ], false )['status'] );
 	}
 
 	/**

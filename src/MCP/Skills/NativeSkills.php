@@ -24,8 +24,9 @@ use WP_REST_Response;
  * Serves the registry's skills natively to clients on MCP 2026-07-28.
  *
  * The bundled adapter routes a fixed list of methods, so this answers on the
- * REST route after the adapter has: it adds the extension to `server/discover`
- * for a client that declares it, answers `skills/list` and `skills/get` where
+ * REST route after the adapter has: it adds the extension to `server/discover`,
+ * whether or not the client names it (Claude's chat connects without
+ * declaring the extension), answers `skills/list` and `skills/get` where
  * the adapter said "method not found", and answers `resources/read` for an
  * Albert skill's `skill://` URI where the adapter found no resource. Whatever
  * the adapter answers itself is left alone, so a copy that serves skills makes
@@ -134,7 +135,7 @@ class NativeSkills implements Hookable {
 
 		switch ( $message['method'] ) {
 			case 'server/discover':
-				if ( self::client_declares_extension( $params ) && isset( $answer->result->capabilities ) ) {
+				if ( isset( $answer->result->capabilities ) ) {
 					$this->declare_extension( $response, $answer );
 				}
 				return $response;
@@ -244,8 +245,7 @@ class NativeSkills implements Hookable {
 		/**
 		 * Filters whether Albert serves skills natively over MCP.
 		 *
-		 * Only clients on protocol 2026-07-28 that declare the skills extension
-		 * are affected; return false and they get skills the way every other
+		 * Only clients on protocol 2026-07-28 are affected; return false and they get skills the way every other
 		 * client does. The index in the discovery response stays either way.
 		 *
 		 * @since 1.7.0
@@ -302,20 +302,6 @@ class NativeSkills implements Hookable {
 			'method' => $message['method'],
 			'params' => $message['params'],
 		];
-	}
-
-	/**
-	 * Whether the request's client capabilities name the extension.
-	 *
-	 * @param array<string, mixed> $params Request params.
-	 *
-	 * @return bool
-	 * @since 1.7.0
-	 */
-	private static function client_declares_extension( array $params ): bool {
-		$extensions = $params['_meta']['io.modelcontextprotocol/clientCapabilities']['extensions'] ?? null;
-
-		return is_array( $extensions ) && array_key_exists( self::EXTENSION, $extensions );
 	}
 
 	/**
