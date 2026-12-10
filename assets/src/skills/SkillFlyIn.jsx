@@ -13,6 +13,7 @@ import { speak } from '@wordpress/a11y';
 import { __, sprintf } from '@wordpress/i18n';
 import { moreVertical } from '@wordpress/icons';
 import FlyInShell from '../shared/FlyInShell';
+import CompareDialog from './CompareDialog';
 import History from './History';
 import SkillForm from './SkillForm';
 import SkillView from './SkillView';
@@ -77,6 +78,7 @@ export default function SkillFlyIn( {
 	// What to do once the owner agrees to lose unsaved changes.
 	const [ leaving, setLeaving ] = useState( null );
 	const [ deleting, setDeleting ] = useState( false );
+	const [ comparing, setComparing ] = useState( false );
 	const editRef = useRef( null );
 	const wasReading = useRef( mode === 'read' );
 
@@ -250,6 +252,7 @@ export default function SkillFlyIn( {
 				} }
 				onToggle={ onToggle }
 				onChanged={ onSaved }
+				onCompare={ () => setComparing( true ) }
 				editRef={ editRef }
 				render={ render }
 			/>
@@ -279,6 +282,12 @@ export default function SkillFlyIn( {
 						'albert-ai-butler'
 					) }
 				</ConfirmDialog>
+			) }
+			{ comparing && (
+				<CompareDialog
+					skill={ skill }
+					onClose={ () => setComparing( false ) }
+				/>
 			) }
 			{ deleting && (
 				<ConfirmDialog

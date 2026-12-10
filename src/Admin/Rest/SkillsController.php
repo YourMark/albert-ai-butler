@@ -206,6 +206,16 @@ class SkillsController implements Hookable {
 
 		register_rest_route(
 			$namespace,
+			self::SLUG . '/compare',
+			[
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => [ $this, 'compare' ],
+				'permission_callback' => $read,
+			]
+		);
+
+		register_rest_route(
+			$namespace,
 			self::SLUG . '/history',
 			[
 				'methods'             => WP_REST_Server::READABLE,
@@ -486,7 +496,7 @@ class SkillsController implements Hookable {
 
 		$original = SkillRegistry::original( $slug );
 		if ( ! $original instanceof Skill || ! OwnerSkills::keep( $slug, OwnerSkills::digest( $original->body() ) ) ) {
-			return new WP_Error( 'albert_skill_not_customised', __( 'You have not edited this skill.', 'albert-ai-butler' ), [ 'status' => 404 ] );
+			return self::not_edited();
 		}
 		SkillUpdates::accept( $slug );
 
@@ -591,6 +601,39 @@ class SkillsController implements Hookable {
 						'abilities' => $version['abilities'] ?? ( $original !== null ? $original->abilities() : [] ),
 					],
 					OwnerSkills::history( $own ? 'owner' : 'customised', $slug )
+				),
+			]
+		);
+	}
+
+	/**
+	 * GET /skills/{slug}/compare: the owner's text beside its maker's, as WordPress compares revisions.
+	 *
+	 * @param WP_REST_Request<array<string, mixed>> $request The request.
+	 *
+	 * @return WP_REST_Response|WP_Error `diff`: an HTML table, empty when the texts are the same.
+	 * @since 1.7.0
+	 */
+	public function compare( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$slug     = (string) $request->get_param( 'slug' );
+		$skill    = SkillRegistry::get( $slug );
+		$original = SkillRegistry::original( $slug );
+		if ( $skill === null || ! $original instanceof Skill || ! ( OwnerSkills::edits()[ $slug ]['own_text'] ?? false ) ) {
+			return self::not_edited();
+		}
+
+		return rest_ensure_response(
+			[
+				'diff' => wp_text_diff(
+					$skill->body(),
+					$original->body(),
+					[
+						'title_left'             => esc_html__( 'Your text', 'albert-ai-butler' ),
+						/* translators: %s: who made the skill, e.g. "Albert". */
+						'title_right'            => esc_html( sprintf( __( '%s’s version', 'albert-ai-butler' ), $original->source() ) ),
+						'leading_context_lines'  => 2,
+						'trailing_context_lines' => 2,
+					]
 				),
 			]
 		);
@@ -715,6 +758,16 @@ class SkillsController implements Hookable {
 			__( 'Which skills are on is set in code on this site, so it cannot be changed here.', 'albert-ai-butler' ),
 			[ 'status' => 409 ]
 		);
+	}
+
+	/**
+	 * The error for a skill whose text the owner did not change.
+	 *
+	 * @return WP_Error
+	 * @since 1.7.0
+	 */
+	private static function not_edited(): WP_Error {
+		return new WP_Error( 'albert_skill_not_customised', __( 'You have not edited this skill.', 'albert-ai-butler' ), [ 'status' => 404 ] );
 	}
 
 	/**

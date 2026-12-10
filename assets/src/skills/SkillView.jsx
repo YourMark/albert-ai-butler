@@ -47,6 +47,7 @@ function editedBy( edited ) {
  * @param {Function} props.onEdit    Opens the form.
  * @param {Function} props.onToggle  Switch handler (skill, enabled).
  * @param {Function} props.onChanged Called with the row after restoring or keeping.
+ * @param {Function} props.onCompare Shows the owner's text beside the maker's.
  * @param {Object}   props.editRef   Ref for the Edit button, where focus returns.
  * @param {Function} props.render    Called with `{ body, footer }` to place in the shell.
  * @return {Element} The rendered shell content.
@@ -58,6 +59,7 @@ export default function SkillView( {
 	onEdit,
 	onToggle,
 	onChanged,
+	onCompare,
 	editRef,
 	render,
 } ) {
@@ -102,6 +104,11 @@ export default function SkillView( {
 						aria-hidden="true"
 					/>
 					<span>{ editedBy( skill.edited ) }</span>
+					{ skill.ownText && ! skill.updated && (
+						<Button variant="link" onClick={ onCompare }>
+							{ __( 'Compare', 'albert-ai-butler' ) }
+						</Button>
+					) }
 				</p>
 			) }
 
@@ -164,6 +171,13 @@ export default function SkillView( {
 							accessibleWhenDisabled
 						>
 							{ __( 'Keep mine', 'albert-ai-butler' ) }
+						</Button>
+						<Button
+							variant="tertiary"
+							size="compact"
+							onClick={ onCompare }
+						>
+							{ __( 'Compare', 'albert-ai-butler' ) }
 						</Button>
 					</div>
 				</section>

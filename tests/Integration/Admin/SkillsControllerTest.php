@@ -301,6 +301,34 @@ class SkillsControllerTest extends TestCase {
 	}
 
 	/**
+	 * Compare shows only the lines that differ, escaped, and only for a text the owner changed.
+	 *
+	 * @return void
+	 */
+	public function test_compare(): void {
+		$route = '/albert/v1/skills/test-guide/compare';
+		$this->assertSame( 404, $this->call( 'GET', $route )->get_status() );
+
+		$this->save( 'test-guide', [ 'title' => 'Only a new name' ] );
+		$this->assertFalse( $this->row( 'test-guide' )['ownText'] );
+		$this->assertSame( 404, $this->call( 'GET', $route )->get_status() );
+
+		$far            = implode( "\n", array_map( static fn( int $n ): string => "Shared line {$n}.", range( 1, 9 ) ) );
+		$this->original = "{$far}\nAlbert's better text.";
+		$this->fresh();
+		$this->save( 'test-guide', [ 'body' => "{$far}\nMine <script>alert( 1 )</script>" ] );
+
+		$this->assertTrue( $this->row( 'test-guide' )['ownText'] );
+		$diff = $this->call( 'GET', $route )->get_data()['diff'];
+		$this->assertStringContainsString( 'Your text', $diff );
+		$this->assertStringContainsString( 'Test Add-on', $diff );
+		$this->assertStringContainsString( 'better', $diff );
+		$this->assertStringContainsString( 'Shared line 9.', $diff );
+		$this->assertStringNotContainsString( 'Shared line 1.', $diff );
+		$this->assertStringNotContainsString( '<script', $diff );
+	}
+
+	/**
 	 * History lists the saved versions, newest first, the current one marked.
 	 *
 	 * @return void
@@ -607,6 +635,7 @@ class SkillsControllerTest extends TestCase {
 		);
 		$this->assertSame( 403, $this->call( 'POST', '/albert/v1/skills/test-guide/content', self::CONTENT )->get_status() );
 		$this->assertSame( 403, $this->call( 'GET', '/albert/v1/skills/test-guide/download' )->get_status() );
+		$this->assertSame( 403, $this->call( 'GET', '/albert/v1/skills/test-guide/compare' )->get_status() );
 	}
 
 	/**

@@ -130,6 +130,16 @@ export function fetchHistory( slug ) {
 }
 
 /**
+ * The owner's text compared with its maker's.
+ *
+ * @param {string} slug The skill.
+ * @return {Promise<Object>} `{ diff }`, an HTML table; empty when the texts are the same.
+ */
+export function compareSkill( slug ) {
+	return apiFetch( { path: skillPath( slug, 'compare' ) } );
+}
+
+/**
  * Save a skill as a `.md` file in the browser.
  *
  * @param {string} slug The skill.

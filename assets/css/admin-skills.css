@@ -669,6 +669,25 @@
 	color: var(--albert-color-text-muted);
 }
 
+/* Compare: WordPress's own diff table, kept two columns wide on a phone. */
+.albert-skill-compare {
+	overflow-x: auto;
+}
+
+.albert-skill-compare table.diff {
+	min-inline-size: 36rem;
+}
+
+.albert-skill-compare table.diff :is(th, td) {
+	text-align: start;
+	word-break: normal;
+	overflow-wrap: anywhere;
+}
+
+.albert-skill-compare table.diff th {
+	font-weight: var(--albert-font-weight-semibold);
+}
+
 /* Upload: the chosen file and what Albert read from it. */
 .albert-upload__picker {
 	display: flex;

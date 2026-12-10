@@ -152,7 +152,8 @@ class SkillsPayload {
 	 * Normalise one skill into a row.
 	 *
 	 * `body` is what the assistant reads. `edited` says who changed Albert's
-	 * or an add-on's skill on this site, and when; `updated` that its maker
+	 * or an add-on's skill on this site, and when; `ownText` that they changed
+	 * its text and not only its name or links; `updated` that its maker
 	 * changed the text since the owner wrote their own, `changed` how, and
 	 * `version` the number of the maker's current text.
 	 *
@@ -170,6 +171,7 @@ class SkillsPayload {
 		$is_own   = in_array( $slug, $own ?? self::own_slugs(), true );
 		$original = $is_own ? null : SkillRegistry::original( $slug );
 		$edit     = $is_own ? null : ( ( $edits ?? OwnerSkills::edits() )[ $slug ] ?? null );
+		$own_text = $edit !== null && $original instanceof Skill && $edit['own_text'];
 
 		return [
 			'slug'      => $slug,
@@ -183,7 +185,8 @@ class SkillsPayload {
 			'status'    => $status['label'],
 			'body'      => $skill->body(),
 			'edited'    => $edit !== null ? OwnerSkills::last_edit( $slug ) : null,
-			'updated'   => $edit !== null && $original instanceof Skill && $edit['own_text'] && $edit['original'] !== OwnerSkills::digest( $original->body() ),
+			'ownText'   => $own_text,
+			'updated'   => $own_text && $edit['original'] !== OwnerSkills::digest( $original->body() ),
 			'changed'   => $original instanceof Skill ? $original->changed() : '',
 			'version'   => $original instanceof Skill ? $original->version() : '',
 			'editable'  => OwnerSkills::editable( $skill ),
