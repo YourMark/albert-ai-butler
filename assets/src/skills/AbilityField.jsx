@@ -1,5 +1,5 @@
 /**
- * Picks the abilities a skill is always read before.
+ * Picks the abilities a skill is sent along with.
  *
  * A list that opens in the form itself, not over it: with this many choices
  * a popover would be cut off at the bottom of the panel.
@@ -76,7 +76,7 @@ export default function AbilityField( { abilities, linked, value, onChange } ) {
 		<div className="albert-skill-form__field">
 			<span className="albert-skill-form__label" id={ `${ id }-label` }>
 				{ __(
-					'Always read before these abilities (optional)',
+					'Send along with these abilities (optional)',
 					'albert-ai-butler'
 				) }
 			</span>
@@ -240,7 +240,7 @@ export default function AbilityField( { abilities, linked, value, onChange } ) {
 
 			<p className="albert-skill-form__hint" id={ `${ id }-hint` }>
 				{ __(
-					'Your assistant normally decides for itself when to read this skill. Pick abilities here and Albert makes sure it reads the skill every time it uses one of them.',
+					'Your assistant decides for itself when to read a skill. Pick abilities here and Albert brings up this skill when your assistant looks up how to use one of them.',
 					'albert-ai-butler'
 				) }
 			</p>

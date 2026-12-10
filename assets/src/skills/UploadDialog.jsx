@@ -149,7 +149,7 @@ export default function UploadDialog( { maxBytes, onAdded, onClose } ) {
 							<>
 								<dt>
 									{ __(
-										'Always read before',
+										'Sent along with',
 										'albert-ai-butler'
 									) }
 								</dt>

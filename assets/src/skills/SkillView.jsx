@@ -163,7 +163,7 @@ export default function SkillView( {
 			{ skill.abilities.length > 0 && (
 				<Section
 					title={ __(
-						'Always read before these abilities',
+						'Sent along with these abilities',
 						'albert-ai-butler'
 					) }
 				>
@@ -172,12 +172,6 @@ export default function SkillView( {
 							<li key={ ability.id }>{ ability.label }</li>
 						) ) }
 					</ul>
-					<p className="albert-skill-form__hint">
-						{ __(
-							'Albert makes sure your assistant reads this skill every time it uses one of them.',
-							'albert-ai-butler'
-						) }
-					</p>
 				</Section>
 			) }
 
