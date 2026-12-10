@@ -250,6 +250,39 @@ class SkillFileParserTest extends TestCase {
 	}
 
 	/**
+	 * A ` #` inside quotes or brackets is text; after them, or in plain text, it starts a comment.
+	 *
+	 * @return void
+	 */
+	public function test_tells_a_comment_from_a_hash_in_a_value(): void {
+		$cases = [
+			'"Use # for headings" # note'    => 'Use # for headings',
+			"'It''s # here' # isn't it"      => "It's # here",
+			'"A \\"quoted # word\\"" # note' => 'A "quoted # word"',
+			"Don't guess # it's a note"      => "Don't guess",
+			'C#sharp'                        => 'C#sharp',
+		];
+		foreach ( $cases as $raw => $expected ) {
+			$this->assertSame( $expected, ( new SkillFileParser() )->parse( "---\nname: x\ndescription: {$raw}\n---\nBody" )['description'], (string) $raw );
+		}
+
+		$arguments = ( new SkillFileParser() )->parse( "---\nname: x\narguments: [{\"name\":\"a # b\"}] # note\n---\nBody" )['arguments'];
+		$this->assertSame( [ [ 'name' => 'a # b' ] ], $arguments );
+	}
+
+	/**
+	 * A hostile line is read in linear time: it took seconds with a lookahead per ` #`.
+	 *
+	 * @return void
+	 */
+	public function test_a_line_of_hashes_is_read_at_once(): void {
+		$start = microtime( true );
+		( new SkillFileParser() )->parse( "---\nname: x\ndescription: 'a" . str_repeat( ' #', 16000 ) . "\n---\nBody" );
+
+		$this->assertLessThan( 0.5, microtime( true ) - $start );
+	}
+
+	/**
 	 * Folded and literal block values, and plain values on several lines, are read whole.
 	 *
 	 * @return void

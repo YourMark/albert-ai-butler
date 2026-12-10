@@ -32,8 +32,9 @@ class SkillFileParser {
 	 * Recognises `name`, `description`, an optional `arguments` block, and
 	 * Albert's own keys under `metadata` (the spec's extension point):
 	 * `requires`, `abilities`, `priority`, and for the Skills screen `title`,
-	 * `used_when`, `changed` and `version`. A top-level `requires` still works. When no valid frontmatter fence is present, the whole input is
-	 * treated as the body and the field keys are returned empty.
+	 * `used_when`, `changed` and `version`. A top-level `requires` still works.
+	 * When no valid frontmatter fence is present, the whole input is treated as
+	 * the body and the field keys are returned empty.
 	 *
 	 * @param string $contents The raw file contents.
 	 *
@@ -114,7 +115,7 @@ class SkillFileParser {
 			}
 
 			// A trailing comment, outside quotes: `requires: woocommerce # note`.
-			$line = (string) preg_replace( '/\s+#(?=(?:[^"\']|"[^"]*"|\'[^\']*\')*$).*$/', '', $line );
+			$line = self::strip_comment( $line );
 
 			if ( preg_match( '/^([A-Za-z0-9_-]+)\s*:\s*(.*)$/', $line, $pair ) ) {
 				$key = strtolower( $pair[1] );
@@ -167,6 +168,22 @@ class SkillFileParser {
 			'priority'    => is_string( $priority ) && is_numeric( $priority ) ? (int) $priority : null,
 			'arguments'   => is_string( $top['arguments'] ?? null ) ? $this->parse_arguments( $top['arguments'] ) : [],
 		];
+	}
+
+	/**
+	 * A line without its trailing comment.
+	 *
+	 * A value in quotes or brackets is passed over whole, so a ` #` inside it stays.
+	 *
+	 * @param string $line One frontmatter line.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	private static function strip_comment( string $line ): string {
+		$value = '"(?:[^"\\\\]++|\\\\.)*+"|\'(?:[^\']++|\'\')*+\'|\[.*\]';
+
+		return rtrim( preg_replace( '/^((?>\s*(?:-\s+)?(?:[\w.-]+\s*:)?\s*(?:' . $value . ')?).*?)\s#.*$/', '$1', $line ) ?? $line );
 	}
 
 	/**
