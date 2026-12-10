@@ -12,6 +12,7 @@
 namespace Albert\Admin\Rest;
 
 use Albert\Admin\SkillsPayload;
+use Albert\Admin\SkillUpdates;
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\Core\AbilitiesRegistry;
 use Albert\Core\Plugin;
@@ -487,6 +488,7 @@ class SkillsController implements Hookable {
 		if ( ! $original instanceof Skill || ! OwnerSkills::keep( $slug, OwnerSkills::digest( $original->body() ) ) ) {
 			return new WP_Error( 'albert_skill_not_customised', __( 'You have not edited this skill.', 'albert-ai-butler' ), [ 'status' => 404 ] );
 		}
+		SkillUpdates::accept( $slug );
 
 		return self::row( $slug );
 	}

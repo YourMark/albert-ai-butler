@@ -377,6 +377,11 @@
 	vertical-align: top;
 }
 
+/* The panel's own gap separates it from what follows. */
+.albert-skill-edited.albert-skill-edited {
+	margin: 0;
+}
+
 /* Its maker has a newer version than the one the owner edited. */
 .albert-skill-update {
 	padding: var(--albert-space-400);

@@ -93,6 +93,7 @@ class Skill {
 	 * @param string                           $title     Name in plain words, for people.
 	 * @param string                           $used_when When an assistant uses it, in one sentence for people.
 	 * @param string                           $changed   What the latest version of its text changed, in one sentence for people.
+	 * @param string                           $version   Its maker's version number, raised with every released change.
 	 *
 	 * @since 1.4.0
 	 * @since 1.7.0 Added the parameters from `$abilities` on.
@@ -110,7 +111,8 @@ class Skill {
 		private readonly array $arguments = [],
 		private readonly string $title = '',
 		private readonly string $used_when = '',
-		private readonly string $changed = ''
+		private readonly string $changed = '',
+		private readonly string $version = ''
 	) {
 	}
 
@@ -157,7 +159,8 @@ class Skill {
 			isset( $definition['arguments'] ) && is_array( $definition['arguments'] ) ? array_values( array_filter( $definition['arguments'], 'is_array' ) ) : [],
 			is_string( $definition['title'] ?? null ) ? trim( $definition['title'] ) : '',
 			is_string( $definition['used_when'] ?? null ) ? trim( $definition['used_when'] ) : '',
-			is_string( $definition['changed'] ?? null ) ? trim( $definition['changed'] ) : ''
+			is_string( $definition['changed'] ?? null ) ? trim( $definition['changed'] ) : '',
+			is_scalar( $definition['version'] ?? null ) ? trim( (string) $definition['version'] ) : ''
 		);
 	}
 
@@ -199,6 +202,16 @@ class Skill {
 	 */
 	public function changed(): string {
 		return $this->changed;
+	}
+
+	/**
+	 * The maker's version number, or an empty string when they gave none.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	public function version(): string {
+		return $this->version;
 	}
 
 	/**

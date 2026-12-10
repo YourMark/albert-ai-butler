@@ -406,7 +406,7 @@ class OwnerSkills implements Hookable {
 	 *
 	 * @param string $slug The registered skill.
 	 *
-	 * @return array{date: string, by: string, you: bool}|null Null when the owner has no edit of it.
+	 * @return array{date: string, by: string}|null Null when the owner has no edit of it.
 	 * @since 1.7.0
 	 */
 	public static function last_edit( string $slug ): ?array {
@@ -415,13 +415,11 @@ class OwnerSkills implements Hookable {
 			return null;
 		}
 
-		$editor_id = (int) get_post_meta( $post->ID, '_edit_last', true );
-		$editor    = get_userdata( $editor_id );
+		$editor = get_userdata( (int) get_post_meta( $post->ID, '_edit_last', true ) );
 
 		return [
 			'date' => self::date( $post ),
 			'by'   => $editor instanceof \WP_User ? $editor->display_name : '',
-			'you'  => $editor_id > 0 && $editor_id === get_current_user_id(),
 		];
 	}
 

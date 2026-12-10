@@ -2,6 +2,7 @@
 name: block-editor
 description: How to read and write WordPress block-editor content with Albert's structured block format. Read this before creating or editing posts and pages.
 metadata:
+  version: "1"
   title: "Block editor"
   used_when: "When it creates or edits posts and pages."
   requires: "block_editor"

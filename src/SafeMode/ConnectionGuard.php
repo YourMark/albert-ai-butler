@@ -69,6 +69,8 @@ class ConnectionGuard implements Hookable {
 		'albert_site_location',
 		// An assistant that edits its own guidance keeps an injected instruction.
 		'albert_disabled_skills',
+		// Rewriting it would hide that a skill changed.
+		'albert_skill_versions',
 		// Deleting or rewinding these re-runs migrations and rewrite flushes.
 		'albert_installed_version',
 		'albert_db_version',

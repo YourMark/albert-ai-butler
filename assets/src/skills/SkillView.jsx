@@ -5,11 +5,37 @@ import { Button, ToggleControl } from '@wordpress/components';
 import { useState } from '@wordpress/element';
 import { speak } from '@wordpress/a11y';
 import { __, sprintf } from '@wordpress/i18n';
+import { dateI18n, getSettings } from '@wordpress/date';
 import { Section } from '../shared/FlyInShell';
 import InfoPopover from '../shared/InfoPopover';
 import Markdown from './Markdown';
 import { errorMessage, notOffered } from './parts';
 import { keepEdit, restoreSkill } from './api';
+
+/**
+ * Who edited the skill on this site, and when.
+ *
+ * @param {Object} edited `{ by, date }`; `by` is empty when that account is gone.
+ * @return {string} The sentence.
+ */
+function editedBy( edited ) {
+	const date = dateI18n( getSettings().formats.date, edited.date );
+	return edited.by
+		? sprintf(
+				/* translators: 1: a person's name; 2: a date. */
+				__(
+					'This skill was edited by %1$s on %2$s.',
+					'albert-ai-butler'
+				),
+				edited.by,
+				date
+		  )
+		: sprintf(
+				/* translators: %s: a date. */
+				__( 'This skill was edited on %s.', 'albert-ai-butler' ),
+				date
+		  );
+}
 
 /**
  * Render the skill.
@@ -69,17 +95,37 @@ export default function SkillView( {
 				</div>
 			) }
 
+			{ skill.edited && (
+				<p className="albert-hint albert-hint--info albert-skill-edited">
+					<span
+						className="dashicons dashicons-edit"
+						aria-hidden="true"
+					/>
+					<span>{ editedBy( skill.edited ) }</span>
+				</p>
+			) }
+
 			{ editable && skill.updated && (
 				<section className="albert-skill-update">
 					<h3 className="albert-skill-update__title">
-						{ sprintf(
-							/* translators: %s: who made the skill, e.g. "Albert". */
-							__(
-								'%s has a new version of this skill',
-								'albert-ai-butler'
-							),
-							skill.source
-						) }
+						{ skill.version
+							? sprintf(
+									/* translators: 1: who made the skill, e.g. "Albert"; 2: a version number. */
+									__(
+										'%1$s has a new version of this skill: version %2$s',
+										'albert-ai-butler'
+									),
+									skill.source,
+									skill.version
+							  )
+							: sprintf(
+									/* translators: %s: who made the skill, e.g. "Albert". */
+									__(
+										'%s has a new version of this skill',
+										'albert-ai-butler'
+									),
+									skill.source
+							  ) }
 					</h3>
 					<p>
 						{ skill.changed && `${ skill.changed } ` }

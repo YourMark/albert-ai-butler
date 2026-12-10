@@ -98,7 +98,7 @@ class SkillRegistry {
 		 * For people, on the Skills screen: `title`, the name in plain words;
 		 * `used_when`, one sentence such as "When it changes a menu.";
 		 * `changed`, what the latest version of the text changed, shown to an
-		 * owner who edited it.
+		 * owner who edited it; `version`, its number, raised with every change.
 		 *
 		 * Preconditions are declared, not evaluated here: this filter runs long
 		 * before discovery, and a condition answered at registration time would
@@ -108,7 +108,7 @@ class SkillRegistry {
 		 * registering the same slug.
 		 *
 		 * @since 1.4.0
-		 * @since 1.7.0 Added the `abilities`, `priority`, `title`, `used_when` and `changed` keys.
+		 * @since 1.7.0 Added the `abilities`, `priority`, `title`, `used_when`, `changed` and `version` keys.
 		 *
 		 * @param array<string, array<string, mixed>> $definitions Skill definitions, keyed by slug.
 		 */
@@ -454,6 +454,7 @@ class SkillRegistry {
 			'title'     => $parsed['title'],
 			'used_when' => $parsed['used_when'],
 			'changed'   => $parsed['changed'],
+			'version'   => $parsed['version'],
 			'source'    => $source,
 		];
 	}

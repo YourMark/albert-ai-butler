@@ -147,6 +147,37 @@ class SkillRegistryTest extends TestCase {
 	}
 
 	/**
+	 * A bundled skill never changes without a new version, or owners are not told.
+	 *
+	 * Failing? Raise `version` in the skill's metadata, say what changed in
+	 * `changed`, and update the line here. Until the version listed here is
+	 * released, updating the hash alone is enough.
+	 *
+	 * @return void
+	 */
+	public function test_bundled_skills_change_only_with_a_new_version(): void {
+		$recorded = [
+			'block-editor'   => [ '1', '3de8c374399121fe3332129184d141c565ffb1ea18f96bc7cdc5d6d9df7c5635' ],
+			'media-alt-text' => [ '1', 'feacf7530b90ea71574fe1f838d332719f2c783fdacccbbac42c528f8fc8e794' ],
+			'menus'          => [ '1', 'd0201732870e144cc1862b5d17b39f39dc9871c8cec4c4aaa94008893aafba16' ],
+			'safe-changes'   => [ '1', '5d0128708a860f362af3d6a7a84a6ddd3eaf3bf0f12e09a952535de9090d084a' ],
+		];
+
+		$found = [];
+		foreach ( (array) glob( ALBERT_PLUGIN_DIR . 'skills/*/SKILL.md' ) as $file ) {
+			$slug           = basename( dirname( (string) $file ) );
+			$skill          = SkillRegistry::get( $slug );
+			$found[ $slug ] = [ $skill->version(), hash_file( 'sha256', (string) $file ) ];
+
+			if ( $skill->version() !== '1' ) {
+				$this->assertNotSame( '', $skill->changed(), "{$slug}: say what version {$skill->version()} changed in `metadata.changed`; the owner reads it." );
+			}
+		}
+
+		$this->assertSame( $recorded, $found );
+	}
+
+	/**
 	 * The prompts list names exactly the skills the index names.
 	 *
 	 * @return void

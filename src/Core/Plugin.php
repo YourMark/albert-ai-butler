@@ -101,6 +101,7 @@ use Albert\Admin\Settings;
 use Albert\Settings\Overrides as SettingsOverrides;
 use Albert\Settings\Storage as SettingsStorage;
 use Albert\Admin\SkillsPage;
+use Albert\Admin\SkillUpdates;
 use Albert\Cron\AllowedUserExpiry;
 use Albert\Cron\ConnectionRetentionSweep;
 use Albert\Cron\PendingActionSweep;
@@ -346,6 +347,9 @@ class Plugin {
 			// Addon submenu pages (registered via filter — see Menu for ordering).
 			add_action( 'admin_menu', [ $this, 'register_addon_admin_pages' ], Menu::POSITION_ADDONS );
 		}
+
+		// Says when an update of Albert changed one of its skills. Also hears the Skills screen's REST writes.
+		( new SkillUpdates() )->register_hooks();
 
 		// Register the abilities REST controller (data + toggles for the admin screen).
 		( new AbilitiesController() )->register_hooks();

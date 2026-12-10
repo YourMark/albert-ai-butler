@@ -153,7 +153,8 @@ class SkillsPayload {
 	 *
 	 * `body` is what the assistant reads. `edited` says who changed Albert's
 	 * or an add-on's skill on this site, and when; `updated` that its maker
-	 * changed the text since the owner wrote their own, and `changed` how.
+	 * changed the text since the owner wrote their own, `changed` how, and
+	 * `version` the number of the maker's current text.
 	 *
 	 * @param Skill                                    $skill The skill.
 	 * @param list<string>|null                        $own   The owner's skill slugs; read when null.
@@ -184,6 +185,7 @@ class SkillsPayload {
 			'edited'    => $edit !== null ? OwnerSkills::last_edit( $slug ) : null,
 			'updated'   => $edit !== null && $original instanceof Skill && $edit['own_text'] && $edit['original'] !== OwnerSkills::digest( $original->body() ),
 			'changed'   => $original instanceof Skill ? $original->changed() : '',
+			'version'   => $original instanceof Skill ? $original->version() : '',
 			'editable'  => OwnerSkills::editable( $skill ),
 			'conflict'  => $is_own ? SkillRegistry::shadowed_by( $slug ) : null,
 			'abilities' => array_map(

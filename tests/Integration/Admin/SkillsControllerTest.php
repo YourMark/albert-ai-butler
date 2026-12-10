@@ -208,7 +208,7 @@ class SkillsControllerTest extends TestCase {
 		$this->assertSame( 'All mine.', $row['body'] );
 		$this->assertSame( 'Our guide', $row['title'] );
 		$this->assertSame( [ 'albert/create-post' ], array_column( $row['abilities'], 'id' ) );
-		$this->assertTrue( $row['edited']['you'] );
+		$this->assertSame( wp_get_current_user()->display_name, $row['edited']['by'] );
 		$this->assertFalse( $row['updated'] );
 		$this->assertFalse( $row['own'] );
 

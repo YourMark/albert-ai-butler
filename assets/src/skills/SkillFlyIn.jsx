@@ -11,7 +11,6 @@ import {
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { speak } from '@wordpress/a11y';
 import { __, sprintf } from '@wordpress/i18n';
-import { dateI18n, getSettings } from '@wordpress/date';
 import { moreVertical } from '@wordpress/icons';
 import FlyInShell from '../shared/FlyInShell';
 import History from './History';
@@ -21,7 +20,7 @@ import { errorMessage } from './parts';
 import { deleteOwnSkill, downloadSkill } from './api';
 
 /**
- * Who made the skill, and who edited it here and when.
+ * Who made the skill, and its version.
  *
  * @param {Object} skill The skill row.
  * @return {string} The line.
@@ -30,30 +29,18 @@ function madeBy( skill ) {
 	if ( skill.own ) {
 		return __( 'Made on this site', 'albert-ai-butler' );
 	}
-	if ( ! skill.edited ) {
-		return sprintf(
-			/* translators: %s: who made the skill, e.g. "Albert". */
-			__( 'Made by %s', 'albert-ai-butler' ),
-			skill.source
-		);
-	}
-	const date = dateI18n( getSettings().formats.date, skill.edited.date );
-	return skill.edited.you || ! skill.edited.by
+	// Not while their edit is based on an older version than the maker's.
+	return skill.version && ! skill.updated
 		? sprintf(
-				/* translators: 1: who made the skill, e.g. "Albert"; 2: a date. */
-				__( 'Made by %1$s, edited by you on %2$s', 'albert-ai-butler' ),
+				/* translators: 1: who made the skill, e.g. "Albert"; 2: a version number. */
+				__( 'Made by %1$s, version %2$s', 'albert-ai-butler' ),
 				skill.source,
-				date
+				skill.version
 		  )
 		: sprintf(
-				/* translators: 1: who made the skill, e.g. "Albert"; 2: a person's name; 3: a date. */
-				__(
-					'Made by %1$s, edited by %2$s on %3$s',
-					'albert-ai-butler'
-				),
-				skill.source,
-				skill.edited.by,
-				date
+				/* translators: %s: who made the skill, e.g. "Albert". */
+				__( 'Made by %s', 'albert-ai-butler' ),
+				skill.source
 		  );
 }
 

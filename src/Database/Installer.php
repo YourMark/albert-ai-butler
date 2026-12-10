@@ -62,6 +62,7 @@ class Installer {
 		'albert_abilities_saved',
 		'albert_known_abilities',
 		'albert_disabled_skills',
+		'albert_skill_versions',
 		'albert_client_diagnostics',
 		'albert_abilities_view_mode',
 		'albert_rewrite_version',
