@@ -569,10 +569,6 @@ code.albert-flyin__card-value {
 	padding-inline-start: var(--albert-card-padding);
 }
 
-.albert-abilities__card .dataviews-view-table tr > :last-child {
-	padding-inline-end: var(--albert-card-padding);
-}
-
 .albert-abilities__card .dataviews-view-list .dataviews-view-list__item-wrapper.dataviews-view-list__item-wrapper {
 	padding-inline: var(--albert-card-padding);
 }
