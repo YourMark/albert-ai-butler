@@ -339,30 +339,37 @@ export default function SkillsApp() {
 						{ __( 'Skills', 'albert-ai-butler' ) }
 					</h1>
 					<p className="albert-page__description">
-						{ createInterpolateElement(
-							__(
-								'A skill is a short guide for your AI assistant, for one kind of task. For example: how you write product pages. Your assistant reads it when that task comes up. Things it should always know belong in <a>Context</a>.',
-								'albert-ai-butler'
-							),
-							// eslint-disable-next-line jsx-a11y/anchor-has-content -- Filled by createInterpolateElement.
-							{ a: <a href="admin.php?page=albert-context" /> }
+						{ __(
+							'Teach your AI assistant how you want a task done, like writing a product page.',
+							'albert-ai-butler'
 						) }{ ' ' }
 						<InfoPopover
 							label={ __(
-								'More about skills',
+								'What is a skill?',
 								'albert-ai-butler'
 							) }
 						>
+							<h2>
+								{ __( 'What is a skill?', 'albert-ai-butler' ) }
+							</h2>
 							<p>
 								{ __(
-									'A skill only tells your assistant how to do something. What it is allowed to do is set on the Abilities screen.',
+									'A short guide for one kind of task. Your assistant reads it only when that task comes up.',
 									'albert-ai-butler'
 								) }
 							</p>
 							<p>
-								{ __(
-									'You can change every skill, also the ones Albert made. Assistants can read skills, never change them.',
-									'albert-ai-butler'
+								{ createInterpolateElement(
+									__(
+										'Something your assistant should always know, like who your customers are, belongs in <a>Context</a>.',
+										'albert-ai-butler'
+									),
+									// eslint-disable-next-line jsx-a11y/anchor-has-content -- Filled by createInterpolateElement.
+									{
+										a: (
+											<a href="admin.php?page=albert-context" />
+										),
+									}
 								) }
 							</p>
 						</InfoPopover>
