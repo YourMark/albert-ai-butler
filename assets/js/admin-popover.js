@@ -30,8 +30,11 @@
 		var shift = Math.min(0, width - margin - box.right) || Math.max(0, margin - box.left);
 		if (shift) popover.style.setProperty('--albert-tip-shift', shift + 'px');
 
+		// Core's toolbar covers the top of the screen, except on phones, where it scrolls away.
+		var bar = document.getElementById('wpadminbar');
+		var top = bar && getComputedStyle(bar).position === 'fixed' ? bar.offsetHeight : 0;
 		var trigger = popover.previousElementSibling.getBoundingClientRect();
-		if (box.bottom > window.innerHeight && trigger.top > box.height + margin) {
+		if (box.bottom > window.innerHeight && trigger.top - top > box.height + margin) {
 			popover.classList.add('is-above');
 		}
 	}
@@ -53,6 +56,11 @@
 		if (!e.target.closest('.albert-tip__popover')) {
 			closeAll();
 		}
+	});
+
+	window.addEventListener('resize', function() {
+		var open = document.querySelector(sel);
+		if (open) keepOnScreen(open.nextElementSibling);
 	});
 
 	document.addEventListener('keydown', function(e) {
