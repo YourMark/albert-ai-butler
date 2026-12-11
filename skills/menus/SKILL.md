@@ -1,6 +1,11 @@
 ---
 name: menus
 description: How to find the menu visitors actually see, and change it without editing an unused one. Read this before changing any menu.
+metadata:
+  version: "1"
+  title: "Menus"
+  used_when: "When it changes a menu."
+  abilities: "albert/add-menu-item albert/update-menu-item albert/move-menu-item albert/remove-menu-item"
 ---
 
 # Changing a site's menus through Albert

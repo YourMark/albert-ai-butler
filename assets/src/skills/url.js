@@ -16,7 +16,7 @@ const FILTERS = {
 	source: { multiple: false, operator: 'is' },
 };
 
-const DEFAULT_SORT = { field: 'slug', direction: 'asc' };
+const DEFAULT_SORT = { field: 'title', direction: 'asc' };
 
 /**
  * Build the initial view by applying URL query overrides onto the default view.
