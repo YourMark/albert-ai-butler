@@ -43,12 +43,6 @@ function Row( { skill, selected, onSelect, onOpen, onToggle } ) {
 					>
 						{ skill.title }
 					</button>
-				</h2>
-				<p className="albert-skill-row__when">
-					{ usedWhenLine( skill.usedWhen ) }
-				</p>
-				<p className="albert-skill-row__meta">
-					<span>{ skill.source }</span>
 					{ skill.edited && (
 						<span className="albert-badge">
 							{ __( 'Edited', 'albert-ai-butler' ) }
@@ -62,6 +56,12 @@ function Row( { skill, selected, onSelect, onOpen, onToggle } ) {
 							) }
 						</span>
 					) }
+				</h2>
+				<p className="albert-skill-row__when">
+					{ usedWhenLine( skill.usedWhen ) }
+				</p>
+				<p className="albert-skill-row__meta">
+					<span>{ skill.source }</span>
 					{ reason && (
 						<span className="albert-skill-row__reason">
 							{ reason }

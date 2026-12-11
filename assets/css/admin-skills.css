@@ -154,6 +154,10 @@
 }
 
 .albert-skill-row__title {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--albert-space-100) var(--albert-space-200);
 	margin: 0;
 	padding: 0;
 	font-size: var(--albert-font-size-card-title);
