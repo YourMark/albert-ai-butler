@@ -181,11 +181,13 @@ Website: https://yourmark.nl
 
 - **Plugins.** Your assistant can list the installed plugins with their versions, which are active and which have an update waiting, using what WordPress already learned at its last update check. It also knows which versions of Albert and the MCP Adapter the site runs, so a bug report no longer needs a trip to the Plugins screen.
 - Write your own skills in Albert > Skills, short guides your assistant reads for one kind of task: start with an empty page or from an example (House style, Page recipes, Hands off). Upload a skill as a single .md file in the Agent Skills format, or download any skill in the same format. A file never grants an assistant extra permissions.
-- Edit any skill, also Albert's and an add-on's: its name, when it is used, its text and the abilities it is always read before. Albert's own version stays available to go back to. When the maker updates a text you changed, choose theirs or keep yours.
+- Edit any skill, also Albert's and an add-on's: its name, when it is used, its text and the abilities it is sent along with. Albert's own version stays available to go back to. When the maker updates a text you changed, choose theirs or keep yours.
+- Albert's skills have a version number. When an update of Albert changes one, Needs your attention says which skill and what changed. A skill you edited says who edited it and when, and Compare shows your text beside Albert's with the differences marked.
 - Switch any skill on or off from the Skills list, and see a short reason when a skill cannot be used now. Each skill keeps a history of the versions you saved.
 - The Abilities screen shows the skills sent along with each ability, and lets you link or unlink your own skills there.
 - Skills reach your assistant right before it uses the abilities they are about: a short guide comes in full, a longer one, such as the menus and block editor guides, as a pointer to read it first.
 - **Native skills.** Assistants that support MCP skills, such as Claude Code, now list and load Albert's skills as their own. Every other assistant gets the same skills as before.
+- When a skill from your site contradicts a skill your assistant already has, it is told to do what you asked, or to ask you when the difference matters.
 - A skill on changing a live site safely: which deletes go to the trash and which are permanent, not working around a change held for approval, and never writing a masked value back.
 - A skill on alt text: set it for each place an image is used, with the right tool for each, and sweep the media library without inventing descriptions for images the assistant has not seen.
 
@@ -215,7 +217,7 @@ Website: https://yourmark.nl
 - `albert/safe_mode/held` passes the stored hold, a `PendingAction` or null, as a second argument. Listeners that take one argument are unaffected.
 - When your assistant looks at a media file, it can now also ask where the file is used: each post or page, the alt text there, whether the image is a link, its caption and the text around it. Good alt text depends on that place, not on the file alone.
 - Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
-- Skills are Agent Skills folders, `skills/<name>/SKILL.md`, with Albert's own keys under `metadata`: `requires`, `abilities` (the abilities a skill belongs to), `priority`, and for people `title`, `used_when` and `changed`. `albert/skills/registry` takes the same keys. `SkillCheck::problems()` checks a skill file in an add-on's tests.
+- Skills are Agent Skills folders, `skills/<name>/SKILL.md`, with Albert's own keys under `metadata`: `requires`, `abilities` (the abilities a skill belongs to), `priority`, and for people `title`, `used_when`, `changed` and `version`. `albert/skills/registry` takes the same keys. `SkillCheck::problems()` checks a skill file in an add-on's tests.
 - New filter `albert/skills/conditions` lets an add-on add preconditions a skill can require.
 - A skill file's summary may span several lines (`>`, `|` or an indented next line) and use escaped quotes, and a file that starts with a byte order mark is read.
 - Deprecated: `albert/skills/files`. It still starts from Albert's own files, passed at their 1.6.0 paths (`skills/block-editor.md`), so removing or replacing one still works. Extra files now join the skills registry, so they are in the skills index as well as the prompts, and are offered as before, without their `requires`. Register skills through `albert/skills/registry` instead.
@@ -224,7 +226,7 @@ Website: https://yourmark.nl
 - New filters `albert/skills/templates` (add starting texts for new skills) and `albert/skills/editable` (refuse edits to a skill with a reason; never consulted by the on/off switch), and the action `albert/skills/changed` (slug, what changed, user) for every change the owner makes to a skill.
 - Abilities screen rows carry `skills`, the skills sent along with that ability; the payload carries `ownSkills`.
 - New filter `albert/skills/ability_links` and action `albert/skills/served`.
-- New filter `albert/skills/native` turns native MCP skills (the `io.modelcontextprotocol/skills` extension, for clients on protocol 2026-07-28 that declare it) off. They stand down by themselves when the MCP adapter serves the extension.
+- New filter `albert/skills/native` turns native MCP skills (the `io.modelcontextprotocol/skills` extension, for clients on protocol 2026-07-28) off. They stand down by themselves when the MCP adapter serves the extension.
 - Removed: the bundled mcp-remote build and its `tools/claude-desktop/` build project. The Claude Desktop bridge is now plain Node.js modules in `assets/claude-desktop/` with no dependencies, tested with `npm run test:bridge`. It keeps its sign-in in `~/.albert-ai-butler/claude-desktop/`. `ClaudeDesktopBundle::BRIDGE_VERSION` is deprecated: use `ClientSetupGuides::MCP_REMOTE_VERSION`.
 - Discovery on Albert's server, and the suggestions for an unknown name, leave out abilities the connected user may not run, checked without input. `get-ability-info` and `execute-ability` answer as in 1.6.0. For a check that needs input to answer, `albert/mcp/ability_visible` can show the ability again. Return false from `albert/mcp/hide_unauthorized_tools` to list everything, as before. See `Albert\MCP\PermittedAbilities`.
 
