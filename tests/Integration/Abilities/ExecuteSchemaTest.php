@@ -38,6 +38,7 @@ use Albert\Abilities\WordPress\Menus\RemoveMenuItem;
 use Albert\Abilities\WordPress\Menus\UpdateMenuItem;
 use Albert\Abilities\WordPress\Media\FindMedia;
 use Albert\Abilities\WordPress\Media\SetFeaturedImage;
+use Albert\Abilities\WordPress\Media\UpdateImageAlt;
 use Albert\Abilities\WordPress\Media\UpdateMedia;
 use Albert\Abilities\WordPress\Media\UploadMedia;
 use Albert\Abilities\WordPress\Media\ViewMedia;
@@ -573,6 +574,31 @@ class ExecuteSchemaTest extends TestCase {
 				'alt_text' => 'A test image',
 			],
 			'UpdateMedia'
+		);
+	}
+
+	/**
+	 * UpdateImageAlt returns each changed place matching the output schema.
+	 *
+	 * @return void
+	 */
+	public function test_update_image_alt_output_matches_schema(): void {
+		$image = self::factory()->attachment->create( [ 'post_mime_type' => 'image/jpeg' ] );
+		$post  = self::factory()->post->create( [ 'post_content' => '<!-- wp:image {"id":' . $image . '} --><figure class="wp-block-image"><img src="x.jpg" alt="" class="wp-image-' . $image . '"/></figure><!-- /wp:image -->' ] );
+
+		$this->assert_execute_matches_schema(
+			new UpdateImageAlt(),
+			[
+				'post_id' => $post,
+				'images'  => [
+					[
+						'media_id' => $image,
+						'path'     => [ 0 ],
+						'alt'      => 'A test image',
+					],
+				],
+			],
+			'UpdateImageAlt'
 		);
 	}
 

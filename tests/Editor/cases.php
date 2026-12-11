@@ -503,4 +503,21 @@ $out[]  = [
 	'issues' => $result['issues'],
 ];
 
+// Alt text set where the image is shown: the block must stay one the editor wrote itself.
+$images = [
+	'image'        => '<!-- wp:image {"id":5,"sizeSlug":"full","linkDestination":"none"} -->' . "\n" . '<figure class="wp-block-image size-full"><img src="https://example.com/a.jpg" alt="Old" class="wp-image-5"/><figcaption class="wp-element-caption">Caption</figcaption></figure>' . "\n" . '<!-- /wp:image -->',
+	'cover'        => '<!-- wp:cover {"url":"https://example.com/a.jpg","id":5,"alt":"Old","dimRatio":50,"layout":{"type":"constrained"}} -->' . "\n" . '<div class="wp-block-cover"><img class="wp-block-cover__image-background wp-image-5" alt="Old" src="https://example.com/a.jpg" data-object-fit="cover"/><span aria-hidden="true" class="wp-block-cover__background has-background-dim"></span><div class="wp-block-cover__inner-container"><!-- wp:paragraph -->' . "\n" . '<p>Over it</p>' . "\n" . '<!-- /wp:paragraph --></div></div>' . "\n" . '<!-- /wp:cover -->',
+	'media & text' => '<!-- wp:media-text {"mediaId":5,"mediaType":"image"} -->' . "\n" . '<div class="wp-block-media-text is-stacked-on-mobile"><figure class="wp-block-media-text__media"><img src="https://example.com/a.jpg" alt="Old" class="wp-image-5 size-full"/></figure><div class="wp-block-media-text__content"><!-- wp:paragraph -->' . "\n" . '<p>Beside it</p>' . "\n" . '<!-- /wp:paragraph --></div></div>' . "\n" . '<!-- /wp:media-text -->',
+];
+
+foreach ( $images as $label => $markup ) {
+	foreach ( [ '' => 'decorative', 'A "new" <alt> & more' => 'new text' ] as $alt => $what ) {
+		$out[] = [
+			'label'  => "alt text of {$label}: {$what}",
+			'markup' => serialize_blocks( [ Albert\Media\ImageMarkup::set_alt( parse_blocks( $markup )[0], 5, 1, (string) $alt ) ] ),
+			'issues' => [],
+		];
+	}
+}
+
 echo wp_json_encode( $out );

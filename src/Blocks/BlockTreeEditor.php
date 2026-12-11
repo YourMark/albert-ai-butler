@@ -154,6 +154,20 @@ class BlockTreeEditor {
 	}
 
 	/**
+	 * Change the block at a path in place, inner blocks and all.
+	 *
+	 * @param array<int, mixed>                                               $tree  Parsed block tree.
+	 * @param array<int, int>                                                 $path  Logical path of the target block.
+	 * @param callable(array<string, mixed>): (array<string, mixed>|WP_Error) $apply Returns the changed block, or an error.
+	 * @return array<int, mixed>|WP_Error New tree, or an error.
+	 *
+	 * @since 1.7.0
+	 */
+	public function change( array $tree, array $path, callable $apply ): array|WP_Error {
+		return $this->mutate_node( $tree, $path, null, $apply );
+	}
+
+	/**
 	 * Remove the block at a path.
 	 *
 	 * @param array<int, array<string, mixed>> $tree   Parsed block tree.
