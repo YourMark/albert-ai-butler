@@ -12,7 +12,7 @@ namespace Albert\Media;
 defined( 'ABSPATH' ) || exit;
 
 use Albert\Blocks\BlockReader;
-use WP_HTML_Tag_Processor;
+use Albert\Blocks\BlockTreeEditor;
 use WP_Post;
 
 /**
@@ -49,18 +49,6 @@ class MediaUsage {
 	private const CONTEXT_CHARS = 300;
 
 	/**
-	 * Block attributes that hold an attachment id, per block.
-	 *
-	 * @since 1.7.0
-	 * @var array<string, string>
-	 */
-	private const ID_ATTRIBUTE = [
-		'core/image'      => 'id',
-		'core/cover'      => 'id',
-		'core/media-text' => 'mediaId',
-	];
-
-	/**
 	 * Every placement of one attachment, up to {@see self::LIMIT}.
 	 *
 	 * @param int $attachment_id The media file.
@@ -80,9 +68,9 @@ class MediaUsage {
 
 		$reader = new BlockReader();
 		foreach ( self::candidates( $attachment_id ) as $post ) {
-			$tree    = $reader->read( $post->post_content );
+			$parsed  = array_values( parse_blocks( $post->post_content ) );
 			$heading = '';
-			array_push( $placements, ...self::in_blocks( $tree, $attachment_id, $post, $heading, [] ) );
+			array_push( $placements, ...self::in_blocks( $reader->shape( $parsed ), $attachment_id, $post, $heading, [], $parsed ) );
 		}
 
 		return [
@@ -99,11 +87,12 @@ class MediaUsage {
 	 * @param WP_Post                                          $post          The post they belong to.
 	 * @param string                                           $heading       The last heading so far in document order, updated in place.
 	 * @param list<array{0: array<int, mixed>, 1: int|string}> $ancestors     Each enclosing list with the parent's position in it, nearest last.
+	 * @param array<int, mixed>                                $parsed        The whole post, as `parse_blocks()` returns it.
 	 *
 	 * @return list<array<string, mixed>>
 	 * @since 1.7.0
 	 */
-	private static function in_blocks( array $blocks, int $attachment_id, WP_Post $post, string &$heading, array $ancestors ): array {
+	private static function in_blocks( array $blocks, int $attachment_id, WP_Post $post, string &$heading, array $ancestors, array $parsed ): array {
 		$found = [];
 
 		foreach ( $blocks as $index => $block ) {
@@ -113,72 +102,40 @@ class MediaUsage {
 				$heading = trim( (string) $block['plaintext'] );
 			}
 
-			$html = (string) ( $block['html'] ?? '' );
-			$hit  = isset( self::ID_ATTRIBUTE[ $name ] )
-				? (int) ( $block['attributes'][ self::ID_ATTRIBUTE[ $name ] ] ?? 0 ) === $attachment_id
-				: ( $name === null && preg_match( '/\bwp-image-' . $attachment_id . '\b/', $html ) === 1 );
+			// A container's own markup, such as a cover's image, is not in the shaped tree.
+			$html   = (string) ( ( new BlockTreeEditor() )->find( $parsed, $block['path'] )['innerHTML'] ?? '' );
+			$own    = ImageMarkup::is_own( $name, $block['attributes'], $attachment_id );
+			$images = $own || str_contains( $html, 'wp-image-' . $attachment_id ) ? ImageMarkup::find( $html, $attachment_id, $own ) : [];
 
-			if ( $hit ) {
+			foreach ( $images as $at => $image ) {
+				// Beside or over the image in Media & Text and Cover; around it in classic content and inline images.
+				$inside = trim( BlockReader::plaintext_of( $block['innerBlocks'] ) );
+				$before = $own ? '' : $image['before'];
+				$after  = $own ? $inside : $image['after'];
+				$levels = [ ...$ancestors, [ $blocks, $index ] ];
+
 				$found[] = self::base( $post ) + [
-					'kind'    => $name === null ? 'classic' : 'block',
-					'block'   => $name,
-					'path'    => $block['path'],
-					'heading' => $heading,
-					'before'  => self::context( [ ...$ancestors, [ $blocks, $index ] ], -1 ),
-					'after'   => self::context( [ ...$ancestors, [ $blocks, $index ] ], 1 ),
-				] + self::image_details( $html, $attachment_id, $block['attributes'] );
+					'kind'       => $name === null ? 'classic' : 'block',
+					'block'      => $name,
+					'path'       => $block['path'],
+					'occurrence' => $at + 1,
+					'heading'    => $image['heading'] !== '' ? $image['heading'] : $heading,
+					'before'     => $before !== '' ? mb_substr( $before, -self::CONTEXT_CHARS ) : self::context( $levels, -1 ),
+					'after'      => $after !== '' ? mb_substr( $after, 0, self::CONTEXT_CHARS ) : self::context( $levels, 1 ),
+					'alt'        => $image['alt'],
+					'decorative' => $image['alt'] === '' && ( ! empty( $block['attributes']['isDecorative'] ) || in_array( $image['role'], [ 'none', 'presentation' ], true ) ),
+					'link'       => $image['link'],
+					// Shown more than once there, the caption of each is in `after`.
+					'caption'    => $own ? self::first_caption( $html ) : ( count( $images ) === 1 ? self::classic_caption( $html, $attachment_id ) : '' ),
+				];
 			}
 
 			if ( $block['innerBlocks'] !== [] ) {
-				array_push( $found, ...self::in_blocks( $block['innerBlocks'], $attachment_id, $post, $heading, [ ...$ancestors, [ $blocks, $index ] ] ) );
+				array_push( $found, ...self::in_blocks( $block['innerBlocks'], $attachment_id, $post, $heading, [ ...$ancestors, [ $blocks, $index ] ], $parsed ) );
 			}
 		}
 
 		return $found;
-	}
-
-	/**
-	 * The alt text, link, caption and decorative flag of the image in one block's markup.
-	 *
-	 * @param string               $html          The block's saved markup.
-	 * @param int                  $attachment_id The media file, for classic content holding several images.
-	 * @param array<string, mixed> $attributes    The block's attributes.
-	 *
-	 * @return array{alt: string, decorative: bool, link: string, caption: string}
-	 * @since 1.7.0
-	 */
-	private static function image_details( string $html, int $attachment_id, array $attributes ): array {
-		// Classic content can hold several images; only this file's counts there.
-		$classic = ! isset( $attributes['id'] ) && ! isset( $attributes['mediaId'] );
-		$alt     = '';
-		$link    = '';
-		$open_a  = '';
-		$tags    = new WP_HTML_Tag_Processor( $html );
-
-		while ( $tags->next_tag( [ 'tag_closers' => 'visit' ] ) ) {
-			$tag = $tags->get_tag();
-			if ( $tag === 'A' ) {
-				$open_a = $tags->is_tag_closer() ? '' : (string) $tags->get_attribute( 'href' );
-				continue;
-			}
-			if ( $tag !== 'IMG' || ( $classic && preg_match( '/\bwp-image-' . $attachment_id . '\b/', (string) $tags->get_attribute( 'class' ) ) !== 1 ) ) {
-				continue;
-			}
-			$alt  = (string) $tags->get_attribute( 'alt' );
-			$link = $open_a;
-			break;
-		}
-
-		if ( $link === '' && is_string( $attributes['href'] ?? null ) ) {
-			$link = $attributes['href'];
-		}
-
-		return [
-			'alt'        => $alt,
-			'decorative' => ! empty( $attributes['isDecorative'] ),
-			'link'       => $link,
-			'caption'    => $classic ? self::classic_caption( $html, $attachment_id ) : self::first_caption( $html ),
-		];
 	}
 
 	/**

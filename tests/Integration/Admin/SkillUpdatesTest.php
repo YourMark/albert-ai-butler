@@ -77,13 +77,13 @@ class SkillUpdatesTest extends TestCase {
 		( new SkillUpdates() )->record();
 		$this->play_update( 'menus' );
 		$stored = get_option( SkillUpdates::OPTION );
-		unset( $stored['skills']['safe-changes'] );
+		unset( $stored['skills']['media-alt-text'] );
 		update_option( SkillUpdates::OPTION, [ 'albert' => '0' ] + $stored );
 
 		( new SkillUpdates() )->record();
 
 		$this->assertCount( 1, $this->items(), 'Menus is still new; a skill not seen before is no update.' );
-		$this->assertSame( $this->version( 'safe-changes' ), get_option( SkillUpdates::OPTION )['skills']['safe-changes'] );
+		$this->assertSame( $this->version( 'media-alt-text' ), get_option( SkillUpdates::OPTION )['skills']['media-alt-text'] );
 	}
 
 	/**

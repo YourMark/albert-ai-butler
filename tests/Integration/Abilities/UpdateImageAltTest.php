@@ -1,0 +1,332 @@
+<?php
+/**
+ * Integration tests for albert/update-image-alt.
+ *
+ * @package Albert
+ */
+
+namespace Albert\Tests\Integration\Abilities;
+
+use Albert\Abilities\WordPress\Media\UpdateImageAlt;
+use Albert\Blocks\BlockSerializer;
+use Albert\Core\AbilitiesState;
+use Albert\MCP\Skills\AbilitySkills;
+use Albert\Media\MediaUsage;
+use Albert\Tests\TestCase;
+use WP_Error;
+
+/**
+ * One file, several places, each with its own alt text; nothing else changes.
+ *
+ * @covers \Albert\Abilities\WordPress\Media\UpdateImageAlt
+ * @covers \Albert\Media\ImageMarkup
+ */
+class UpdateImageAltTest extends TestCase {
+
+	/**
+	 * The media file.
+	 *
+	 * @var int
+	 */
+	private int $image;
+
+	/**
+	 * Create the file and log in as an editor.
+	 *
+	 * @return void
+	 */
+	public function set_up(): void {
+		parent::set_up();
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
+		$this->image = self::factory()->attachment->create( [ 'post_mime_type' => 'image/jpeg' ] );
+	}
+
+	/**
+	 * The same image as decoration, information, a link and a cover in one page; each gets what it needs.
+	 *
+	 * @return void
+	 */
+	public function test_each_place_gets_its_own_alt(): void {
+		$id      = $this->image;
+		$content = $this->image_block( 'old' )
+			. "\n\n<!-- wp:paragraph -->\n<p>Kept &amp; untouched — <em>exactly</em>.</p>\n<!-- /wp:paragraph -->\n\n"
+			. $this->image_block( 'old' ) . "\n\n" . $this->image_block( 'old', 'https://example.test/shop' ) . "\n\n"
+			. "<!-- wp:cover {\"url\":\"x.jpg\",\"id\":{$id},\"alt\":\"old\",\"dimRatio\":50} -->\n<div class=\"wp-block-cover\"><img class=\"wp-block-cover__image-background wp-image-{$id}\" alt=\"old\" src=\"x.jpg\" data-object-fit=\"cover\"/><span aria-hidden=\"true\" class=\"wp-block-cover__background has-background-dim\"></span><div class=\"wp-block-cover__inner-container\"><!-- wp:paragraph -->\n<p>Over the image</p>\n<!-- /wp:paragraph --></div></div>\n<!-- /wp:cover -->";
+		$post    = self::factory()->post->create(
+			[
+				'post_type'    => 'page',
+				'post_content' => $content,
+			]
+		);
+
+		$result = $this->update(
+			$post,
+			[
+				[
+					'path'       => [ 0 ],
+					'decorative' => true,
+				],
+				[
+					'path' => [ 2 ],
+					'alt'  => 'A "birch" kit <b> & cymbals',
+				],
+				[
+					'path' => [ 3 ],
+					'alt'  => 'To the shop',
+				],
+				[
+					'path' => [ 4 ],
+					'alt'  => 'The band on stage',
+				],
+			]
+		);
+
+		$this->assertNotInstanceOf( WP_Error::class, $result );
+		$this->assertTrue( $result['updated'] );
+		$this->assertSame( 'old', $result['images'][0]['previous_alt'] );
+		$this->assertArrayNotHasKey( 'notice', $result );
+
+		$placements = array_column( MediaUsage::of( $id )['placements'], null, 'alt' );
+		$this->assertTrue( $placements['']['decorative'] );
+		$this->assertSame( [ 2 ], $placements['A "birch" kit <b> & cymbals']['path'] );
+		$this->assertSame( 'https://example.test/shop', $placements['To the shop']['link'] );
+		$this->assertSame( 'Over the image', $placements['The band on stage']['after'] );
+
+		$stored = get_post( $post )->post_content;
+		$this->assertStringContainsString( '"isDecorative":true', $stored );
+		$this->assertStringContainsString( 'role="none"', $stored );
+		$this->assertStringContainsString( '"alt":"The band on stage"', $stored, 'Cover keeps its alt in the comment too.' );
+		$this->assertStringContainsString( '<p>Kept &amp; untouched — <em>exactly</em>.</p>', $stored );
+
+		// And back: the flag and the role go with it.
+		$this->update(
+			$post,
+			[
+				[
+					'path' => [ 0 ],
+					'alt'  => 'Now it matters',
+				],
+			]
+		);
+		$stored = get_post( $post )->post_content;
+		$this->assertStringNotContainsString( 'isDecorative', $stored );
+		$this->assertStringNotContainsString( 'role="none"', $stored );
+	}
+
+	/**
+	 * Classic content that shows the file twice: two places with their own text around them, changed apart.
+	 *
+	 * @return void
+	 */
+	public function test_the_same_image_twice_in_classic_content(): void {
+		$id   = $this->image;
+		$img  = '<img class="size-full wp-image-' . $id . '" src="x.jpg" alt="Same">';
+		$post = self::factory()->post->create( [ 'post_content' => "<h2>Our kit</h2>\n<p>The birch kit.</p>\n{$img}\n<h2>Visit us</h2>\n<p>Find the shop <a href=\"https://example.test/map\">{$img}</a></p>\n<p>Bye.</p>" ] );
+
+		$places = MediaUsage::of( $id )['placements'];
+		$this->assertSame( [ 1, 2 ], array_column( $places, 'occurrence' ) );
+		$this->assertSame( [ 'Our kit', 'Visit us' ], array_column( $places, 'heading' ) );
+		$this->assertStringEndsWith( 'The birch kit.', $places[0]['before'] );
+		$this->assertSame( 'Bye.', $places[1]['after'] );
+		$this->assertSame( 'https://example.test/map', $places[1]['link'] );
+
+		$this->update(
+			$post,
+			[
+				[
+					'path'       => [ 0 ],
+					'occurrence' => 2,
+					'alt'        => 'Map to the shop',
+				],
+				[
+					'path'       => [ 0 ],
+					'decorative' => true,
+				],
+			]
+		);
+
+		$places = MediaUsage::of( $id )['placements'];
+		$this->assertSame( [ '', 'Map to the shop' ], array_column( $places, 'alt' ) );
+		$this->assertSame( [ true, false ], array_column( $places, 'decorative' ) );
+	}
+
+	/**
+	 * What would leave a visitor worse off is refused, and nothing of the call is saved.
+	 *
+	 * @return void
+	 */
+	public function test_refusals_save_nothing(): void {
+		$content = $this->image_block( 'One' ) . $this->image_block( 'Two', 'https://example.test/' );
+		$post    = self::factory()->post->create( [ 'post_content' => $content ] );
+		$good    = [
+			'path' => [ 0 ],
+			'alt'  => 'New',
+		];
+
+		$cases = [
+			'invalid_decorative' => [
+				'path'       => [ 1 ],
+				'decorative' => true,
+			],
+			'invalid_path'       => [
+				'path' => [ 7 ],
+				'alt'  => 'x',
+			],
+			'invalid_alt'        => [
+				'path'       => [ 0 ],
+				'alt'        => 'x',
+				'decorative' => true,
+			],
+		];
+		foreach ( $cases as $code => $bad ) {
+			$result = $this->update( $post, [ $good, $bad ] );
+			$this->assertInstanceOf( WP_Error::class, $result, $code );
+			$this->assertSame( $code, $result->get_error_code() );
+			$this->assertStringContainsString( 'images[1]', $result->get_error_message() );
+		}
+		$this->assertSame( 'invalid_alt', $this->update( $post, [ [ 'path' => [ 0 ] ] ] )->get_error_code() );
+
+		$other = ( new UpdateImageAlt() )->execute(
+			[
+				'post_id' => $post,
+				'images'  => [ $good + [ 'media_id' => $this->image + 1000 ] ],
+			]
+		);
+		$this->assertSame( 'invalid_path', $other->get_error_code(), 'Another image is shown there.' );
+		$this->assertSame( $content, get_post( $post )->post_content );
+	}
+
+	/**
+	 * A link that has text of its own may hold a decorative image.
+	 *
+	 * @return void
+	 */
+	public function test_a_named_link_may_hold_a_decorative_image(): void {
+		$post = self::factory()->post->create( [ 'post_content' => '<p><a href="/shop"><img class="wp-image-' . $this->image . '" src="x.jpg" alt="Bag"> To the shop</a></p>' ] );
+
+		$result = $this->update(
+			$post,
+			[
+				[
+					'path'       => [ 0 ],
+					'decorative' => true,
+				],
+			]
+		);
+
+		$this->assertTrue( $result['images'][0]['decorative'] );
+	}
+
+	/**
+	 * A plugin block's image is refused: its own copy of the alt text would no longer match.
+	 *
+	 * @return void
+	 */
+	public function test_a_plugin_block_is_refused(): void {
+		$post = self::factory()->post->create( [ 'post_content' => '<!-- wp:acme/card {"alt":"Old"} --><div><img class="wp-image-' . $this->image . '" src="x.jpg" alt="Old"/></div><!-- /wp:acme/card -->' ] );
+
+		$result = $this->update(
+			$post,
+			[
+				[
+					'path' => [ 0 ],
+					'alt'  => 'New',
+				],
+			]
+		);
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertStringContainsString( 'acme/card', $result->get_error_message() );
+	}
+
+	/**
+	 * Someone else's post looks the same as no post.
+	 *
+	 * @return void
+	 */
+	public function test_a_post_the_user_may_not_edit(): void {
+		$post = self::factory()->post->create(
+			[
+				'post_author'  => self::factory()->user->create( [ 'role' => 'editor' ] ),
+				'post_content' => $this->image_block( 'One' ),
+			]
+		);
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'author' ] ) );
+
+		$image = [
+			[
+				'path' => [ 0 ],
+				'alt'  => 'Mine',
+			],
+		];
+		$this->assertSame( 'post_not_found', $this->update( $post, $image )->get_error_code() );
+		$this->assertSame( 'post_not_found', $this->update( 999999, $image )->get_error_code() );
+	}
+
+	/**
+	 * The block abilities refuse a decorative flag on an image whose alt text is still read out.
+	 *
+	 * @return void
+	 */
+	public function test_a_decorative_flag_needs_an_empty_alt(): void {
+		$spec = static fn( string $img ): array => [
+			[
+				'name'       => 'core/image',
+				'attributes' => [ 'isDecorative' => true ],
+				'html'       => '<figure class="wp-block-image">' . $img . '</figure>',
+			],
+		];
+
+		$refused = ( new BlockSerializer() )->serialize_with_issues( $spec( '<img src="x.jpg" alt="Old"/>' ) );
+		$this->assertStringContainsString( 'albert/update-image-alt', $refused['issues'][0]['message'] );
+
+		$this->assertSame( [], ( new BlockSerializer() )->serialize_with_issues( $spec( '<img src="x.jpg" alt="" role="none"/>' ) )['issues'] );
+	}
+
+	/**
+	 * The guide comes in full with the ability, so no assistant has to fetch it first.
+	 *
+	 * @return void
+	 */
+	public function test_the_guide_comes_along_in_full(): void {
+		// Writing is off by default, and a skill about abilities that are all off is not offered.
+		update_option( AbilitiesState::SAVED_OPTION, true );
+
+		$text = AbilitySkills::render( 'albert/update-image-alt' );
+
+		$this->assertStringContainsString( '## Skill: media-alt-text', $text );
+		$this->assertStringContainsString( 'say where it leads', $text );
+	}
+
+	/**
+	 * Run the ability for the test file.
+	 *
+	 * @param int                              $post   The post.
+	 * @param array<int, array<string, mixed>> $images Places, without the media id.
+	 *
+	 * @return array<string, mixed>|WP_Error
+	 */
+	private function update( int $post, array $images ): array|WP_Error {
+		return ( new UpdateImageAlt() )->execute(
+			[
+				'post_id' => $post,
+				'images'  => array_map( fn( array $image ): array => $image + [ 'media_id' => $this->image ], $images ),
+			]
+		);
+	}
+
+	/**
+	 * An image block as the editor stores it.
+	 *
+	 * @param string $alt  Its alt text.
+	 * @param string $link Address it links to, if any.
+	 *
+	 * @return string
+	 */
+	private function image_block( string $alt, string $link = '' ): string {
+		$img = '<img src="x.jpg" alt="' . $alt . '" class="wp-image-' . $this->image . '"/>';
+		$img = $link === '' ? $img : '<a href="' . $link . '">' . $img . '</a>';
+
+		return '<!-- wp:image {"id":' . $this->image . "} -->\n<figure class=\"wp-block-image\">{$img}</figure>\n<!-- /wp:image -->";
+	}
+}

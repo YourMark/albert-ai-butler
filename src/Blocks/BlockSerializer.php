@@ -604,6 +604,18 @@ class BlockSerializer {
 			}
 		}
 
+		// The flag alone changes nothing for a visitor: the alt text in `html` is still read out.
+		if ( ! empty( $attributes['isDecorative'] ) && $this->declares( $name, 'isDecorative' ) ) {
+			$image = new \WP_HTML_Tag_Processor( $html );
+			if ( $image->next_tag( [ 'tag_name' => 'IMG' ] ) && trim( (string) $image->get_attribute( 'alt' ) ) !== '' ) {
+				$differs  = true;
+				$issues[] = $this->issue(
+					self::SEVERITY_ERROR,
+					"{$path}.attributes.isDecorative is true, but the image in 'html' still has alt text. Use albert/update-image-alt, or in 'html' set alt=\"\" and role=\"none\" to make it decorative."
+				);
+			}
+		}
+
 		if ( $differs ) {
 			return null;
 		}

@@ -90,7 +90,7 @@ class ViewMedia extends BaseAbility {
 				],
 				'used_in'      => [
 					'type'        => 'array',
-					'description' => 'Only with include_usage true. Each place the file appears. kind is block, classic or featured_image. For a block, path addresses it for the block-edit abilities; alt is the alt text in that block (empty when unset or decorative); link is set when the image is a link; before and after are the nearest text around it; heading is the nearest heading above.',
+					'description' => 'Only with include_usage true. Each place the file appears, with its own alt. kind is block, classic or featured_image. path and occurrence address it for albert/update-image-alt; path also works for the block-edit abilities. alt is the alt text there, empty when it is missing or on purpose; decorative is true when it was marked as decorative. link is set when the image is a link. before and after are the nearest text (for Media & Text and Cover, after is the text beside or over the image); heading is the nearest heading above.',
 					'items'       => [ 'type' => 'object' ],
 				],
 				'used_in_more' => [
