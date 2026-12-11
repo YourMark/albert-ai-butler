@@ -266,7 +266,9 @@ Both halves are components you call, not markup you copy:
 
 ```jsx
 // React screens.
-<InfoPopover text={ __( '…' ) } label={ __( '…' ) } />
+<InfoPopover label={ __( '…' ) }>
+    <p>{ __( '…' ) }</p>
+</InfoPopover>
 ```
 
 `InfoTip` generates the popover id, wires `aria-controls`, and builds the
@@ -288,9 +290,12 @@ through `assets/src/shared/InfoPopover.jsx`. Core handles open state, Escape,
 outside-click, focus-on-mount and collision detection, and `popoverProps.inline`
 keeps the popover inside the Abilities fly-in's focus trap.
 
-`.albert-tip` is the CSS-anchored equivalent for server-rendered screens, which
-have no `Dropdown` to reach for. It is the weaker control by design: placement is
-fixed, and `admin-popover.js` only opens, closes and returns focus.
+`.albert-tip` is the same control for server-rendered screens, which have no
+`Dropdown` to reach for. `admin-popover.js` opens it, closes it, returns focus
+and keeps the box on screen.
+
+**They must look identical.** Every visual rule in `albert-primitives.css` lists
+both selectors. Never style one without the other.
 
 The split is by rendering context, never by screen. Picking the CSS one for a
 React screen is how the Context screen ended up with a second, worse

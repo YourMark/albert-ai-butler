@@ -487,22 +487,25 @@
    ========================================================================== */
 
 /**
- * The "(i)" that explains a term without putting anything required behind it.
+ * The "(i)" that explains a term without putting anything required behind it:
+ * the sentence beside it has to read correctly without opening it.
  *
- * Two implementations exist, split by rendering context rather than by screen.
- * This one styles core's `Dropdown` and is what every React screen uses through
- * `assets/src/shared/InfoPopover.jsx`; core handles open state, Escape,
- * outside-click, focus and collision detection. `.albert-tip` below is the
- * CSS-anchored equivalent for server-rendered screens, which have no Dropdown to
- * reach for.
- *
- * Promoted here from `admin-abilities.css`, where it was written for the
- * abilities fly-in and then, being invisible from anywhere else, got rebuilt
- * from scratch for the Context screen. One definition, both screens.
+ * One look, two renderings. React screens use `shared/InfoPopover.jsx`
+ * (`.albert-info`, on core's `Dropdown`); server-rendered screens use
+ * `Admin\InfoTip` (`.albert-tip`, opened by `admin-popover.js`). Every visual
+ * rule lists both selectors. Never style one without the other: they drifted
+ * apart once, into a dark and a light version of the same control.
  */
-.albert-info {
+.albert-info,
+.albert-tip {
 	display: inline-flex;
 	line-height: 0;
+}
+
+.albert-tip {
+	position: relative;
+	margin-inline-start: var(--albert-space-100);
+	vertical-align: middle;
 }
 
 /* In running text: centred on the line, without the 24px button
@@ -512,7 +515,9 @@
 	margin-block: -4px -2px;
 }
 
-.albert-info .components-button.is-small {
+/* 24px is the smallest target WCAG 2.2 SC 2.5.8 allows. */
+.albert-info .components-button.is-small,
+.albert-tip__trigger {
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -520,24 +525,28 @@
 	width: 24px;
 	height: 24px;
 	padding: 0;
+	border: 0;
 	border-radius: var(--albert-radius-md);
+	background: none;
 	color: var(--albert-color-text-faint);
+	cursor: pointer;
 }
 
-/* 16px, not `--albert-icon-size-sm` (18px). The glyph is sized to sit inside the
-   24px button above with room to breathe; swapping in the token grows it and
-   crowds the button. A size token is not automatically the right size. */
-.albert-info .components-button.is-small .dashicons {
+/* 16px, not `--albert-icon-size-sm` (18px), which crowds the 24px button. */
+.albert-info .components-button.is-small .dashicons,
+.albert-tip__trigger .dashicons {
 	font-size: 16px;
 	width: 16px;
 	height: 16px;
 	line-height: 1;
 }
 
-/* Hover / focus / active (popover open) state. */
 .albert-info .components-button.is-small:hover,
 .albert-info .components-button.is-small:focus,
-.albert-info .components-button.is-small[ aria-expanded="true" ] {
+.albert-info .components-button.is-small[ aria-expanded="true" ],
+.albert-tip__trigger:hover,
+.albert-tip__trigger:focus,
+.albert-tip__trigger[aria-expanded="true"] {
 	color: var(--albert-color-accent);
 	background: color-mix(
 		in oklch,
@@ -546,122 +555,81 @@
 	);
 }
 
-/* Lift the info popover clearly above the content beneath it. Without this it
-   reads as merged with the white card it overlaps. */
-.albert-info__popover .components-popover__content {
-	border: 1px solid var(--albert-color-border-input);
-	border-radius: var(--albert-radius-md);
-	box-shadow: 0 8px 28px oklch( 0 0 0 / 0.16 ), 0 2px 6px oklch( 0 0 0 / 0.08 );
-}
-
-.albert-info__content {
-	width: 300px;
-	max-width: calc( 100vw - 32px );
-	padding: var(--albert-space-300) var(--albert-space-400);
-	font-size: var(--albert-font-size-sm);
-	line-height: var(--albert-line-height-snug);
-	color: var(--albert-color-neutral);
-}
-
-.albert-info__content p {
-	margin: 0 0 var(--albert-space-200);
-}
-
-/* ==========================================================================
-   Info control, server-rendered variant
-   ========================================================================== */
-
-/**
- * For a term that sits on the line of common knowledge: "tokens", "MCP
- * endpoint", "abilities". The rule that keeps it honest: the sentence has to
- * read correctly without opening the toggle, and the toggle adds the mechanism.
- * Never put required information behind it.
- *
- * Positioned in CSS against `.albert-tip`, not by script. An earlier version
- * was `position: fixed` with top/left written by `admin-popover.js` on every
- * open, which meant it did not follow the page when it scrolled and could not be
- * used from a React screen without reimplementing the same maths.
- *
- * The wrapper is `.albert-tip` and not `.albert-info`, which the
- * Abilities fly-in has used for its own control since 1.3. Two definitions of
- * one class name in two stylesheets that load together is a collision waiting
- * for whichever loads last.
- */
-/**
- * One value for the trigger's size, consumed by both the icon and the
- * popover's offset, see the popover rule for why that offset is not a
- * percentage.
- */
-.albert-tip {
-	--albert-tip-trigger-size: 18px;
-	--albert-tip-trigger-target: 24px;
-
-	position: relative;
-	display: inline-flex;
-	align-items: center;
-}
-
-.albert-tip__trigger {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	background: none;
-	border: none;
-	padding: 0;
-
-	/* The glyph stays 18px; the target does not. WCAG 2.2 SC 2.5.8 asks for
-	   24x24 CSS px, and this button sits beside every settings label, every
-	   card title and every fly-in section heading — too many places to rely on
-	   the spacing exception, which the adjacent label eats into anyway. */
-	min-inline-size: var(--albert-tip-trigger-target);
-	min-block-size: var(--albert-tip-trigger-target);
-	margin-inline-start: var(--albert-space-100);
-	cursor: pointer;
-	vertical-align: middle;
-	color: var(--albert-color-text-muted);
-}
-
-.albert-tip__trigger .dashicons {
-	inline-size: var(--albert-tip-trigger-size);
-	block-size: var(--albert-tip-trigger-size);
-	font-size: var(--albert-tip-trigger-size);
-}
-
-.albert-tip__trigger:hover,
-.albert-tip__trigger:focus,
-.albert-tip__trigger[aria-expanded="true"] {
-	color: var(--albert-color-text);
-}
-
+.albert-info .components-button.is-small:focus-visible,
 .albert-tip__trigger:focus-visible {
 	outline: var(--albert-focus-width) solid var(--albert-focus-color);
 	outline-offset: var(--albert-focus-offset);
-	border-radius: 50%;
+	box-shadow: none;
 }
 
-/**
- * Offset from the trigger's own size, not `calc(100% + …)`. The wrapper is a
- * flex item, so its height is indefinite for percentage resolution and the
- * percentage resolved against an ancestor instead, the popover landed a card's
- * height below where it belonged. An explicit offset has no such ambiguity.
- */
+/* The border and shadow lift the box off the white card it overlaps. */
+.albert-info__popover.components-popover .components-popover__content,
 .albert-tip__popover {
-	position: absolute;
-	inset-block-start: calc(var(--albert-tip-trigger-size) + var(--albert-space-200));
-	inset-inline-start: 0;
-	z-index: 20;
-	inline-size: min(300px, 80vw);
-	padding: var(--albert-space-300) var(--albert-space-400);
-	background: var(--albert-color-text);
-	color: var(--albert-color-surface);
+	border: 1px solid var(--albert-color-border-input);
+	border-radius: var(--albert-radius-md);
+	background: var(--albert-color-surface);
+	box-shadow: 0 8px 28px oklch( 0 0 0 / 0.16 ), 0 2px 6px oklch( 0 0 0 / 0.08 );
+}
+
+/* Core pads the box as well; the content below owns the padding. */
+.albert-info__popover.components-popover .components-popover__content {
+	padding: 0;
+}
+
+/* Core sets `border-box` on everything in a popover, so the extra class is
+   what makes this width hold there too. 82px: room for 16px of screen on each
+   side, plus this box's padding and border. */
+.albert-info__popover .albert-info__content.albert-info__content,
+.albert-tip__popover {
+	box-sizing: content-box;
+	inline-size: 268px;
+	max-inline-size: calc( 100vw - 82px );
+}
+
+.albert-info__content,
+.albert-tip__popover {
+	padding: 20px 24px;
 	font-size: var(--albert-font-size-sm);
 	font-weight: 400;
-	line-height: var(--albert-line-height-body);
-	text-transform: none;
+	line-height: var(--albert-line-height-snug);
 	letter-spacing: normal;
+	text-transform: none;
 	white-space: normal;
-	border-radius: var(--albert-radius-md);
-	box-shadow: var(--albert-shadow-md);
+	color: var(--albert-color-neutral);
+}
+
+.albert-info__content h2 {
+	margin: 0 0 var(--albert-space-200);
+	font-size: var(--albert-font-size-base);
+	font-weight: var(--albert-font-weight-semibold);
+	color: var(--albert-color-text);
+}
+
+/* Core gives every admin paragraph its own size. */
+.albert-info__content p {
+	margin: 0 0 var(--albert-space-200);
+	font-size: inherit;
+	line-height: inherit;
+}
+
+.albert-info__content > :last-child {
+	margin-block-end: 0;
+}
+
+/* Below the 24px trigger with the same 10px gap core's Dropdown is given.
+   Fixed rather than `100%`: the wrapper can be a flex item, where a percentage
+   resolves against an ancestor. `admin-popover.js` sets the shift and the flip
+   when the box would leave the screen. */
+.albert-tip__popover {
+	position: absolute;
+	inset-block-start: 34px;
+	inset-inline-start: 0;
+	z-index: 20;
+	translate: var(--albert-tip-shift, 0);
+}
+
+.albert-tip__popover.is-above {
+	inset-block: auto 34px;
 }
 
 /* ==========================================================================
