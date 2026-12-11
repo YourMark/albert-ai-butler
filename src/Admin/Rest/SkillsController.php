@@ -625,8 +625,8 @@ class SkillsController implements Hookable {
 		return rest_ensure_response(
 			[
 				'diff' => wp_text_diff(
-					$skill->body(),
-					$original->body(),
+					self::unwrap( $skill->body() ),
+					self::unwrap( $original->body() ),
 					[
 						'title_left'             => esc_html__( 'Your text', 'albert-ai-butler' ),
 						/* translators: %s: who made the skill, e.g. "Albert". */
@@ -759,6 +759,42 @@ class SkillsController implements Hookable {
 			__( 'Which skills are on is set in code on this site, so it cannot be changed here.', 'albert-ai-butler' ),
 			[ 'status' => 409 ]
 		);
+	}
+
+	/**
+	 * Put each Markdown paragraph and list item on one line.
+	 *
+	 * The diff goes line by line. In a text wrapped at a fixed width one added
+	 * word moves the rest of its paragraph along, and all of it shows as changed.
+	 *
+	 * @param string $markdown The text.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	private static function unwrap( string $markdown ): string {
+		$lines  = [];
+		$fenced = false;
+		$open   = false; // Whether the next line may continue the last one.
+
+		foreach ( explode( "\n", str_replace( [ "\r\n", "\r" ], "\n", $markdown ) ) as $line ) {
+			$fence = preg_match( '/^\s*(?:```|~~~)/', $line ) === 1;
+			$item  = preg_match( '/^\s*(?:[-*+]|\d+[.)])\s/', $line ) === 1;
+			// A heading, quote, table row, rule or code fence stands on its own.
+			$block = $fence || preg_match( '/^\s*(?:#{1,6}\s|>|\||[-=*_]{3,}\s*$)/', $line ) === 1;
+
+			if ( $open && ! $item && ! $block && trim( $line ) !== '' ) {
+				$lines[ count( $lines ) - 1 ] .= ' ' . trim( $line );
+				continue;
+			}
+
+			$lines[] = $line;
+			$fenced  = $fence ? ! $fenced : $fenced;
+			$code    = $fenced || ( ! $item && preg_match( '/^(?: {4}|\t)/', $line ) === 1 );
+			$open    = ! $block && ! $code && trim( $line ) !== '';
+		}
+
+		return implode( "\n", $lines );
 	}
 
 	/**

@@ -7,6 +7,7 @@
 import { Modal, Spinner } from '@wordpress/components';
 import { useEffect, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
+import { speak } from '@wordpress/a11y';
 import { compareSkill } from './api';
 import { errorMessage } from './parts';
 
@@ -25,7 +26,12 @@ export default function CompareDialog( { skill, onClose } ) {
 	useEffect( () => {
 		let active = true;
 		compareSkill( skill.slug )
-			.then( ( result ) => active && setDiff( result.diff ) )
+			.then( ( result ) => {
+				if ( active ) {
+					setDiff( result.diff );
+					speak( __( 'Comparison loaded.', 'albert-ai-butler' ) );
+				}
+			} )
 			.catch( ( err ) => active && setError( errorMessage( err ) ) );
 		return () => {
 			active = false;
@@ -52,14 +58,17 @@ export default function CompareDialog( { skill, onClose } ) {
 			{ ! error && diff === null && <Spinner /> }
 			{ diff === '' && (
 				<p>
-					{ __( 'The two texts are the same.', 'albert-ai-butler' ) }
+					{ __(
+						'The words are the same in both texts.',
+						'albert-ai-butler'
+					) }
 				</p>
 			) }
 			{ diff && (
 				<>
 					<p>
 						{ __(
-							'Only the lines that differ are shown.',
+							'Only the parts that differ are shown.',
 							'albert-ai-butler'
 						) }
 					</p>

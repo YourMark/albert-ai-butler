@@ -333,7 +333,7 @@ class SkillsControllerTest extends TestCase {
 	}
 
 	/**
-	 * Compare shows only the lines that differ, escaped, and only for a text the owner changed.
+	 * Compare shows only the parts that differ, escaped, and only for a text the owner changed.
 	 *
 	 * @return void
 	 */
@@ -345,10 +345,10 @@ class SkillsControllerTest extends TestCase {
 		$this->assertFalse( $this->row( 'test-guide' )['ownText'] );
 		$this->assertSame( 404, $this->call( 'GET', $route )->get_status() );
 
-		$far            = implode( "\n", array_map( static fn( int $n ): string => "Shared line {$n}.", range( 1, 9 ) ) );
-		$this->original = "{$far}\nAlbert's better text.";
+		$far            = implode( "\n", array_map( static fn( int $n ): string => "- Shared line {$n}.", range( 1, 9 ) ) );
+		$this->original = "{$far}\n\nAlbert's better text.";
 		$this->fresh();
-		$this->save( 'test-guide', [ 'body' => "{$far}\nMine <script>alert( 1 )</script>" ] );
+		$this->save( 'test-guide', [ 'body' => "{$far}\n\nMine <script>alert( 1 )</script>" ] );
 
 		$this->assertTrue( $this->row( 'test-guide' )['ownText'] );
 		$diff = $this->call( 'GET', $route )->get_data()['diff'];
@@ -357,6 +357,29 @@ class SkillsControllerTest extends TestCase {
 		$this->assertStringContainsString( 'better', $diff );
 		$this->assertStringNotContainsString( 'Shared line', $diff );
 		$this->assertStringNotContainsString( '<script', $diff );
+	}
+
+	/**
+	 * Where a line wraps is no difference; what stands on its own line in Markdown keeps it.
+	 *
+	 * @return void
+	 */
+	public function test_compare_ignores_where_lines_wrap(): void {
+		$route = '/albert/v1/skills/test-guide/compare';
+		$code  = "```\none\ntwo\n```\n\n| a |\n| b |\n\n## Head\nText";
+
+		$this->original = "First words of a\nwrapped text.\n\n- An item\n  that wraps\n- Next item\n\n{$code}";
+		$this->fresh();
+		$this->save( 'test-guide', [ 'body' => "First words\r\nof a wrapped text.\r\n\r\n- An item that\r\n  wraps\r\n- Next item\r\n\r\n{$code}" ] );
+		$this->assertSame( '', $this->call( 'GET', $route )->get_data()['diff'] );
+
+		$this->save( 'test-guide', [ 'body' => "First words of a new\nwrapped text.\n\n- An item\n  that wraps\n- Next item\n\n" . str_replace( 'two', 'three', $code ) ] );
+		$text = wp_strip_all_tags( $this->call( 'GET', $route )->get_data()['diff'] );
+		$this->assertStringContainsString( 'First words of a new wrapped text.', $text );
+		$this->assertStringContainsString( 'three', $text );
+		foreach ( [ 'An item', 'Next item', 'one', '| a |', 'Head' ] as $same ) {
+			$this->assertStringNotContainsString( $same, $text );
+		}
 	}
 
 	/**
