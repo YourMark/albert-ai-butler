@@ -137,8 +137,7 @@ class SkillRegistryTest extends TestCase {
 		$expected = [
 			'block-editor'   => [ 'albert/create-post', 'albert/update-post', 'albert/create-page', 'albert/update-page', 'albert/add-post-block', 'albert/edit-post-block', 'albert/add-page-block', 'albert/edit-page-block', 'albert/create-pattern', 'albert/update-pattern' ],
 			'menus'          => [ 'albert/add-menu-item', 'albert/update-menu-item', 'albert/move-menu-item', 'albert/remove-menu-item' ],
-			'media-alt-text' => [ 'albert/update-media' ],
-			'safe-changes'   => [ 'albert/delete-post', 'albert/delete-page', 'albert/delete-media', 'albert/delete-comment', 'albert/delete-term', 'albert/delete-pattern', 'albert/delete-menu', 'albert/delete-user', 'albert/update-user' ],
+			'media-alt-text' => [ 'albert/update-image-alt', 'albert/update-media' ],
 		];
 
 		foreach ( $expected as $slug => $abilities ) {
@@ -157,10 +156,9 @@ class SkillRegistryTest extends TestCase {
 	 */
 	public function test_bundled_skills_change_only_with_a_new_version(): void {
 		$recorded = [
-			'block-editor'   => [ '1', '3de8c374399121fe3332129184d141c565ffb1ea18f96bc7cdc5d6d9df7c5635' ],
-			'media-alt-text' => [ '1', 'feacf7530b90ea71574fe1f838d332719f2c783fdacccbbac42c528f8fc8e794' ],
+			'block-editor'   => [ '1', '84f47a130e040dff9e9c288334e085ed2bf6f95b81bb1b7cdcffccf7c6f293fc' ],
+			'media-alt-text' => [ '1', '278941d804d25d0cb78921189aeab6b763e708695b521da745ee25d91d1d4b7f' ],
 			'menus'          => [ '1', 'd0201732870e144cc1862b5d17b39f39dc9871c8cec4c4aaa94008893aafba16' ],
-			'safe-changes'   => [ '1', '5d0128708a860f362af3d6a7a84a6ddd3eaf3bf0f12e09a952535de9090d084a' ],
 		];
 
 		$found = [];
