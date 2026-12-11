@@ -508,7 +508,8 @@ class BlockSerializer {
 		foreach ( $this->supports->unwritten( $name, $attributes, $this->template_attributes( $name ) ) as $attribute ) {
 			$issues[] = $this->issue(
 				self::SEVERITY_ERROR,
-				"{$path}.attributes.{$attribute} is not written into {$name}'s HTML by this server, so the editor would flag the block as invalid. Remove it, or send the block's saved markup in 'html'."
+				"{$path}.attributes.{$attribute} is not written into {$name}'s HTML by this server, so the editor would flag the block as invalid. "
+					. ( $attribute === 'textAlign' ? 'To align text, use style.typography.textAlign.' : "Remove it, or send the block's saved markup in 'html'." )
 			);
 		}
 

@@ -256,6 +256,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * Updating a user, term or pattern without changing anything no longer reports a success: the result says nothing changed. For these and for posts and pages, your assistant is told up front which fields count as a change.
 * Every skill your assistant can read as a prompt is also in its skills list, and a skill about abilities that are all switched off is no longer offered.
 * When a change is held for your approval, your assistant is also told not to reach the same result another way, and to wait with the steps that depend on it.
+* The block editor and menus guides are much shorter, so your assistant has more room for your question. The block editor guide now also says how to centre text, which assistants often got wrong.
 * Context comes before Skills in the Albert menu: first what your assistant always knows, then the guides it reads for a task.
 * Site Health > Info lists what each connected assistant reports about itself: its app and version, the protocol version it speaks and whether it supports skills.
 * The connection guides match how each app connects today. ChatGPT now uses Add custom MCP server instead of Developer mode, which ChatGPT removed, and says which plans can add one. Claude uses its new Customize menu and warns when the site's address has its own port number.
