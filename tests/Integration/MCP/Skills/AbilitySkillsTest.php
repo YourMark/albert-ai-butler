@@ -72,7 +72,7 @@ class AbilitySkillsTest extends TestCase {
 		$text = AbilitySkills::render( self::ABILITY );
 
 		$this->assertStringContainsString( "## Skill: short-guide\n\n" . str_repeat( 'a', 100 ), $text );
-		$this->assertStringContainsString( 'Read the `long-guide` skill with albert/get-skill before calling this.', $text );
+		$this->assertStringContainsString( 'Read the `long-guide` skill with albert/get-skill before calling this: {"slug": "long-guide"}.', $text );
 		$this->assertStringNotContainsString( 'bbbb', $text );
 	}
 
