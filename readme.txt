@@ -266,6 +266,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 * Assistants can connect on servers whose OpenSSL has no default configuration file, such as Local and many Windows setups. Before, sign-in failed with "Invalid key supplied".
 * Another plugin's ability that declares its options in a common shorthand no longer stops Albert from working on the Balanced privacy setting.
+* On the Abilities screen the toolbar, the rows and the footer start on the same line, and the checkbox, badges and switch line up with the ability's name.
 * Searching users by the administrator role no longer waits for approval in safe mode. A search only finds people; it gives nobody a role.
 * When the server cannot create the keys that sign sign-ins at all, administrators see why on Albert's screens and the Plugins screen, and the sign-in window says so instead of showing a library error.
 * Every i-button looks and works the same on all of Albert's screens: the same light box, size and place. On phones the box stays on the screen.

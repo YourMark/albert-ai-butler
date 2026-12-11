@@ -529,12 +529,9 @@ code.albert-flyin__card-value {
    hide them in every layout: the actions column (table), the per-card actions
    (grid) and the per-row kebab (list). The checkbox column and the selection
    toolbar are separate and stay. */
-.dataviews-view-table__actions-column {
-	display: none;
-}
-
+.dataviews-view-table__actions-column,
 .dataviews-view-table__col-actions {
-	width: 0;
+	display: none;
 }
 
 .dataviews-view-grid__media-actions {
@@ -556,12 +553,32 @@ code.albert-flyin__card-value {
 	display: none;
 }
 
+/* One inline edge for the toolbar, the selection bar, the rows and the footer. */
+.albert-abilities__card .albert-toolbar,
+.albert-abilities__card .dataviews-footer {
+	padding-inline: var(--albert-card-padding);
+}
+
+.albert-abilities__card .dataviews-view-table tr > :first-child {
+	padding-inline-start: var(--albert-card-padding);
+}
+
+.albert-abilities__card .dataviews-view-list .dataviews-view-list__item-wrapper.dataviews-view-list__item-wrapper {
+	padding-inline: var(--albert-card-padding);
+}
+
+/* DataViews centres each cell in 32px, which drops the checkbox, the badges and
+   the switch below the ability's name. At the name's own height they share its line. */
+.albert-abilities__card .dataviews-view-table tbody .dataviews-view-table__cell-content-wrapper {
+	min-block-size: 20px;
+}
+
 /* Selection bulk bar, moved to the top (below the toolbar). Only styled when it
    actually has content, so there's no empty bar when nothing is selected. */
 .albert-abilities__bulkbar {
 	background: var(--albert-color-accent-surface);
 	border-bottom: 1px solid var(--albert-color-border);
-	padding: 6px 12px;
+	padding: 6px var(--albert-card-padding);
 }
 
 /**
