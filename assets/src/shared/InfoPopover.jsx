@@ -15,7 +15,7 @@
  * Two placement details, both learned the hard way.
  *
  * `bottom-start` aligns the popover's leading edge with the trigger's, so it
- * grows into the page. Plain `bottom` centres it, and a 300px panel centred on a
+ * grows into the page. Plain `bottom` centres it, and a panel this wide centred on a
  * trigger near the left of a card hangs off into the admin sidebar.
  *
  * `inline` is opt-in rather than the default. Rendered inline the popover stays

@@ -577,8 +577,8 @@
 }
 
 /* Core sets `border-box` on everything in a popover, so the extra class is
-   what makes this width hold there too. 82px: 16px of screen on each side
-   (`admin-popover.js`), plus this box's padding and border. */
+   what makes this width hold there too. 82px: room for 16px of screen on each
+   side, plus this box's padding and border. */
 .albert-info__popover .albert-info__content.albert-info__content,
 .albert-tip__popover {
 	box-sizing: content-box;
@@ -605,8 +605,11 @@
 	color: var(--albert-color-text);
 }
 
+/* Core gives every admin paragraph its own size. */
 .albert-info__content p {
 	margin: 0 0 var(--albert-space-200);
+	font-size: inherit;
+	line-height: inherit;
 }
 
 .albert-info__content > :last-child {
