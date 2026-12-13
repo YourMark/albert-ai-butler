@@ -82,7 +82,7 @@ class DisabledAbilities implements Hookable {
 			return $args;
 		}
 
-		$error = AbilitiesState::switched_off_error( $ability_name );
+		$error = AbilitiesState::switched_off_error( $ability_name, $ability_name );
 
 		// A WP_Error here ends the call before the ability is invoked, so
 		// ExecutionObserver never sees it; a refused execute logs here.

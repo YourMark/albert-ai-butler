@@ -116,21 +116,29 @@ class AbilitiesState {
 	/**
 	 * The refusal an assistant gets for a switched-off ability.
 	 *
-	 * @param string $label The ability's label, or its id when there is none.
+	 * Names the replacement of a deprecated ability when that is on, so a
+	 * skill or description that still names the old one leads somewhere.
+	 *
+	 * @param string $label      The ability's label, or its id when there is none.
+	 * @param string $ability_id The ability, to name its replacement; empty for none.
 	 *
 	 * @return WP_Error Code `ability_disabled`, which the log records as Blocked.
 	 * @since 1.6.0
+	 * @since 1.7.0 Added `$ability_id`.
 	 */
-	public static function switched_off_error( string $label ): WP_Error {
-		return new WP_Error(
-			'ability_disabled',
-			sprintf(
-				/* translators: %s: ability name */
-				__( 'The ability "%s" is switched off on this site.', 'albert-ai-butler' ),
-				$label
-			),
-			[ 'status' => 403 ]
+	public static function switched_off_error( string $label, string $ability_id = '' ): WP_Error {
+		$message = sprintf(
+			/* translators: %s: ability name */
+			__( 'The ability "%s" is switched off on this site.', 'albert-ai-butler' ),
+			$label
 		);
+
+		$deprecation = $ability_id !== '' ? Deprecations::get( $ability_id ) : null;
+		if ( $deprecation !== null && $deprecation->steers() ) {
+			$message .= ' ' . $deprecation->advice();
+		}
+
+		return new WP_Error( 'ability_disabled', $message, [ 'status' => 403 ] );
 	}
 
 	/**

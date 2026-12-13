@@ -620,7 +620,7 @@ abstract class BaseAbility implements Ability {
 	 */
 	public function is_executable(): bool|WP_Error {
 		if ( ! $this->is_enabled() ) {
-			return AbilitiesState::switched_off_error( $this->label );
+			return AbilitiesState::switched_off_error( $this->label, $this->id );
 		}
 
 		return $this->is_available();

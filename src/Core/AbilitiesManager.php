@@ -284,7 +284,7 @@ class AbilitiesManager implements Hookable {
 			return $pre;
 		}
 
-		return AbilitiesState::switched_off_error( $ability_name );
+		return AbilitiesState::switched_off_error( $ability_name, $ability_name );
 	}
 
 	/**

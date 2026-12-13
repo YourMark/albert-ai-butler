@@ -176,6 +176,25 @@ class AbilitiesSwitchRouteTest extends TestCase {
 	}
 
 	/**
+	 * After Switch, a call to a switched-off ability is told to use the replacement; before, it is not.
+	 *
+	 * @return void
+	 */
+	public function test_the_refusal_names_the_replacement_once_it_is_on(): void {
+		$server = $this->createMock( \WP\MCP\Core\McpServer::class );
+		$server->method( 'get_server_id' )->willReturn( \Albert\MCP\Server::SERVER_ID );
+		$refuse = static fn(): \WP_Error => ( new \Albert\MCP\DisabledAbilities() )->refuse( [ 'ability_name' => 'albert/view-user' ], 'mcp-adapter-get-ability-info', null, $server );
+
+		AbilitiesState::set_enabled( 'albert/view-user', false );
+		$this->assertStringNotContainsString( 'core/users-query', $refuse()->get_error_message(), 'The replacement is off too.' );
+
+		AbilitiesState::set_enabled( 'albert/view-user', true );
+		$this->post( [ 'from' => 'albert/view-user' ] );
+
+		$this->assertSame( 'The ability "albert/view-user" is switched off on this site. Use core/users-query instead.', $refuse()->get_error_message() );
+	}
+
+	/**
 	 * An ability already off is not in the group; one core's query does not cover is not either.
 	 *
 	 * @return void
