@@ -243,7 +243,7 @@ test( 'the dialog says what switches on and off, and what carries over', async (
 	expect( text ).toContain( 'Find Users albert/find-users' );
 	expect( text ).toContain( 'View User albert/view-user' );
 	expect( text ).toContain( 'Set these by hand' );
-	expect( text ).toContain( 'Permission rules' );
+	expect( text ).toContain( 'Carries over' );
 	// Checkboxes first, then what to set by hand, with what that means right under it.
 	expect( text ).toContain(
 		'Editors may not use it.Set these by handFind Users: Allow roles: Editor. Refuse everyone else.Until you set them, Query Users does not apply these rules.'
@@ -269,7 +269,7 @@ test( 'the dialog shows what the server offers now, not the row from page load',
 	);
 
 	expect( dialog().textContent ).not.toContain( 'View User' );
-	expect( dialog().textContent ).not.toContain( 'Permission rules' );
+	expect( dialog().textContent ).not.toContain( 'Carries over' );
 } );
 
 test( 'an item with nothing to copy is a note, not a checkbox', async () => {
@@ -294,7 +294,7 @@ test( 'an item with nothing to copy is a note, not a checkbox', async () => {
 	expect( dialog().querySelector( 'fieldset' ) ).toBeNull();
 	expect(
 		[ ...dialog().querySelectorAll( 'h2' ) ].map( ( h ) => h.textContent )
-	).toEqual( [ 'Switches on', 'Switches off', 'Permission rules' ] );
+	).toEqual( [ 'Switches on', 'Switches off', 'Carries over' ] );
 	expect( dialog().textContent ).toContain(
 		'The rules of Find Users cannot be copied to Query Users.Set these by handFind Users: Allow roles: Editor. Refuse everyone else.'
 	);
@@ -329,12 +329,69 @@ test( 'copyable items come before notes', async () => {
 
 	const text = dialog().textContent;
 	expect( dialog().querySelector( 'fieldset legend' ).textContent ).toBe(
-		'Permission rules'
+		'Carries over'
 	);
 	expect( text.indexOf( 'Copy the rules of View User' ) ).toBeLessThan(
 		text.indexOf( 'cannot be copied' )
 	);
 	expect( text ).toContain( 'Find Users: Allow roles: Editor.' );
+} );
+
+test( 'skills and rules carry over under one heading, each ticked by default and sent by id', async () => {
+	await load();
+	switchToReplacement.mockResolvedValue( [
+		{ ...row( 'core/users-query', 'Query Users' ) },
+	] );
+	await openDialog(
+		offer( {
+			items: [
+				{
+					id: 'albert/skill:house-style',
+					label: 'Link the skill House style to Query Users',
+					ability: '',
+					detail: 'Now linked to Find Users; those links stay.',
+					copy: true,
+					checked: true,
+					manual: [],
+				},
+				{
+					id: 'albert/skill:writing-guide',
+					label: 'The skill Writing guide is linked to Find Users and cannot be linked to Query Users here, so the assistant no longer gets it with them.',
+					ability: '',
+					detail: '',
+					copy: false,
+					checked: false,
+					manual: [],
+				},
+				{
+					id: 'rules',
+					label: 'Copy the rules of Find Users to Query Users',
+					ability: 'Find Users',
+					detail: 'Editors may not use it.',
+					copy: true,
+					checked: true,
+					manual: [],
+				},
+			],
+		} )
+	);
+
+	expect(
+		dialog().querySelector( 'fieldset legend' ).textContent
+	).toBe( 'Carries over' );
+	const boxes = [ ...dialog().querySelectorAll( 'input[type="checkbox"]' ) ];
+	expect( boxes.map( ( box ) => box.checked ) ).toEqual( [ true, true ] );
+	expect( dialog().textContent ).toContain(
+		'Writing guide is linked to Find Users and cannot be linked'
+	);
+	expect( dialog().textContent ).not.toContain( 'Set these by hand' );
+
+	act( () => boxes[ 1 ].click() );
+	await act( async () => button( 'Switch', dialog() ).click() );
+	expect( switchToReplacement ).toHaveBeenCalledWith( 'albert/find-users', {
+		'albert/skill:house-style': true,
+		rules: false,
+	} );
 } );
 
 test( 'an older or inactive Albert Premium is named when its rules are not copied', async () => {
@@ -344,7 +401,7 @@ test( 'an older or inactive Albert Premium is named when its rules are not copie
 	expect( dialog().querySelector( '.notice' ).textContent ).toBe(
 		'Albert Premium’s rules on these abilities are not copied. Update Albert Premium to copy them, or set them on Query Users by hand.'
 	);
-	expect( dialog().textContent ).not.toContain( 'Permission rules' );
+	expect( dialog().textContent ).not.toContain( 'Carries over' );
 	act( () => button( 'Cancel', dialog() ).click() );
 
 	await openDialog( offer( { items: [], rulesNotCopied: 'inactive' } ) );

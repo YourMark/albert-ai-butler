@@ -3,8 +3,8 @@
  *
  * What it lists comes from the server when it opens (`GET abilities/switch`),
  * not from the row, so it shows the rules and switches as they are now.
- * Add-ons supply the items through the PHP `albert/abilities/switch_items`
- * filter.
+ * Albert's skills and add-ons' rules supply the items through the PHP
+ * `albert/abilities/switch_items` filter.
  */
 import {
 	Button,
@@ -138,7 +138,7 @@ function SwitchOffer( {
 			{ offer.items.length > 0 && (
 				<Group className="albert-switch-dialog__group">
 					<Heading className="albert-switch-dialog__heading">
-						{ __( 'Permission rules', 'albert-ai-butler' ) }
+						{ __( 'Carries over', 'albert-ai-butler' ) }
 					</Heading>
 					{ copyable.length > 0 && (
 						<ul className="albert-switch-dialog__items">

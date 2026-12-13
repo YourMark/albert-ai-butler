@@ -115,6 +115,7 @@ use Albert\MCP\AdapterHealth as McpAdapterHealth;
 use Albert\MCP\ClientDiagnostics;
 use Albert\MCP\Server as McpServer;
 use Albert\MCP\Skills\OwnerSkills;
+use Albert\MCP\Skills\SwitchSkills;
 use Albert\Media\UploadLinks\UploadLinkController;
 use Albert\OAuth\Endpoints\AuthorizationPage;
 use Albert\OAuth\Endpoints\ClientRegistration;
@@ -269,6 +270,8 @@ class Plugin {
 		// The owner's skills: stored as private posts no assistant may write.
 		( new OwnerSkills() )->register_hooks();
 		( new SkillGuard() )->register_hooks();
+		// Switch offers to link the owner's skills to the replacement.
+		( new SwitchSkills() )->register_hooks();
 
 		// Daily sweep of never-authorised allowed-user invitations. schedule()
 		// is idempotent (guarded by wp_next_scheduled()), so calling it here

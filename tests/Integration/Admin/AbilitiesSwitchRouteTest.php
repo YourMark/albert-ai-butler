@@ -12,6 +12,8 @@ use Albert\Core\AbilitiesState;
 use Albert\Core\AbilitySwitch;
 use Albert\Core\CoreAbilityOverlap;
 use Albert\Core\Deprecation;
+use Albert\MCP\Skills\OwnerSkills;
+use Albert\MCP\Skills\SkillRegistry;
 use Albert\OAuth\Server\ConnectionContext;
 use Albert\Tests\TestCase;
 use WP_REST_Request;
@@ -27,6 +29,7 @@ use WP_REST_Response;
  * @covers \Albert\Admin\Rest\AbilitiesController::switch_to_replacement
  * @covers \Albert\Admin\Rest\AbilitiesController::switch_offer
  * @covers \Albert\Admin\AbilitiesPayload::row
+ * @covers \Albert\MCP\Skills\SwitchSkills
  */
 class AbilitiesSwitchRouteTest extends TestCase {
 
@@ -330,6 +333,93 @@ class AbilitiesSwitchRouteTest extends TestCase {
 			],
 			$this->switched[0][2]
 		);
+	}
+
+	/**
+	 * The owner's skills on the group are offered for the replacement, ticked; others get a note.
+	 *
+	 * @return void
+	 */
+	public function test_offers_to_link_the_owners_skills_to_the_replacement(): void {
+		OwnerSkills::save(
+			'owner',
+			'house-style',
+			[
+				'title'     => 'House style',
+				'body'      => 'Short sentences.',
+				'abilities' => [ 'albert/find-users', 'albert/create-post' ],
+			]
+		);
+		OwnerSkills::save(
+			'owner',
+			'already-there',
+			[
+				'body'      => 'Linked to both.',
+				'abilities' => [ 'albert/view-user', 'core/users-query' ],
+			]
+		);
+		$addon = static function ( array $skills ): array {
+			$skills['team-guide'] = [
+				'title'     => 'Team guide',
+				'summary'   => 'An add-on skill.',
+				'body'      => 'Guide.',
+				'source'    => 'Test Add-on',
+				'abilities' => 'albert/view-user',
+			];
+			return $skills;
+		};
+		add_filter( 'albert/skills/registry', $addon );
+		SkillRegistry::reset_cache();
+		OwnerSkills::reset_cache();
+
+		try {
+			$items = array_column( AbilitySwitch::offer( 'albert/view-user' )['items'], null, 'id' );
+
+			$this->assertSame( [ 'albert/skill:house-style', 'albert/skill:team-guide' ], array_keys( $items ), 'A skill already linked to the replacement is left out.' );
+			$this->assertTrue( $items['albert/skill:house-style']['copy'] );
+			$this->assertTrue( $items['albert/skill:house-style']['checked'] );
+			$this->assertStringContainsString( 'Query Users', $items['albert/skill:house-style']['label'] );
+			$this->assertFalse( $items['albert/skill:team-guide']['copy'], 'An add-on skill cannot be relinked here.' );
+
+			$this->post(
+				[
+					'from'    => 'albert/view-user',
+					'choices' => [
+						'albert/skill:house-style' => true,
+						'albert/skill:team-guide'  => true,
+					],
+				]
+			);
+			SkillRegistry::reset_cache();
+
+			$this->assertSame( [ 'albert/find-users', 'albert/create-post', 'core/users-query' ], SkillRegistry::get( 'house-style' )->abilities(), 'Linked to the replacement; its links stay.' );
+			$this->assertSame( [ 'albert/view-user' ], SkillRegistry::get( 'team-guide' )->abilities() );
+		} finally {
+			remove_filter( 'albert/skills/registry', $addon );
+			SkillRegistry::reset_cache();
+		}
+	}
+
+	/**
+	 * An unticked skill is not linked.
+	 *
+	 * @return void
+	 */
+	public function test_an_unticked_skill_is_not_linked(): void {
+		OwnerSkills::save(
+			'owner',
+			'house-style',
+			[
+				'body'      => 'Short sentences.',
+				'abilities' => [ 'albert/find-users' ],
+			]
+		);
+		SkillRegistry::reset_cache();
+
+		$this->post( [ 'from' => 'albert/view-user' ] );
+		SkillRegistry::reset_cache();
+
+		$this->assertSame( [ 'albert/find-users' ], SkillRegistry::get( 'house-style' )->abilities() );
 	}
 
 	/**

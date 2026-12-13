@@ -195,7 +195,7 @@ final class AbilitySwitch {
 		 *
 		 * @since 1.7.0
 		 *
-		 * @param array<mixed> $items    The items. Albert adds none.
+		 * @param array<mixed> $items    The items. Albert adds one per linked skill ({@see \Albert\MCP\Skills\SwitchSkills}).
 		 * @param list<string> $from_ids The abilities to switch off.
 		 * @param string       $to_id    The replacement.
 		 */

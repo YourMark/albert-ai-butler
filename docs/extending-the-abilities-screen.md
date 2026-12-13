@@ -171,7 +171,7 @@ add_filter(
   where Switch leads, where the assistant could be pointed to the replacement: `{ to, toLabel }`,
   else `null`. The dialog fetches the rest from `GET albert/v1/abilities/switch?from=` when it opens:
   `{ to, toLabel, from: [{ id, label }], items, rulesNotCopied }`. `items` come from the PHP
-  `albert/abilities/switch_items` filter; `rulesNotCopied` is `update`, `inactive` or `null`. `supplier`/`supplierLabel` are still present too, holding the
+  `albert/abilities/switch_items` filter (Free adds the skills it offers to link, ids `albert/skill:<slug>`, first); `rulesNotCopied` is `update`, `inactive` or `null`. `supplier`/`supplierLabel` are still present too, holding the
   same values as `source`/`sourceLabel` — deprecated since 1.4.0 in favour of the latter, kept for
   any add-on already reading them, and scheduled for removal in a future major version.
 - **`operation`**: `read`, `write` or `destructive` (`delete` before 1.6.0), or (since 1.6.0) `undeclared` for an ability
