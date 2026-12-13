@@ -47,6 +47,14 @@ final class UnloggedInput {
 	public const MASK = '[redacted]';
 
 	/**
+	 * The adapter's meta-tool that carries another ability's input in `parameters`.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
+	private const EXECUTE_TOOL = 'mcp-adapter/execute-ability';
+
+	/**
 	 * The input with the ability's unlogged keys masked.
 	 *
 	 * @param string $ability_name The ability.
@@ -56,6 +64,13 @@ final class UnloggedInput {
 	 * @since 1.7.0
 	 */
 	public static function mask( string $ability_name, mixed $input ): mixed {
+		// Observers of the meta-tool see the inner ability's input too.
+		if ( $ability_name === self::EXECUTE_TOOL && is_array( $input ) && is_string( $input['ability_name'] ?? null ) && is_array( $input['parameters'] ?? null ) ) {
+			$input['parameters'] = self::mask( $input['ability_name'], $input['parameters'] );
+
+			return $input;
+		}
+
 		if ( ! is_array( $input ) || ! isset( self::KEYS[ $ability_name ] ) ) {
 			return $input;
 		}

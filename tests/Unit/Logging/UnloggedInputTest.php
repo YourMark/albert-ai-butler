@@ -76,4 +76,38 @@ class UnloggedInputTest extends TestCase {
 		);
 		$this->assertSame( [ 'where' => 'x' ], UnloggedInput::mask( 'core/users-query', [ 'where' => 'x' ] ) );
 	}
+
+	/**
+	 * The execute meta-tool's parameters are masked as the ability it runs.
+	 *
+	 * @return void
+	 */
+	public function test_masks_the_parameters_of_the_execute_meta_tool(): void {
+		$this->assertSame(
+			[
+				'ability_name' => 'core/users-query',
+				'parameters'   => [ 'where' => [ 'search' => UnloggedInput::MASK ] ],
+			],
+			UnloggedInput::mask(
+				'mcp-adapter/execute-ability',
+				[
+					'ability_name' => 'core/users-query',
+					'parameters'   => [ 'where' => [ 'search' => 'jane@example.com' ] ],
+				]
+			)
+		);
+		$this->assertSame(
+			[
+				'ability_name' => 'albert/find-posts',
+				'parameters'   => [ 'search' => 'cinnamon' ],
+			],
+			UnloggedInput::mask(
+				'mcp-adapter/execute-ability',
+				[
+					'ability_name' => 'albert/find-posts',
+					'parameters'   => [ 'search' => 'cinnamon' ],
+				]
+			)
+		);
+	}
 }
