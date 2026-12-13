@@ -257,6 +257,32 @@ class PayloadRendererTest extends TestCase {
 	}
 
 	/**
+	 * Each skill names the abilities it is for; a direct tool by its tool name, none when there are none.
+	 *
+	 * @return void
+	 */
+	public function test_skills_name_their_abilities(): void {
+		$rendered = $this->renderer->render_skills(
+			[
+				[
+					'slug'      => 'media-alt-text',
+					'summary'   => 'Alt text per place.',
+					'abilities' => [ 'albert/update-image-alt', 'albert/view-image' ],
+				],
+				[
+					'slug'      => 'notes',
+					'summary'   => 'Own notes.',
+					'abilities' => [],
+				],
+			]
+		);
+
+		$this->assertStringContainsString( '- media-alt-text: Alt text per place. Uses: albert/update-image-alt, albert-view-image (a tool of its own).', $rendered );
+		$this->assertStringContainsString( "- notes: Own notes.\n", $rendered . "\n" );
+		$this->assertStringNotContainsString( 'notes: Own notes. Uses', $rendered );
+	}
+
+	/**
 	 * An empty skills index renders to nothing rather than an empty heading.
 	 *
 	 * @return void

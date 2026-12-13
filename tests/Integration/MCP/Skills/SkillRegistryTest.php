@@ -7,6 +7,7 @@
 
 namespace Albert\Tests\Integration\MCP\Skills;
 
+use Albert\Context\PayloadRenderer;
 use Albert\Context\SkillIndex;
 use Albert\Core\AbilitiesState;
 use Albert\MCP\Skills\Skill;
@@ -81,7 +82,28 @@ class SkillRegistryTest extends TestCase {
 			$this->assertNotNull( $skill, "{$slug}: not in the registry." );
 			$this->assertNotSame( $skill->summary(), $skill->used_when(), "{$slug}: no used_when for people." );
 			$this->assertMatchesRegularExpression( '/^(When|Before) it .+\.$/', $skill->used_when(), "{$slug}: the list turns this form into \"Used when your assistant…\"." );
+			$this->assertNotSame( [], $skill->abilities(), "{$slug}: link the abilities it is for in `metadata.abilities`; that is how it reaches the assistant and when it is offered." );
 		}
+	}
+
+	/**
+	 * The index names, per skill, the linked abilities the user can run now, and a direct tool as that tool.
+	 *
+	 * @return void
+	 */
+	public function test_the_index_names_the_usable_abilities(): void {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		update_option( 'albert_abilities_saved', true );
+		update_option( 'albert_disabled_abilities', [ 'albert/update-media' ] );
+		SkillIndex::reset_cache();
+
+		$entries = array_column( SkillIndex::entries(), 'abilities', 'slug' );
+		$this->assertSame( [ 'albert/update-image-alt', 'albert/view-image' ], $entries['media-alt-text'] );
+
+		$rendered = ( new PayloadRenderer() )->render_skills( SkillIndex::entries() );
+		$this->assertStringContainsString( 'Uses: albert/update-image-alt, albert-view-image (a tool of its own).', $rendered );
+
+		SkillIndex::reset_cache();
 	}
 
 	/**

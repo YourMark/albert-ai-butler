@@ -52,7 +52,7 @@ class ViewImage extends BaseAbility {
 	public function __construct() {
 		$this->id          = 'albert/view-image';
 		$this->label       = __( 'View Image', 'albert-ai-butler' );
-		$this->description = __( 'See an image from the media library: returns the picture itself, at most 1024 pixels on its longest side, so you can describe what it shows. The picture goes to the assistant\'s provider, and privacy mode cannot mask what is in it.', 'albert-ai-butler' );
+		$this->description = __( 'See an image from the media library: returns the picture itself, at most 1024 pixels on its longest side, so you can describe what it shows. Assistants call it as its own tool, albert-view-image. The picture goes to the assistant\'s provider, and privacy mode cannot mask what is in it.', 'albert-ai-butler' );
 		$this->category    = 'content';
 		$this->group       = 'media';
 

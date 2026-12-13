@@ -236,7 +236,15 @@ export default function SkillView( {
 				>
 					<ul className="albert-skill-view__abilities">
 						{ skill.abilities.map( ( ability ) => (
-							<li key={ ability.id }>{ ability.label }</li>
+							<li key={ ability.id }>
+								{ ability.label }
+								{ ! ability.enabled && (
+									<span className="albert-skill-view__off">
+										{ ' ' }
+										{ __( '(switched off)', 'albert-ai-butler' ) }
+									</span>
+								) }
+							</li>
 						) ) }
 					</ul>
 				</Section>

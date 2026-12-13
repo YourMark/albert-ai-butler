@@ -193,8 +193,9 @@ class SkillsPayload {
 			'conflict'  => $is_own ? SkillRegistry::shadowed_by( $slug ) : null,
 			'abilities' => array_map(
 				static fn( string $id ): array => [
-					'id'    => $id,
-					'label' => AbilitiesRegistry::label_for( $id ),
+					'id'      => $id,
+					'label'   => AbilitiesRegistry::label_for( $id ),
+					'enabled' => AbilitiesState::is_enabled( $id ),
 				],
 				$skill->abilities()
 			),

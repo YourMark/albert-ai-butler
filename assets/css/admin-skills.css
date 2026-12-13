@@ -313,6 +313,10 @@
 	color: var(--albert-color-text);
 }
 
+.albert-skill-view__off {
+	color: var(--albert-color-text-muted);
+}
+
 .albert-skill-view__status {
 	font-size: var(--albert-font-size-sm);
 	color: var(--albert-color-text-muted);
