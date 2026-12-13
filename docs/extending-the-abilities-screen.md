@@ -156,10 +156,12 @@ add_filter(
 ```
 
 - **`$row`** — `{ id, label, description, category, categoryLabel, source, sourceLabel,
-  operation, enabled, isNew, newSince, capability, capabilityRoles, lastUsed, badges, inputs, output, annotations }`.
+  operation, enabled, isNew, newSince, capability, capabilityRoles, lastUsed, badges, skills, inputs, output, annotations }`.
   `isNew` (since 1.7.0) is true for an ability added after the toggles were saved that the owner
   has not reviewed yet; the screen lists it from the summary line's "new, to review" count and offers it in the row menu, not as a pill.
   `newSince` is the Unix time it was first seen, or `null`.
+  `skills` (since 1.7.0) lists the skills sent along with the ability: `{ slug, title, source, enabled, own }`,
+  where `own` marks the owner's skills, which the fly-in can link and unlink.
   `capability` and `capabilityRoles` are always `''` and `[]` since 1.6.0: a permission check is
   code, so no capability can be read from it. Both keys are deprecated and will be removed.
   `operation` is `read`, `write` or `destructive` (`delete` before 1.6.0).

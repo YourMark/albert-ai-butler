@@ -11,6 +11,7 @@
     "lint:js": "wp-scripts lint-js assets/src",
     "format:js": "wp-scripts format assets/src",
     "test:editor": "node tests/Editor/block-validity.mjs",
+    "test:bridge": "node --test tests/ClaudeDesktop/bridge.test.mjs",
     "test:notifications": "node tests/Dashboard/notifications.mjs"
   },
   "devDependencies": {
