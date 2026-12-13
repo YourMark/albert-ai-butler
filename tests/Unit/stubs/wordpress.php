@@ -132,6 +132,19 @@ if ( ! function_exists( 'apply_filters' ) ) {
 	}
 }
 
+if ( ! function_exists( 'has_filter' ) ) {
+	/**
+	 * Stub has_filter: a hook has a callback when a test set a return or callback for it.
+	 *
+	 * @param string $hook_name Hook name.
+	 *
+	 * @return bool
+	 */
+	function has_filter( string $hook_name ): bool {
+		return isset( $GLOBALS['albert_test_filter_returns'][ $hook_name ] ) || isset( $GLOBALS['albert_test_filter_callbacks'][ $hook_name ] );
+	}
+}
+
 if ( ! function_exists( '_deprecated_hook' ) ) {
 	/**
 	 * Stub _deprecated_hook that records calls to $GLOBALS['albert_test_deprecated_hooks'].

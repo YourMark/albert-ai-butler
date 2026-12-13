@@ -83,6 +83,7 @@ export default function AbilitiesApp() {
 	const [ sources, setSources ] = useState( [] );
 	const [ roles, setRoles ] = useState( [] );
 	const [ policy, setPolicy ] = useState( null );
+	const [ ownSkills, setOwnSkills ] = useState( [] );
 	// Initialise from the URL so a shared/bookmarked link opens pre-filtered.
 	const [ view, setView ] = useState( () => viewFromUrl( DEFAULT_VIEW ) );
 
@@ -124,6 +125,7 @@ export default function AbilitiesApp() {
 				setSources( payload.sources );
 				setRoles( payload.roles || [] );
 				setPolicy( payload.policy || null );
+				setOwnSkills( payload.ownSkills || [] );
 			} )
 			.catch(
 				( err ) => active && setError( err.message || String( err ) )
@@ -160,6 +162,12 @@ export default function AbilitiesApp() {
 				);
 				setError( err.message || String( err ) );
 			} );
+	}, [] );
+
+	const onSkillsChange = useCallback( ( id, skills ) => {
+		setItems( ( prev ) =>
+			prev.map( ( row ) => ( row.id === id ? { ...row, skills } : row ) )
+		);
 	}, [] );
 
 	const bulkToggle = useCallback( ( selectedItems, enabled ) => {
@@ -489,8 +497,10 @@ export default function AbilitiesApp() {
 				<FlyInPanel
 					ability={ openItem }
 					roles={ roles }
+					ownSkills={ ownSkills }
 					onClose={ onCloseFlyIn }
 					onToggle={ onToggle }
+					onSkillsChange={ onSkillsChange }
 				/>
 			) }
 

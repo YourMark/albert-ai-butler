@@ -49,3 +49,22 @@ export function setAbilitiesEnabledBulk( ids, enabled ) {
 		data: { ids, enabled },
 	} );
 }
+
+// The Skills screen's routes share the namespace.
+const SKILLS = BASE.replace( /abilities$/, 'skills' );
+
+/**
+ * Link one of the owner's skills to an ability, or unlink it.
+ *
+ * @param {string}  slug    The owner's skill.
+ * @param {string}  ability Ability id.
+ * @param {boolean} linked  Whether it is linked.
+ * @return {Promise<Object>} `{ skill, abilitySkills }`.
+ */
+export function linkSkill( slug, ability, linked ) {
+	return apiFetch( {
+		path: `${ SKILLS }/${ encodeURIComponent( slug ) }/abilities`,
+		method: 'POST',
+		data: { ability, linked },
+	} );
+}

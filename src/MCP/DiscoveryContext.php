@@ -12,7 +12,9 @@ namespace Albert\MCP;
 defined( 'ABSPATH' ) || exit;
 
 use Albert\Context\Payload;
+use Albert\Context\SkillIndex;
 use Albert\Contracts\Interfaces\Hookable;
+use Albert\MCP\Skills\AbilitySkills;
 use Albert\Privacy\PrivacyMode;
 
 /**
@@ -146,7 +148,7 @@ class DiscoveryContext implements Hookable {
 
 		$payload = Payload::build();
 
-		$notice = $this->notice();
+		$notice = $this->notice( $result['abilities'] === [] && PermittedAbilities::hid_any() );
 		if ( $notice !== '' ) {
 			$payload['notice'] = $notice;
 		}
@@ -160,6 +162,12 @@ class DiscoveryContext implements Hookable {
 			return $result;
 		}
 
+		if ( isset( $payload['skills'] ) ) {
+			foreach ( SkillIndex::entries() as $entry ) {
+				AbilitySkills::served( (string) $entry['slug'], 'index' );
+			}
+		}
+
 		// Merged rather than assigned key by key, so a future field added to
 		// Payload reaches the response without a change here. Existing keys win:
 		// the ability list is the response's own and is never overwritten.
@@ -169,14 +177,39 @@ class DiscoveryContext implements Hookable {
 	/**
 	 * Albert's own message for the person connecting, when the site needs them.
 	 *
-	 * Only for someone who can act on it, and outside the site context: that
-	 * describes the site and can be switched off or filtered, this is Albert
-	 * asking for the MCP Adapter plugin.
+	 * Outside the site context: that describes the site and can be switched off
+	 * or filtered, this is Albert asking for something only a person can do.
+	 *
+	 * @param bool $nothing_to_run Whether discovery left this user nothing, for lack of permission.
 	 *
 	 * @return string The message, or an empty string when there is nothing to say.
 	 * @since 1.5.0
+	 * @since 1.7.0 Says so when the user can run nothing.
 	 */
-	private function notice(): string {
+	private function notice( bool $nothing_to_run = false ): string {
+		$notices = [];
+
+		// Without it an empty list reads as a broken connection. Not when the
+		// list was empty anyway: then a person asking an administrator is no fix.
+		if ( $nothing_to_run ) {
+			$notices[] = 'This account cannot use any abilities on this site. Ask a site administrator to give it the access it needs.';
+		}
+
+		$adapter = $this->adapter_notice();
+		if ( $adapter !== '' ) {
+			$notices[] = $adapter;
+		}
+
+		return implode( ' ', $notices );
+	}
+
+	/**
+	 * Albert asking for the MCP Adapter plugin, only for someone who can act on it.
+	 *
+	 * @return string The message, or an empty string when there is nothing to say.
+	 * @since 1.7.0
+	 */
+	private function adapter_notice(): string {
 		if ( ! AdapterPlugin::needs_attention() || AdapterPlugin::route() === AdapterPlugin::ROUTE_ASK ) {
 			return '';
 		}
