@@ -1,16 +1,15 @@
 /**
- * Custom toolbar for the Abilities DataViews screen.
+ * Custom toolbar for the Abilities screen.
  *
  * DataViews renders `children ?? DefaultUI`, so by composing our own children we
- * replace DataViews' default toolbar (search + funnel toggle + chip filters on a
- * second row) with a single aligned row of accessible <select> filters
- * (SelectControl). The data engine is unchanged: each select writes to the
+ * replace its default toolbar with a single aligned row of accessible <select>
+ * filters (SelectControl). The data engine is unchanged: each select writes to the
  * `view` object (filters/sort), which filterSortAndPaginate consumes.
  *
- * Search, density (ViewConfig) and the table/grid switch (LayoutSwitcher) reuse
- * DataViews' own sub-components, which read the shared context.
+ * Search, view options (ViewConfig) and the layout switch (LayoutSwitcher) are
+ * the data views' own sub-components, which read the shared context.
  */
-import { DataViews } from '@wordpress/dataviews/wp';
+import { DataViews } from '../shared/data-views';
 import { SelectControl } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import {

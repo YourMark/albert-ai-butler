@@ -163,7 +163,7 @@ The tier is a judgement about the **content**, not about the screen:
 - **Wide** is for content that is itself multi-column and has something to put
   in the extra room — Dashboard's stat row and 2fr/1fr body, Connections' two
   cards side by side.
-- **Full** is for a DataViews table, which takes whatever the viewport gives
+- **Full** is for a data table, which takes whatever the viewport gives
   it. Full has no token, because it is the absence of a cap rather than a
   value.
 
