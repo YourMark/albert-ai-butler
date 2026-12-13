@@ -459,7 +459,7 @@
 	color: var(--albert-color-text-muted);
 }
 
-.albert-connect-location .dashicons {
+.albert-connect-location > .dashicons {
 	inline-size: 1.125rem;
 	block-size: 1.125rem;
 	font-size: 1.125rem;

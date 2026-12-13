@@ -23,14 +23,33 @@ use Albert\Tests\TestCase;
 class AdapterAbilitiesTest extends TestCase {
 
 	/**
-	 * Abilities unregistered by a test, restored in tear_down().
+	 * The three abilities as registered before the test, restored in tear_down().
 	 *
 	 * @var array<string, \WP_Ability>
 	 */
-	private array $removed = [];
+	private array $originals = [];
 
 	/**
-	 * Put back whatever a test took away, so later tests see the normal registry.
+	 * Remember the registered abilities, so tear_down() can put back exactly these.
+	 *
+	 * @return void
+	 */
+	public function set_up(): void {
+		parent::set_up();
+
+		foreach ( array_keys( AdapterAbilities::ABILITIES ) as $id ) {
+			if ( wp_has_ability( $id ) ) {
+				$this->originals[ $id ] = wp_get_ability( $id );
+			}
+		}
+	}
+
+	/**
+	 * Put back the original instances, so later tests see the normal registry.
+	 *
+	 * Restored as the same objects, not re-registered from their args: that
+	 * would run the registration filters again and wrap the permission
+	 * callback a second time.
 	 *
 	 * @return void
 	 */
@@ -41,26 +60,10 @@ class AdapterAbilitiesTest extends TestCase {
 			}
 		}
 
-		$removed = $this->removed;
-		$this->run_abilities_init(
-			static function () use ( $removed ): void {
-				foreach ( $removed as $id => $ability ) {
-					wp_register_ability(
-						$id,
-						[
-							'label'               => $ability->get_label(),
-							'description'         => $ability->get_description(),
-							'category'            => $ability->get_category(),
-							'input_schema'        => $ability->get_input_schema(),
-							'output_schema'       => $ability->get_output_schema(),
-							'execute_callback'    => [ $ability, 'execute' ],
-							'permission_callback' => [ $ability, 'check_permissions' ],
-							'meta'                => $ability->get_meta(),
-						]
-					);
-				}
-			}
-		);
+		$registry   = \WP_Abilities_Registry::get_instance();
+		$registered = new \ReflectionProperty( $registry, 'registered_abilities' );
+		$registered->setAccessible( true );
+		$registered->setValue( $registry, $registered->getValue( $registry ) + $this->originals );
 
 		parent::tear_down();
 	}
@@ -73,7 +76,6 @@ class AdapterAbilitiesTest extends TestCase {
 	private function remove_adapter_abilities(): void {
 		foreach ( array_keys( AdapterAbilities::ABILITIES ) as $id ) {
 			if ( wp_has_ability( $id ) ) {
-				$this->removed[ $id ] = wp_get_ability( $id );
 				wp_unregister_ability( $id );
 			}
 		}
