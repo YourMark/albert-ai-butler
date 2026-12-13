@@ -41,9 +41,11 @@ class AbilitiesPayload {
 	 *     categories: array<int, array{value: string, label: string}>,
 	 *     sources: array<int, array{value: string, label: string}>,
 	 *     counts: array{total: int, enabled: int, new: int},
-	 *     policy: array{environment: string, policy: string, source: string}|null
+	 *     policy: array{environment: string, policy: string, source: string}|null,
+	 *     ownSkills: list<array{slug: string, title: string}>
 	 * }
 	 * @since 1.3.0
+	 * @since 1.7.0 Adds `ownSkills`, the owner's skills an ability can be linked to.
 	 */
 	public static function build(): array {
 		$categories = function_exists( 'wp_get_ability_categories' ) ? wp_get_ability_categories() : [];
@@ -73,7 +75,8 @@ class AbilitiesPayload {
 		foreach ( $all as $ability ) {
 			$ids[] = $ability->get_name();
 		}
-		$logs = ( new LoggingRepository() )->latest_bulk( $ids );
+		$logs   = ( new LoggingRepository() )->latest_bulk( $ids );
+		$skills = SkillsPayload::by_ability();
 
 		$abilities     = [];
 		$category_opts = [];
@@ -82,7 +85,7 @@ class AbilitiesPayload {
 		$new_count     = 0;
 
 		foreach ( $all as $ability ) {
-			$row         = self::row_from_ability( $ability, $categories, $disabled, $pending, $logs[ $ability->get_name() ] ?? null );
+			$row         = self::row_from_ability( $ability, $categories, $disabled, $pending, $logs[ $ability->get_name() ] ?? null, $skills[ $ability->get_name() ] ?? [] );
 			$abilities[] = $row;
 
 			if ( $row['enabled'] ) {
@@ -120,6 +123,7 @@ class AbilitiesPayload {
 				'new'     => $new_count,
 			],
 			'policy'     => EnvironmentPolicy::is_active() ? EnvironmentPolicy::current() : null,
+			'ownSkills'  => SkillsPayload::own_skills(),
 		];
 	}
 
@@ -150,7 +154,7 @@ class AbilitiesPayload {
 		$categories = function_exists( 'wp_get_ability_categories' ) ? wp_get_ability_categories() : [];
 		$log        = ( new LoggingRepository() )->latest_for_ability( $ability_id );
 
-		return self::row_from_ability( $ability, $categories, AbilitiesState::disabled(), AbilityReview::pending(), $log );
+		return self::row_from_ability( $ability, $categories, AbilitiesState::disabled(), AbilityReview::pending(), $log, SkillsPayload::for_ability( $ability_id ) );
 	}
 
 	/**
@@ -161,12 +165,13 @@ class AbilitiesPayload {
 	 * @param array<int, string>   $disabled   Disabled ability IDs.
 	 * @param array<string, int>   $pending    Abilities awaiting review, from {@see AbilityReview::pending()}.
 	 * @param object|null          $log        Latest log row for this ability, or null.
+	 * @param array<int, mixed>    $skills     The skills linked to this ability ({@see SkillsPayload::for_ability()}).
 	 *
 	 * @return array<string, mixed>
 	 * @since 1.3.0
-	 * @since 1.7.0 Takes the abilities awaiting review and sets `isNew`; sets `deprecated` and its badge.
+	 * @since 1.7.0 Takes the abilities awaiting review and sets `isNew`; sets `deprecated` and its badge; adds `skills`.
 	 */
-	private static function row_from_ability( \WP_Ability $ability, array $categories, array $disabled, array $pending, ?object $log = null ): array {
+	private static function row_from_ability( \WP_Ability $ability, array $categories, array $disabled, array $pending, ?object $log = null, array $skills = [] ): array {
 		$id          = $ability->get_name();
 		$meta        = (array) $ability->get_meta();
 		$annotations = isset( $meta['annotations'] ) && is_array( $meta['annotations'] ) ? $meta['annotations'] : [];
@@ -216,6 +221,7 @@ class AbilitiesPayload {
 			],
 			// Where the deprecation applies: what replaces it and when it goes.
 			'deprecated'      => $deprecated,
+			'skills'          => $skills,
 			'inputs'          => self::inputs( $ability->get_input_schema() ),
 			'output'          => self::output( $ability->get_output_schema() ),
 			'annotations'     => array_map(
@@ -304,7 +310,7 @@ class AbilitiesPayload {
 	 * @return string
 	 * @since 1.3.0
 	 */
-	private static function category_label( string $slug, array $categories ): string {
+	public static function category_label( string $slug, array $categories ): string {
 		if ( $slug === '' ) {
 			return '';
 		}

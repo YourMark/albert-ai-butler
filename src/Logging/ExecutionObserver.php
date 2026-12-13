@@ -87,6 +87,14 @@ class ExecutionObserver implements Hookable {
 	private static ?string $relaying = null;
 
 	/**
+	 * Whether a permission check is being asked rather than called, see {@see self::unobserved()}.
+	 *
+	 * @since 1.7.0
+	 * @var bool
+	 */
+	private static bool $unobserved = false;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Logger $logger Writes the row.
@@ -134,6 +142,29 @@ class ExecutionObserver implements Hookable {
 		$calls = self::$open[ $ability_name ] ?? [];
 
 		return $calls !== [] && end( $calls )['running'];
+	}
+
+	/**
+	 * Run a permission check that is a question, not a call.
+	 *
+	 * Discovery asks every ability whether the user may run it. Seen as a call,
+	 * each denial would replace the one a real execute left for
+	 * {@see self::log_proxied_denial()}.
+	 *
+	 * @param callable(): mixed $check The check to run.
+	 *
+	 * @return mixed What the check returned.
+	 * @since 1.7.0
+	 */
+	public static function unobserved( callable $check ): mixed {
+		$previous         = self::$unobserved;
+		self::$unobserved = true;
+
+		try {
+			return $check();
+		} finally {
+			self::$unobserved = $previous;
+		}
 	}
 
 	/**
@@ -271,6 +302,10 @@ class ExecutionObserver implements Hookable {
 	 * @since 1.6.0
 	 */
 	public function on_permission_result( mixed $permission, string $ability_name, mixed $input = null ): mixed {
+		if ( self::$unobserved ) {
+			return $permission;
+		}
+
 		$error = self::denial( $permission );
 
 		if ( ! empty( self::$open[ $ability_name ] ) ) {
