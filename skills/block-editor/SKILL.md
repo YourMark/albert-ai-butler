@@ -2,7 +2,8 @@
 name: block-editor
 description: How to read and write WordPress block-editor content with Albert's structured block format. Read this before creating or editing posts and pages.
 metadata:
-  version: "1"
+  version: "2"
+  changed: "Names WordPress's Query Content beside View Post and Find Posts, for sites that switched to it."
   title: "Block editor"
   used_when: "When it creates or edits posts and pages."
   requires: "block_editor"
@@ -173,14 +174,17 @@ Links use a plain **URL**. There is no id-based link reference (unlike images). 
 to `core/button` (its `url` attribute) and to `<a href>` links inside text attributes.
 
 - For an **internal** page or post, use its real **permalink** as the URL. Look it up with
-  `albert/find-posts` / `albert/view-post` (or the `*-page` abilities). They return a
-  `permalink`; use that. Never guess a slug or put a post id in a link.
+  `albert/find-posts` / `albert/view-post` (or the `*-page` abilities), which return a
+  `permalink`, or with `core/content-query` and `"fields"` including `link`; use that.
+  Never guess a slug or put a post id in a link.
 - For an **external** link, use the full absolute URL.
 
 ## Workflow
 
 1. **Read** the existing content first with `albert/view-post` (or `albert/find-posts`
-   to locate it). Pass `"format": ["blocks"]` so you get the structured tree back.
+   to locate it) and `"format": ["blocks"]`, or, where those are switched off, with
+   `core/content-query` and `"include": ["blocks"]`. Either way you get the structured
+   tree back, with the `path` of each block.
 2. **Check** which blocks you may use with `albert/list-block-types` before composing
    anything new (use `albert/get-block-type` for a block's attributes).
 3. **Edit** the structured blocks: change attributes, add or remove blocks, reorder them.
@@ -314,7 +318,9 @@ Choose the format(s) that fit the task:
 
 Ordinary posts are returned **whole** in a single call. Only when a post is large
 enough to risk the assistant's tool-result size limit do `albert/view-post` and
-`albert/view-page` return a **window of top-level blocks** instead. When a window
+`albert/view-page` return a **window of top-level blocks** instead. With
+`core/content-query`, pass `"block_window": {}` to read in the same windows; each post
+then carries `block_window` with the same keys as `_meta` below. When a window
 is applied, every representation you request (`content`, `blocks`, `plaintext`,
 `html`, `markdown`) reflects **only that window**, so the slices stay consistent
 with each other.
