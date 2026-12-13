@@ -366,6 +366,36 @@ const withDeprecated = () => [
 	},
 ];
 
+test( 'a bulk change refreshes what the rows say about deprecation', async () => {
+	await load( '?page=albert-abilities', withDeprecated() );
+	expect( links() ).toContain( '1 deprecated' );
+
+	// The server only says an ability is deprecated once it is switched on.
+	const fresh = withDeprecated().map( ( item ) =>
+		item.id === 'albert/find-plugins'
+			? {
+					...item,
+					enabled: true,
+					deprecated: { replacement: 'core/find-plugins' },
+			  }
+			: item
+	);
+	fetchAbilities.mockResolvedValueOnce( {
+		abilities: fresh,
+		categories: [],
+		sources: [],
+		roles: [],
+		policy: null,
+	} );
+
+	click( rowBox( 'Find Plugins' ) );
+	await act( async () => button( 'Enable' ).click() );
+	await frame();
+
+	expect( links() ).toContain( '2 deprecated' );
+	expect( links() ).toContain( '1 new, to review' );
+} );
+
 test( 'the deprecated count opens its list', async () => {
 	await load( '?page=albert-abilities', withDeprecated() );
 

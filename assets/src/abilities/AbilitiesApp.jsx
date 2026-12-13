@@ -107,6 +107,26 @@ const DEFAULT_LAYOUTS = {
 	list: {},
 };
 
+/**
+ * The rows with `deprecated` and `switch` taken from a fresh payload, the rest kept.
+ *
+ * @param {Array} rows  The rows on screen.
+ * @param {Array} fresh The rows the server sent.
+ * @return {Array} The rows.
+ */
+function refreshDeprecations( rows, fresh ) {
+	const byId = new Map( fresh.map( ( row ) => [ row.id, row ] ) );
+	return rows.map( ( row ) =>
+		byId.has( row.id )
+			? {
+					...row,
+					deprecated: byId.get( row.id ).deprecated ?? null,
+					switch: byId.get( row.id ).switch ?? null,
+			  }
+			: row
+	);
+}
+
 export default function AbilitiesApp() {
 	const [ items, setItems ] = useState( [] );
 	const [ categories, setCategories ] = useState( [] );
@@ -441,7 +461,30 @@ export default function AbilitiesApp() {
 				selectedItems,
 				true
 			);
-			setAbilitiesEnabledBulk( ids, enabled ).catch( failed );
+			// The server sends `deprecated` and `switch` only for switched-on rows, and
+			// they depend on the replacement's switch: refresh those two when either may change.
+			const touchesDeprecation =
+				enabled ||
+				itemsRef.current.some(
+					( row ) =>
+						( ids.includes( row.id ) &&
+							( row.deprecated || row.switch ) ) ||
+						ids.includes( row.deprecated?.replacement ) ||
+						ids.includes( row.switch?.to )
+				);
+			setAbilitiesEnabledBulk( ids, enabled )
+				.then( () => {
+					if ( touchesDeprecation ) {
+						fetchAbilities()
+							.then( ( payload ) =>
+								setItems( ( prev ) =>
+									refreshDeprecations( prev, payload.abilities )
+								)
+							)
+							.catch( () => {} );
+					}
+				} )
+				.catch( failed );
 			setSelection( [] );
 		},
 		[ offerUndo, failed, keepInView ]
