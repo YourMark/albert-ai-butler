@@ -489,7 +489,7 @@ test( 'with the replacement already on, the message says copied rules stay', asy
 	await act( async () => button( 'Switch', dialog() ).click() );
 
 	expect( container.querySelector( '.snackbar' ).textContent ).toContain(
-		'Switched to Query Users. Undo leaves the rules copied to it in place.'
+		'Switched to Query Users. Undo leaves what carried over to it in place.'
 	);
 	await act( async () =>
 		button( 'Undo', container.querySelector( '.snackbar' ) ).click()

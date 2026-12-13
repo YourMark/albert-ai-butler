@@ -599,7 +599,7 @@ export default function AbilitiesApp() {
 	/*
 	 * Undo puts back the switches the server reported, the replacement first:
 	 * should the second request fail, less is on than before, not more. What
-	 * an add-on copied stays. On a replacement switched off again that changes
+	 * carried over (rules, skill links) stays. On a replacement switched off again that changes
 	 * nothing; on one that stays on it does, so the message says so.
 	 */
 	const confirmSwitch = useCallback(
@@ -695,7 +695,7 @@ export default function AbilitiesApp() {
 								? sprintf(
 										/* translators: %s: label of the ability switched to */
 										__(
-											'Switched to %s. Undo leaves the rules copied to it in place.',
+											'Switched to %s. Undo leaves what carried over to it in place.',
 											'albert-ai-butler'
 										),
 										offer.toLabel
