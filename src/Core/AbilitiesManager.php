@@ -24,6 +24,19 @@ use Albert\OAuth\Server\ConnectionContext;
  * @since 1.0.0
  */
 class AbilitiesManager implements Hookable {
+
+	/**
+	 * Other Albert abilities whose job a superseded ability's replacement does too.
+	 *
+	 * The replacement inherits an "on" only when these are on as well; otherwise
+	 * it starts off and is listed for review, as any new ability.
+	 *
+	 * @since 1.7.0
+	 * @var array<string, list<string>>
+	 */
+	private const ALSO_COVERED = [
+		'core/users-query' => [ 'albert/find-users' ],
+	];
 	/**
 	 * Registered abilities.
 	 *
@@ -457,6 +470,12 @@ class AbilitiesManager implements Hookable {
 			}
 
 			$disabled = array_map( 'strval', (array) get_option( AbilitiesPage::DISABLED_ABILITIES_OPTION, [] ) );
+
+			// Core's query also does Find Users' job: carried on only where the owner handed out both.
+			if ( ! in_array( $albert_id, $disabled, true ) && array_intersect( self::ALSO_COVERED[ $core_id ] ?? [], $disabled ) !== [] ) {
+				continue;
+			}
+
 			$disabled = in_array( $albert_id, $disabled, true )
 				? array_values( array_unique( array_merge( $disabled, [ $core_id ] ) ) )
 				: array_values( array_diff( $disabled, [ $core_id ] ) );

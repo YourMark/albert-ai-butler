@@ -13,6 +13,7 @@ use Albert\Admin\AbilitiesPage;
 use Albert\Core\AbilitiesManager;
 use Albert\Core\AbilitiesRegistry;
 use Albert\Core\AbilitiesState;
+use Albert\Core\AbilityReview;
 use Albert\Core\CoreAbilityOverlap;
 use Albert\Tests\TestCase;
 
@@ -424,6 +425,27 @@ class CoreAbilityOverlapTest extends TestCase {
 		update_option( AbilitiesPage::DISABLED_ABILITIES_OPTION, $view_user_on ? [ 'core/users-query' ] : [] );
 		( new AbilitiesManager() )->reconcile_new_abilities();
 		$this->assertSame( $view_user_on, in_array( 'core/users-query', (array) get_option( AbilitiesPage::DISABLED_ABILITIES_OPTION ), true ) );
+	}
+
+	/**
+	 * With Find Users off, View User's "on" does not hand out the user query, which also does Find Users' job.
+	 *
+	 * @return void
+	 */
+	public function test_the_user_query_stays_off_while_find_users_is_off(): void {
+		if ( is_multisite() ) {
+			$this->markTestSkipped( 'On a network view-user stays, so nothing is carried over.' );
+		}
+
+		$registered = array_map( static fn( $ability ) => $ability->get_name(), AbilitiesRegistry::get_all_raw() );
+		update_option( 'albert_abilities_saved', 1 );
+		update_option( 'albert_known_abilities', array_values( array_unique( array_merge( array_diff( $registered, self::CORE_IDS ), [ 'albert/view-user' ] ) ) ) );
+		update_option( AbilitiesPage::DISABLED_ABILITIES_OPTION, [ 'albert/find-users' ] );
+
+		( new AbilitiesManager() )->reconcile_new_abilities();
+
+		$this->assertContains( 'core/users-query', (array) get_option( AbilitiesPage::DISABLED_ABILITIES_OPTION ) );
+		$this->assertArrayHasKey( 'core/users-query', AbilityReview::pending() );
 	}
 
 	/**
