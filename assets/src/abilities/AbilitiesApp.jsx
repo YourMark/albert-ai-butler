@@ -192,6 +192,8 @@ export default function AbilitiesApp() {
 	// for it now (null while loading), and whether it is saving.
 	const [ switchFrom, setSwitchFrom ] = useState( null );
 	const [ switchOffer, setSwitchOffer ] = useState( null );
+	// Raised to close the fly-in after Switch, through its add-on close guard.
+	const [ panelCloseRequest, setPanelCloseRequest ] = useState( 0 );
 	const [ isSwitching, setIsSwitching ] = useState( false );
 	// Ignores an offer that arrives after its dialog closed.
 	const switchRequest = useRef( 0 );
@@ -632,7 +634,7 @@ export default function AbilitiesApp() {
 						)
 					);
 					closeSwitch();
-					setOpenId( null );
+					setPanelCloseRequest( ( count ) => count + 1 );
 					const revert = () => {
 						setItems( ( prev ) =>
 							prev.map( ( row ) => {
@@ -1213,6 +1215,7 @@ export default function AbilitiesApp() {
 						markReviewed( [ ability ] )
 					}
 					onSwitch={ openSwitch }
+					closeRequest={ panelCloseRequest }
 				/>
 			) }
 

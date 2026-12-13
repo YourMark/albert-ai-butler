@@ -3,6 +3,7 @@
  */
 import { act } from 'react';
 import { createRoot } from '@wordpress/element';
+import { addFilter, removeFilter } from '@wordpress/hooks';
 import FlyInPanel from '../../assets/src/abilities/FlyInPanel';
 
 // The real packages pull in ESM-only dependencies Jest does not transform.
@@ -12,8 +13,10 @@ jest.mock( '@wordpress/components', () => {
 	const Button = forwardRef( ( { children, onClick }, ref ) =>
 		createElement( 'button', { type: 'button', onClick, ref }, children )
 	);
+	const Modal = ( { title, children } ) =>
+		createElement( 'div', { role: 'dialog' }, title, children );
 	return new Proxy(
-		{ __esModule: true, Button },
+		{ __esModule: true, Button, Modal },
 		{ get: ( target, key ) => target[ key ] ?? Nothing }
 	);
 } );
@@ -142,5 +145,63 @@ describe( 'the deprecation in the fly-in', () => {
 		expect( container.querySelector( '.albert-flyin__deprecated' ) ).toBe(
 			null
 		);
+	} );
+} );
+
+describe( 'a close asked for from outside', () => {
+	afterEach( () =>
+		removeFilter( 'albert.abilities.permissions_section', 'test/guard' )
+	);
+
+	it( 'asks the add-on close guard, as the Close button does', () => {
+		addFilter(
+			'albert.abilities.permissions_section',
+			'test/guard',
+			( section, api ) => {
+				api.registerCloseGuard( () => ( {
+					title: 'Advanced permissions without rules',
+					body: 'Keep them?',
+					keepLabel: 'Keep',
+					discardLabel: 'Discard',
+				} ) );
+				return section;
+			}
+		);
+		const onClose = jest.fn();
+		const props = {
+			ability: ability( deprecation, offer ),
+			onToggle: () => {},
+			onSwitch: () => {},
+			onClose,
+		};
+		render( { ...props, closeRequest: 0 } );
+		render( { ...props, closeRequest: 1 } );
+
+		expect( onClose ).not.toHaveBeenCalled();
+		expect( container.querySelector( '[role="dialog"]' ).textContent ).toContain(
+			'Advanced permissions without rules'
+		);
+
+		act( () =>
+			[ ...container.querySelectorAll( '[role="dialog"] button' ) ]
+				.find( ( button ) => button.textContent === 'Keep' )
+				.click()
+		);
+		expect( onClose ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'closes without a guard, and not on the first render', () => {
+		const onClose = jest.fn();
+		const props = {
+			ability: ability( deprecation, offer ),
+			onToggle: () => {},
+			onSwitch: () => {},
+			onClose,
+		};
+		render( { ...props, closeRequest: 3 } );
+		expect( onClose ).not.toHaveBeenCalled();
+
+		render( { ...props, closeRequest: 4 } );
+		expect( onClose ).toHaveBeenCalledTimes( 1 );
 	} );
 } );
