@@ -49,12 +49,16 @@ class Menu implements Hookable {
 	 * or later, so a core screen added in a future release cannot be pushed
 	 * below third-party entries.
 	 *
+	 * Context before Skills: what an assistant always knows, then the guides
+	 * it reads only when a task calls for one.
+	 *
 	 * @since 1.4.0
+	 * @since 1.7.0 Context comes before Skills.
 	 */
 	public const POSITION_DASHBOARD   = 9;
 	public const POSITION_ABILITIES   = 10;
-	public const POSITION_SKILLS      = 11;
-	public const POSITION_CONTEXT     = 12;
+	public const POSITION_CONTEXT     = 11;
+	public const POSITION_SKILLS      = 12;
 	public const POSITION_CONNECTIONS = 13;
 	public const POSITION_APPROVALS   = 14;
 	public const POSITION_ADDONS      = 15;

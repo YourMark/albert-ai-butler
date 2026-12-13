@@ -224,7 +224,8 @@ class PayloadRenderer {
 			sprintf(
 				'Task guides for this site. Read one with the %s ability before starting that kind of work.',
 				SkillIndex::FETCH_ABILITY
-			)
+			),
+			SkillIndex::CONFLICT_RULE
 		);
 
 		return $this->block( 'Skills', $lines );
