@@ -152,15 +152,24 @@ final class UsersQuerySearch implements CoreAbilityExtension {
 		add_action( 'pre_get_users', $search, PHP_INT_MAX );
 
 		// Core may return without querying; then no user query after its call may get the search.
-		$ability = $this->ability();
-		$stop    = static function ( string $ability_name = '' ) use ( $ability, &$search, &$stop ): void {
+		// Core skips `wp_after_execute_ability` on an error, so the result filter stops it too.
+		$ability   = $this->ability();
+		$on_result = null;
+		$stop      = static function ( string $ability_name = '' ) use ( $ability, &$search, &$stop, &$on_result ): void {
 			if ( $ability_name !== '' && $ability_name !== $ability ) {
 				return;
 			}
 			remove_action( 'pre_get_users', $search, PHP_INT_MAX );
 			remove_action( 'wp_after_execute_ability', $stop, PHP_INT_MIN );
+			remove_filter( 'wp_ability_execute_result', $on_result, PHP_INT_MIN );
+		};
+		$on_result = static function ( mixed $result, string $ability_name = '' ) use ( $stop ): mixed {
+			$stop( $ability_name );
+
+			return $result;
 		};
 		add_action( 'wp_after_execute_ability', $stop, PHP_INT_MIN );
+		add_filter( 'wp_ability_execute_result', $on_result, PHP_INT_MIN, 2 );
 
 		return $stop;
 	}

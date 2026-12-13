@@ -703,6 +703,37 @@ class CoreExtensionsTest extends TestCase {
 	}
 
 	/**
+	 * A call that fails before core queries leaves no search behind for the loggers.
+	 *
+	 * Core skips `wp_after_execute_ability` on an error.
+	 *
+	 * @return void
+	 */
+	public function test_a_search_ends_when_cores_call_fails(): void {
+		$fail = static function ( array $args, string $name ): array {
+			if ( $name === 'core/users-query' ) {
+				$args['execute_callback'] = static fn() => new WP_Error( 'users_failed', 'Failed before the query.' );
+			}
+			return $args;
+		};
+		add_filter( 'wp_register_ability_args', $fail, 99, 2 );
+		$this->reregister( 'core/users-query', 'WP_Abilities_Users' );
+		remove_filter( 'wp_register_ability_args', $fail, 99 );
+
+		$left    = null;
+		$observe = function ( mixed $result ) use ( &$left ): mixed {
+			$left = $this->has_closure( 'pre_get_users' );
+			return $result;
+		};
+		add_filter( 'wp_ability_execute_result', $observe, PHP_INT_MAX );
+		$result = $this->call( 'core/users-query', $this->users_input( 'Jane' ), Server::SERVER_ID );
+		remove_filter( 'wp_ability_execute_result', $observe, PHP_INT_MAX );
+
+		$this->assertFalse( $result['success'] );
+		$this->assertFalse( $left, 'Gone before anything that observes the failure runs.' );
+	}
+
+	/**
 	 * Users-query input for a search.
 	 *
 	 * @param string $term The search term.
