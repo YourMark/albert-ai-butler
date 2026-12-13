@@ -83,9 +83,10 @@ final class FirstSeen {
 		$raw = get_option( self::OPTION, [] );
 		$all = [];
 
+		// PHP stores a numeric id such as '123' as an int key; it is still an id.
 		foreach ( is_array( $raw ) ? $raw : [] as $id => $time ) {
-			if ( is_string( $id ) && is_int( $time ) && $time > 0 ) {
-				$all[ $id ] = $time;
+			if ( is_int( $time ) && $time > 0 ) {
+				$all[ (string) $id ] = $time;
 			}
 		}
 

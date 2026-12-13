@@ -86,6 +86,19 @@ class FirstSeenTest extends TestCase {
 	}
 
 	/**
+	 * A numeric id keeps its time, though PHP stores it as an int key.
+	 *
+	 * @return void
+	 */
+	public function test_numeric_id_is_kept(): void {
+		FirstSeen::stamp( [ $this->item( '123' ) ], 1000 );
+		$before = $GLOBALS['albert_test_options'];
+
+		$this->assertSame( 1000, FirstSeen::stamp( [ $this->item( '123' ) ], 9000 )[0]['date'] );
+		$this->assertSame( $before, $GLOBALS['albert_test_options'], 'Not rewritten.' );
+	}
+
+	/**
 	 * An item.
 	 *
 	 * @param string $id Item id.

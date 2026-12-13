@@ -2,9 +2,10 @@
 /**
  * Abilities Admin Page
  *
- * Mounts the Albert → Abilities screen: a React app built on Albert's data views
- * (assets/src/shared/data-views/) that lists every registered ability in a flat, filterable list with per-row
- * enable/disable, bulk actions, and a detail fly-in. The PHP side only renders
+ * Mounts the Albert → Abilities screen: a React app built on Albert's data
+ * views (assets/src/shared/data-views/) that lists every registered ability in
+ * a flat, filterable list with per-row enable/disable, bulk actions, and a
+ * detail fly-in. The PHP side only renders
  * the mount point and enqueues the compiled bundle; all data flows over REST
  * (see Admin\Rest\AbilitiesController).
  *

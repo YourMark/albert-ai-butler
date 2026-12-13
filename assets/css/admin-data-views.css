@@ -1,12 +1,12 @@
 /**
- * Albert data views: the table, grid and list behind Abilities and Skills
- * (assets/src/shared/data-views/), plus their footer, pagination, bulk bar and
- * view options.
+ * Albert data views: the table, grid and list behind Abilities, and the search
+ * and paging on Skills (assets/src/shared/data-views/), plus their footer,
+ * pagination, bulk bar and view options.
  *
  * Carries over the look the screens had on @wordpress/dataviews: the same
  * paddings per density, the small uppercase headers and the accent-tinted
  * selection. The accent follows the admin colour scheme through
- * --albert-color-accent. Consumes tokens only.
+ * --albert-color-accent.
  *
  * @package Albert
  */
@@ -349,7 +349,7 @@
 	align-items: center;
 	gap: var(--albert-space-100) var(--albert-space-400);
 	margin: 0;
-	font-size: 12.5px;
+	font-size: var(--albert-font-size-sm);
 	color: var(--albert-color-text-muted);
 }
 

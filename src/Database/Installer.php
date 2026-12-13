@@ -69,6 +69,7 @@ class Installer {
 		'albert_skill_versions',
 		'albert_client_diagnostics',
 		'albert_abilities_to_review',
+		'albert_abilities_latest_arrival',
 		'albert_abilities_view_mode',
 		'albert_rewrite_version',
 		'albert_oauth_encryption_key',

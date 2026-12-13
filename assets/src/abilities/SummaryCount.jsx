@@ -1,6 +1,8 @@
 /**
  * One count in the Abilities summary line: a link that shows just those
- * abilities, or plain text with aria-current while its filter is active.
+ * abilities in place, or, while its list shows, the same element without
+ * `href` and with aria-current. One element in both states, so React does not
+ * swap it and focus has one place to land.
  */
 
 /**
@@ -26,7 +28,14 @@ export default function SummaryCount( {
 	);
 
 	if ( isActive ) {
-		return <span aria-current="true">{ content }</span>;
+		return (
+			<a
+				className="albert-abilities__summary-current"
+				aria-current="true"
+			>
+				{ content }
+			</a>
+		);
 	}
 
 	return (

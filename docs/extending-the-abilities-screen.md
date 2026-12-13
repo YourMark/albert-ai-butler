@@ -158,7 +158,8 @@ add_filter(
 - **`$row`** — `{ id, label, description, category, categoryLabel, source, sourceLabel,
   operation, enabled, isNew, newSince, capability, capabilityRoles, lastUsed, badges, deprecated, skills, inputs, output, annotations }`.
   `isNew` (since 1.7.0) is true for an ability added after the toggles were saved that the owner
-  has not reviewed yet; the screen lists it from the summary line's "new, to review" count and offers it in the row menu, not as a pill.
+  has not reviewed yet; the screen lists it from the summary line's "new, to review" count and
+  offers "Mark as reviewed" in the row menu and the ability's panel.
   `newSince` is the Unix time it was first seen, or `null`.
   `skills` (since 1.7.0) lists the skills sent along with the ability: `{ slug, title, source, enabled, own }`,
   where `own` marks the owner's skills, which the fly-in can link and unlink.

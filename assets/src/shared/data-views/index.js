@@ -1,6 +1,6 @@
 /**
- * Albert's data views: the table, grid and list behind the Abilities and
- * Skills screens.
+ * Albert's data views: the table, grid and list behind the Abilities screen,
+ * and the search and paging on Skills.
  *
  * Mirrors the `@wordpress/dataviews` contract on purpose. It takes the same
  * props, `fields` and `view` objects, and its `filterSortAndPaginate` has the

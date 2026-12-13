@@ -9,6 +9,12 @@
  * card and the panel, the counts drop, and the request follows. If it fails,
  * the item comes back with an error; if the item no longer applies, it goes.
  *
+ * A screen that resolves an item without a reload says so with an
+ * `albert:notification` event on `document`, detail `{ id, resolved }`: the
+ * item hides (or shows again, for `resolved: false`) and the counts follow.
+ * An `id` also matches the items whose id starts with it and a colon, such as
+ * `skill-updated:<slug>` for every version of that skill's update.
+ *
  * @since 1.7.0
  */
 ( () => {
@@ -38,11 +44,14 @@
 	const checkIcon =
 		'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.5 8.5 6.5 11.5 12.5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-	// Items still standing; a dismissed one is a line with Undo now.
-	const ITEM =
-		'.albert-attention__item:not(.albert-attention__item--ignored)';
+	// Items still standing; a dismissed one is a line with Undo now, and a
+	// resolved one is hidden.
+	const LIVE = '.albert-attention__item:not(.albert-attention__item--ignored)';
+	const ITEM = `${ LIVE }:not([hidden])`;
 	const itemsIn = ( root ) =>
 		root ? [ ...root.querySelectorAll( ITEM ) ] : [];
+	const shownIn = ( list ) =>
+		[ ...list.children ].filter( ( child ) => ! child.hidden ).length;
 	const titleOf = ( row ) =>
 		row
 			.querySelector( '.albert-attention__heading' )
@@ -156,7 +165,7 @@
 		}
 
 		// A dismissed line keeps the list, and its heading, until the next page load.
-		const isEmpty = list.children.length === 0;
+		const isEmpty = shownIn( list ) === 0;
 
 		card.querySelector( '.albert-attention__header' ).hidden = isEmpty;
 		card.querySelector( '.albert-attention__empty' ).hidden = ! isEmpty;
@@ -179,9 +188,9 @@
 		).length;
 		const warnings = items.length - problems;
 
-		panelList.hidden = panelList.children.length === 0;
-		panel.querySelector( '.albert-notifications__none' ).hidden =
-			panelList.children.length > 0;
+		const shown = shownIn( panelList );
+		panelList.hidden = shown === 0;
+		panel.querySelector( '.albert-notifications__none' ).hidden = shown > 0;
 		setPill(
 			panel.querySelector( '.albert-attention__count' ),
 			items.length
@@ -282,15 +291,18 @@
 		close( ! event.target.closest( 'a, button, input, select, textarea' ) );
 	} );
 
-	// Tabbing out closes the panel. No relatedTarget means focus went nowhere,
-	// as when the focused row is replaced, and that must not close it.
-	panel.addEventListener( 'focusout', ( event ) => {
-		const to = event.relatedTarget;
+	// Tabbing out closes the panel, from the bell too. No relatedTarget means
+	// focus went nowhere, as when the focused row is replaced, and that must
+	// not close it.
+	[ panel, bell ].forEach( ( element ) =>
+		element?.addEventListener( 'focusout', ( event ) => {
+			const to = event.relatedTarget;
 
-		if ( to && ! panel.contains( to ) && ! bell?.contains( to ) ) {
-			close( false );
-		}
-	} );
+			if ( to && ! panel.contains( to ) && ! bell?.contains( to ) ) {
+				close( false );
+			}
+		} )
+	);
 
 	/* Dismiss, and Undo. */
 
@@ -478,6 +490,34 @@
 				undoButton.closest( '.albert-attention__item--ignored' ),
 				undoButton
 			);
+		}
+	} );
+
+	document.addEventListener( 'albert:notification', ( event ) => {
+		const { id, resolved = true } = event.detail || {};
+
+		if ( ! id ) {
+			return;
+		}
+
+		const rows = [ ...document.querySelectorAll( LIVE ) ].filter(
+			( row ) =>
+				row.dataset.albertItem === id ||
+				row.dataset.albertItem.startsWith( `${ id }:` )
+		);
+
+		if ( rows.length === 0 ) {
+			return;
+		}
+
+		const hadFocus = rows.some( ( row ) =>
+			row.contains( row.ownerDocument.activeElement )
+		);
+		rows.forEach( ( row ) => ( row.hidden = !! resolved ) );
+		sync();
+
+		if ( hadFocus && resolved && ! panel.hidden ) {
+			panelTitle.focus();
 		}
 	} );
 

@@ -3,8 +3,8 @@
  *
  * Renders the registered abilities as a table, grid or list (see
  * ../shared/data-views) with search, filters, sort, density, layout switch,
- * pagination, and an in-row enabled toggle. Data is loaded once over REST and filtered/sorted/paginated
- * client-side via filterSortAndPaginate. Clicking an ability opens the detail
+ * pagination, and an in-row enabled toggle. Data is loaded once over REST
+ * and filtered/sorted/paginated client-side via filterSortAndPaginate. Clicking an ability opens the detail
  * fly-in (FlyInPanel). One bar between the filters and the rows holds either
  * the review state (on the review list, nothing selected) or the bulk actions
  * for a selection, never both; the summary line offers Enable all / Disable all.
@@ -43,6 +43,7 @@ import { getFields } from './fields';
 import { viewFromUrl, syncViewToUrl, openIdFromUrl } from './url';
 import Toolbar from './Toolbar';
 import { withRowTransition } from './rowTransition';
+import { notifyNotification } from '../shared/notifications';
 import useNarrowLayout from '../shared/useNarrowLayout';
 import FlyInPanel from './FlyInPanel';
 import PolicyNotice from './PolicyNotice';
@@ -55,6 +56,17 @@ import InfoPopover from '../shared/InfoPopover';
 const TITLE_BUTTONS = '.albert-data-views__title-button';
 
 const SUMMARY_PAGE = 'admin.php?page=albert-abilities';
+
+// The ability the "skills no assistant can read" notification is about.
+const GET_SKILL = 'albert/get-skill';
+
+// What decides which rows are listed; paging and layout do not.
+const listKey = ( view ) =>
+	JSON.stringify( [
+		view.search ?? '',
+		view.filters ?? [],
+		view.sort ?? null,
+	] );
 
 // Where focus goes once the bar changed: its first control, else the first
 // row, else (below) the summary line.
@@ -112,14 +124,14 @@ export default function AbilitiesApp() {
 	const [ policy, setPolicy ] = useState( null );
 	const [ ownSkills, setOwnSkills ] = useState( [] );
 	/*
-	 * Rows switched on or off on this page load, as `id => { isNew, enabled }`
-	 * before the first change. Filtering keeps using those, so a row switched
-	 * on in the review list stays there, with its new state, until the page
-	 * reloads: a row that vanishes on a slip of the mouse takes focus and the
-	 * chance to notice with it (WCAG 3.2.2). Marking as reviewed is deliberate,
-	 * so that row leaves.
+	 * Rows switched here, as `id => { isNew, enabled }` before the first
+	 * switch. Filtering and sorting use those until the list is filtered,
+	 * sorted or searched again: a row that vanishes on a slip of the mouse
+	 * takes focus and the chance to notice with it (WCAG 3.2.2).
 	 */
 	const [ filterAs, setFilterAs ] = useState( {} );
+	const filterAsRef = useRef( filterAs );
+	filterAsRef.current = filterAs;
 	const keepInView = useCallback(
 		( rows ) =>
 			setFilterAs( ( prev ) => {
@@ -134,7 +146,7 @@ export default function AbilitiesApp() {
 			} ),
 		[]
 	);
-	// Undo and Mark as reviewed are deliberate: the row filters as it is again.
+	// Undo and Mark as reviewed are deliberate: the row filters as it is now.
 	const releaseFromView = useCallback(
 		( ids ) =>
 			setFilterAs( ( prev ) => {
@@ -151,7 +163,18 @@ export default function AbilitiesApp() {
 	// Initialise from the URL so a shared/bookmarked link opens pre-filtered.
 	const [ view, setView ] = useState( () => viewFromUrl( DEFAULT_VIEW ) );
 
-	const onChangeView = useNarrowLayout( view, setView );
+	const setViewOnly = useNarrowLayout( view, setView );
+	// A new filter, sort or search lists every row as it is now, so the counts
+	// and the list agree; paging and layout keep the rows in view.
+	const onChangeView = useCallback(
+		( next ) => {
+			if ( listKey( next ) !== listKey( view ) ) {
+				setFilterAs( {} );
+			}
+			setViewOnly( next );
+		},
+		[ view, setViewOnly ]
+	);
 	const [ selection, setSelection ] = useState( [] );
 	const [ isLoading, setIsLoading ] = useState( true );
 	const [ error, setError ] = useState( null );
@@ -182,6 +205,8 @@ export default function AbilitiesApp() {
 	const cardRef = useRef( null );
 	const summaryRef = useRef( null );
 	const dataRef = useRef( [] );
+	// Whether the list shows new rows only, so a review takes rows out of it.
+	const onReviewListRef = useRef( false );
 
 	// Move focus to the error banner when one appears so it isn't missed.
 	const errorRef = useRef( null );
@@ -240,49 +265,62 @@ export default function AbilitiesApp() {
 	}, [] );
 
 	/*
-	 * A reviewed row leaves the "New" list, so say what happened and offer to
-	 * take it back. `previous` are the rows as they were; when `toggled`, their
-	 * switches go back too, before they return to the review list (a toggle
-	 * reviews, so the order matters). Any earlier Undo goes first: it would
-	 * restore rows this change has since moved on.
+	 * Say what a review did and offer to take it back. `previous` are the rows
+	 * as they were; `switchedTo` is the state a switch set them to, or null.
+	 * `request` is the change on the server: Undo waits for it, so the two
+	 * cannot cross. Any earlier Undo goes first: it would restore rows this
+	 * change has since moved on. Returns the undo, whose `undone` the caller
+	 * reads before applying a late answer.
 	 */
 	const offerUndo = useCallback(
-		( message, previous, toggled ) => {
+		( message, previous, switchedTo, request ) => {
 			setUndo( null );
+			const entry = { undone: false };
 			const reviewed = previous.filter( ( row ) => row.isNew );
 			if ( reviewed.length === 0 ) {
-				return;
+				return entry;
 			}
-			const revert = () => {
-				releaseFromView( previous.map( ( row ) => row.id ) );
+			// Only what this change kept in view; an earlier switch stays kept.
+			const kept = previous
+				.filter( ( row ) => ! ( row.id in filterAsRef.current ) )
+				.map( ( row ) => row.id );
+			const toggled = switchedTo !== null;
+			// Rows the switch changed go back; the others were already so.
+			const switchBack = previous
+				.filter( ( row ) => toggled && row.enabled !== switchedTo )
+				.map( ( row ) => row.id );
+			entry.revert = () => {
+				entry.undone = true;
+				releaseFromView( kept );
 				setItems( ( prev ) =>
 					prev.map( ( row ) => {
 						const before = previous.find(
 							( old ) => old.id === row.id
 						);
-						return before
-							? {
-									...row,
-									enabled: before.enabled,
-									isNew: before.isNew,
-									newSince: before.newSince,
-							  }
-							: row;
+						if ( ! before ) {
+							return row;
+						}
+						return {
+							...row,
+							enabled: switchBack.includes( row.id )
+								? before.enabled
+								: row.enabled,
+							isNew: before.isNew,
+							newSince: before.newSince,
+						};
 					} )
 				);
-				const switchBack = toggled
-					? Promise.all(
-							[ true, false ].map( ( state ) => {
-								const ids = previous
-									.filter( ( row ) => row.enabled === state )
-									.map( ( row ) => row.id );
-								return ids.length
-									? setAbilitiesEnabledBulk( ids, state )
-									: null;
-							} )
-					  )
-					: Promise.resolve();
-				switchBack
+				// A switch reviews too, so it goes back before the review does.
+				Promise.resolve( request )
+					.catch( () => {} )
+					.then( () =>
+						switchBack.length
+							? setAbilitiesEnabledBulk(
+									switchBack,
+									! switchedTo
+							  )
+							: null
+					)
 					.then( () =>
 						restoreUnreviewed(
 							Object.fromEntries(
@@ -295,7 +333,10 @@ export default function AbilitiesApp() {
 					)
 					.catch( failed );
 			};
-			setUndo( { key: Date.now(), message, revert } );
+			entry.key = Date.now();
+			entry.message = message;
+			setUndo( entry );
+			return entry;
 		},
 		[ failed, releaseFromView ]
 	);
@@ -309,7 +350,8 @@ export default function AbilitiesApp() {
 					row.id === item.id ? { ...row, enabled, isNew: false } : row
 				)
 			);
-			offerUndo(
+			const request = setAbilityEnabled( item.id, enabled );
+			const entry = offerUndo(
 				sprintf(
 					/* translators: %s: ability label. */
 					enabled
@@ -324,16 +366,21 @@ export default function AbilitiesApp() {
 					item.label
 				),
 				[ item ],
-				true
+				enabled,
+				request
 			);
-			setAbilityEnabled( item.id, enabled )
-				.then( ( updated ) =>
+			request
+				.then( ( updated ) => {
+					// Undone meanwhile: the row is as it was, whatever this says.
+					if ( entry.undone ) {
+						return;
+					}
 					setItems( ( prev ) =>
 						prev.map( ( row ) =>
 							row.id === updated.id ? updated : row
 						)
-					)
-				)
+					);
+				} )
 				.catch( ( err ) => {
 					// Revert the optimistic change, and the Undo it offered.
 					setUndo( null );
@@ -395,6 +442,7 @@ export default function AbilitiesApp() {
 			if ( reviewedCount === 0 ) {
 				speak( result );
 			}
+			const request = setAbilitiesEnabledBulk( ids, enabled );
 			offerUndo(
 				`${ result } ${ sprintf(
 					/* translators: %d: number of new abilities. */
@@ -407,9 +455,10 @@ export default function AbilitiesApp() {
 					reviewedCount
 				) }`,
 				selectedItems,
-				true
+				enabled,
+				request
 			);
-			setAbilitiesEnabledBulk( ids, enabled ).catch( failed );
+			request.catch( failed );
 			setSelection( [] );
 		},
 		[ offerUndo, failed, keepInView ]
@@ -435,7 +484,7 @@ export default function AbilitiesApp() {
 						ids.includes( row.id ) ? { ...row, isNew: false } : row
 					)
 				);
-			} );
+			}, onReviewListRef.current );
 			let message = sprintf(
 				/* translators: %d: number of abilities. */
 				_n(
@@ -458,8 +507,9 @@ export default function AbilitiesApp() {
 					reviewed[ 0 ].label
 				);
 			}
-			offerUndo( message, reviewed, false );
-			markAbilitiesReviewed( ids ).catch( failed );
+			const request = markAbilitiesReviewed( ids );
+			offerUndo( message, reviewed, null, request );
+			request.catch( failed );
 			setSelection( [] );
 		},
 		[ offerUndo, failed, releaseFromView ]
@@ -563,6 +613,7 @@ export default function AbilitiesApp() {
 	const list = filterOf( 'review' )?.[ 0 ] ?? '';
 	const status = filterOf( 'status' );
 	const onReviewList = list === 'new';
+	onReviewListRef.current = onReviewList;
 
 	// Every row the filters let through, on any page, that still awaits review.
 	const listedNew = useMemo(
@@ -699,6 +750,35 @@ export default function AbilitiesApp() {
 		[ items ]
 	);
 	newCountRef.current = newCount;
+
+	// The bell was drawn with the page; tell it what this screen resolved.
+	const getSkillEnabled = items.find(
+		( item ) => item.id === GET_SKILL
+	)?.enabled;
+	useEffect( () => {
+		if ( ! isLoading ) {
+			notifyNotification( 'abilities-to-review', newCount === 0 );
+		}
+	}, [ isLoading, newCount ] );
+	useEffect( () => {
+		if ( ! isLoading && getSkillEnabled !== undefined ) {
+			notifyNotification( 'skills-unreachable', getSkillEnabled );
+		}
+	}, [ isLoading, getSkillEnabled ] );
+
+	// The snackbar's controls go with it: focus the summary line if focus fell.
+	const focusAfterSnackbar = useCallback( () => {
+		window.requestAnimationFrame( () => {
+			const active = document.activeElement;
+			if (
+				! active ||
+				active === document.body ||
+				! active.isConnected
+			) {
+				summaryRef.current?.focus();
+			}
+		} );
+	}, [] );
 
 	// The data views only count a selection on rows that are on screen.
 	const hasSelection = selection.some( ( id ) =>
@@ -956,13 +1036,27 @@ export default function AbilitiesApp() {
 						// Undo inside it cannot be reached on its own. It also
 						// keeps Undo until closed, with no timer to race.
 						explicitDismiss
-						onRemove={ () => setUndo( null ) }
+						onRemove={ () => {
+							setUndo( null );
+							focusAfterSnackbar();
+						} }
 						actions={ [
 							{
 								label: __( 'Undo', 'albert-ai-butler' ),
 								onClick: () => {
 									undo.revert();
 									setUndo( null );
+									speak(
+										sprintf(
+											/* translators: %s: what was undone, e.g. "“Find Posts” marked as reviewed." */
+											__(
+												'Undone: %s',
+												'albert-ai-butler'
+											),
+											undo.message
+										)
+									);
+									focusAfterSnackbar();
 								},
 							},
 						] }
