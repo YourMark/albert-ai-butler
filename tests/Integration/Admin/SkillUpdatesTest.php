@@ -160,9 +160,10 @@ class SkillUpdatesTest extends TestCase {
 			'customised',
 			$slug,
 			[
-				'title'    => '',
-				'body'     => 'Mine.',
-				'original' => OwnerSkills::digest( 'An older text of Albert.' ),
+				'title'     => '',
+				'body'      => 'Mine.',
+				'abilities' => OwnerSkills::SAME_ABILITIES,
+				'original'  => OwnerSkills::digest( 'An older text of Albert.' ),
 			]
 		);
 		SkillRegistry::reset_cache();
