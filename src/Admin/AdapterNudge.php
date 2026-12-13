@@ -115,6 +115,21 @@ class AdapterNudge implements Hookable {
 	}
 
 	/**
+	 * Formerly the notice about the MCP Adapter plugin above every Albert screen.
+	 *
+	 * The notification panel lists it there now; kept so callers and unhook
+	 * calls still work.
+	 *
+	 * @deprecated 1.7.0 The notification panel on every Albert screen lists the request.
+	 *
+	 * @return void
+	 * @since 1.5.0
+	 */
+	public function render_screen_notice(): void {
+		_deprecated_function( __METHOD__, '1.7.0' );
+	}
+
+	/**
 	 * Confirm the one-click install once the page reloads.
 	 *
 	 * Only when the plugin really is active, so the query argument alone proves

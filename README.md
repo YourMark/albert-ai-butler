@@ -251,6 +251,7 @@ Website: https://yourmark.nl
 - The Abilities screen no longer has a badge filter. Badges from `albert/abilities/payload_row` still label rows and the ability panel; a `badges=` query arg on the screen's URL is ignored.
 - `albert/dashboard/attention` takes the optional keys `blocks_connections`, `fingerprint` and `date`. An item with a tone other than `danger`, such as `info` or none, shows as a warning. `tone_label` is still accepted but not shown.
 - Deprecated: `Attention::dismiss()`, `Attention::is_dismissible()`, `Attention::DISMISSED_META`, `Attention::DISMISS_ACTION` (now `NotificationCenter::DISMISS_ACTION`) and `Dashboard::handle_dismiss_attention()`. They still work. Dismissals are stored for the site in `albert_ignored_attention`, which a connection cannot write, instead of in the per-user `albert_dismissed_attention` meta, which the upgrade moves there.
+- Deprecated: `AdapterNudge::render_screen_notice()` does nothing: the notification panel on every Albert screen lists the MCP Adapter request.
 - An attention item without a `date` is dated when Albert first saw it (`Admin\Dashboard\FirstSeen`, the `albert_attention_first_seen` option, removed on uninstall). A data view's custom title render receives `after`, which the grid layout fills with its badge fields.
 
 **Credits**
