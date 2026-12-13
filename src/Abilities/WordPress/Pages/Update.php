@@ -313,7 +313,7 @@ class Update extends BaseAbility {
 		return new WP_Error(
 			'page_not_found',
 			/* translators: %d: page ID */
-			sprintf( __( 'No page with ID %d. Find it with albert/find-pages.', 'albert-ai-butler' ), $page_id ),
+			sprintf( __( 'No page with ID %d. Search pages to find it.', 'albert-ai-butler' ), $page_id ),
 			[ 'status' => 404 ]
 		);
 	}

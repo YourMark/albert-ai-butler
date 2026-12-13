@@ -32,7 +32,7 @@ class Delete extends BaseAbility {
 	public function __construct() {
 		$this->id          = 'albert/delete-user';
 		$this->label       = __( 'Delete User', 'albert-ai-butler' );
-		$this->description = __( 'Permanently delete a WordPress user, handing everything they wrote to the user in "reassign"; find that user with albert/find-users first.', 'albert-ai-butler' );
+		$this->description = __( 'Permanently delete a WordPress user, handing everything they wrote to the user in "reassign"; search users to find that user first.', 'albert-ai-butler' );
 		$this->category    = 'user';
 		$this->group       = 'users';
 
