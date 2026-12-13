@@ -858,17 +858,8 @@ code.albert-flyin__card-value {
 	text-align: center;
 }
 
-/* ---------------------------------------------------------------------------
-   List layout, Abilities-only parts. The generic shape lives in
-   admin-data-views.css, because Skills renders the same layout.
-   --------------------------------------------------------------------------- */
-
-/* Enabled is a control, not a value. It goes to the far end, away from the
-   metadata.
-
-   Scoped to this screen on purpose. Skills' last field is Source, an ordinary
-   value that belongs beside the others, so this cannot sit in the primitives
-   with the rest of the list styling. */
+/* List layout. Enabled is a control, not a value: it goes to the far end,
+   away from the metadata. */
 .albert-abilities__card .albert-data-list__field:last-child {
 	margin-inline-start: auto;
 }

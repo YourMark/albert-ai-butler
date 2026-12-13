@@ -69,7 +69,7 @@ export function normalizeSearchInput( input = '' ) {
 		.trim()
 		.toLowerCase()
 		.normalize( 'NFD' )
-		.replace( /[̀-ͯ]/g, '' );
+		.replace( /[\u0300-\u036f]/g, '' );
 }
 
 // The operators these screens use, with DataViews' matching rules. A filter on

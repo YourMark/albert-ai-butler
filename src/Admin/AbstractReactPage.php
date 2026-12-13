@@ -38,8 +38,8 @@ abstract class AbstractReactPage implements Hookable {
 	protected const PAGE_SLUG = '';
 
 	/**
-	 * Plugin-relative path of the data views stylesheet: the table, grid,
-	 * list, toolbar controls and pagination Abilities and Skills share.
+	 * Plugin-relative path of the data views stylesheet: the table, grid and
+	 * list on Abilities, and the toolbar controls and pagination both screens share.
 	 *
 	 * @var string
 	 */
