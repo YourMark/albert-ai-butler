@@ -8,6 +8,8 @@ import { speak } from '@wordpress/a11y';
 import AbilitiesApp from '../../assets/src/abilities/AbilitiesApp';
 import {
 	fetchAbilities,
+	restoreUnreviewed,
+	setAbilityEnabled,
 	setAbilitiesEnabledBulk,
 } from '../../assets/src/abilities/api';
 
@@ -77,8 +79,28 @@ jest.mock( '@wordpress/components', () => {
 			)
 		);
 	};
-	const Snackbar = ( { children } ) =>
-		createElement( 'div', { className: 'snackbar' }, children );
+	const Snackbar = ( { children, actions = [], onRemove } ) =>
+		createElement(
+			'div',
+			null,
+			createElement( 'div', { className: 'snackbar' }, children ),
+			actions.map( ( action ) =>
+				createElement(
+					'button',
+					{
+						key: action.label,
+						type: 'button',
+						onClick: action.onClick,
+					},
+					action.label
+				)
+			),
+			createElement(
+				'button',
+				{ type: 'button', onClick: onRemove },
+				'Close snackbar'
+			)
+		);
 	const FormToggle = ( { checked, onChange, ...props } ) =>
 		createElement( 'input', {
 			type: 'checkbox',
@@ -146,6 +168,7 @@ const load = async ( search, rows = abilities() ) => {
 beforeEach( () => {
 	speak.mockClear();
 	setAbilitiesEnabledBulk.mockClear();
+	restoreUnreviewed.mockClear();
 	container = document.createElement( 'div' );
 	document.body.append( container );
 	root = createRoot( container );
@@ -166,9 +189,11 @@ const click = ( element ) => act( () => element.click() );
 const summary = () => container.querySelector( '.albert-abilities__summary' );
 const current = () => summary().querySelector( '[aria-current="true"]' );
 const links = () =>
-	[ ...summary().querySelectorAll( 'a' ) ].map( ( a ) => a.textContent );
+	[ ...summary().querySelectorAll( 'a[href]' ) ].map(
+		( a ) => a.textContent
+	);
 const link = ( text ) =>
-	[ ...summary().querySelectorAll( 'a' ) ].find(
+	[ ...summary().querySelectorAll( 'a[href]' ) ].find(
 		( a ) => a.textContent === text
 	);
 const statusSelect = () =>
@@ -558,10 +583,17 @@ test( 'the row header is the name; the id and description are a cell of their ow
 test( 'a modified click on a summary count is left to the browser', async () => {
 	await load( '?page=albert-abilities' );
 
+	// Seen last, then stopped: jsdom cannot follow the link.
+	let prevented;
+	const stop = ( event ) => {
+		prevented = event.defaultPrevented;
+		event.preventDefault();
+	};
+	window.addEventListener( 'click', stop );
+
 	for ( const modifier of [ 'metaKey', 'ctrlKey', 'shiftKey', 'altKey' ] ) {
-		let notPrevented;
 		act( () => {
-			notPrevented = link( '2 enabled' ).dispatchEvent(
+			link( '2 enabled' ).dispatchEvent(
 				new window.MouseEvent( 'click', {
 					bubbles: true,
 					cancelable: true,
@@ -569,7 +601,135 @@ test( 'a modified click on a summary count is left to the browser', async () => 
 				} )
 			);
 		} );
-		expect( notPrevented ).toBe( true );
+		expect( prevented ).toBe( false );
 		expect( current().textContent ).toBe( '4 registered' );
 	}
+
+	window.removeEventListener( 'click', stop );
+} );
+
+test( 'a count stays one element as its list shows, without a link', async () => {
+	await load( '?page=albert-abilities' );
+
+	const enabled = link( '2 enabled' );
+	click( enabled );
+	await frame();
+
+	expect( current() ).toBe( enabled );
+	expect( enabled.hasAttribute( 'href' ) ).toBe( false );
+} );
+
+test( 'a new filter lists a switched row as it is now, so counts and list agree', async () => {
+	await load( '?page=albert-abilities' );
+
+	act( () => toggle( 'Find Plugins' ).click() );
+	expect( links() ).toContain( '3 enabled' );
+
+	click( link( '3 enabled' ) );
+	await frame();
+
+	expect( container.querySelectorAll( 'tbody tr' ) ).toHaveLength( 3 );
+	expect( speak ).toHaveBeenLastCalledWith( '3 abilities found.' );
+} );
+
+test( 'a switched row stays in the review list until the list changes', async () => {
+	await load( '?page=albert-abilities&review=new' );
+
+	act( () => toggle( 'Find Plugins' ).click() );
+	expect( container.querySelectorAll( 'tbody tr' ) ).toHaveLength( 2 );
+
+	act( () => {
+		statusSelect().value = 'enabled';
+		statusSelect().dispatchEvent(
+			new window.Event( 'change', { bubbles: true } )
+		);
+	} );
+	expect( container.querySelectorAll( 'tbody tr' ) ).toHaveLength( 0 );
+} );
+
+test( 'Undo waits for the switch it undoes, and a late answer does not win', async () => {
+	let answer;
+	setAbilityEnabled.mockImplementationOnce(
+		() => new Promise( ( resolve ) => ( answer = resolve ) )
+	);
+	await load( '?page=albert-abilities' );
+
+	act( () => toggle( 'Find Plugins' ).click() );
+	click( button( 'Undo' ) );
+
+	expect( toggle( 'Find Plugins' ).checked ).toBe( false );
+	expect( links() ).toContain( '2 new, to review' );
+	expect( setAbilitiesEnabledBulk ).not.toHaveBeenCalled();
+	expect( speak ).toHaveBeenLastCalledWith(
+		'Undone: “Find Plugins” switched on and marked as reviewed.'
+	);
+	await frame();
+	expect( document.activeElement ).toBe( summary() );
+
+	await act( async () =>
+		answer( {
+			...abilities()[ 0 ],
+			enabled: true,
+			isNew: false,
+			newSince: null,
+		} )
+	);
+
+	expect( toggle( 'Find Plugins' ).checked ).toBe( false );
+	expect( setAbilitiesEnabledBulk ).toHaveBeenCalledWith(
+		[ 'albert/find-plugins' ],
+		false
+	);
+	expect( restoreUnreviewed ).toHaveBeenCalledWith( {
+		'albert/find-plugins': 1000,
+	} );
+} );
+
+test( 'Undo of a review leaves the switches alone', async () => {
+	await load( '?page=albert-abilities' );
+
+	click( rowBox( 'Find Plugins' ) );
+	click( button( 'Mark as reviewed' ) );
+	await frame();
+	await act( async () => button( 'Undo' ).click() );
+
+	expect( setAbilitiesEnabledBulk ).not.toHaveBeenCalled();
+	expect( restoreUnreviewed ).toHaveBeenCalledWith( {
+		'albert/find-plugins': 1000,
+	} );
+	expect( links() ).toContain( '2 new, to review' );
+} );
+
+test( 'closing the snackbar puts focus on the summary line', async () => {
+	await load( '?page=albert-abilities' );
+
+	click( rowBox( 'Find Plugins' ) );
+	click( button( 'Mark as reviewed' ) );
+	await frame();
+	button( 'Close snackbar' ).focus();
+	click( button( 'Close snackbar' ) );
+	await frame();
+
+	expect( snackbar() ).toBeNull();
+	expect( document.activeElement ).toBe( summary() );
+} );
+
+test( 'the bell hears what this screen resolved', async () => {
+	const heard = [];
+	const listen = ( event ) => heard.push( event.detail );
+	document.addEventListener( 'albert:notification', listen );
+	await load( '?page=albert-abilities&review=new' );
+
+	click( button( 'Mark all as reviewed' ) );
+	await frame();
+	click( button( 'Undo' ) );
+	document.removeEventListener( 'albert:notification', listen );
+
+	expect(
+		heard.filter( ( detail ) => detail.id === 'abilities-to-review' )
+	).toEqual( [
+		{ id: 'abilities-to-review', resolved: false },
+		{ id: 'abilities-to-review', resolved: true },
+		{ id: 'abilities-to-review', resolved: false },
+	] );
 } );

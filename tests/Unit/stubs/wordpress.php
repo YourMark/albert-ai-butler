@@ -1001,3 +1001,19 @@ if ( ! function_exists( 'is_wp_version_compatible' ) ) {
 		return version_compare( (string) ( $GLOBALS['albert_test_wp_version'] ?? '7.1' ), (string) $required, '>=' );
 	}
 }
+
+if ( ! function_exists( 'wp_http_validate_url' ) ) {
+	/**
+	 * Stub of core's validator, for an address that is an IPv4 literal only:
+	 * refused when it is not in a global range, as core refuses it.
+	 *
+	 * @param string $url Address.
+	 *
+	 * @return string|false
+	 */
+	function wp_http_validate_url( $url ) {
+		$host = (string) parse_url( $url, PHP_URL_HOST );
+
+		return filter_var( $host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_GLOBAL_RANGE ) ? $url : false;
+	}
+}

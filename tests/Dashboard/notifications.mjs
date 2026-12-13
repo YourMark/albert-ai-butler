@@ -337,6 +337,56 @@ const cases = {
 		assert.ok( await tab.locator( panel ).isHidden() );
 	},
 
+	'Shift+Tab from the bell closes the panel': async ( tab ) => {
+		await press( tab, '.albert-bell' );
+		await tab.focus( '.albert-bell' );
+		await tab.keyboard.press( 'Shift+Tab' );
+		assert.ok( await tab.locator( panel ).isHidden() );
+		assert.equal(
+			await tab.getAttribute( '.albert-bell', 'aria-expanded' ),
+			'false'
+		);
+	},
+
+	'a screen that resolves an item updates the bell and both lists': async (
+		tab
+	) => {
+		const notify = ( detail ) =>
+			tab.evaluate(
+				( payload ) =>
+					document.dispatchEvent(
+						new CustomEvent( 'albert:notification', {
+							detail: payload,
+						} )
+					),
+				detail
+			);
+		const shown = ( scope ) =>
+			count( tab, `${ scope } .albert-attention__item:visible` );
+
+		await notify( { id: 'abilities-to-review' } );
+		assert.equal(
+			await label( tab ),
+			'Notifications, 2 problems, 2 warnings'
+		);
+		assert.equal( await text( tab, '.albert-bell__badge' ), '4' );
+		assert.equal( await text( tab, pill( card ) ), '4' );
+		await tab.click( '.albert-bell' );
+		assert.equal( await text( tab, pill( panel ) ), '4' );
+		assert.equal( await shown( panel ), 4 );
+		assert.equal( await shown( card ), 4 );
+
+		await notify( { id: 'abilities-to-review', resolved: false } );
+		assert.equal(
+			await label( tab ),
+			'Notifications, 2 problems, 3 warnings'
+		);
+		assert.equal( await shown( panel ), 5 );
+
+		await notify( { id: 'skills' } );
+		assert.equal( await shown( panel ), 5, 'A prefix needs a colon.' );
+	},
+
 	'a click outside closes the panel': async ( tab ) => {
 		await tab.click( '.albert-bell' );
 		await tab.mouse.click( 600, 850 );

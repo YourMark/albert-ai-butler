@@ -22,6 +22,9 @@ import Search from './Search';
 const DEFAULT_LAYOUTS = { table: {} };
 const NO_ACTIONS = [];
 const NO_SELECTION = [];
+// Defaults outside the component, so the context memo below holds.
+const BY_ID = ( item ) => item.id;
+const ALWAYS = () => true;
 
 /**
  * @param {Object}   props                   DataViews' props.
@@ -50,9 +53,9 @@ export default function DataViews( {
 	actions = NO_ACTIONS,
 	defaultLayouts = DEFAULT_LAYOUTS,
 	paginationInfo,
-	getItemId = ( item ) => item.id,
+	getItemId = BY_ID,
 	onClickItem,
-	isItemClickable = () => true,
+	isItemClickable = ALWAYS,
 	selection: controlledSelection,
 	onChangeSelection,
 	empty,

@@ -270,15 +270,12 @@ final class Dismissed {
 
 		$all = [];
 
+		// PHP stores a numeric id such as '123' as an int key; it is still an id.
 		foreach ( $raw as $id => $fingerprint ) {
-			if ( ! is_string( $id ) ) {
-				continue;
-			}
-
 			if ( is_string( $fingerprint ) ) {
-				$all[ $id ] = $fingerprint;
+				$all[ (string) $id ] = $fingerprint;
 			} elseif ( is_array( $fingerprint ) ) {
-				$all[ $id ] = self::normalize_set( $fingerprint );
+				$all[ (string) $id ] = self::normalize_set( $fingerprint );
 			}
 		}
 

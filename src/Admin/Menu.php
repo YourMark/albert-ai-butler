@@ -193,8 +193,10 @@ class Menu implements Hookable {
 				<nav class="albert-nav__menu" aria-label="<?php esc_attr_e( 'Albert', 'albert-ai-butler' ); ?>">
 					<span class="albert-nav__brand"><?php esc_html_e( 'Albert', 'albert-ai-butler' ); ?></span>
 					<ul class="albert-nav__list">
-						<?php foreach ( $items as $item ) : ?>
-							<?php $is_current = ( $item['slug'] === $current ); ?>
+						<?php
+						foreach ( $items as $item ) {
+							$is_current = ( $item['slug'] === $current );
+							?>
 							<li class="albert-nav__item">
 								<a
 									class="albert-nav__link"
@@ -203,7 +205,9 @@ class Menu implements Hookable {
 									<?php echo $is_current ? 'aria-current="page"' : ''; ?>
 								><?php echo esc_html( $item['label'] ); ?></a>
 							</li>
-						<?php endforeach; ?>
+							<?php
+						}
+						?>
 					</ul>
 				</nav>
 				<?php ( new NotificationCenter() )->render(); ?>

@@ -190,5 +190,6 @@ class ConnectionGuardTest extends TestCase {
 		$this->assertContains( 'albert_ignored_attention', ConnectionGuard::protected_names() );
 		// Adopted into the dismissals on the next admin page load.
 		$this->assertContains( 'albert_ignored_attention_legacy', ConnectionGuard::protected_names() );
+		$this->assertContains( 'albert_attention_first_seen', ConnectionGuard::protected_names() );
 	}
 }

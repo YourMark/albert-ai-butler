@@ -205,7 +205,7 @@ class NotificationCenter implements Hookable {
 				<span class="albert-bell__badge albert-bell__badge--<?php echo esc_attr( $state ); ?>" aria-hidden="true"<?php echo $state === NotificationSet::BELL_NONE ? ' hidden' : ''; ?>><?php echo esc_html( number_format_i18n( $count ) ); ?></span>
 			</button>
 			<div class="albert-notifications" id="<?php echo esc_attr( self::PANEL_ID ); ?>" hidden>
-				<header class="albert-notifications__header">
+				<div class="albert-notifications__header">
 					<h2 class="albert-notifications__title" id="albert-notifications-title" tabindex="-1"><?php esc_html_e( 'Notifications', 'albert-ai-butler' ); ?></h2>
 					<span class="albert-attention__count"<?php echo $count > 0 ? '' : ' hidden'; ?>>
 						<span class="albert-attention__count-number" aria-hidden="true"><?php echo esc_html( number_format_i18n( $count ) ); ?></span>
@@ -213,7 +213,7 @@ class NotificationCenter implements Hookable {
 					</span>
 					<?php // A word, not a cross: in this panel a cross dismisses an item. ?>
 					<button type="button" class="button-link albert-attention__quiet albert-notifications__close"><?php esc_html_e( 'Close', 'albert-ai-butler' ); ?></button>
-				</header>
+				</div>
 				<div class="albert-notifications__body">
 					<ul class="albert-notifications__list"<?php echo $items === [] ? ' hidden' : ''; ?>>
 						<?php self::render_items( $items ); ?>
