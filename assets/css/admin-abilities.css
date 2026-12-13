@@ -70,6 +70,12 @@
 	color: inherit;
 }
 
+/* The list showing now: a link without href, so plain text. */
+.albert-abilities__summary-current {
+	line-height: 24px;
+	color: inherit;
+}
+
 /* Nothing matches: which filters hide everything, then Clear filters. */
 .albert-abilities__empty {
 	display: flex;
