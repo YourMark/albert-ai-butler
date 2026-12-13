@@ -113,6 +113,7 @@ export default function AbilitiesApp() {
 	const [ sources, setSources ] = useState( [] );
 	const [ roles, setRoles ] = useState( [] );
 	const [ policy, setPolicy ] = useState( null );
+	const [ ownSkills, setOwnSkills ] = useState( [] );
 	/*
 	 * Rows switched on or off on this page load, as `id => { isNew, enabled,
 	 * badges }` before the first change. Filtering keeps using those, so a row switched
@@ -223,6 +224,7 @@ export default function AbilitiesApp() {
 				setSources( payload.sources );
 				setRoles( payload.roles || [] );
 				setPolicy( payload.policy || null );
+				setOwnSkills( payload.ownSkills || [] );
 			} )
 			.catch(
 				( err ) => active && setError( err.message || String( err ) )
@@ -244,6 +246,12 @@ export default function AbilitiesApp() {
 		fetchAbilities()
 			.then( ( payload ) => setItems( payload.abilities ) )
 			.catch( () => {} );
+	}, [] );
+
+	const onSkillsChange = useCallback( ( id, skills ) => {
+		setItems( ( prev ) =>
+			prev.map( ( row ) => ( row.id === id ? { ...row, skills } : row ) )
+		);
 	}, [] );
 
 	/*
@@ -1154,8 +1162,10 @@ export default function AbilitiesApp() {
 				<FlyInPanel
 					ability={ openItem }
 					roles={ roles }
+					ownSkills={ ownSkills }
 					onClose={ onCloseFlyIn }
 					onToggle={ onToggle }
+					onSkillsChange={ onSkillsChange }
 					onMarkReviewed={ ( ability ) =>
 						markReviewed( [ ability ] )
 					}

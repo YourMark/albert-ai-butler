@@ -22,6 +22,7 @@ import InfoPopover from '../shared/InfoPopover';
 import { OPERATION_LABELS, operationTitle } from './constants';
 import { Badges } from './fields';
 import AdvancedPermissionsUpsell from './AdvancedPermissionsUpsell';
+import LinkedSkills from './LinkedSkills';
 
 /**
  * Invokes one add-on section's render factory.
@@ -147,20 +148,24 @@ function CollapsibleSection( {
 /**
  * The detail fly-in for one ability.
  *
- * @param {Object}   props          Props.
- * @param {Object}   props.ability  The ability row.
- * @param {Array}    props.roles    Role options ({ value, label }) for add-on sections.
- * @param {Function} props.onClose  Close handler.
- * @param {Function} props.onToggle Enabled toggle handler (item, nextEnabled).
- * @param {Function} props.onMarkReviewed Marks a new ability as reviewed, leaving it as it is.
- * @param {Function} props.onSwitch Opens the Switch dialog for a deprecated ability.
+ * @param {Object}   props                  Props.
+ * @param {Object}   props.ability          The ability row.
+ * @param {Array}    props.roles            Role options ({ value, label }) for add-on sections.
+ * @param {Array}    [props.ownSkills]      The owner's own skills (`{ slug, title }`), which can be linked here.
+ * @param {Function} props.onClose          Close handler.
+ * @param {Function} props.onToggle         Enabled toggle handler (item, nextEnabled).
+ * @param {Function} [props.onSkillsChange] Called with (abilityId, linkedSkills) after a link changes.
+ * @param {Function} props.onMarkReviewed   Marks a new ability as reviewed, leaving it as it is.
+ * @param {Function} props.onSwitch         Opens the Switch dialog for a deprecated ability.
  * @return {Element} The fly-in.
  */
 export default function FlyInPanel( {
 	ability,
 	roles,
+	ownSkills = [],
 	onClose,
 	onToggle,
+	onSkillsChange = () => {},
 	onMarkReviewed,
 	onSwitch,
 } ) {
@@ -440,6 +445,15 @@ export default function FlyInPanel( {
 						{ ability.description }
 					</p>
 				</Section>
+
+				<LinkedSkills
+					ability={ ability }
+					ownSkills={ ownSkills }
+					onChange={ ( skills ) =>
+						onSkillsChange( ability.id, skills )
+					}
+					onStatus={ reportSaveStatus }
+				/>
 
 				{ ability.inputs.length > 0 && (
 					<CollapsibleSection
