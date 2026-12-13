@@ -71,7 +71,7 @@ jobs:
           node-version: '20'
 
       - name: Build admin assets
-        # Compiles the React/DataViews admin app into assets/build/ (gitignored).
+        # Compiles the React admin apps into assets/build/ (gitignored).
         # The "Copy plugin files" step ships it via `cp -r assets`.
         run: |
           npm ci

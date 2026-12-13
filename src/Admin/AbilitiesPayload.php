@@ -2,7 +2,7 @@
 /**
  * Abilities Payload
  *
- * Builds the normalized abilities dataset consumed by the DataViews admin app.
+ * Builds the normalized abilities dataset consumed by the Abilities admin app.
  *
  * @package Albert
  * @subpackage Admin

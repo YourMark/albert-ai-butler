@@ -1,16 +1,15 @@
 /**
- * Custom toolbar for the Abilities DataViews screen.
+ * Custom toolbar for the Abilities screen.
  *
  * DataViews renders `children ?? DefaultUI`, so by composing our own children we
- * replace DataViews' default toolbar (search + funnel toggle + chip filters on a
- * second row) with a single aligned row of accessible <select> filters
- * (SelectControl). The data engine is unchanged: each select writes to the
+ * replace its default toolbar with a single aligned row of accessible <select>
+ * filters (SelectControl). The data engine is unchanged: each select writes to the
  * `view` object (filters/sort), which filterSortAndPaginate consumes.
  *
- * Search, density (ViewConfig) and the table/grid switch (LayoutSwitcher) reuse
- * DataViews' own sub-components, which read the shared context.
+ * Search, view options (ViewConfig) and the layout switch (LayoutSwitcher) are
+ * the data views' own sub-components, which read the shared context.
  */
-import { DataViews } from '@wordpress/dataviews/wp';
+import { DataViews } from '../shared/data-views';
 import { SelectControl } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import {
@@ -61,7 +60,9 @@ export default function Toolbar( {
 	const operationOptions =
 		hasUndeclared || filterValue( view, 'operation' ) === 'undeclared'
 			? OPERATION_OPTIONS
-			: OPERATION_OPTIONS.filter( ( option ) => option.value !== 'undeclared' );
+			: OPERATION_OPTIONS.filter(
+					( option ) => option.value !== 'undeclared'
+			  );
 
 	// Badges live in an array on each row, so they use DataViews' `isAny`
 	// operator (array filter value), unlike the single-value ("is") filters
@@ -79,7 +80,14 @@ export default function Toolbar( {
 		const filters =
 			value === ''
 				? others
-				: [ ...others, { field: 'badges', operator: 'isAny', value: [ value ] } ];
+				: [
+						...others,
+						{
+							field: 'badges',
+							operator: 'isAny',
+							value: [ value ],
+						},
+				  ];
 		onChangeView( { ...view, filters, page: 1 } );
 	};
 
@@ -142,7 +150,9 @@ export default function Toolbar( {
 					label={ __( 'Sort abilities', 'albert-ai-butler' ) }
 					value={ view.sort?.field || 'label' }
 					options={ SORT_OPTIONS }
-					onChange={ ( field ) => setSort( view, onChangeView, field ) }
+					onChange={ ( field ) =>
+						setSort( view, onChangeView, field )
+					}
 				/>
 				<DataViews.ViewConfig />
 				<DataViews.LayoutSwitcher />
