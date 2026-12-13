@@ -19,11 +19,11 @@ use Albert\OAuth\Server\ConnectionContext;
  * Phases an ability out without breaking anyone.
  *
  * A deprecated ability keeps working exactly as before until the release that
- * removes it. Where its condition holds (by default: the replacement is
- * registered), owners and assistants are told: a badge on the Abilities
- * screen, a dismissible warning in the notification center, a line in the
- * description, and a note in the result of a call, at most once per
- * connection per interval. Where it does not hold, nothing changes.
+ * removes it. Where it applies ({@see Deprecation::applies()}), owners and
+ * assistants are told: a badge on the Abilities screen, a dismissible warning
+ * in the notification center, a line in the description, and a note in the
+ * result of a call, at most once per connection per interval. Only where it
+ * steers ({@see Deprecation::steers()}) do they name the replacement to use.
  *
  * Removal is never in a patch release, and the changelog announces it at least
  * one minor release ahead.
@@ -312,24 +312,17 @@ class Deprecations implements Hookable {
 	 * @since 1.7.0
 	 */
 	private static function claim_notice( string $client, string $ability_id ): bool {
-		/**
-		 * Filters how long a connection goes between two notes about the same deprecated ability.
-		 *
-		 * @since 1.7.0
-		 *
-		 * @param int    $seconds    Seconds between notes. Default 30 days; 0 notes every call.
-		 * @param string $ability_id The deprecated ability.
-		 */
-		$interval = max( 0, (int) apply_filters( 'albert/abilities/deprecation_notice_interval', 30 * DAY_IN_SECONDS, $ability_id ) );
+		$interval = self::notice_interval( $ability_id );
 		$now      = time();
 		$stored   = get_option( self::NOTIFIED_OPTION, [] );
 		$notified = [];
 
-		// Keep only what still holds a connection back, so the option stays small.
+		// Keep only what still holds a connection back, each by its own ability's interval, so the option stays small.
 		foreach ( is_array( $stored ) ? $stored : [] as $stored_client => $abilities ) {
 			foreach ( is_array( $abilities ) ? $abilities : [] as $id => $time ) {
-				if ( is_int( $time ) && $now - $time < $interval ) {
-					$notified[ (string) $stored_client ][ (string) $id ] = $time;
+				$id = (string) $id;
+				if ( is_int( $time ) && $now - $time < ( $id === $ability_id ? $interval : self::notice_interval( $id ) ) ) {
+					$notified[ (string) $stored_client ][ $id ] = $time;
 				}
 			}
 		}
@@ -338,9 +331,36 @@ class Deprecations implements Hookable {
 			return false;
 		}
 
-		$notified[ $client ][ $ability_id ] = $now;
+		// Nothing to hold back when every call gets the note.
+		if ( $interval === 0 && $notified === $stored ) {
+			return true;
+		}
+
+		if ( $interval > 0 ) {
+			$notified[ $client ][ $ability_id ] = $now;
+		}
 		update_option( self::NOTIFIED_OPTION, $notified, false );
 
 		return true;
+	}
+
+	/**
+	 * Seconds a connection goes between two notes about the same deprecated ability.
+	 *
+	 * @param string $ability_id The deprecated ability.
+	 *
+	 * @return int
+	 * @since 1.7.0
+	 */
+	private static function notice_interval( string $ability_id ): int {
+		/**
+		 * Filters how long a connection goes between two notes about the same deprecated ability.
+		 *
+		 * @since 1.7.0
+		 *
+		 * @param int    $seconds    Seconds between notes. Default 30 days; 0 notes every call.
+		 * @param string $ability_id The deprecated ability.
+		 */
+		return max( 0, (int) apply_filters( 'albert/abilities/deprecation_notice_interval', 30 * DAY_IN_SECONDS, $ability_id ) );
 	}
 }

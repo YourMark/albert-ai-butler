@@ -301,6 +301,8 @@ class DeprecationsTest extends TestCase {
 		add_filter( 'albert/abilities/deprecation_notice_interval', '__return_zero' );
 		ConnectionContext::set( 'client-1' );
 		$this->assertArrayHasKey( 'notice', $this->call(), 'An interval of 0 tells every call.' );
+		$this->assertArrayHasKey( 'notice', $this->call() );
+		$this->assertSame( [], get_option( Deprecations::NOTIFIED_OPTION ), 'Nothing is kept that holds no connection back.' );
 	}
 
 	/**
