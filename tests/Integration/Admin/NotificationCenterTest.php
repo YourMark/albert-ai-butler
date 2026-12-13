@@ -140,7 +140,7 @@ class NotificationCenterTest extends TestCase {
 		$this->assertStringContainsString( 'albert-bell__badge--problem', $badge->getAttribute( 'class' ) );
 		$this->assertFalse( $badge->hasAttribute( 'hidden' ) );
 		$this->assertSame( 4, $xpath->query( '//ul[contains(@class, "albert-notifications__list")]/li' )->length );
-		$this->assertSame( '4', $this->content( $this->only( $xpath, '//header//*[contains(@class, "albert-attention__count-number")]' ) ), 'The panel header says the same number.' );
+		$this->assertSame( '4', $this->content( $this->only( $xpath, '//*[contains(@class, "albert-notifications__header")]//*[contains(@class, "albert-attention__count-number")]' ) ), 'The panel header says the same number.' );
 	}
 
 	/**
@@ -171,7 +171,7 @@ class NotificationCenterTest extends TestCase {
 
 		$this->assertSame( 'Notifications', $this->bell( $xpath )->getAttribute( 'aria-label' ) );
 		$this->assertTrue( $this->badge( $xpath )->hasAttribute( 'hidden' ) );
-		$this->assertTrue( $this->only( $xpath, '//header/span[contains(@class, "albert-attention__count")]' )->hasAttribute( 'hidden' ) );
+		$this->assertTrue( $this->only( $xpath, '//*[contains(@class, "albert-notifications__header")]/span[contains(@class, "albert-attention__count")]' )->hasAttribute( 'hidden' ) );
 		$this->assertSame( 0, $xpath->query( '//li' )->length );
 		$none = $this->only( $xpath, '//p[contains(@class, "albert-notifications__none")]' );
 		$this->assertFalse( $none->hasAttribute( 'hidden' ) );
@@ -198,7 +198,7 @@ class NotificationCenterTest extends TestCase {
 		$this->assertSame( [ 'skills' ], $this->attribute_values( $xpath, '//button[@data-albert-dismiss]', 'data-albert-dismiss' ), 'Only the warning that allows it.' );
 		$this->assertSame( [ 'Dismiss: Skills are unreachable' ], $this->attribute_values( $xpath, '//button[@data-albert-dismiss]', 'aria-label' ) );
 		$this->assertSame( 'Close', $this->content( $this->only( $xpath, '//button[contains(@class, "albert-notifications__close")]' ) ) );
-		$this->assertSame( 0, $xpath->query( '//header//svg' )->length, 'No cross in the panel header.' );
+		$this->assertSame( 0, $xpath->query( '//*[contains(@class, "albert-notifications__header")]//svg' )->length, 'No cross in the panel header.' );
 	}
 
 	/**
