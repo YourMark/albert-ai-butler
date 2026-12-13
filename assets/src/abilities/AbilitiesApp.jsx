@@ -205,6 +205,8 @@ export default function AbilitiesApp() {
 	const cardRef = useRef( null );
 	const summaryRef = useRef( null );
 	const dataRef = useRef( [] );
+	// Whether the list shows new rows only, so a review takes rows out of it.
+	const onReviewListRef = useRef( false );
 
 	// Move focus to the error banner when one appears so it isn't missed.
 	const errorRef = useRef( null );
@@ -482,7 +484,7 @@ export default function AbilitiesApp() {
 						ids.includes( row.id ) ? { ...row, isNew: false } : row
 					)
 				);
-			} );
+			}, onReviewListRef.current );
 			let message = sprintf(
 				/* translators: %d: number of abilities. */
 				_n(
@@ -611,6 +613,7 @@ export default function AbilitiesApp() {
 	const list = filterOf( 'review' )?.[ 0 ] ?? '';
 	const status = filterOf( 'status' );
 	const onReviewList = list === 'new';
+	onReviewListRef.current = onReviewList;
 
 	// Every row the filters let through, on any page, that still awaits review.
 	const listedNew = useMemo(

@@ -974,41 +974,57 @@ code.albert-flyin__card-value {
  * rowTransition.js), in two steps so nothing slides through it: first the row
  * slips out to the side and fades, then the rows below close the gap. Rows
  * that only move are not cross-faded, and the page itself does not animate.
- * The script skips the transition under reduced motion; this query is the
- * second guard.
+ * Scoped to the class the script sets on <html> for that transition only, so
+ * WordPress's own page transitions are left alone.
  */
-@media (prefers-reduced-motion: no-preference) {
+html.albert-row-transition::view-transition-group(root),
+html.albert-row-transition::view-transition-old(root),
+html.albert-row-transition::view-transition-new(root),
+html.albert-row-transition::view-transition-old(*),
+html.albert-row-transition::view-transition-new(*) {
+	animation: none;
+}
 
-	::view-transition-group(root),
-	::view-transition-old(root),
-	::view-transition-new(root),
-	::view-transition-old(*),
-	::view-transition-new(*) {
-		animation: none;
+/* The rows below wait until the leaving row is nearly gone. */
+html.albert-row-transition::view-transition-group(*) {
+	animation-delay: 140ms;
+	animation-duration: 260ms;
+	animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+	animation-fill-mode: both;
+}
+
+html.albert-row-transition::view-transition-old(*):only-child {
+	animation: albert-row-leave 180ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+/* Captured after the rows, so they stay on top of them. The snackbar's
+   previous message is not drawn under the new one. */
+html.albert-row-transition #wpadminbar {
+	view-transition-name: albert-adminbar;
+}
+
+html.albert-row-transition .albert-abilities__snackbar {
+	view-transition-name: albert-snackbar;
+}
+
+html.albert-row-transition::view-transition-group(albert-adminbar),
+html.albert-row-transition::view-transition-group(albert-snackbar) {
+	animation: none;
+}
+
+html.albert-row-transition::view-transition-old(albert-snackbar) {
+	display: none;
+}
+
+/* Towards the start of the line, which is the right in right-to-left. */
+@keyframes albert-row-leave {
+
+	to {
+		opacity: 0;
+		transform: translateX(var(--albert-row-leave-shift, -24px));
 	}
+}
 
-	/* The rows below wait until the leaving row is nearly gone. */
-	::view-transition-group(*) {
-		animation-delay: 140ms;
-		animation-duration: 260ms;
-		animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
-		animation-fill-mode: both;
-	}
-
-	::view-transition-old(*):only-child {
-		animation: albert-row-leave 180ms cubic-bezier(0.4, 0, 1, 1) both;
-	}
-
-	/* Towards the start of the line, which is the right in right-to-left. */
-	@keyframes albert-row-leave {
-
-		to {
-			opacity: 0;
-			transform: translateX(var(--albert-row-leave-shift, -24px));
-		}
-	}
-
-	html[dir="rtl"] {
-		--albert-row-leave-shift: 24px;
-	}
+html[dir="rtl"] {
+	--albert-row-leave-shift: 24px;
 }
