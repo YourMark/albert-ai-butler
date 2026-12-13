@@ -446,6 +446,24 @@ class CoreExtensionsTest extends TestCase {
 	}
 
 	/**
+	 * A plugin that suppresses the query's filters does not lift the password guard.
+	 *
+	 * @return void
+	 */
+	public function test_content_search_keeps_its_guards_when_filters_are_suppressed(): void {
+		$suppress = static function ( \WP_Query $query ): void {
+			$query->set( 'suppress_filters', true );
+		};
+		add_action( 'pre_get_posts', $suppress, 1 );
+
+		try {
+			$this->test_content_search_keeps_others_protected_posts_out();
+		} finally {
+			remove_action( 'pre_get_posts', $suppress, 1 );
+		}
+	}
+
+	/**
 	 * A taxonomy the post type lacks, and relevance without a search, are refused before anything runs.
 	 *
 	 * @return void
