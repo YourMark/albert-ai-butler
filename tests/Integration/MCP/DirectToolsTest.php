@@ -101,6 +101,81 @@ class DirectToolsTest extends TestCase {
 	}
 
 	/**
+	 * The refusal is logged like any other refused call.
+	 *
+	 * @return void
+	 */
+	public function test_the_refusal_is_logged(): void {
+		$logged = [];
+		add_action(
+			'albert/abilities/after_execute',
+			static function ( $ability, $args, $result ) use ( &$logged ): void {
+				$logged[] = [ $ability, $args, $result ];
+			},
+			10,
+			3
+		);
+
+		( new DirectTools() )->refuse_through_execute(
+			[
+				'ability_name' => 'albert/view-image',
+				'parameters'   => [ 'id' => 5 ],
+			],
+			'mcp-adapter-execute-ability',
+			null,
+			$this->server()
+		);
+
+		$this->assertCount( 1, $logged );
+		$this->assertSame( 'albert/view-image', $logged[0][0] );
+		$this->assertSame( [ 'id' => 5 ], $logged[0][1] );
+		$this->assertSame( 'albert_direct_tool', $logged[0][2]->get_error_code() );
+	}
+
+	/**
+	 * The server's tools/list keeps the tool while usable and drops it when switched off.
+	 *
+	 * @return void
+	 */
+	public function test_server_lists_the_tool_while_usable(): void {
+		$tools = [ $this->tool( 'mcp-adapter-execute-ability' ), $this->tool( 'albert-view-image' ) ];
+
+		$names = fn(): array => array_map( static fn( $tool ): string => $tool->getName(), ( new Server() )->hide_unauthorized_tools( $tools, $this->server() ) );
+
+		$this->assertSame( [ 'mcp-adapter-execute-ability', 'albert-view-image' ], $names() );
+
+		update_option( 'albert_disabled_abilities', [ 'albert/view-image' ] );
+		$this->assertSame( [ 'mcp-adapter-execute-ability' ], $names() );
+	}
+
+	/**
+	 * A tool as the adapter lists it.
+	 *
+	 * @param string $name Tool name.
+	 *
+	 * @return object
+	 */
+	private function tool( string $name ): object {
+		return new class( $name ) {
+			/**
+			 * Constructor.
+			 *
+			 * @param string $name Tool name.
+			 */
+			public function __construct( private string $name ) {}
+
+			/**
+			 * The tool name.
+			 *
+			 * @return string
+			 */
+			public function getName(): string { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid -- The adapter's DTO method.
+				return $this->name;
+			}
+		};
+	}
+
+	/**
 	 * An MCP server with the given id.
 	 *
 	 * @param string $id Server id.

@@ -50,7 +50,8 @@ class AbilitiesState {
 	 * The toggles as saved: what the Abilities screen shows and writes.
 	 *
 	 * On a fresh install (no saved toggles yet) returns the default blocklist
-	 * (non-readonly abilities) from {@see AbilitiesRegistry::get_default_disabled_abilities()}.
+	 * (non-readonly abilities, and a few read-only ones) from
+	 * {@see AbilitiesRegistry::get_default_disabled_abilities()}.
 	 * Use {@see self::effective()} to decide what an assistant may use.
 	 *
 	 * @return array<int, string>

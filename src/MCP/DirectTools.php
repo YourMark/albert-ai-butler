@@ -12,7 +12,6 @@ namespace Albert\MCP;
 defined( 'ABSPATH' ) || exit;
 
 use Albert\Contracts\Interfaces\Hookable;
-use Albert\Core\AbilitiesRegistry;
 use Albert\Core\AbilitiesState;
 use WP_Error;
 
@@ -80,10 +79,10 @@ class DirectTools implements Hookable {
 	}
 
 	/**
-	 * Whether the connected user sees the tool in tools/list: switched on and permitted.
+	 * Whether the connected user sees the tool in tools/list: registered, switched on and permitted.
 	 *
-	 * The adapter's own check validates an empty input against the schema, which
-	 * fails on any required field, so the ability is asked about the user alone.
+	 * The meta-tools are always listed and filter what they proxy; a direct
+	 * tool is the ability itself, so it is filtered here.
 	 *
 	 * @param string $ability The ability id.
 	 *
@@ -91,11 +90,10 @@ class DirectTools implements Hookable {
 	 * @since 1.7.0
 	 */
 	public static function is_listed( string $ability ): bool {
-		$registered = function_exists( 'wp_get_ability' ) ? wp_get_ability( $ability ) : null;
-
-		return $registered !== null
+		return function_exists( 'wp_has_ability' )
+			&& wp_has_ability( $ability )
 			&& AbilitiesState::is_enabled( $ability )
-			&& $registered->check_permissions() === true;
+			&& PermittedAbilities::permits( $ability );
 	}
 
 	/**
@@ -114,7 +112,7 @@ class DirectTools implements Hookable {
 			return $args;
 		}
 
-		if ( ! AbilitiesRegistry::is_transport_ability( $tool_name ) || str_replace( '/', '-', $tool_name ) !== 'mcp-adapter-execute-ability' ) {
+		if ( str_replace( '/', '-', $tool_name ) !== 'mcp-adapter-execute-ability' ) {
 			return $args;
 		}
 
@@ -123,7 +121,7 @@ class DirectTools implements Hookable {
 			return $args;
 		}
 
-		return new WP_Error(
+		$error = new WP_Error(
 			'albert_direct_tool',
 			sprintf(
 				/* translators: %s: MCP tool name, such as albert-view-image. */
@@ -131,5 +129,13 @@ class DirectTools implements Hookable {
 				str_replace( '/', '-', $ability )
 			)
 		);
+
+		// The call ends before the ability runs, so ExecutionObserver never logs it.
+		$parameters = $args['parameters'] ?? [];
+
+		/** This action is documented in src/Abstracts/BaseAbility.php */
+		do_action( 'albert/abilities/after_execute', $ability, is_array( $parameters ) ? $parameters : [], $error, get_current_user_id() );
+
+		return $error;
 	}
 }

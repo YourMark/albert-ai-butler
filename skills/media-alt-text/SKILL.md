@@ -5,7 +5,7 @@ metadata:
   version: "1"
   title: "Image descriptions"
   used_when: "When it adds or changes the description of an image."
-  abilities: "albert/update-image-alt albert/update-media"
+  abilities: "albert/update-image-alt albert/update-media albert/view-image"
 ---
 
 # Alt text, one place at a time

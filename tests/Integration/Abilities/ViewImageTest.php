@@ -9,18 +9,49 @@ namespace Albert\Tests\Integration\Abilities;
 
 use Albert\Abilities\WordPress\Media\ViewImage;
 use Albert\Core\AbilitiesRegistry;
+use Albert\Core\Plugin;
 use Albert\Tests\TestCase;
 use WP_Error;
 
+require_once ABSPATH . WPINC . '/class-wp-image-editor.php';
+require_once ABSPATH . WPINC . '/class-wp-image-editor-gd.php';
+
 /**
- * The picture itself, scaled down, in the shape the MCP adapter turns into an image block.
+ * An image editor whose resize always fails.
+ */
+class FailingResizeEditor extends \WP_Image_Editor_GD {
+
+	/**
+	 * Fail.
+	 *
+	 * @param int|null   $max_w Unused.
+	 * @param int|null   $max_h Unused.
+	 * @param bool|array $crop  Unused.
+	 *
+	 * @return WP_Error
+	 */
+	public function resize( $max_w, $max_h, $crop = false ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Signature of the parent.
+		return new WP_Error( 'resize_failed', 'No.' );
+	}
+}
+
+/**
+ * The picture itself, at most 1024 pixels, in a format assistants read, in the
+ * shape the MCP adapter turns into an image block.
  *
  * @covers \Albert\Abilities\WordPress\Media\ViewImage
  */
 class ViewImageTest extends TestCase {
 
 	/**
-	 * Files made for a test, removed afterwards.
+	 * Attachments made for a test, removed with their files afterwards.
+	 *
+	 * @var array<int, int>
+	 */
+	private array $attachments = [];
+
+	/**
+	 * Loose files made for a test.
 	 *
 	 * @var array<int, string>
 	 */
@@ -37,47 +68,141 @@ class ViewImageTest extends TestCase {
 	}
 
 	/**
-	 * Remove the files.
+	 * Remove the attachments and files.
 	 *
 	 * @return void
 	 */
 	public function tear_down(): void {
+		foreach ( $this->attachments as $id ) {
+			wp_delete_attachment( $id, true );
+		}
 		array_map( 'wp_delete_file', $this->files );
 		parent::tear_down();
 	}
 
 	/**
-	 * A large photo comes back as JPEG bytes, at most 1024 pixels on its longest side.
+	 * A large photo is sent as the size WordPress already made, not the original.
 	 *
 	 * @return void
 	 */
-	public function test_a_large_photo_is_scaled_down(): void {
-		$result = ( new ViewImage() )->execute( [ 'id' => $this->upload( 'jpeg', 1600, 1000 ) ] );
+	public function test_a_made_size_is_sent_as_it_is(): void {
+		$id     = $this->upload( 'jpeg', 1600, 1000 );
+		$large  = image_get_intermediate_size( $id, 'large' );
+		$result = $this->view( $id );
 
-		$this->assertIsArray( $result );
+		$this->assertIsArray( $large );
 		$this->assertSame( 'image', $result['type'] );
 		$this->assertSame( 'image/jpeg', $result['mimeType'] );
-
-		$size = getimagesizefromstring( $result['results'] );
-		$this->assertIsArray( $size );
-		$this->assertSame( [ 1024, 640 ], [ $size[0], $size[1] ] );
-		$this->assertSame( 'image/jpeg', $size['mime'] );
+		$this->assertSame( [ 1024, 640 ], $this->size( $result ) );
+		$this->assertSame( file_get_contents( path_join( dirname( (string) get_attached_file( $id ) ), $large['file'] ) ), $result['results'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 	}
 
 	/**
-	 * A small PNG keeps its format and its size.
+	 * Without made sizes the original is converted and scaled down.
+	 *
+	 * @return void
+	 */
+	public function test_the_original_is_scaled_down_when_no_size_fits(): void {
+		$id = $this->upload( 'jpeg', 1600, 1000 );
+		$this->forget_sizes( $id );
+
+		$result = $this->view( $id );
+
+		$this->assertSame( 'image/jpeg', $result['mimeType'] );
+		$this->assertSame( [ 1024, 640 ], $this->size( $result ) );
+	}
+
+	/**
+	 * A small PNG has no size worth sending, so it is converted and stays a PNG.
 	 *
 	 * @return void
 	 */
 	public function test_a_small_png_stays_a_png(): void {
-		$result = ( new ViewImage() )->execute( [ 'id' => $this->upload( 'png', 300, 200 ) ] );
+		$result = $this->view( $this->upload( 'png', 300, 200 ) );
 
-		$this->assertIsArray( $result );
 		$this->assertSame( 'image/png', $result['mimeType'] );
+		$this->assertSame( [ 300, 200 ], $this->size( $result ) );
+	}
 
-		$size = getimagesizefromstring( $result['results'] );
-		$this->assertIsArray( $size );
-		$this->assertSame( [ 300, 200 ], [ $size[0], $size[1] ] );
+	/**
+	 * A site that turns saved images into AVIF does not turn this copy into one.
+	 *
+	 * @return void
+	 */
+	public function test_the_site_output_format_is_held_off(): void {
+		$id = $this->upload( 'jpeg', 1600, 1000 );
+		$this->forget_sizes( $id );
+
+		$to_avif = static fn(): array => [ 'image/jpeg' => 'image/avif' ];
+		add_filter( 'image_editor_output_format', $to_avif );
+
+		$result = $this->view( $id );
+
+		$this->assertSame( 'image/jpeg', $result['mimeType'] );
+		$this->assertSame( 'image/jpeg', getimagesizefromstring( $result['results'] )['mime'] );
+		$this->assertSame( 10, has_filter( 'image_editor_output_format', $to_avif ), 'The site\'s own filter stays.' );
+	}
+
+	/**
+	 * A made size in a format assistants cannot read is passed over.
+	 *
+	 * @return void
+	 */
+	public function test_a_made_size_in_avif_is_passed_over(): void {
+		$id       = $this->upload( 'jpeg', 1600, 1000 );
+		$metadata = wp_get_attachment_metadata( $id );
+		foreach ( $metadata['sizes'] as $name => $size ) {
+			$metadata['sizes'][ $name ]['mime-type'] = 'image/avif';
+		}
+		wp_update_attachment_metadata( $id, $metadata );
+
+		$result = $this->view( $id );
+
+		$this->assertSame( 'image/jpeg', $result['mimeType'] );
+		$this->assertSame( [ 1024, 640 ], $this->size( $result ) );
+	}
+
+	/**
+	 * An image kept only as AVIF, on a site that cannot convert it, is refused by name.
+	 *
+	 * @return void
+	 */
+	public function test_an_avif_the_site_cannot_convert_is_refused(): void {
+		$file          = get_temp_dir() . 'albert-view-image-test-' . wp_generate_password( 6, false ) . '.avif';
+		$this->files[] = $file;
+		file_put_contents( $file, 'not decoded in this test' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+
+		$id = self::factory()->attachment->create_object(
+			[
+				'file'           => $file,
+				'post_mime_type' => 'image/avif',
+			]
+		);
+		update_attached_file( $id, $file );
+		add_filter( 'wp_image_editors', '__return_empty_array' );
+
+		$result = ( new ViewImage() )->execute( [ 'id' => $id ] );
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'albert_image_format', $result->get_error_code() );
+		$this->assertStringContainsString( 'only available as AVIF', $result->get_error_message() );
+		$this->assertStringContainsString( 'Ask the person what it shows', $result->get_error_message() );
+	}
+
+	/**
+	 * When scaling down fails, nothing full size is sent.
+	 *
+	 * @return void
+	 */
+	public function test_a_failed_resize_sends_nothing(): void {
+		$id = $this->upload( 'jpeg', 1600, 1000 );
+		$this->forget_sizes( $id );
+		add_filter( 'wp_image_editors', static fn(): array => [ FailingResizeEditor::class ] );
+
+		$result = ( new ViewImage() )->execute( [ 'id' => $id ] );
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'albert_image_not_prepared', $result->get_error_code() );
 	}
 
 	/**
@@ -91,7 +216,7 @@ class ViewImageTest extends TestCase {
 		$result = ( new ViewImage() )->execute( [ 'id' => $id ] );
 
 		$this->assertInstanceOf( WP_Error::class, $result );
-		$this->assertSame( 'not_an_image', $result->get_error_code() );
+		$this->assertSame( 'albert_not_an_image', $result->get_error_code() );
 		$this->assertStringContainsString( 'Ask the person what it shows', $result->get_error_message() );
 	}
 
@@ -105,7 +230,7 @@ class ViewImageTest extends TestCase {
 			$result = ( new ViewImage() )->execute( [ 'id' => $id ] );
 
 			$this->assertInstanceOf( WP_Error::class, $result );
-			$this->assertSame( 'media_not_found', $result->get_error_code() );
+			$this->assertSame( 'albert_media_not_found', $result->get_error_code() );
 		}
 	}
 
@@ -150,11 +275,69 @@ class ViewImageTest extends TestCase {
 	 *
 	 * @return void
 	 */
-	public function test_it_starts_off(): void {
+	public function test_it_starts_off_on_a_fresh_install(): void {
 		$disabled = AbilitiesRegistry::get_default_disabled_abilities();
 
 		$this->assertContains( 'albert/view-image', $disabled );
 		$this->assertNotContains( 'albert/view-media', $disabled );
+	}
+
+	/**
+	 * A site that saved its toggles before this ability existed gets it switched off.
+	 *
+	 * @return void
+	 */
+	public function test_it_starts_off_on_an_existing_site(): void {
+		$registered = array_map( static fn( $ability ): string => $ability->get_name(), array_values( wp_get_abilities() ) );
+
+		update_option( 'albert_abilities_saved', true );
+		update_option( 'albert_disabled_abilities', [] );
+		update_option( 'albert_known_abilities', array_values( array_diff( $registered, [ 'albert/view-image' ] ) ) );
+
+		Plugin::get_instance()->get_abilities_manager()->reconcile_new_abilities();
+
+		$this->assertContains( 'albert/view-image', get_option( 'albert_disabled_abilities' ) );
+	}
+
+	/**
+	 * Run the ability and expect an image.
+	 *
+	 * @param int $id The attachment.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function view( int $id ): array {
+		$result = ( new ViewImage() )->execute( [ 'id' => $id ] );
+		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
+
+		return $result;
+	}
+
+	/**
+	 * Width and height of the image in a result.
+	 *
+	 * @param array<string, mixed> $result The ability's result.
+	 *
+	 * @return array<int, int>
+	 */
+	private function size( array $result ): array {
+		$size = getimagesizefromstring( $result['results'] );
+		$this->assertIsArray( $size );
+
+		return [ $size[0], $size[1] ];
+	}
+
+	/**
+	 * Drop the made sizes from an attachment's metadata.
+	 *
+	 * @param int $id The attachment.
+	 *
+	 * @return void
+	 */
+	private function forget_sizes( int $id ): void {
+		$metadata          = wp_get_attachment_metadata( $id );
+		$metadata['sizes'] = [];
+		wp_update_attachment_metadata( $id, $metadata );
 	}
 
 	/**
@@ -178,8 +361,8 @@ class ViewImageTest extends TestCase {
 		}
 		$this->files[] = $file;
 
-		$id            = self::factory()->attachment->create_upload_object( $file );
-		$this->files[] = (string) get_attached_file( $id );
+		$id                  = self::factory()->attachment->create_upload_object( $file );
+		$this->attachments[] = $id;
 
 		return $id;
 	}
