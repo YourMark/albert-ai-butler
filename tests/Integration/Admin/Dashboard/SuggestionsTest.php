@@ -12,6 +12,7 @@
 namespace Albert\Tests\Integration\Admin\Dashboard;
 
 use Albert\Admin\Dashboard\Suggestions;
+use Albert\Core\Deprecation;
 use Albert\Tests\TestCase;
 
 /**
@@ -83,6 +84,32 @@ class SuggestionsTest extends TestCase {
 		$this->assertSame( [], ( new Suggestions() )->all() );
 
 		delete_option( 'albert_disabled_abilities' );
+	}
+
+	/**
+	 * After Switch, a deprecated ability's replacement answers its prompts.
+	 *
+	 * @return void
+	 */
+	public function test_a_prompt_counts_the_replacement_of_a_deprecated_ability(): void {
+		$declare = static function ( array $deprecations ): array {
+			$deprecations['albert/find-pages'] = new Deprecation( 'albert/find-posts', '1.7.0' );
+			return $deprecations;
+		};
+		add_filter( 'albert/abilities/deprecated', $declare );
+		update_option( 'albert_abilities_saved', true );
+		$this->only_prompt( [ 'albert/find-pages' ] );
+
+		try {
+			update_option( 'albert_disabled_abilities', [ 'albert/find-pages' ] );
+			$this->assertCount( 1, ( new Suggestions() )->all() );
+
+			update_option( 'albert_disabled_abilities', [ 'albert/find-pages', 'albert/find-posts' ] );
+			$this->assertSame( [], ( new Suggestions() )->all(), 'Not while the replacement is off too.' );
+		} finally {
+			remove_filter( 'albert/abilities/deprecated', $declare );
+			delete_option( 'albert_disabled_abilities' );
+		}
 	}
 
 	/**

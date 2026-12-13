@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 use Albert\Core\AbilitiesRegistry;
 use Albert\Core\AbilitiesState;
+use Albert\Core\Deprecations;
 
 /**
  * Things worth asking an assistant on this particular site.
@@ -74,8 +75,9 @@ class Suggestions {
 		 *
 		 * Each entry is `[ 'text' => string, 'requires' => string[] ]`, where
 		 * `requires` lists the ability ids the prompt depends on. An entry is
-		 * shown only when every one of them is enabled, so a suggestion never
-		 * sends somebody to an assistant that will refuse.
+		 * shown only when every one of them is enabled, or for a deprecated one
+		 * its replacement, so a suggestion never sends somebody to an
+		 * assistant that will refuse.
 		 *
 		 * Write them as a person would speak, not as a feature list.
 		 *
@@ -104,13 +106,7 @@ class Suggestions {
 					$requires = isset( $prompt['requires'] ) && is_array( $prompt['requires'] ) ? $prompt['requires'] : [];
 
 					foreach ( $requires as $ability_id ) {
-						$ability_id = (string) $ability_id;
-
-						if ( ! isset( $registered[ $ability_id ] ) ) {
-							return false;
-						}
-
-						if ( ! AbilitiesState::is_enabled( $ability_id ) ) {
+						if ( ! self::met( (string) $ability_id, $registered ) ) {
 							return false;
 						}
 					}
@@ -121,6 +117,27 @@ class Suggestions {
 		);
 
 		return array_slice( $available, 0, self::LIMIT );
+	}
+
+	/**
+	 * Whether a required ability, or the replacement its deprecation declares, is registered and switched on.
+	 *
+	 * After Switch the replacement answers the same prompts.
+	 *
+	 * @param string               $ability_id The required ability.
+	 * @param array<string, mixed> $registered Registered abilities, keyed by id.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	private static function met( string $ability_id, array $registered ): bool {
+		if ( isset( $registered[ $ability_id ] ) && AbilitiesState::is_enabled( $ability_id ) ) {
+			return true;
+		}
+
+		$deprecation = Deprecations::get( $ability_id );
+
+		return $deprecation !== null && isset( $registered[ $deprecation->replacement ] ) && AbilitiesState::is_enabled( $deprecation->replacement );
 	}
 
 	/**
