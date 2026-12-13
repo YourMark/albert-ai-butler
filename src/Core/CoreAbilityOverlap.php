@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Gives an assistant one tool per job where WordPress 7.2's abilities overlap Albert's.
  *
- * Per pair (comparison in the 1.7.0 plan, `61-p2-overlap.md`):
+ * Per pair:
  * - Where core's does everything Albert's does, Albert's is deprecated in
  *   favour of core's ({@see Deprecations}) but stays registered and callable
  *   by name, and core's inherits whether Albert's was on for connections.
@@ -25,6 +25,12 @@ defined( 'ABSPATH' ) || exit;
  * Decided by whether core's ability is registered, never by version: core
  * registers `core/content-query` only when a post type opts in, and a host can
  * unregister any of them.
+ *
+ * Reading Albert Premium's rule option and class is a deliberate exception to
+ * "core never depends on add-ons", not a pattern to copy: Premium 1.0 and 1.1
+ * cannot answer a new filter, and pointing the assistant past their rules
+ * would bypass them. Every read is guarded and answers "no rules" when
+ * Premium or its option is missing.
  *
  * @since 1.7.0
  */
