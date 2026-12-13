@@ -231,6 +231,7 @@ class NotificationCenter implements Hookable {
 	 * @param array<int, array<string, mixed>> $items Items from {@see NotificationSet::items()}.
 	 *
 	 * @return void
+	 * @since 1.7.0
 	 */
 	private static function render_items( array $items ): void {
 		$renderer = new AttentionItem();

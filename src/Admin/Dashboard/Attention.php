@@ -347,6 +347,7 @@ class Attention {
 	 * @param array<string, Deprecation> $deprecations The switched-on deprecated abilities, by id.
 	 *
 	 * @return string
+	 * @since 1.7.0
 	 */
 	private static function deprecated_detail( array $deprecations ): string {
 		$count   = count( $deprecations );

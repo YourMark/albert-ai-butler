@@ -291,6 +291,7 @@ final class Dismissed {
 	 * @param array<mixed> $set Raw set.
 	 *
 	 * @return array<int, string>
+	 * @since 1.7.0
 	 */
 	private static function normalize_set( array $set ): array {
 		$set = array_unique( array_map( 'strval', array_filter( $set, 'is_scalar' ) ) );
