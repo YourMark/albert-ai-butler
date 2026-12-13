@@ -26,6 +26,12 @@ defined( 'ABSPATH' ) || exit;
  * registers `core/content-query` only when a post type opts in, and a host can
  * unregister any of them.
  *
+ * Reading Albert Premium's rule option is a deliberate exception to "core
+ * never depends on add-ons", not a pattern to copy: Premium 1.0 and 1.1
+ * cannot answer a new filter, and core's ability must start off while their
+ * rules exist, or the assistant would be handed a tool past them. Every read
+ * is guarded and answers "no rules" when Premium or its option is missing.
+ *
  * @since 1.7.0
  */
 class CoreAbilityOverlap {

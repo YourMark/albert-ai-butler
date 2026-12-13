@@ -213,6 +213,10 @@ final class ContentQueryFilters extends BaseCoreAbilityExtension {
 				$existing = $query->get( 'tax_query' );
 				$query->set( 'tax_query', array_merge( is_array( $existing ) ? $existing : [], $tax_query, [ 'relation' => 'AND' ] ) );
 			}
+			// The visibility clause and password guard ride on the query's SQL filters.
+			if ( $search !== '' || $tax_query !== [] ) {
+				$query->set( 'suppress_filters', false );
+			}
 			if ( isset( $extra['orderby'] ) ) {
 				$query->set( 'orderby', self::ORDERBY[ $extra['orderby'] ] ?? 'date' );
 			}

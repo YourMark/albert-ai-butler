@@ -24,6 +24,7 @@ use Albert\OAuth\Server\ConnectionContext;
  * @since 1.0.0
  */
 class AbilitiesManager implements Hookable {
+
 	/**
 	 * Registered abilities.
 	 *
