@@ -190,6 +190,20 @@ included, and enqueues the primitives there itself, so an add-on page is
 styled whether or not it declares the dependency. Declare it anyway; that is
 what guarantees load order for the add-on's own stylesheet.
 
+The bell and its panel are rendered with the page. A screen that resolves an
+item without a reload says so (1.7.0+), and the bell, its name and the panel
+follow; where the notification script is not loaded nothing listens:
+
+```js
+document.dispatchEvent(
+	new CustomEvent( 'albert:notification', {
+		detail: { id: 'my-addon-item', resolved: true }, // false shows it again
+	} )
+);
+```
+
+An `id` also matches the ids that start with it and a colon.
+
 Full token and primitive reference: `docs/design-system.md`.
 
 ## Agent context
