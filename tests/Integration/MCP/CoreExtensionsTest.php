@@ -157,6 +157,20 @@ class CoreExtensionsTest extends TestCase {
 	}
 
 	/**
+	 * Discovery lists the content query to a user who may run it, though core's check needs `where.type`.
+	 *
+	 * @return void
+	 */
+	public function test_discovery_lists_the_content_query_to_who_may_run_it(): void {
+		$names = static fn( array $result ): array => array_column( $result['abilities'], 'name' );
+
+		$this->assertContains( 'core/content-query', $names( $this->discover( Server::SERVER_ID ) ) );
+
+		wp_set_current_user( 0 );
+		$this->assertNotContains( 'core/content-query', $names( $this->discover( Server::SERVER_ID ) ) );
+	}
+
+	/**
 	 * A search by name finds the user through Albert's server and the default server, never through another.
 	 *
 	 * @return void
