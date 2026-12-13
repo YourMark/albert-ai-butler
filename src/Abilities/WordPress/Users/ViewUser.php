@@ -53,7 +53,8 @@ class ViewUser extends BaseAbility {
 	/**
 	 * Phased out for WordPress's user query, which returns every field this does.
 	 *
-	 * Points there only where {@see CoreAbilityOverlap::would_prefer_core()} allows.
+	 * Points there only where {@see CoreAbilityOverlap::would_prefer_core()} allows,
+	 * and only for a caller core's query shows every field of every user.
 	 *
 	 * @return Deprecation
 	 * @since 1.7.0
@@ -63,7 +64,9 @@ class ViewUser extends BaseAbility {
 			replacement: 'core/users-query',
 			since: '1.7.0',
 			condition: static fn(): bool => CoreAbilityOverlap::would_prefer_core( 'albert/view-user' ),
-			wordpress: '7.2'
+			wordpress: '7.2',
+			covers: static fn(): bool => CoreAbilityOverlap::phase_out_covers( 'albert/view-user' ),
+			per_user: true
 		);
 	}
 

@@ -167,6 +167,8 @@ class CoreAbilityOverlapTest extends TestCase {
 		if ( is_multisite() ) {
 			$this->markTestSkipped( 'On a network view-user is never steered.' );
 		}
+		// Deprecated only for a caller core's query shows every field.
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
 		delete_option( 'albert_abilities_saved' );
 		delete_option( AbilitiesPage::DISABLED_ABILITIES_OPTION );
 

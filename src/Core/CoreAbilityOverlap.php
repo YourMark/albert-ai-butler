@@ -159,13 +159,13 @@ class CoreAbilityOverlap {
 	/**
 	 * Whether core's ability, as Albert's MCP layer extends it, returns what Albert's does here.
 	 *
-	 * Users: only for a caller who may see every field of every user listed,
-	 * as Find Users does; core leaves out the login, email and roles of a user
-	 * the caller cannot edit, and on a network matches email only for a network
-	 * administrator. Asked on every lookup for that request's user, so without
-	 * one (cron, WP-CLI) Find Users is not deprecated. Content: only where
-	 * core's query exposes the post type, judged once core's ability is
-	 * registered.
+	 * Users (Find Users and View User): only for a caller who may see every
+	 * field of every user listed, as Albert's do; core leaves out the login,
+	 * email and roles of a user the caller cannot edit, and on a network
+	 * matches email only for a network administrator. Asked on every lookup
+	 * for that request's user, so without one (cron, WP-CLI) neither is
+	 * deprecated. Content: only where core's query exposes the post type,
+	 * judged once core's ability is registered.
 	 *
 	 * @param string $albert_id Albert's ability id.
 	 *
@@ -173,7 +173,7 @@ class CoreAbilityOverlap {
 	 * @since 1.7.0
 	 */
 	public static function phase_out_covers( string $albert_id ): bool {
-		$core_id = self::PHASED_OUT[ $albert_id ]['core'] ?? null;
+		$core_id = self::PHASED_OUT[ $albert_id ]['core'] ?? self::SUPERSEDED[ $albert_id ] ?? null;
 		$type    = self::PHASED_OUT[ $albert_id ]['type'] ?? null;
 		if ( $core_id === null ) {
 			return false;

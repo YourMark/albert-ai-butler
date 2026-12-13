@@ -310,7 +310,7 @@ class PhaseOutTest extends TestCase {
 	}
 
 	/**
-	 * Find Users stays as it is for a caller core would show less of.
+	 * Find Users and View User stay as they are for a caller core would show less of.
 	 *
 	 * @return void
 	 */
@@ -320,6 +320,7 @@ class PhaseOutTest extends TestCase {
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'albert_lister' ] ) );
 
 		$this->assertNull( Deprecations::get( 'albert/find-users' ), 'Core leaves out the email and roles Find Users returns here.' );
+		$this->assertNull( Deprecations::get( 'albert/view-user' ), 'And those View User returns.' );
 		$this->assertNotNull( Deprecations::get( 'albert/find-posts' ) );
 
 		remove_role( 'albert_lister' );
