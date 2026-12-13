@@ -67,6 +67,21 @@ class DismissedTest extends TestCase {
 	}
 
 	/**
+	 * A numeric id stays dismissed, though PHP stores it as an int key.
+	 *
+	 * @return void
+	 */
+	public function test_numeric_id_stays_dismissed(): void {
+		$item       = $this->item( 'Title', 'Detail.' );
+		$item['id'] = '123';
+
+		Dismissed::dismiss( $item );
+
+		$this->assertTrue( Dismissed::is_dismissed( $item ) );
+		$this->assertTrue( Dismissed::restore( '123' ) );
+	}
+
+	/**
 	 * Undo takes the dismissal back; there is no time-based return.
 	 *
 	 * @return void
@@ -95,7 +110,14 @@ class DismissedTest extends TestCase {
 			3     => 'abc',
 			'bad' => [ 'x' ],
 		];
-		$this->assertSame( [ 'ok' => 'abc' ], Dismissed::all() );
+		// An int key is a numeric id such as '3', as PHP stores it.
+		$this->assertSame(
+			[
+				'ok' => 'abc',
+				3    => 'abc',
+			],
+			Dismissed::all()
+		);
 	}
 
 	/**
