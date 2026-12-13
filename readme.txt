@@ -250,6 +250,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * **Native skills.** Assistants that support MCP skills, such as Claude Code, now list and load Albert's skills as their own. Every other assistant gets the same skills as before.
 * When a skill from your site contradicts a skill your assistant already has, it is told to do what you asked, or to ask you when the difference matters.
 * **Alt text for each place.** The same image can be decoration on one page, information on another and a link on a third. Your assistant now sees what surrounds the image in each place and gives each its own alt text, or marks it as decorative, without touching the rest of the page. A skill tells it how to choose, and to ask you when it has not seen the image.
+* **Your assistant can look at an image.** With View Image switched on, it sees the picture itself, so alt text describes what is really in it instead of what the file name suggests. The picture goes to your assistant's provider, so it is off until you switch it on.
 
 **Improvements**
 
@@ -280,6 +281,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * Restoring a revision says up front what comes back (the title, content, excerpt and any fields the site keeps in revisions) and what stays as it is, so your assistant does not promise more.
 * `albert/safe_mode/held` passes the stored hold, a `PendingAction` or null, as a second argument. Listeners that take one argument are unaffected.
 * New ability `albert/update-image-alt` sets the alt text of one or more images in a post, each by `path` and `occurrence`, or marks them as decorative. It also covers Cover, Media & Text and classic content. `albert/view-media` with `include_usage` returns those places, each with its alt text, link, caption, heading and the text around it.
+* New ability `albert/view-image` returns the image itself as an MCP image block, at most 1024 pixels on its longest side. It is its own tool, `albert-view-image`, beside the three meta-tools: through `execute-ability` an image would arrive as text, so that call is refused with the tool to use.
 * Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
 * Skills are Agent Skills folders, `skills/<name>/SKILL.md`, with Albert's own keys under `metadata`: `requires`, `abilities` (the abilities a skill belongs to), `priority`, and for people `title`, `used_when`, `changed` and `version`. `albert/skills/registry` takes the same keys. `SkillCheck::problems()` checks a skill file in an add-on's tests.
 * New filter `albert/skills/conditions` lets an add-on add preconditions a skill can require.

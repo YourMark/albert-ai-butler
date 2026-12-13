@@ -27,11 +27,13 @@ on a third. Never write one alt text and use it for every place.
 `albert/update-media`. That one is also only the start for new places; it changes no image
 already in a post.
 
-## If you have not seen the image
+## Look before you describe
 
 A file name, a title and the text around it tell what the image is for, not what it shows.
-Say that you cannot see it. Ask what it shows, or offer drafts marked as guesses, and save
-only what the person confirmed. Never make up people, colours or text.
+Look at each image you describe with the `albert-view-image` tool, called as a tool of its
+own, and describe only what you see. No picture came back, or the tool is not there: say
+so, ask what it shows, and save only what the person confirmed. Never make up people,
+colours or text.
 
 ## Many images
 
