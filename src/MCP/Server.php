@@ -108,6 +108,9 @@ class Server implements Hookable {
 		// Switched-off abilities: hidden from discovery, refused on call.
 		( new DisabledAbilities() )->register_hooks();
 
+		// Abilities that are their own tool: refused through execute-ability.
+		( new DirectTools() )->register_hooks();
+
 		// Abilities the user may not run: left out of discovery and suggestions.
 		( new PermittedAbilities() )->register_hooks();
 
@@ -284,6 +287,11 @@ class Server implements Hookable {
 				// to slip through the gate.
 				if ( AbilitiesRegistry::is_transport_ability( $name ) ) {
 					return true;
+				}
+
+				$direct = DirectTools::ability_for( $name );
+				if ( $direct !== null ) {
+					return DirectTools::is_listed( $direct );
 				}
 
 				$mcp_tool = $server->get_mcp_tool( $name );
@@ -471,13 +479,14 @@ class Server implements Hookable {
 	/**
 	 * Get the tools to register for this server.
 	 *
-	 * Uses the same core abilities as the default MCP server.
+	 * The adapter's meta-tools, plus the abilities that must be their own tool.
 	 *
 	 * @return list<string> The tool names.
 	 * @since 1.0.0
+	 * @since 1.7.0 Adds {@see DirectTools}.
 	 */
 	private function get_tools(): array {
-		return self::CORE_TOOL_ABILITIES;
+		return [ ...self::CORE_TOOL_ABILITIES, ...DirectTools::registered() ];
 	}
 
 	/**

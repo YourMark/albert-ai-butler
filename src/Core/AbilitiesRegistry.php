@@ -28,6 +28,17 @@ use WP\MCP\Abilities\McpAbilityExposure;
 class AbilitiesRegistry {
 
 	/**
+	 * Read-only abilities that still start off: privacy mode cannot mask what
+	 * they send, such as the picture itself.
+	 *
+	 * @since 1.7.0
+	 * @var array<int, string>
+	 */
+	private const READ_ONLY_BUT_OFF = [
+		'albert/view-image',
+	];
+
+	/**
 	 * Cached source map, populated on first call to get_sources().
 	 *
 	 * @since 1.1.0
@@ -273,13 +284,14 @@ class AbilitiesRegistry {
 	 * Get the default set of disabled abilities.
 	 *
 	 * On fresh install only abilities declared read-only start on; writes,
-	 * deletes and undeclared abilities start off.
+	 * deletes, undeclared abilities and {@see self::READ_ONLY_BUT_OFF} start off.
 	 *
 	 * Reads the raw registry: the default state must describe every ability the
 	 * site really has, not a filtered view of it.
 	 *
 	 * @return array<string> Ability IDs that are disabled by default.
 	 * @since 1.0.0
+	 * @since 1.7.0 Includes {@see self::READ_ONLY_BUT_OFF}.
 	 */
 	public static function get_default_disabled_abilities(): array {
 		$disabled = [];
@@ -291,7 +303,8 @@ class AbilitiesRegistry {
 			$id = $ability->get_name();
 
 			// The transport tools are never off, so they never enter the list a save persists.
-			if ( ( $annotations['readonly'] ?? null ) !== true && ! self::is_transport_ability( $id ) ) {
+			$starts_on = ( $annotations['readonly'] ?? null ) === true && ! in_array( $id, self::READ_ONLY_BUT_OFF, true );
+			if ( ! $starts_on && ! self::is_transport_ability( $id ) ) {
 				$disabled[] = $id;
 			}
 		}
