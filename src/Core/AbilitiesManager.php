@@ -472,7 +472,7 @@ class AbilitiesManager implements Hookable {
 			$disabled = array_map( 'strval', (array) get_option( AbilitiesPage::DISABLED_ABILITIES_OPTION, [] ) );
 
 			// Core's query also does Find Users' job: carried on only where the owner handed out both.
-			if ( ! in_array( $albert_id, $disabled, true ) && array_intersect( self::ALSO_COVERED[ $core_id ] ?? [], $disabled ) !== [] ) {
+			if ( ! in_array( $albert_id, $disabled, true ) && array_intersect( self::ALSO_COVERED[ $core_id ], $disabled ) !== [] ) {
 				continue;
 			}
 
