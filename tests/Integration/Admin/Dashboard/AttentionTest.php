@@ -103,6 +103,35 @@ class AttentionTest extends TestCase {
 
 		delete_option( Dismissed::OPTION );
 		delete_option( AbilityReview::OPTION );
+		delete_option( AbilityReview::LATEST_OPTION );
+	}
+
+	/**
+	 * Reviewing the newest arrival keeps a dismissed notice dismissed while
+	 * older ones still wait: nothing new arrived.
+	 *
+	 * @return void
+	 */
+	public function test_reviewing_the_newest_keeps_the_notice_dismissed(): void {
+		update_option(
+			AbilityReview::OPTION,
+			[
+				'albert/view-site-health' => 1000,
+				'albert/get-skill'        => 2000,
+			]
+		);
+
+		$items = array_column( ( new Attention() )->items( 1 ), null, 'id' );
+		Dismissed::dismiss( $items['abilities-to-review'] );
+
+		AbilityReview::mark_reviewed( [ 'albert/get-skill' ] );
+
+		$this->assertTrue( AbilityReview::is_pending( 'albert/view-site-health' ) );
+		$this->assertNotContains( 'abilities-to-review', $this->item_ids() );
+
+		delete_option( Dismissed::OPTION );
+		delete_option( AbilityReview::OPTION );
+		delete_option( AbilityReview::LATEST_OPTION );
 	}
 
 	/**

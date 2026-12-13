@@ -225,9 +225,8 @@ class Attention {
 	 * A standing condition: they stay switched off until the owner decides, and
 	 * the item goes when the last one is reviewed. Dismissing it hides only the
 	 * notice: the abilities stay on the review list, so the Abilities screen
-	 * still offers them. The fingerprint is the latest arrival, so another
-	 * arrival brings the notice back. So does reviewing the latest while older
-	 * ones still wait: accepted, as they still need a decision.
+	 * still offers them. The fingerprint is the latest arrival ever, so only
+	 * another arrival brings the notice back, not reviewing the newest one.
 	 *
 	 * @since 1.7.0
 	 *
@@ -265,7 +264,7 @@ class Attention {
 					'url'   => AbilityReview::url(),
 				],
 				'dismissible' => true,
-				'fingerprint' => (string) max( $pending ),
+				'fingerprint' => (string) AbilityReview::latest_arrival(),
 				'date'        => $since > 0 ? $since : null,
 			],
 		];

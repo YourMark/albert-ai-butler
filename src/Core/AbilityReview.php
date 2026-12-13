@@ -36,6 +36,17 @@ class AbilityReview {
 	public const OPTION = 'albert_abilities_to_review';
 
 	/**
+	 * Option holding the latest first-seen time ever put on the list.
+	 *
+	 * Only moves forward, so reviewing the newest ability does not make an
+	 * older arrival look like the latest one.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
+	public const LATEST_OPTION = 'albert_abilities_latest_arrival';
+
+	/**
 	 * Query arg that filters the Abilities screen on review state.
 	 *
 	 * @since 1.7.0
@@ -106,6 +117,27 @@ class AbilityReview {
 	}
 
 	/**
+	 * The latest arrival on the list, ever: a Unix time, or 0 when nothing arrived.
+	 *
+	 * Recorded on the way, so entries written without {@see self::add()}, such
+	 * as by the 1.7.0 upgrade, count too.
+	 *
+	 * @return int
+	 * @since 1.7.0
+	 */
+	public static function latest_arrival(): int {
+		$stored  = (int) get_option( self::LATEST_OPTION, 0 );
+		$pending = self::pending();
+		$latest  = max( $stored, $pending === [] ? 0 : max( $pending ) );
+
+		if ( $latest > $stored ) {
+			update_option( self::LATEST_OPTION, $latest, false );
+		}
+
+		return $latest;
+	}
+
+	/**
 	 * Flag abilities for review, keeping the first-seen time of any already flagged.
 	 *
 	 * @param array<int, string> $ability_ids Ability IDs.
@@ -128,6 +160,7 @@ class AbilityReview {
 
 		if ( $changed ) {
 			update_option( self::OPTION, $pending, false );
+			update_option( self::LATEST_OPTION, $now, false );
 		}
 	}
 

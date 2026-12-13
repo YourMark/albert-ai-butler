@@ -73,6 +73,21 @@ class AbilityReviewTest extends TestCase {
 	}
 
 	/**
+	 * The latest arrival only moves forward: reviewing the newest keeps it.
+	 *
+	 * @return void
+	 */
+	public function test_latest_arrival_only_moves_forward(): void {
+		$this->assertSame( 2000, AbilityReview::latest_arrival() );
+
+		AbilityReview::mark_reviewed( [ 'albert/delete-post' ] );
+		$this->assertSame( 2000, AbilityReview::latest_arrival(), 'Reviewing the newest does not rewind it.' );
+
+		AbilityReview::add( [ 'albert/update-post' ] );
+		$this->assertGreaterThan( 2000, AbilityReview::latest_arrival(), 'Another arrival moves it on.' );
+	}
+
+	/**
 	 * Nothing pending among the ids means no write.
 	 *
 	 * @return void
