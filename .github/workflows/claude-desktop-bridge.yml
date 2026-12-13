@@ -1,0 +1,44 @@
+name: Claude Desktop bridge
+
+# The bridge in assets/claude-desktop/ is plain Node.js with no build step, so
+# nothing else in CI would notice it breaking. Its tests run against a fake
+# site and never open a browser.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'assets/claude-desktop/**'
+      - 'tests/ClaudeDesktop/**'
+      - '.github/workflows/claude-desktop-bridge.yml'
+  push:
+    branches:
+      - main
+      - development
+    paths:
+      - 'assets/claude-desktop/**'
+      - 'tests/ClaudeDesktop/**'
+      - '.github/workflows/claude-desktop-bridge.yml'
+
+jobs:
+  test:
+    name: Test on ${{ matrix.os }}, Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: ['20', '22', '24']
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      # No npm ci: the bridge and its tests use Node's built-ins only.
+      - name: Run the bridge tests
+        run: node --test tests/ClaudeDesktop/bridge.test.mjs
