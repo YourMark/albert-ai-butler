@@ -77,6 +77,7 @@ class AttentionTest extends TestCase {
 	 */
 	public function test_dismissing_abilities_to_review_keeps_them_on_the_list(): void {
 		update_option( AbilityReview::OPTION, [ 'albert/view-site-health' => 1000 ] );
+		update_option( AbilityReview::LATEST_OPTION, 1000 );
 
 		$items = array_column( ( new Attention() )->items( 1 ), null, 'id' );
 		$item  = $items['abilities-to-review'] ?? null;
@@ -98,10 +99,54 @@ class AttentionTest extends TestCase {
 				'albert/get-skill'        => 2000,
 			]
 		);
+		update_option( AbilityReview::LATEST_OPTION, 2000 );
 		$this->assertContains( 'abilities-to-review', $this->item_ids(), 'Another arrival brings it back.' );
+
+		// Reviewing the newest arrival keeps a dismissed item dismissed.
+		Dismissed::dismiss( $this->current( 'abilities-to-review' ) );
+		AbilityReview::mark_reviewed( [ 'albert/get-skill' ] );
+		$this->assertNotContains( 'abilities-to-review', $this->item_ids() );
+
+		AbilityReview::mark_reviewed( [ 'albert/view-site-health' ] );
+		$this->assertNotContains( 'abilities-to-review', $this->item_ids(), 'Gone once nothing awaits review.' );
 
 		delete_option( Dismissed::OPTION );
 		delete_option( AbilityReview::OPTION );
+		delete_option( AbilityReview::LATEST_OPTION );
+	}
+
+	/**
+	 * A refused endpoint override is a dismissible warning that names the
+	 * value and the reason, under the id it has had since 1.4.0.
+	 *
+	 * @return void
+	 */
+	public function test_refused_endpoint_override_is_a_dismissible_warning(): void {
+		$this->setExpectedIncorrectUsage( 'albert/mcp/external_url' );
+		$override = static fn () => 'http://10.0.0.5';
+		add_filter( 'albert/mcp/external_url', $override );
+
+		$items = array_column( ( new Attention() )->items( 1 ), null, 'id' );
+
+		remove_filter( 'albert/mcp/external_url', $override );
+
+		$this->assertArrayHasKey( 'endpoint-override-invalid', $items );
+		$item = $items['endpoint-override-invalid'];
+		$this->assertSame( 'warning', $item['tone'] );
+		$this->assertTrue( $item['dismissible'] );
+		$this->assertStringContainsString( 'page=albert-connections', $item['action']['url'] );
+		$this->assertStringContainsString( 'http://10.0.0.5', $item['detail'] );
+		$this->assertStringContainsString( 'private or local network address', $item['detail'] );
+		$this->assertTrue( Placement::is_dismissible( $item ) );
+
+		Dismissed::dismiss( $item );
+		$other = $item;
+		// What the item would be for another refused value.
+		$other['fingerprint'] = md5( 'http://10.0.0.6' );
+		$this->assertTrue( Dismissed::is_dismissed( $item ) );
+		$this->assertFalse( Dismissed::is_dismissed( $other ), 'Another value brings it back.' );
+
+		delete_option( Dismissed::OPTION );
 	}
 
 	/**
@@ -111,22 +156,54 @@ class AttentionTest extends TestCase {
 	 */
 	public function test_the_screen_notice_returns_for_a_new_arrival(): void {
 		update_option( AbilityReview::OPTION, [ 'albert/view-site-health' => 1000 ] );
+		delete_option( AbilityReview::LATEST_OPTION );
 
 		Dismissed::dismiss( AbilityReview::screen_notice() );
 		$this->assertTrue( Dismissed::is_dismissed( AbilityReview::screen_notice() ) );
 		$this->assertTrue( AbilityReview::is_pending( 'albert/view-site-health' ), 'Dismissing the notice does not review.' );
 
+		AbilityReview::add( [ 'albert/get-skill' ] );
+		$this->assertFalse( Dismissed::is_dismissed( AbilityReview::screen_notice() ), 'A new arrival brings it back.' );
+
+		delete_option( Dismissed::OPTION );
+		delete_option( AbilityReview::OPTION );
+		delete_option( AbilityReview::LATEST_OPTION );
+	}
+
+	/**
+	 * Dismissing, then reviewing the newest entry, brings back neither the item
+	 * nor the screen notice; a new arrival brings back both.
+	 *
+	 * @return void
+	 */
+	public function test_reviewing_the_newest_entry_keeps_both_dismissed(): void {
+		update_option( AbilityReview::OPTION, [ 'albert/view-site-health' => 1000 ] );
+		delete_option( AbilityReview::LATEST_OPTION );
+		AbilityReview::add( [ 'albert/get-skill' ] );
+
+		Dismissed::dismiss( $this->current( 'abilities-to-review' ) );
+		Dismissed::dismiss( AbilityReview::screen_notice() );
+
+		AbilityReview::mark_reviewed( [ 'albert/get-skill' ] );
+
+		$this->assertNotContains( 'abilities-to-review', $this->item_ids() );
+		$this->assertTrue( Dismissed::is_dismissed( AbilityReview::screen_notice() ) );
+
+		update_option( AbilityReview::LATEST_OPTION, time() + 10 );
 		update_option(
 			AbilityReview::OPTION,
 			[
 				'albert/view-site-health' => 1000,
-				'albert/get-skill'        => 2000,
+				'albert/get-skill'        => time() + 10,
 			]
 		);
+
+		$this->assertContains( 'abilities-to-review', $this->item_ids() );
 		$this->assertFalse( Dismissed::is_dismissed( AbilityReview::screen_notice() ) );
 
 		delete_option( Dismissed::OPTION );
 		delete_option( AbilityReview::OPTION );
+		delete_option( AbilityReview::LATEST_OPTION );
 	}
 
 	/**
@@ -258,6 +335,20 @@ class AttentionTest extends TestCase {
 
 		delete_option( Dismissed::OPTION );
 		remove_all_filters( 'albert/dashboard/attention' );
+	}
+
+	/**
+	 * The current item with this id, as items() returns it.
+	 *
+	 * @param string $id Item id.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function current( string $id ): array {
+		$items = array_column( ( new Attention() )->items( 1 ), null, 'id' );
+		$this->assertArrayHasKey( $id, $items );
+
+		return $items[ $id ];
 	}
 
 	/**

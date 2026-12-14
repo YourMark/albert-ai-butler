@@ -903,7 +903,8 @@ class Dashboard implements Hookable {
 	 * @since 1.4.0
 	 */
 	private function render_endpoint_override_notice(): void {
-		$state = McpServer::get_external_url_state()['state'];
+		$override = McpServer::get_external_url_state();
+		$state    = $override['state'];
 
 		if ( $state === 'inactive' ) {
 			return;
@@ -917,10 +918,11 @@ class Dashboard implements Hookable {
 				<?php
 				if ( $is_invalid ) {
 					printf(
-						/* translators: 1: opening <code>, 2: closing </code> wrapping a filter name */
-						esc_html__( 'An %1$salbert/mcp/external_url%2$s filter returned an address Albert could not use, so this is your site\'s own address instead.', 'albert-ai-butler' ),
+						/* translators: 1: opening <code>, 2: closing </code> wrapping a filter name, 3: why Albert can't use the address, e.g. "it uses port 3000, which WordPress doesn't allow". */
+						esc_html__( 'The %1$salbert/mcp/external_url%2$s filter returned an address Albert can\'t use: %3$s. This is your site\'s own address instead.', 'albert-ai-butler' ),
 						'<code>',
-						'</code>'
+						'</code>',
+						esc_html( $override['reason'] )
 					);
 				} else {
 					printf(

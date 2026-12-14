@@ -5,7 +5,7 @@
  * opens the panel to read or edit it. Data loads once over REST and is
  * filtered client-side by DataViews.
  */
-import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
+import { DataViews, filterSortAndPaginate } from '../shared/data-views';
 import { Spinner } from '@wordpress/components';
 import {
 	createInterpolateElement,
@@ -331,7 +331,7 @@ export default function SkillsApp() {
 
 	return (
 		<div className="albert-page albert-page--full albert-skills">
-			<header
+			<div
 				className="albert-page__header albert-skills__header"
 				aria-hidden={ hidden ? true : undefined }
 				inert={ hidden ? '' : undefined }
@@ -377,7 +377,7 @@ export default function SkillsApp() {
 						</InfoPopover>
 					</p>
 				</div>
-			</header>
+			</div>
 
 			{ ! isLoading && (
 				<div

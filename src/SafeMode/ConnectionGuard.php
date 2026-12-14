@@ -62,6 +62,7 @@ class ConnectionGuard implements Hookable {
 		'albert_abilities_saved',
 		'albert_known_abilities',
 		'albert_abilities_to_review',
+		'albert_abilities_review_latest',
 		// A dismissal silences a warning for the whole site.
 		'albert_ignored_attention',
 		'albert_context',

@@ -592,25 +592,25 @@ class Server implements Hookable {
 	/**
 	 * Get the current state of the `albert/mcp/external_url` filter.
 	 *
-	 * Used by both the endpoint resolver and the Connections admin screen.
-	 * The filter is evaluated once per request and the result is memoised.
+	 * Used by the endpoint resolver, the Connections screen and the Dashboard.
+	 * The result is memoised per filter value, so validating an address costs
+	 * one DNS lookup per request at most.
 	 *
 	 * Possible states:
 	 *  - `inactive` — filter returns an empty string (no override).
 	 *  - `active`   — filter returns a non-empty, valid URL; `value` is the URL.
 	 *  - `invalid`  — filter returns a non-empty string that fails
 	 *                 {@see wp_http_validate_url()}; `value` is the raw filter
-	 *                 output so the UI can surface it to the admin.
+	 *                 output so the UI can surface it to the admin, and
+	 *                 `reason` says why it was refused.
 	 *
 	 * @since 1.1.0
+	 * @since 1.7.0 Adds `reason`, empty unless the state is `invalid`.
 	 *
-	 * @return array{state: 'inactive'|'active'|'invalid', value: string}
+	 * @return array{state: 'inactive'|'active'|'invalid', value: string, reason: string}
 	 */
 	public static function get_external_url_state(): array {
-		static $cache = null;
-		if ( $cache !== null ) {
-			return $cache;
-		}
+		static $cache = [];
 
 		/**
 		 * Filters the external base URL used for the MCP endpoint.
@@ -629,12 +629,17 @@ class Server implements Hookable {
 		$filtered = (string) apply_filters( 'albert/mcp/external_url', '' );
 		$filtered = rtrim( $filtered, '/' );
 
+		if ( isset( $cache[ $filtered ] ) ) {
+			return $cache[ $filtered ];
+		}
+
 		if ( $filtered === '' ) {
-			$cache = [
-				'state' => 'inactive',
-				'value' => '',
+			$cache[''] = [
+				'state'  => 'inactive',
+				'value'  => '',
+				'reason' => '',
 			];
-			return $cache;
+			return $cache[''];
 		}
 
 		$validated = wp_http_validate_url( $filtered );
@@ -648,17 +653,120 @@ class Server implements Hookable {
 				),
 				'1.1.0'
 			);
-			$cache = [
-				'state' => 'invalid',
-				'value' => $filtered,
+			$cache[ $filtered ] = [
+				'state'  => 'invalid',
+				'value'  => $filtered,
+				'reason' => self::external_url_reason( $filtered ),
 			];
-			return $cache;
+			return $cache[ $filtered ];
 		}
 
-		$cache = [
-			'state' => 'active',
-			'value' => $validated,
+		$cache[ $filtered ] = [
+			'state'  => 'active',
+			'value'  => $validated,
+			'reason' => '',
 		];
-		return $cache;
+		return $cache[ $filtered ];
+	}
+
+	/**
+	 * Why `wp_http_validate_url()` refuses an address, in words an owner can act on.
+	 *
+	 * That function says only whether, never why, so this repeats its checks in
+	 * its order. The answer is kept for an hour per address: the address check
+	 * needs a DNS lookup, and the Dashboard asks on every load.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @param string $url The refused address.
+	 *
+	 * @return string A phrase that completes "which Albert can't use: ...".
+	 */
+	public static function external_url_reason( string $url ): string {
+		$key    = 'albert_external_url_reason_' . md5( $url );
+		$cached = get_transient( $key );
+
+		if ( is_string( $cached ) && $cached !== '' ) {
+			return $cached;
+		}
+
+		$reason = self::find_external_url_reason( $url );
+		set_transient( $key, $reason, HOUR_IN_SECONDS );
+
+		return $reason;
+	}
+
+	/**
+	 * The checks behind {@see self::external_url_reason()}, uncached.
+	 *
+	 * @param string $url The refused address.
+	 *
+	 * @return string
+	 */
+	private static function find_external_url_reason( string $url ): string {
+		$parts = wp_parse_url( $url );
+
+		// From the text itself: `https://` with nothing after it does not parse,
+		// yet its scheme is fine.
+		if ( ! preg_match( '#^https?://#i', $url ) ) {
+			return _x( 'it doesn\'t start with http:// or https://', 'completes: which Albert can not use: ...', 'albert-ai-butler' );
+		}
+
+		if ( ! is_array( $parts ) ) {
+			return _x( 'it is not a valid web address', 'completes: which Albert can not use: ...', 'albert-ai-butler' );
+		}
+
+		$host = strtolower( (string) ( $parts['host'] ?? '' ) );
+
+		if ( $host === '' ) {
+			return _x( 'it has no host name', 'completes: which Albert can not use: ...', 'albert-ai-butler' );
+		}
+
+		if ( isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
+			return _x( 'it contains a user name or password', 'completes: which Albert can not use: ...', 'albert-ai-butler' );
+		}
+
+		if ( str_starts_with( $host, '[' ) ) {
+			return _x( 'it is an IPv6 address', 'completes: which Albert can not use: ...', 'albert-ai-butler' );
+		}
+
+		if ( strpbrk( $host, ':#?[]' ) !== false ) {
+			return _x( 'its host name contains a character a host name can\'t have', 'completes: which Albert can not use: ...', 'albert-ai-butler' );
+		}
+
+		$home      = wp_parse_url( home_url() );
+		$home      = is_array( $home ) ? $home : [];
+		$same_host = isset( $home['host'] ) && strtolower( (string) $home['host'] ) === $host;
+		$is_ip     = filter_var( $host, FILTER_VALIDATE_IP ) !== false;
+
+		if ( ! $same_host ) {
+			$ip = $is_ip ? $host : gethostbyname( $host );
+
+			if ( ! $is_ip && $ip === $host ) {
+				return _x( 'this server can\'t look up its host name', 'completes: which Albert can not use: ...', 'albert-ai-butler' );
+			}
+
+			$public = filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) !== false;
+
+			/** This filter is documented in wp-includes/http.php */
+			if ( ! $public && ! apply_filters( 'http_request_host_is_external', false, $host, $url ) ) {
+				return _x( 'it points to a private or local network address', 'completes: which Albert can not use: ...', 'albert-ai-butler' );
+			}
+		}
+
+		$port = (int) ( $parts['port'] ?? 0 );
+
+		/** This filter is documented in wp-includes/http.php */
+		$allowed_ports = (array) apply_filters( 'http_allowed_safe_ports', [ 80, 443, 8080 ], $host, $url );
+		$home_port     = (int) ( $home['port'] ?? 0 );
+
+		if ( $port !== 0 && ! in_array( $port, $allowed_ports, true ) && ! ( $same_host && $port === $home_port ) ) {
+			/* translators: %d: the port number in the address. */
+			return sprintf( _x( 'it uses port %d, which WordPress doesn\'t allow', 'completes: which Albert can not use: ...', 'albert-ai-butler' ), $port );
+		}
+
+		// Passed every check here, so WordPress refused it for a reason not
+		// repeated above, such as a lookup that failed only the first time.
+		return _x( 'WordPress doesn\'t accept it as a safe address', 'completes: which Albert can not use: ...', 'albert-ai-butler' );
 	}
 }

@@ -1,7 +1,7 @@
 /**
  * The Skills list's toolbar: search, and who made the skill.
  */
-import { DataViews } from '@wordpress/dataviews/wp';
+import { DataViews } from '../shared/data-views';
 import { __ } from '@wordpress/i18n';
 import { FilterSelect, withAll } from '../shared/ToolbarControls';
 
