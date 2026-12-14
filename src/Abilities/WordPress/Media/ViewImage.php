@@ -58,9 +58,10 @@ class ViewImage extends BaseAbility {
 	 * @since 1.7.0
 	 */
 	public function __construct() {
-		$this->id          = 'albert/view-image';
-		$this->label       = __( 'View Image', 'albert-ai-butler' );
-		$this->description = __( 'See an image from the media library: returns the picture itself, at most 1024 pixels on its longest side, so you can describe what it shows. Assistants call it as its own tool, albert-view-image. The picture goes to the assistant\'s provider as it is, people in it included: privacy mode cannot mask what is in it. Camera data such as a location is removed.', 'albert-ai-butler' );
+		$this->id    = 'albert/view-image';
+		$this->label = __( 'View Image', 'albert-ai-butler' );
+		/* translators: albert-view-image and execute-ability are tool names: keep them as they are. */
+		$this->description = __( 'See an image from the media library: returns the picture itself, at most 1024 pixels on its longest side, so you can describe what it shows. Call it as its own tool, albert-view-image, not through execute-ability. The picture goes to the assistant\'s provider as it is, people in it included: privacy mode cannot mask what is in it. Camera data such as a location is removed.', 'albert-ai-butler' );
 		$this->category    = 'content';
 		$this->group       = 'media';
 

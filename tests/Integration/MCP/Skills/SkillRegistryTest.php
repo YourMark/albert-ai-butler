@@ -62,7 +62,7 @@ class SkillRegistryTest extends TestCase {
 
 	/**
 	 * Every bundled skill is a valid Agent Skills folder: named as its folder, described, with a body,
-	 * known preconditions and links only to Albert abilities that exist.
+	 * known preconditions, and links to at least one Albert ability, only to ones that exist.
 	 *
 	 * The entry-point test: a broken file fails here instead of quietly disappearing.
 	 *

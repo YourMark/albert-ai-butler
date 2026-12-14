@@ -114,31 +114,35 @@ class SkillsControllerTest extends TestCase {
 	}
 
 	/**
-	 * A linked ability that is not on this site is not shown as switched on, nor as switched off.
+	 * A linked ability shows as on, switched off, or not on this site.
 	 *
 	 * @return void
 	 */
 	public function test_a_linked_ability_not_on_this_site_is_marked_apart(): void {
 		update_option( 'albert_abilities_saved', true );
-		update_option( 'albert_disabled_abilities', [] );
+		update_option( 'albert_disabled_abilities', [ 'albert/update-post' ] );
 		$linked = static function ( array $skills ): array {
 			$skills['linked-guide'] = [
-				'summary'   => 'A skill for two abilities.',
+				'summary'   => 'A skill for three abilities.',
 				'body'      => 'Text.',
 				'source'    => 'Test Add-on',
-				'abilities' => [ 'albert/create-post', 'not/registered' ],
+				'abilities' => [ 'albert/create-post', 'albert/update-post', 'not/registered' ],
 			];
 
 			return $skills;
 		};
 		add_filter( 'albert/skills/registry', $linked );
-		$this->fresh();
-
-		$abilities = array_column( SkillsPayload::row_for( 'linked-guide' )['abilities'] ?? [], null, 'id' );
-		remove_filter( 'albert/skills/registry', $linked );
+		try {
+			$this->fresh();
+			$abilities = array_column( SkillsPayload::row_for( 'linked-guide' )['abilities'] ?? [], null, 'id' );
+		} finally {
+			remove_filter( 'albert/skills/registry', $linked );
+		}
 
 		$this->assertTrue( $abilities['albert/create-post']['registered'] );
 		$this->assertTrue( $abilities['albert/create-post']['enabled'] );
+		$this->assertTrue( $abilities['albert/update-post']['registered'] );
+		$this->assertFalse( $abilities['albert/update-post']['enabled'] );
 		$this->assertFalse( $abilities['not/registered']['registered'] );
 		$this->assertFalse( $abilities['not/registered']['enabled'] );
 	}

@@ -327,6 +327,15 @@ class ViewImageTest extends TestCase {
 	}
 
 	/**
+	 * The description points assistants to the tool that can carry an image.
+	 *
+	 * @return void
+	 */
+	public function test_the_description_names_its_own_tool(): void {
+		$this->assertStringContainsString( 'albert-view-image, not through execute-ability', ( new ViewImage() )->get_description() );
+	}
+
+	/**
 	 * Read-only, yet off on a fresh install: privacy mode cannot mask a picture.
 	 *
 	 * @return void

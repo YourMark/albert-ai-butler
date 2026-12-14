@@ -188,7 +188,7 @@ Website: https://yourmark.nl
 - Skills reach your assistant right before it uses the abilities they are about: a short guide comes in full, a longer one, such as the menus and block editor guides, as a pointer to read it first.
 - **Native skills.** Assistants that support MCP skills, such as Claude Code, now list and load Albert's skills as their own. Every other assistant gets the same skills as before.
 - When a skill from your site contradicts a skill your assistant already has, it is told to do what you asked, or to ask you when the difference matters.
-- A skill's page marks the abilities it goes with that you switched off, and those not on this site.
+- A skill's page shows which of its abilities are switched off or not on this site, so you see why a skill is not offered.
 - **Alt text for each place.** The same image can be decoration on one page, information on another and a link on a third. Your assistant now sees what surrounds the image in each place and gives each its own alt text, or marks it as decorative, without touching the rest of the page. A skill tells it how to choose, and to ask you when it has not seen the image.
 - **Your assistant can look at an image.** With View Image switched on, it sees the picture itself, so alt text describes what is really in it instead of what the file name suggests. The picture goes to your assistant's provider as it is, people in it included, so it is off until you switch it on. Camera data such as the location is removed first.
 
