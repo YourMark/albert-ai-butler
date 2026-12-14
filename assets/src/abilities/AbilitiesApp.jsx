@@ -816,7 +816,7 @@ export default function AbilitiesApp() {
 		[ view, onChangeView ]
 	);
 
-	// Empty results: Clear filters resets search and every filter.
+	// Empty results: Clear filters, or Show all abilities, resets search and every filter.
 	const clearFilters = useCallback( () => {
 		onChangeView( { ...view, search: '', filters: [], page: 1 } );
 		setAnnounce( ( count ) => count + 1 );
@@ -981,6 +981,9 @@ export default function AbilitiesApp() {
 								view={ view }
 								fields={ fields }
 								onClear={ clearFilters }
+								nothingToReview={
+									onReviewList && newCount === 0
+								}
 							/>
 						}
 					>

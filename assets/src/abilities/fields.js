@@ -376,7 +376,9 @@ export function getFields( { categories, sources, onToggle, onMarkReviewed } ) {
 		},
 		{
 			id: 'status',
-			label: __( 'Enabled', 'albert-ai-butler' ),
+			// "Status" names the filter, as in "Status: Disabled"; the column says what the switch is.
+			label: __( 'Status', 'albert-ai-butler' ),
+			header: __( 'Enabled', 'albert-ai-butler' ),
 			enableHiding: false,
 			elements: STATUS_ELEMENTS,
 			filterBy: SINGLE_SELECT,

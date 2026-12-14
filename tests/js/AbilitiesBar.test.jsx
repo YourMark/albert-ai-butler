@@ -281,6 +281,18 @@ test( 'with the list emptied, focus goes to the summary line', async () => {
 	);
 	expect( bars() ).toHaveLength( 0 );
 	expect( document.activeElement ).toBe( summary() );
+
+	// Nothing left to review: the list says so and offers every ability.
+	const empty = container.querySelector( '.albert-abilities__empty' );
+	expect( empty.textContent ).toContain( 'Nothing left to review.' );
+	expect( empty.textContent ).not.toContain( 'No abilities match' );
+
+	click( button( 'Show all abilities' ) );
+	await frame();
+
+	expect( container.querySelector( '.albert-abilities__empty' ) ).toBeNull();
+	expect( current().textContent ).toBe( '4 registered' );
+	expect( window.location.search ).not.toContain( 'review=' );
 } );
 
 test( 'a result without a review is spoken', async () => {
@@ -373,6 +385,16 @@ test( 'an empty list says why and clears its filters', async () => {
 	expect( current().textContent ).toBe( '4 registered' );
 	expect( speak ).toHaveBeenLastCalledWith( '4 abilities found.' );
 	expect( document.activeElement ).toBe( summary() );
+} );
+
+test( 'an empty list names the Status filter as Status, not as its column', async () => {
+	await load( '?page=albert-abilities&status=disabled&s=nothing-matches' );
+
+	expect(
+		container.querySelector( '.albert-abilities__empty' ).textContent
+	).toContain(
+		'No abilities match search “nothing-matches”; Status: Disabled.'
+	);
 } );
 
 test( 'Enable all and Disable all are tertiary', async () => {
