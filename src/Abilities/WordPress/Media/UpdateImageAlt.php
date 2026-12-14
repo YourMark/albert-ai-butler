@@ -77,8 +77,8 @@ class UpdateImageAlt extends BaseAbility {
 	 */
 	private function get_input_schema(): array {
 		return [
-			'type'       => 'object',
-			'properties' => [
+			'type'                 => 'object',
+			'properties'           => [
 				'post_id' => [
 					'type'        => 'integer',
 					'minimum'     => 1,
@@ -128,7 +128,8 @@ class UpdateImageAlt extends BaseAbility {
 					],
 				],
 			],
-			'required'   => [ 'post_id', 'images' ],
+			'required'             => [ 'post_id', 'images' ],
+			'additionalProperties' => false,
 		];
 	}
 
@@ -208,9 +209,10 @@ class UpdateImageAlt extends BaseAbility {
 		$tree   = array_values( parse_blocks( $post->post_content ) );
 		$before = $tree;
 		$done   = [];
+		$editor = new BlockTreeEditor();
 
 		foreach ( array_values( (array) ( $args['images'] ?? [] ) ) as $index => $image ) {
-			$result = $this->apply( $tree, (array) $image );
+			$result = $this->apply( $editor, $tree, (array) $image );
 			if ( $result instanceof WP_Error ) {
 				return new WP_Error(
 					$result->get_error_code(),
@@ -258,13 +260,14 @@ class UpdateImageAlt extends BaseAbility {
 	/**
 	 * Change one image in the tree.
 	 *
-	 * @param array<int, mixed>    $tree  Parsed blocks as the earlier images left them.
-	 * @param array<string, mixed> $image One item of `images`.
+	 * @param BlockTreeEditor      $editor The call's editor.
+	 * @param array<int, mixed>    $tree   Parsed blocks as the earlier images left them.
+	 * @param array<string, mixed> $image  One item of `images`.
 	 *
 	 * @return array{0: array<int, mixed>, 1: array<string, mixed>}|WP_Error The new tree, and what changed.
 	 * @since 1.7.0
 	 */
-	private function apply( array $tree, array $image ): array|WP_Error {
+	private function apply( BlockTreeEditor $editor, array $tree, array $image ): array|WP_Error {
 		$media_id   = absint( $image['media_id'] ?? 0 );
 		$path       = array_map( 'intval', array_values( (array) ( $image['path'] ?? [] ) ) );
 		$occurrence = max( 1, (int) ( $image['occurrence'] ?? 1 ) );
@@ -275,9 +278,19 @@ class UpdateImageAlt extends BaseAbility {
 			return new WP_Error( 'invalid_alt', __( 'Send either "alt" with a text, or "decorative": true.', 'albert-ai-butler' ) );
 		}
 
-		$block = ( new BlockTreeEditor() )->find( $tree, $path );
-		$name  = $block['blockName'] ?? null;
-		$found = $block === null ? null : ImageMarkup::find( (string) $block['innerHTML'], $media_id, ImageMarkup::is_own( $name, (array) $block['attrs'], $media_id ) )[ $occurrence - 1 ] ?? null;
+		$block  = $editor->find( $tree, $path );
+		$name   = $block['blockName'] ?? null;
+		$own    = $block !== null && ImageMarkup::is_own( $name, (array) $block['attrs'], $media_id );
+		$images = $block === null ? [] : ImageMarkup::find( (string) $block['innerHTML'], $media_id, $own );
+		$found  = $images[ $occurrence - 1 ] ?? null;
+
+		if ( $own && $images === [] ) {
+			return new WP_Error(
+				'invalid_path',
+				/* translators: 1: media ID, 2: the path, e.g. [2,0]. */
+				sprintf( __( 'The block at path %2$s shows media %1$d without an <img>, as a video or a fixed cover background, so there is no alt text to set.', 'albert-ai-butler' ), $media_id, (string) wp_json_encode( $path ) )
+			);
+		}
 
 		if ( $found === null ) {
 			return new WP_Error(
@@ -303,7 +316,7 @@ class UpdateImageAlt extends BaseAbility {
 			);
 		}
 
-		$tree = ( new BlockTreeEditor() )->change( $tree, $path, static fn( array $node ): array => ImageMarkup::set_alt( $node, $media_id, $occurrence, $alt ) );
+		$tree = $editor->change( $tree, $path, static fn( array $node ): array => ImageMarkup::set_alt( $node, $media_id, $occurrence, $alt ) );
 		if ( $tree instanceof WP_Error ) {
 			return $tree;
 		}

@@ -7,8 +7,10 @@
 
 namespace Albert\Tests\Integration\Media;
 
+use Albert\Abilities\WordPress\Media\UpdateImageAlt;
 use Albert\Media\MediaUsage;
 use Albert\Tests\TestCase;
+use WP_Error;
 
 /**
  * Each placement, with its own alt text, link, caption and surrounding text.
@@ -91,6 +93,49 @@ class MediaUsageTest extends TestCase {
 		$this->assertTrue( $kinds['block']['decorative'] );
 		$this->assertSame( 'Classic alt', $kinds['classic']['alt'] );
 		$this->assertSame( $featured, $kinds['featured_image']['post_id'] );
+	}
+
+	/**
+	 * A fixed cover background and a video show the file without an <img>: listed, with no alt text to set.
+	 *
+	 * @return void
+	 */
+	public function test_a_place_without_an_img_is_still_listed(): void {
+		$id    = $this->image;
+		$video = self::factory()->attachment->create( [ 'post_mime_type' => 'video/mp4' ] );
+		$post  = self::factory()->post->create(
+			[
+				'post_content' => '<!-- wp:cover {"url":"x.jpg","id":' . $id . ',"alt":"Stage","hasParallax":true,"dimRatio":50} --><div class="wp-block-cover has-parallax"><div role="img" aria-label="Stage" class="wp-block-cover__image-background wp-image-' . $id . ' has-parallax" style="background-position:50% 50%;background-image:url(x.jpg)"></div><span aria-hidden="true" class="wp-block-cover__background has-background-dim"></span><div class="wp-block-cover__inner-container"><!-- wp:paragraph --><p>Live tonight</p><!-- /wp:paragraph --></div></div><!-- /wp:cover -->'
+					. '<!-- wp:media-text {"mediaId":' . $video . ',"mediaType":"video"} --><div class="wp-block-media-text"><figure class="wp-block-media-text__media"><video controls src="v.mp4"></video></figure><div class="wp-block-media-text__content"><!-- wp:paragraph --><p>Watch the set</p><!-- /wp:paragraph --></div></div><!-- /wp:media-text -->',
+			]
+		);
+
+		$cover = MediaUsage::of( $id )['placements'];
+		$this->assertCount( 1, $cover );
+		$this->assertSame( [ 0 ], $cover[0]['path'] );
+		$this->assertSame( '', $cover[0]['alt'] );
+		$this->assertSame( 'Live tonight', $cover[0]['after'] );
+		$this->assertArrayNotHasKey( 'occurrence', $cover[0] );
+		$this->assertArrayHasKey( 'note', $cover[0] );
+
+		$clip = MediaUsage::of( $video )['placements'];
+		$this->assertSame( [ 'core/media-text' ], array_column( $clip, 'block' ) );
+		$this->assertArrayHasKey( 'note', $clip[0] );
+
+		$refused = ( new UpdateImageAlt() )->execute(
+			[
+				'post_id' => $post,
+				'images'  => [
+					[
+						'media_id' => $id,
+						'path'     => [ 0 ],
+						'alt'      => 'Stage',
+					],
+				],
+			]
+		);
+		$this->assertInstanceOf( WP_Error::class, $refused );
+		$this->assertStringContainsString( 'without an <img>', $refused->get_error_message() );
 	}
 
 	/**

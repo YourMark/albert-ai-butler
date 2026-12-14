@@ -1,6 +1,7 @@
 ---
 paths:
   - "assets/src/abilities/**"
+  - "assets/src/shared/data-views/**"
   - "src/Admin/AbilitiesPage.php"
   - "src/Admin/AbilitiesPayload.php"
   - "src/Admin/Rest/**"
@@ -10,9 +11,10 @@ paths:
 
 # Abilities screen
 
-A React app on `@wordpress/dataviews` (`assets/src/abilities/`, built to `assets/build/` with `npm run build`). `AbilitiesPage` renders only the mount point; data comes over REST from `Admin\Rest\AbilitiesController`. Toggles save instantly. A missing build shows a notice instead of mounting.
+A React app (`assets/src/abilities/`, built to `assets/build/` with `npm run build`) on Albert's own data views in `assets/src/shared/data-views/`. `AbilitiesPage` renders only the mount point; data comes over REST from `Admin\Rest\AbilitiesController`. Toggles save instantly. A missing build shows a notice instead of mounting.
 
-- DataViews ships once: webpack puts it and its vendor dependencies in the shared `dataviews` chunk (with `runtimeChunk: 'single'`), enqueued as `albert-dataviews` by `AbstractReactPage` for any screen whose `needs_dataviews_css()` is true. A new DataViews screen adds its entry to `dataviewsEntries` in `webpack.config.js` too, or it bundles its own copy.
+- The data views mirror the `@wordpress/dataviews` contract (same props, `fields`, `view`, `filterSortAndPaginate`) so the screens can move back to DataViews by swapping one import once WordPress ships it as a public script. Do not rename a prop or key; add only what a screen uses. Its `/wp` build bundled a private copy of `@wordpress/components` (2 MB), which is why it was replaced.
+- The data views ship once: webpack puts `assets/src/shared/` and bundled vendor code in the shared `dataviews` chunk (with `runtimeChunk: 'single'`), enqueued with `assets/css/admin-data-views.css` as `albert-dataviews` by `AbstractReactPage` for any screen whose `needs_dataviews_css()` is true. A new data-views screen adds its entry to `dataviewsEntries` in `webpack.config.js` too, or it bundles its own copy. Logic tests: `npm run test:js`.
 
 - Rows come from `AbilitiesPayload`, through `albert/abilities/payload_row` on both `build()` and `row()`. Add-ons append keys (notably `badges`) and never remove or overwrite core keys. Core only ever says "badges", never "permissions".
 - JS seams: `albert.abilities.permissions_section` and `albert.abilities.panel_sections`. Contract: `docs/extending-the-abilities-screen.md`; change it together with the code.

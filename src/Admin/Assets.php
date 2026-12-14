@@ -87,9 +87,11 @@ class Assets implements Hookable {
 	public const POPOVER_HANDLE = 'albert-admin-popover';
 
 	/**
-	 * Script and stylesheet handle for the shared @wordpress/dataviews build.
+	 * Script and stylesheet handle for Albert's shared data views: the table,
+	 * grid and list component behind Abilities and Skills.
 	 *
-	 * The script is a chunk of Albert's own webpack build, not a global
+	 * Named for @wordpress/dataviews, which it replaced and whose contract it
+	 * keeps. The script is a chunk of Albert's own webpack build, not a global
 	 * library: it only works under {@see self::RUNTIME_HANDLE}, and an add-on
 	 * cannot import from it. Part of the public contract for add-ons so the
 	 * name stays stable. Treat as frozen.
