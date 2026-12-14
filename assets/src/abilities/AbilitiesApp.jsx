@@ -46,7 +46,7 @@ import useNarrowLayout from '../shared/useNarrowLayout';
 import FlyInPanel from './FlyInPanel';
 import PolicyNotice from './PolicyNotice';
 import ReviewNotice from './ReviewNotice';
-import { filterValue } from '../shared/ToolbarControls';
+import { filterValue, setFilter } from '../shared/ToolbarControls';
 import InfoPopover from '../shared/InfoPopover';
 
 // The row's open button.
@@ -401,6 +401,27 @@ export default function AbilitiesApp() {
 		[ offerUndo, failed ]
 	);
 
+	const onReviewPage = filterValue( view, 'review' ) === 'new';
+
+	// A real link, so it can open in a new tab; a plain click filters in place
+	// and keeps an Undo that is still on screen.
+	const showNew = useCallback(
+		( event ) => {
+			if (
+				event.button !== 0 ||
+				event.metaKey ||
+				event.ctrlKey ||
+				event.shiftKey ||
+				event.altKey
+			) {
+				return;
+			}
+			event.preventDefault();
+			setFilter( view, onChangeView, 'review', 'new' );
+		},
+		[ view, onChangeView ]
+	);
+
 	// The notice's button is gone once it is dismissed, so say what happened.
 	const onDismissReviewNotice = useCallback( () => {
 		focusAfterReview.current = 'summary';
@@ -677,7 +698,7 @@ export default function AbilitiesApp() {
 			{ /* The notice belongs to the review page (`review=new`), where the work is. */ }
 			{ ! isLoading &&
 				! reviewNoticeDismissed &&
-				filterValue( view, 'review' ) === 'new' && (
+				onReviewPage && (
 					<ReviewNotice
 						count={ newCount }
 						onReviewAll={ () => markReviewed( items, 'summary' ) }
@@ -712,28 +733,23 @@ export default function AbilitiesApp() {
 								<span aria-hidden="true">·</span>
 								{ /*
 								 * The way into the review page, which the Dashboard
-								 * links to as well. Plain text once on it.
+								 * links to as well. The same element on it, marked
+								 * current, so the live region does not hear a swap.
 								 */ }
-								{ filterValue( view, 'review' ) === 'new' ? (
-									<span>
-										<strong>{ newCount }</strong>{ ' ' }
-										{ __(
-											'new, to review',
-											'albert-ai-butler'
-										) }
-									</span>
-								) : (
-									<a
-										className="albert-abilities__review-link"
-										href="admin.php?page=albert-abilities&review=new"
-									>
-										<strong>{ newCount }</strong>{ ' ' }
-										{ __(
-											'new, to review',
-											'albert-ai-butler'
-										) }
-									</a>
-								) }
+								<a
+									className="albert-abilities__review-link"
+									href="admin.php?page=albert-abilities&review=new"
+									aria-current={
+										onReviewPage ? 'page' : undefined
+									}
+									onClick={ showNew }
+								>
+									<strong>{ newCount }</strong>{ ' ' }
+									{ __(
+										'new, to review',
+										'albert-ai-butler'
+									) }
+								</a>
 							</>
 						) }
 					</p>

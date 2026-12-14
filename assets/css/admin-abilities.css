@@ -55,15 +55,16 @@
 	color: var(--albert-color-text);
 }
 
-/* The way into the review page: the summary's own size and line, the link
-   colour throughout, its number included. */
-.albert-abilities__review-link {
-	color: var(--albert-color-accent);
+/* Text colour with an underline: the accent is under 4.5:1 on the admin's
+   grey in most colour schemes. */
+.albert-abilities__review-link,
+.albert-abilities__review-link:hover {
+	color: var(--albert-color-text);
 	text-underline-offset: 2px;
 }
 
-.albert-abilities__summary .albert-abilities__review-link strong {
-	color: inherit;
+.albert-abilities__review-link[aria-current="page"] {
+	text-decoration: none;
 }
 
 .albert-abilities__bulk-all {

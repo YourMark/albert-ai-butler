@@ -262,9 +262,8 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * The Claude Desktop install file is much smaller, and so is Albert: it now carries Albert's own small connector instead of a general-purpose one. A file you installed before keeps working as it is. To switch, download the file again from Connections and install it: Claude Desktop asks you to approve the connection once, and after that it stays connected across restarts.
 * Your assistant only sees the abilities your account may run. Abilities it cannot run are left out of the list and of its suggestions. Asking about or running one by name still answers as before, with the reason it was refused.
 * The plugin download is about 370 KB smaller, and the Abilities and Skills screens load about 2 MB less code. They look and work as before.
-* New abilities stay on a review list until you switch them on or off, or mark them as reviewed to keep them off. The Abilities screen can list just those, with a count and Undo, and Needs your attention links there. The notice about new abilities on every admin screen is gone.
+* New abilities stay on a review list until you switch them on or off, or mark them as reviewed to keep them off. The count of new abilities on the Abilities screen links to a review page that lists just those, with a notice and Undo; Needs your attention links there too. The notice about new abilities on every admin screen is gone.
 * At the start of a conversation, an administrator's assistant is told how many abilities await review and where to review them.
-* The notice about new abilities shows on the review page only. Elsewhere on the Abilities screen, the count of new abilities links there.
 
 **Fixes**
 
