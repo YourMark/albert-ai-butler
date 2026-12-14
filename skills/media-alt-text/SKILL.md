@@ -18,15 +18,15 @@ Give each place its own alt text, never one text for all.
    - It tells something `heading`, `before`, `after` and `caption` do not: say that, in the
      language of the page.
    - Otherwise: `decorative: true`.
-3. Keep alt text that already does this. Only Image blocks and classic content record
-   `decorative`; elsewhere an empty alt may be on purpose.
+3. Keep alt text that already does this. An empty alt may be on purpose even without
+   `decorative: true`.
 4. Save with `albert/update-image-alt`, the images of one post in one call.
 
-- A place with a `note` cannot be changed with `albert/update-image-alt`: tell the person what
-  the note says.
-- `shared: true`: write alt text that fits every place the pattern is used.
-- `kind: featured_image`: set the media library alt with `albert/update-media`. It changes no
-  image already in a post.
+- `kind: featured_image` or `gallery_shortcode`: these show the media library alt; set it with
+  `albert/update-media`. It is one text for all such places and changes no image already in a post.
+- Any other place with a `note` cannot be changed with `albert/update-image-alt`: tell the person
+  what the note says.
+- `shared: true` or `alt_applies_to`: the text shows in more than one place; write one that fits each.
 - `missing_alt_text` in `albert/find-media` checks only the media library: judge the places.
 - Many images: small batches. Say what changed per page; list what you left and why.
 
