@@ -585,6 +585,28 @@ test( 'a switched row stays in the review list until the list changes', async ()
 	expect( container.querySelectorAll( 'tbody tr' ) ).toHaveLength( 0 );
 } );
 
+test( 'a kept new row switched back is new again, to review', async () => {
+	await load( '?page=albert-abilities&review=new' );
+
+	act( () => toggle( 'Find Plugins' ).click() );
+	expect( snackbar().textContent ).toContain( 'switched on' );
+
+	setAbilityEnabled.mockImplementationOnce( () =>
+		Promise.resolve( abilities()[ 0 ] )
+	);
+	await act( async () => toggle( 'Find Plugins' ).click() );
+
+	expect( toggle( 'Find Plugins' ).checked ).toBe( false );
+	expect( snackbar() ).toBeNull();
+	expect( speak ).toHaveBeenCalledWith(
+		'“Find Plugins” is back as it was, and new again, to review.'
+	);
+	expect( restoreUnreviewed ).toHaveBeenCalledWith( {
+		'albert/find-plugins': 1000,
+	} );
+	expect( current().textContent ).toBe( '2 new, to review' );
+} );
+
 test( 'Undo waits for the switch it undoes, and a late answer does not win', async () => {
 	let answer;
 	setAbilityEnabled.mockImplementationOnce(

@@ -50,6 +50,15 @@ import PolicyNotice from './PolicyNotice';
 import ReviewBar from './ReviewBar';
 import SummaryCount from './SummaryCount';
 import EmptyResults from './EmptyResults';
+import {
+	NOTHING_KEPT,
+	applyFilterAs,
+	backToReview,
+	isKept,
+	keep,
+	release,
+	scopeOf,
+} from './keepInView';
 import InfoPopover from '../shared/InfoPopover';
 
 // The row's open button, in every layout.
@@ -59,14 +68,6 @@ const SUMMARY_PAGE = 'admin.php?page=albert-abilities';
 
 // The ability the "skills no assistant can read" notification is about.
 const GET_SKILL = 'albert/get-skill';
-
-// What decides which rows are listed; paging and layout do not.
-const listKey = ( view ) =>
-	JSON.stringify( [
-		view.search ?? '',
-		view.filters ?? [],
-		view.sort ?? null,
-	] );
 
 // Where focus goes once the bar changed: its first control, else the first
 // row, else (below) the summary line.
@@ -123,37 +124,14 @@ export default function AbilitiesApp() {
 	const [ roles, setRoles ] = useState( [] );
 	const [ policy, setPolicy ] = useState( null );
 	const [ ownSkills, setOwnSkills ] = useState( [] );
-	/*
-	 * Rows switched here, as `id => { isNew, enabled }` before the first
-	 * switch. Filtering and sorting use those until the list is filtered,
-	 * sorted or searched again: a row that vanishes on a slip of the mouse
-	 * takes focus and the chance to notice with it (WCAG 3.2.2).
-	 */
-	const [ filterAs, setFilterAs ] = useState( {} );
-	const filterAsRef = useRef( filterAs );
-	filterAsRef.current = filterAs;
-	const keepInView = useCallback(
-		( rows ) =>
-			setFilterAs( ( prev ) => {
-				const next = { ...prev };
-				rows.forEach( ( row ) => {
-					next[ row.id ] ??= {
-						isNew: row.isNew,
-						enabled: row.enabled,
-					};
-				} );
-				return next;
-			} ),
-		[]
-	);
+	// Rows a switch would take out of this view; see keepInView.js.
+	const [ kept, setKept ] = useState( NOTHING_KEPT );
+	// Read by the callbacks, so fields are not rebuilt on every change.
+	const keptRef = useRef( kept );
+	keptRef.current = kept;
 	// Undo and Mark as reviewed are deliberate: the row filters as it is now.
 	const releaseFromView = useCallback(
-		( ids ) =>
-			setFilterAs( ( prev ) => {
-				const next = { ...prev };
-				ids.forEach( ( id ) => delete next[ id ] );
-				return next;
-			} ),
+		( ids ) => setKept( ( prev ) => release( prev, ids ) ),
 		[]
 	);
 	// The last review, offered for undo in a snackbar: { key, message, revert }.
@@ -162,14 +140,16 @@ export default function AbilitiesApp() {
 	const [ announce, setAnnounce ] = useState( 0 );
 	// Initialise from the URL so a shared/bookmarked link opens pre-filtered.
 	const [ view, setView ] = useState( () => viewFromUrl( DEFAULT_VIEW ) );
+	const viewRef = useRef( view );
+	viewRef.current = view;
 
 	const setViewOnly = useNarrowLayout( view, setView );
 	// A new filter, sort or search lists every row as it is now, so the counts
 	// and the list agree; paging and layout keep the rows in view.
 	const onChangeView = useCallback(
 		( next ) => {
-			if ( listKey( next ) !== listKey( view ) ) {
-				setFilterAs( {} );
+			if ( scopeOf( next ) !== scopeOf( view ) ) {
+				setKept( NOTHING_KEPT );
 			}
 			setViewOnly( next );
 		},
@@ -247,6 +227,7 @@ export default function AbilitiesApp() {
 
 	const failed = useCallback( () => {
 		setUndo( null );
+		setKept( NOTHING_KEPT );
 		setError(
 			__(
 				'Could not save your changes. Please try again.',
@@ -281,8 +262,11 @@ export default function AbilitiesApp() {
 				return entry;
 			}
 			// Only what this change kept in view; an earlier switch stays kept.
-			const kept = previous
-				.filter( ( row ) => ! ( row.id in filterAsRef.current ) )
+			const keptHere = previous
+				.filter(
+					( row ) =>
+						! isKept( keptRef.current, viewRef.current, row.id )
+				)
 				.map( ( row ) => row.id );
 			const toggled = switchedTo !== null;
 			// Rows the switch changed go back; the others were already so.
@@ -291,7 +275,7 @@ export default function AbilitiesApp() {
 				.map( ( row ) => row.id );
 			entry.revert = () => {
 				entry.undone = true;
-				releaseFromView( kept );
+				releaseFromView( keptHere );
 				setItems( ( prev ) =>
 					prev.map( ( row ) => {
 						const before = previous.find(
@@ -341,10 +325,82 @@ export default function AbilitiesApp() {
 		[ failed, releaseFromView ]
 	);
 
+	/*
+	 * A kept new row switched back to how it was gets its review undone too:
+	 * otherwise it sits reviewed and as before, looking untouched, with no
+	 * Undo. Returns `id => newSince` for the rows it took back; the caller
+	 * saves the switch and then restores them.
+	 */
+	const returnToReview = useCallback(
+		( rows, enabled ) => {
+			const since = backToReview(
+				keptRef.current,
+				viewRef.current,
+				rows,
+				enabled
+			);
+			const back = rows.filter(
+				( row ) => since[ row.id ] !== undefined
+			);
+			if ( back.length === 0 ) {
+				return since;
+			}
+			releaseFromView( Object.keys( since ) );
+			setUndo( null );
+			setItems( ( prev ) =>
+				prev.map( ( row ) =>
+					since[ row.id ] !== undefined
+						? {
+								...row,
+								enabled,
+								isNew: true,
+								newSince: since[ row.id ],
+						  }
+						: row
+				)
+			);
+			speak(
+				back.length === 1
+					? sprintf(
+							/* translators: %s: ability label. */
+							__(
+								'“%s” is back as it was, and new again, to review.',
+								'albert-ai-butler'
+							),
+							back[ 0 ].label
+					  )
+					: sprintf(
+							/* translators: %d: number of abilities. */
+							_n(
+								'%d ability is back as it was, and new again, to review.',
+								'%d abilities are back as they were, and new again, to review.',
+								back.length,
+								'albert-ai-butler'
+							),
+							back.length
+					  )
+			);
+			return since;
+		},
+		[ releaseFromView ]
+	);
+
 	const onToggle = useCallback(
 		( item, enabled ) => {
 			setError( null );
-			keepInView( [ item ] );
+			const since = returnToReview( [ item ], enabled );
+			if ( since[ item.id ] !== undefined ) {
+				setAbilityEnabled( item.id, enabled )
+					.then( () => restoreUnreviewed( since ) )
+					.catch( failed );
+				return;
+			}
+			setKept( ( prev ) =>
+				keep( prev, viewRef.current, [ item ], {
+					enabled,
+					isNew: false,
+				} )
+			);
 			setItems( ( prev ) =>
 				prev.map( ( row ) =>
 					row.id === item.id ? { ...row, enabled, isNew: false } : row
@@ -398,7 +454,7 @@ export default function AbilitiesApp() {
 					setError( err.message || String( err ) );
 				} );
 		},
-		[ offerUndo, keepInView ]
+		[ offerUndo, returnToReview, failed ]
 	);
 
 	const bulkToggle = useCallback(
@@ -408,17 +464,26 @@ export default function AbilitiesApp() {
 			if ( ids.length === 0 ) {
 				return;
 			}
-			keepInView( selectedItems );
+			const since = returnToReview( selectedItems, enabled );
+			const switched = selectedItems.filter(
+				( item ) => since[ item.id ] === undefined
+			);
+			setKept( ( prev ) =>
+				keep( prev, viewRef.current, switched, {
+					enabled,
+					isNew: false,
+				} )
+			);
 			// Optimistic update, then one bulk request. Only re-fetch on failure to
 			// repair the optimistic state — the happy path already matches the server.
 			setItems( ( prev ) =>
 				prev.map( ( row ) =>
-					ids.includes( row.id )
+					ids.includes( row.id ) && since[ row.id ] === undefined
 						? { ...row, enabled, isNew: false }
 						: row
 				)
 			);
-			const reviewedCount = selectedItems.filter(
+			const reviewedCount = switched.filter(
 				( item ) => item.isNew
 			).length;
 			const result = sprintf(
@@ -442,7 +507,12 @@ export default function AbilitiesApp() {
 			if ( reviewedCount === 0 ) {
 				speak( result );
 			}
-			const request = setAbilitiesEnabledBulk( ids, enabled );
+			const request = setAbilitiesEnabledBulk( ids, enabled ).then(
+				( response ) =>
+					Object.keys( since ).length
+						? restoreUnreviewed( since )
+						: response
+			);
 			offerUndo(
 				`${ result } ${ sprintf(
 					/* translators: %d: number of new abilities. */
@@ -454,14 +524,14 @@ export default function AbilitiesApp() {
 					),
 					reviewedCount
 				) }`,
-				selectedItems,
+				switched,
 				enabled,
 				request
 			);
 			request.catch( failed );
 			setSelection( [] );
 		},
-		[ offerUndo, failed, keepInView ]
+		[ offerUndo, failed, returnToReview ]
 	);
 
 	// Keeps the abilities switched off: reviewing is choosing, and off is a choice.
@@ -589,13 +659,8 @@ export default function AbilitiesApp() {
 	);
 
 	const rows = useMemo(
-		() =>
-			items.map( ( row ) =>
-				filterAs[ row.id ]
-					? { ...row, filterAs: filterAs[ row.id ] }
-					: row
-			),
-		[ items, filterAs ]
+		() => applyFilterAs( items, kept, view ),
+		[ items, kept, view ]
 	);
 	const { data, paginationInfo } = useMemo(
 		() => filterSortAndPaginate( rows, view, fields ),
