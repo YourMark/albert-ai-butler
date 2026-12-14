@@ -11,8 +11,6 @@ namespace Albert\Context;
 
 defined( 'ABSPATH' ) || exit;
 
-use Albert\Core\AbilitiesState;
-use Albert\MCP\PermittedAbilities;
 use Albert\MCP\Skills\Skill;
 use Albert\MCP\Skills\SkillRegistry;
 
@@ -66,7 +64,7 @@ class SkillIndex {
 	 * `albert/context/skills` filter ran four times per request, which is
 	 * wasted work and a surprise to any add-on that assumed one call each.
 	 *
-	 * @var list<array{slug: string, summary: string, abilities: list<string>}>|null
+	 * @var list<array{slug: string, summary: string}>|null
 	 * @since 1.4.0
 	 */
 	private static $entries = null;
@@ -80,7 +78,7 @@ class SkillIndex {
 	 * index without `albert/get-skill` knowing it exists, and the assistant would
 	 * be told to fetch something that cannot be fetched.
 	 *
-	 * @return list<array{slug: string, summary: string, abilities: list<string>}> Entries for skills that apply to this site.
+	 * @return list<array{slug: string, summary: string}> Entries for skills that apply to this site.
 	 * @since 1.4.0
 	 */
 	public static function entries(): array {
@@ -92,53 +90,28 @@ class SkillIndex {
 
 		foreach ( SkillRegistry::available() as $skill ) {
 			$entries[] = [
-				'slug'      => $skill->slug(),
-				'summary'   => self::summary( $skill ),
-				'abilities' => self::usable_abilities( $skill ),
+				'slug'    => $skill->slug(),
+				'summary' => self::summary( $skill ),
 			];
 		}
 
 		/**
 		 * Filters the skills index carried in the discovery response.
 		 *
-		 * Entries are `[ 'slug' => …, 'summary' => …, 'abilities' => … ]`. Preconditions have
+		 * Entries are `[ 'slug' => …, 'summary' => … ]`. Preconditions have
 		 * already been applied, so this filter sees only the skills that apply
 		 * to this site, use {@see 'albert/skills/registry'} to add a skill, and
 		 * this to change how the ones that survived are presented.
 		 *
 		 * @since 1.4.0
-		 * @since 1.7.0 Entries carry `abilities`.
 		 *
-		 * @param list<array{slug: string, summary: string, abilities: list<string>}> $entries The index entries.
+		 * @param list<array{slug: string, summary: string}> $entries The index entries.
 		 */
 		$filtered = apply_filters( 'albert/context/skills', $entries );
 
 		self::$entries = is_array( $filtered ) ? array_values( $filtered ) : $entries;
 
 		return self::$entries;
-	}
-
-	/**
-	 * The skill's linked abilities the connected user can run now.
-	 *
-	 * Only those: the index is paid for in every conversation, and an ability
-	 * that is switched off or not permitted is no use to the assistant.
-	 *
-	 * @param Skill $skill The skill.
-	 *
-	 * @return list<string> Ability ids.
-	 * @since 1.7.0
-	 */
-	private static function usable_abilities( Skill $skill ): array {
-		return array_values(
-			array_filter(
-				$skill->abilities(),
-				static fn( string $ability ): bool => function_exists( 'wp_has_ability' )
-					&& wp_has_ability( $ability )
-					&& AbilitiesState::is_enabled( $ability )
-					&& PermittedAbilities::permits( $ability )
-			)
-		);
 	}
 
 	/**

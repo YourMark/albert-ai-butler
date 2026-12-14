@@ -11,8 +11,6 @@ namespace Albert\Context;
 
 defined( 'ABSPATH' ) || exit;
 
-use Albert\MCP\DirectTools;
-
 /**
  * Turns the structured site context into the compact labeled text the assistant
  * receives.
@@ -197,11 +195,10 @@ class PayloadRenderer {
 	 * it is the failure this whole tier exists to fix. The model has to be told,
 	 * in the same breath, that the bodies are one call away.
 	 *
-	 * @param list<array{slug: string, summary: string, abilities?: list<string>}> $entries Index entries.
+	 * @param list<array{slug: string, summary: string}> $entries Index entries.
 	 *
 	 * @return string The `skills` field, or an empty string when nothing applies here.
 	 * @since 1.4.0
-	 * @since 1.7.0 Names the abilities each skill is for.
 	 */
 	public function render_skills( array $entries ): string {
 		$lines = [];
@@ -215,9 +212,7 @@ class PayloadRenderer {
 
 			$slug    = $this->flatten( $slug );
 			$summary = isset( $entry['summary'] ) ? $this->flatten( $entry['summary'] ) : '';
-			$line    = $summary !== '' ? '- ' . $slug . ': ' . $summary : '- ' . $slug;
-			$for     = $this->skill_abilities( $entry['abilities'] ?? [] );
-			$lines[] = $for !== '' ? $line . ' For: ' . $for . '.' : $line;
+			$lines[] = $summary !== '' ? '- ' . $slug . ': ' . $summary : '- ' . $slug;
 		}
 
 		if ( $lines === [] ) {
@@ -234,33 +229,6 @@ class PayloadRenderer {
 		);
 
 		return $this->block( 'Skills', $lines );
-	}
-
-	/**
-	 * A skill's abilities as one phrase; one that is its own MCP tool is named as that tool.
-	 *
-	 * @param mixed $abilities Ability ids.
-	 *
-	 * @return string
-	 * @since 1.7.0
-	 */
-	private function skill_abilities( mixed $abilities ): string {
-		if ( ! is_array( $abilities ) ) {
-			return '';
-		}
-
-		$names = [];
-		foreach ( $abilities as $ability ) {
-			if ( ! is_string( $ability ) || trim( $ability ) === '' ) {
-				continue;
-			}
-
-			$names[] = DirectTools::ability_for( $ability ) !== null
-				? str_replace( '/', '-', $ability ) . ' (a tool of its own)'
-				: $this->flatten( $ability );
-		}
-
-		return implode( ', ', $names );
 	}
 
 	/**
