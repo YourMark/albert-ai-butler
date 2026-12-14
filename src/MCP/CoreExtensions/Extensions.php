@@ -101,7 +101,8 @@ class Extensions implements Hookable {
 		add_filter( 'mcp_adapter_tool_call_result', [ $this, 'describe' ], 5, 5 );
 		// Last, so a call another filter refuses never leaves an extension waiting.
 		add_filter( 'mcp_adapter_pre_tool_call', [ $this, 'take_extra_input' ], PHP_INT_MAX, 4 );
-		add_action( 'wp_before_execute_ability', [ $this, 'start' ], 10, 1 );
+		// Last, so a hook before it that runs a query of its own never meets the shaping.
+		add_action( 'wp_before_execute_ability', [ $this, 'start' ], PHP_INT_MAX, 1 );
 		add_filter( 'mcp_adapter_tool_call_result', [ $this, 'finish' ], 5, 5 );
 	}
 
