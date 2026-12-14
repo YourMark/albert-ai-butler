@@ -745,6 +745,7 @@
 	display: flex;
 	flex-direction: column;
 	justify-content: center;
+
 	/* Tall enough that the notification bell's badge, which overhangs the
 	   bell's top corner by 9px, stays inside the bar: above it, WordPress's
 	   admin bar would cover it. */
@@ -1957,7 +1958,8 @@ input.albert-endpoint__field {
  * each prompt or the action of each notification. The PHP-rendered twin of
  * `@wordpress/components`' Button variant="tertiary", so both kinds of screen
  * say "a quieter action" the same way: theme-colour text, no border, a light
- * tint on hover, a small button's height and the focus outline every control has.
+ * tint on hover, a small button's height and the focus outline every control
+ * has.
  */
 .albert-button-tertiary {
 	display: inline-flex;
@@ -1998,8 +2000,11 @@ input.albert-endpoint__field {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+
 	.albert-button-tertiary {
-		transition: background-color var(--albert-duration-fast) var(--albert-easing-fast);
+		transition:
+			background-color var(--albert-duration-fast)
+			var(--albert-easing-fast);
 	}
 }
 

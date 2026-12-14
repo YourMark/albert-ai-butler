@@ -18,27 +18,22 @@
 }
 
 /* The row's open control. A real button around the item's name only, styled
-   away so the cell reads as before. */
+   away so the cell reads as before. A line of the title is 22px, room for an
+   18px pill plus the 4px row gap, so a pill that wraps sits as far from the
+   line above as pills in a group sit from each other. The 2px pulled back at
+   either end keep the first line's text where the other cells' text is. */
 .albert-data-views__title-button {
 	display: block;
 	inline-size: 100%;
-	margin: 0;
+	margin: -2px 0;
 	padding: 0;
 	border: 0;
 	background: none;
 	color: inherit;
 	font: inherit;
+	line-height: 22px;
 	text-align: start;
 	cursor: pointer;
-}
-
-/* A line of the title is 22px, room for an 18px pill plus the 4px row gap,
-   so a pill that wraps sits as far from the line above as pills in a group
-   sit from each other. The 2px pulled back at either end keep the first
-   line's text where the other cells' text is. */
-.albert-data-views__title-button {
-	margin-block: -2px;
-	line-height: 22px;
 }
 
 /* What follows the name (badges, the grid's operation) is a group of pills
