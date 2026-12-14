@@ -596,24 +596,30 @@ class MediaUsage {
 		foreach ( [ 'wp-image-%d"', 'wp-image-%d ', '"id":%d,', '"id":%d}', '"mediaId":%d,', '"mediaId":%d}' ] as $pattern ) {
 			$like[] = sprintf( $pattern, $attachment_id );
 		}
-		$where  = self::any_like( count( $like ) );
-		$values = array_map( [ self::class, 'like' ], $like );
 
 		// gallery_shortcode() shows images only.
 		$file = get_post( $attachment_id );
-		if ( $file instanceof WP_Post && str_starts_with( $file->post_mime_type, 'image/' ) ) {
-			// The id inside a [gallery ...] tag, between non-digits.
-			$in_gallery = static fn( int $id ): string => '\\[gallery[^\\]]*[^0-9]' . $id . '[^0-9]';
-			$ids        = $file->post_parent > 0 ? [ $attachment_id, $file->post_parent ] : [ $attachment_id ];
+		if ( ! $file instanceof WP_Post || ! str_starts_with( $file->post_mime_type, 'image/' ) ) {
+			return self::search( self::any_like( count( $like ) ), array_map( [ self::class, 'like' ], $like ) );
+		}
 
-			$where .= ' OR ( post_content LIKE %s AND ( ' . implode( ' OR ', array_fill( 0, count( $ids ), 'post_content REGEXP %s' ) ) . ( $file->post_parent > 0 ? ' OR ID = %d' : '' ) . ' ) )';
-			array_push( $values, self::like( '[gallery' ), ...array_map( $in_gallery, $ids ) );
-			if ( $file->post_parent > 0 ) {
-				$values[] = $file->post_parent;
+		// The id as an attribute value or in a list. Not a REGEXP, which can hit MySQL 8's time limit on long content.
+		$ids     = $file->post_parent > 0 ? [ $attachment_id, $file->post_parent ] : [ $attachment_id ];
+		$gallery = [];
+		foreach ( $ids as $id ) {
+			foreach ( [ '"', "'", '=', ',', ' ' ] as $before ) {
+				foreach ( [ '"', "'", ',', ' ', ']' ] as $after ) {
+					$gallery[] = $before . $id . $after;
+				}
 			}
 		}
 
-		return self::search( $where, $values );
+		return self::search(
+			self::any_like( count( $like ) ),
+			array_map( [ self::class, 'like' ], $like ),
+			'post_content LIKE %s AND ( ' . self::any_like( count( $gallery ) ) . ( $file->post_parent > 0 ? ' OR ID = %d' : '' ) . ' )',
+			[ self::like( '[gallery' ), ...array_map( [ self::class, 'like' ], $gallery ), ...( $file->post_parent > 0 ? [ $file->post_parent ] : [] ) ]
+		);
 	}
 
 	/**
@@ -670,20 +676,46 @@ class MediaUsage {
 	}
 
 	/**
-	 * The newest 100 readable posts of the searched types that meet the condition, and whether there were more.
+	 * The newest 100 readable posts of the searched types that meet the condition, and whether there may be more.
 	 *
-	 * @param string            $where  A condition with placeholders.
-	 * @param array<int, mixed> $values Its values.
+	 * A failed query does not count as nothing found: the search is then
+	 * reported as cut off, and retried once without the optional condition.
+	 *
+	 * @param string            $where           A condition with placeholders.
+	 * @param array<int, mixed> $values          Its values.
+	 * @param string            $optional        A condition ORed to it, dropped when the query fails; '' for none.
+	 * @param array<int, mixed> $optional_values Its values.
 	 *
 	 * @return array{0: list<WP_Post>, 1: bool}
 	 * @since 1.7.0
 	 */
-	private static function search( string $where, array $values ): array {
+	private static function search( string $where, array $values, string $optional = '', array $optional_values = [] ): array {
+		$ids    = $optional === '' ? null : self::matching( "{$where} OR ( {$optional} )", [ ...$values, ...$optional_values ] );
+		$failed = $optional !== '' && $ids === null;
+		$ids  ??= self::matching( $where, $values );
+
+		if ( $ids === null ) {
+			return [ [], true ];
+		}
+
+		return [ self::readable( array_slice( $ids, 0, 100 ) ), $failed || count( $ids ) > 100 ];
+	}
+
+	/**
+	 * Up to 101 ids of the newest posts of the searched types that meet the condition, or null when the query failed.
+	 *
+	 * @param string            $where  A condition with placeholders.
+	 * @param array<int, mixed> $values Its values.
+	 *
+	 * @return array<int, mixed>|null
+	 * @since 1.7.0
+	 */
+	private static function matching( string $where, array $values ): ?array {
 		global $wpdb;
 
 		$types = self::searched_types();
 		if ( $types === [] ) {
-			return [ [], false ];
+			return [];
 		}
 
 		$in = implode( ', ', array_fill( 0, count( $types ), '%s' ) );
@@ -700,11 +732,11 @@ class MediaUsage {
 		);
 		// phpcs:enable
 
-		return [ self::readable( array_slice( $ids, 0, 100 ) ), count( $ids ) > 100 ];
+		return $wpdb->last_error === '' ? $ids : null;
 	}
 
 	/**
-	 * Readable content with the attachment as its featured image, the first 100, and whether there were more.
+	 * Readable content with the attachment as its featured image, the first 100, and whether there may be more.
 	 *
 	 * @param int $attachment_id The media file.
 	 *
@@ -716,6 +748,9 @@ class MediaUsage {
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One indexed meta lookup.
 		$ids = $wpdb->get_col( $wpdb->prepare( 'SELECT post_id FROM %i WHERE meta_key = %s AND meta_value = %s LIMIT 101', $wpdb->postmeta, '_thumbnail_id', (string) $attachment_id ) );
+		if ( $wpdb->last_error !== '' ) {
+			return [ [], true ];
+		}
 
 		$posts = array_filter(
 			self::readable( array_slice( $ids, 0, 100 ) ),
