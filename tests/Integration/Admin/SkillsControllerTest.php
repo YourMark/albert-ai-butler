@@ -7,6 +7,7 @@
 
 namespace Albert\Tests\Integration\Admin;
 
+use Albert\Admin\SkillsPayload;
 use Albert\Context\SkillIndex;
 use Albert\MCP\Skills\OwnerSkills;
 use Albert\MCP\Skills\Skill;
@@ -110,6 +111,36 @@ class SkillsControllerTest extends TestCase {
 	 */
 	public function record_change( string $slug, string $what, int $user_id ): void {
 		$this->changes[] = [ $slug, $what, $user_id ];
+	}
+
+	/**
+	 * A linked ability that is not on this site is not shown as switched on, nor as switched off.
+	 *
+	 * @return void
+	 */
+	public function test_a_linked_ability_not_on_this_site_is_marked_apart(): void {
+		update_option( 'albert_abilities_saved', true );
+		update_option( 'albert_disabled_abilities', [] );
+		$linked = static function ( array $skills ): array {
+			$skills['linked-guide'] = [
+				'summary'   => 'A skill for two abilities.',
+				'body'      => 'Text.',
+				'source'    => 'Test Add-on',
+				'abilities' => [ 'albert/create-post', 'not/registered' ],
+			];
+
+			return $skills;
+		};
+		add_filter( 'albert/skills/registry', $linked );
+		$this->fresh();
+
+		$abilities = array_column( SkillsPayload::row_for( 'linked-guide' )['abilities'] ?? [], null, 'id' );
+		remove_filter( 'albert/skills/registry', $linked );
+
+		$this->assertTrue( $abilities['albert/create-post']['registered'] );
+		$this->assertTrue( $abilities['albert/create-post']['enabled'] );
+		$this->assertFalse( $abilities['not/registered']['registered'] );
+		$this->assertFalse( $abilities['not/registered']['enabled'] );
 	}
 
 	/**
