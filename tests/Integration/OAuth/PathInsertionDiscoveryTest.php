@@ -88,6 +88,37 @@ class PathInsertionDiscoveryTest extends TestCase {
 	}
 
 	/**
+	 * A redirect a filter empties falls through to a 404, not an empty 200.
+	 *
+	 * @return void
+	 */
+	public function test_emptied_redirect_falls_through_to_a_404(): void {
+		add_filter( 'wp_redirect', '__return_empty_string' );
+
+		$this->go_to( home_url( '/.well-known/oauth-authorization-server/payment-demo/wp-json/albert/v1/oauth' ) );
+
+		$this->assertTrue( is_404() );
+	}
+
+	/**
+	 * A path with a dot segment is not redirected.
+	 *
+	 * @return void
+	 */
+	public function test_dot_segment_is_not_redirected(): void {
+		add_filter(
+			'wp_redirect',
+			static function (): never {
+				throw new RuntimeException( 'Redirected' );
+			}
+		);
+
+		$this->go_to( home_url( '/.well-known/oauth-authorization-server/shop/%2e%2e/wp-json/albert/v1/oauth' ) );
+
+		$this->assertTrue( is_404() );
+	}
+
+	/**
 	 * A path that is not an Albert address is a 404.
 	 *
 	 * @return void

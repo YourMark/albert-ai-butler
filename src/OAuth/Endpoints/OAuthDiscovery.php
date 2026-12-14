@@ -46,18 +46,10 @@ class OAuthDiscovery implements Hookable {
 	/**
 	 * Prevent WordPress canonical redirect for .well-known endpoints.
 	 *
-	 * Suppresses canonical redirects that would otherwise strip the trailing
-	 * slash (or perform other URL rewrites) on Albert's OAuth discovery URLs.
-	 * Some hosts — notably Kinsta — add a trailing slash at the edge, and the
-	 * WordPress canonical redirect would bounce it back, producing a redirect
-	 * loop or a 404. We check the requested URL directly rather than the
-	 * `albert_oauth_discovery` query var, so the suppression works even when
-	 * the rewrite rule has not matched yet (for example, with a stale stored
-	 * rewrite-rules option).
-	 *
-	 * Covers discovery URLs that are not Albert's too. WordPress could otherwise
-	 * guess a post for them, and a client needs the 404 to try the next URL on
-	 * its list.
+	 * Checks the requested URL, not the query var, so it works before any rewrite
+	 * rule matched. Covers discovery URLs that are not Albert's too: WordPress could
+	 * otherwise guess a post for them, and a client needs the 404 to try the next
+	 * URL on its list.
 	 *
 	 * @param string $redirect_url  The redirect URL.
 	 * @param string $requested_url The requested URL.
@@ -66,7 +58,8 @@ class OAuthDiscovery implements Hookable {
 	 * @since 1.0.0
 	 */
 	public function prevent_canonical_redirect( string $redirect_url, string $requested_url ): string|false {
-		if ( $this->split_well_known( $requested_url )['type'] !== '' ) {
+		if ( $this->split_well_known( $requested_url )['type'] !== ''
+			|| str_starts_with( $this->site_path( $requested_url ), '.well-known/openid-configuration/' ) ) {
 			return false;
 		}
 
@@ -74,20 +67,14 @@ class OAuthDiscovery implements Hookable {
 	}
 
 	/**
-	 * Intercept .well-known requests at parse_request to set the discovery query var.
+	 * Answer, redirect or refuse an OAuth discovery request at parse_request.
 	 *
-	 * Bypasses the rewrite rule layer, which can fail to match when the stored
-	 * `rewrite_rules` option pre-dates the optional-trailing-slash pattern, or
-	 * when the request reaches WordPress with a trailing slash added by an
-	 * upstream proxy. By setting the query var here, the existing
-	 * `handle_discovery_request()` callback on `template_redirect` runs as
-	 * normal.
-	 *
-	 * Replaces the query vars instead of adding to them: WordPress has already
-	 * set `error` to 404 or, depending on the permalink structure, guessed a
-	 * `pagename`. Either would send a 404 status with the document.
-	 *
-	 * A path at another address on this domain is redirected there.
+	 * Runs before the rewrite rules matter, so a stale stored rule or a trailing
+	 * slash added upstream cannot change the outcome. This site's own paths get
+	 * its document, another Albert path on the domain is redirected to that
+	 * address, and anything else is left to WordPress's 404. A sibling install
+	 * with another REST prefix or namespace is not recognised and gets the 404;
+	 * its clients fall back to its own openid-configuration.
 	 *
 	 * @param WP $wp Current WordPress environment instance.
 	 *
@@ -95,27 +82,64 @@ class OAuthDiscovery implements Hookable {
 	 * @since 1.1.1
 	 */
 	public function maybe_intercept_well_known( WP $wp ): void {
-		// Read the raw request path. The value is passed through wp_parse_url()
-		// and string-compared to two literal endpoint names; it is never echoed
-		// or persisted, so per-character sanitization is not appropriate.
+		// Read the raw request path. It is only matched against fixed patterns; the
+		// part reused in a redirect is re-encoded per segment in other_address_location().
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
+
+		if ( $this->split_well_known( $request_uri )['type'] === '' ) {
+			return;
+		}
 
 		$discovery = $this->classify_well_known( $request_uri );
 
 		if ( $discovery !== '' ) {
+			// Replaces, not adds: WordPress already set `error` or guessed a
+			// `pagename`, and either would send a 404 status with the document.
 			$wp->query_vars = [ 'albert_oauth_discovery' => $discovery ];
 			return;
 		}
 
-		$location = $this->other_address_location( $request_uri );
+		if ( isset( $wp->query_vars['albert_oauth_discovery'] ) ) {
+			// A stale stored rule matched and would serve this site's document.
+			// Without its var the request would fall through to the front page.
+			$wp->query_vars = [ 'error' => '404' ];
+		}
+
+		$location = $this->other_address_location( $request_uri, $this->base_url() );
 
 		if ( $location !== '' ) {
-			// phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Always this site's own origin, which the external URL filter may set to a host wp_safe_redirect() rejects.
-			wp_redirect( $location, 302, 'Albert' );
+			$this->redirect( $location );
+		}
+	}
+
+	/**
+	 * Send the redirect to another address and end the request.
+	 *
+	 * A filter that empties the location makes wp_redirect() return false; the
+	 * request then continues to WordPress's 404 instead of an empty 200.
+	 *
+	 * @param string $location Absolute URL on this site's origin.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	protected function redirect( string $location ): void {
+		// phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Always this site's own origin, which the external URL filter may set to a host wp_safe_redirect() rejects.
+		if ( wp_redirect( $location, 302, 'Albert' ) ) {
 			header( 'Access-Control-Allow-Origin: *' );
 			exit;
 		}
+	}
+
+	/**
+	 * The origin redirects are built on: the external URL when one is set.
+	 *
+	 * @return string The base URL.
+	 * @since 1.7.0
+	 */
+	protected function base_url(): string {
+		return ServerMetadata::base_url();
 	}
 
 	/**
@@ -125,14 +149,20 @@ class OAuthDiscovery implements Hookable {
 	 * subdirectory, multisite subsites and the language versions some translation
 	 * plugins put under `/nl/`. This site cannot tell which of them a path belongs
 	 * to, so it sends the client to the REST route at that path, where whoever
-	 * answers names its own issuer.
+	 * answers names its own issuer. Only a root `.well-known` is redirected: one
+	 * under this site's own path belongs to this site alone.
 	 *
-	 * @param string $url The requested URL.
+	 * @param string $url      The requested URL.
+	 * @param string $base_url The origin to redirect to; its path is ignored.
 	 *
-	 * @return string The URL to redirect to, or an empty string when the path is not an Albert path.
+	 * @return string The URL to redirect to, or an empty string for no redirect.
 	 * @since 1.7.0
 	 */
-	private function other_address_location( string $url ): string {
+	private function other_address_location( string $url, string $base_url ): string {
+		if ( ! str_starts_with( $this->url_path( $url ), '.well-known/' ) ) {
+			return '';
+		}
+
 		[ 'type' => $type, 'path' => $path ] = $this->split_well_known( $url );
 
 		$namespace = rest_get_url_prefix() . '/' . Plugin::rest_namespace();
@@ -141,15 +171,21 @@ class OAuthDiscovery implements Hookable {
 			return '';
 		}
 
-		$route = $type === 'protected-resource' ? '/oauth/resource' : '/oauth/metadata';
-		$base  = wp_parse_url( ServerMetadata::base_url() );
+		$segments = explode( '/', ltrim( $matches[1], '/' ) );
+
+		if ( array_intersect( $segments, [ '.', '..' ] ) !== [] ) {
+			return '';
+		}
+
+		$base = wp_parse_url( $base_url );
 
 		if ( ! isset( $base['scheme'], $base['host'] ) ) {
 			return '';
 		}
 
 		return $base['scheme'] . '://' . $base['host'] . ( isset( $base['port'] ) ? ':' . $base['port'] : '' )
-			. '/' . implode( '/', array_map( 'rawurlencode', explode( '/', ltrim( $matches[1], '/' ) ) ) ) . $route;
+			. '/' . implode( '/', array_map( 'rawurlencode', $segments ) )
+			. ( $type === 'protected-resource' ? '/oauth/resource' : '/oauth/metadata' );
 	}
 
 	/**
@@ -196,7 +232,7 @@ class OAuthDiscovery implements Hookable {
 			$paths[] = $this->strip_base( $path, $base );
 		}
 
-		return $paths;
+		return array_values( array_unique( $paths ) );
 	}
 
 	/**
@@ -209,7 +245,7 @@ class OAuthDiscovery implements Hookable {
 	 * @since 1.7.0
 	 */
 	private function split_well_known( string $url ): array {
-		$path = $this->strip_base( $this->url_path( $url ), $this->url_path( home_url() ) );
+		$path = $this->site_path( $url );
 
 		if ( preg_match( '#^\.well-known/oauth-(authorization-server|protected-resource)(?:/(.*))?$#', $path, $matches ) !== 1 ) {
 			return [
@@ -222,6 +258,18 @@ class OAuthDiscovery implements Hookable {
 			'type' => $matches[1],
 			'path' => $matches[2] ?? '',
 		];
+	}
+
+	/**
+	 * The decoded path of a URL relative to this site's home, without surrounding slashes.
+	 *
+	 * @param string $url The URL.
+	 *
+	 * @return string The path.
+	 * @since 1.7.0
+	 */
+	private function site_path( string $url ): string {
+		return $this->strip_base( $this->url_path( $url ), $this->url_path( home_url() ) );
 	}
 
 	/**

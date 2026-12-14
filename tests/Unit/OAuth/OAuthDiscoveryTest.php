@@ -192,6 +192,131 @@ class OAuthDiscoveryTest extends TestCase {
 	}
 
 	/**
+	 * A discovery object that records redirects instead of sending them.
+	 *
+	 * @param string $base_url The origin redirects are built on.
+	 *
+	 * @return OAuthDiscovery
+	 */
+	private function recording_discovery( string $base_url ): OAuthDiscovery {
+		return new class( $base_url ) extends OAuthDiscovery {
+
+			/**
+			 * Locations redirect() was called with.
+			 *
+			 * @var string[]
+			 */
+			public array $redirects = [];
+
+			/**
+			 * Set the origin.
+			 *
+			 * @param string $origin The origin redirects are built on.
+			 */
+			public function __construct( private string $origin ) {}
+
+			/**
+			 * Record the location.
+			 *
+			 * @param string $location The location.
+			 *
+			 * @return void
+			 */
+			protected function redirect( string $location ): void {
+				$this->redirects[] = $location;
+			}
+
+			/**
+			 * The configured origin.
+			 *
+			 * @return string
+			 */
+			protected function base_url(): string {
+				return $this->origin;
+			}
+		};
+	}
+
+	/**
+	 * Requests for another address, and where each is sent.
+	 *
+	 * @return array<string, array{string, string, string, string|null}>
+	 */
+	public static function other_address_requests(): array {
+		$root = 'https://example.test';
+		$sub  = 'https://example.test/blog';
+		$as   = '/.well-known/oauth-authorization-server/';
+		$pr   = '/.well-known/oauth-protected-resource/';
+		$to   = '/wp-json/albert/v1/oauth/metadata';
+
+		return [
+			'subdirectory issuer'               => [ $root, $root, $as . 'shop/wp-json/albert/v1/oauth', $root . '/shop' . $to ],
+			'subdirectory resource'             => [ $root, $root, $pr . 'shop/wp-json/albert/v1/mcp', $root . '/shop/wp-json/albert/v1/oauth/resource' ],
+			'from a subdirectory site'          => [ $sub, $sub, $as . 'shop/wp-json/albert/v1/oauth', $root . '/shop' . $to ],
+			'port'                              => [ $root, 'https://example.test:8443', $as . 'shop/wp-json/albert/v1/oauth', 'https://example.test:8443/shop' . $to ],
+			'external URL host'                 => [ $root, 'https://tunnel.example.org/sub', $as . 'shop/wp-json/albert/v1/oauth', 'https://tunnel.example.org/shop' . $to ],
+			'encoded segment'                   => [ $root, $root, $as . 'caf%C3%A9/a%3Fb/wp-json/albert/v1/oauth', $root . '/caf%C3%A9/a%3Fb' . $to ],
+			'another host in the path'          => [ $root, $root, $as . '/evil.test/wp-json/albert/v1/oauth', $root . '/evil.test' . $to ],
+			'dot-dot segment'                   => [ $root, $root, $as . 'shop/../wp-json/albert/v1/oauth', null ],
+			'encoded dot-dot segment'           => [ $root, $root, $as . '%2e%2e/wp-json/albert/v1/oauth', null ],
+			'dot segment'                       => [ $root, $root, $as . './wp-json/albert/v1/oauth', null ],
+			'not an Albert path'                => [ $root, $root, $as . 'shop/issuer', null ],
+			'under a subdirectory site\'s path' => [ $sub, $sub, '/blog' . $as . 'shop/wp-json/albert/v1/oauth', null ],
+		];
+	}
+
+	/**
+	 * Another Albert address is redirected on this origin, and nothing else is.
+	 *
+	 * @dataProvider other_address_requests
+	 *
+	 * @param string      $home     The site's home URL.
+	 * @param string      $base_url The origin redirects are built on.
+	 * @param string      $uri      The request URI.
+	 * @param string|null $expected The location, or null for no redirect.
+	 *
+	 * @return void
+	 */
+	public function test_other_address_location( string $home, string $base_url, string $uri, ?string $expected ): void {
+		$GLOBALS['albert_test_home_url'] = $home;
+		$_SERVER['REQUEST_URI']          = $uri;
+		$discovery                       = $this->recording_discovery( $base_url );
+		$wp                              = new WP();
+
+		$discovery->maybe_intercept_well_known( $wp );
+
+		$this->assertSame( $expected === null ? [] : [ $expected ], $discovery->redirects );
+		$this->assertArrayNotHasKey( 'albert_oauth_discovery', $wp->query_vars );
+	}
+
+	/**
+	 * A stale stored rule that set the var for a path that is not this site's is overruled.
+	 *
+	 * @return void
+	 */
+	public function test_stale_rule_var_is_dropped_for_other_paths(): void {
+		$_SERVER['REQUEST_URI'] = '/.well-known/oauth-authorization-server/shop/issuer';
+		$wp                     = new WP();
+		$wp->query_vars         = [ 'albert_oauth_discovery' => 'authorization-server' ];
+
+		$this->discovery->maybe_intercept_well_known( $wp );
+
+		$this->assertSame( [ 'error' => '404' ], $wp->query_vars );
+	}
+
+	/**
+	 * A root site lists each own path once.
+	 *
+	 * @return void
+	 */
+	public function test_own_paths_have_no_duplicates_for_a_root_site(): void {
+		$method = new \ReflectionMethod( OAuthDiscovery::class, 'own_paths' );
+		$method->setAccessible( true );
+
+		$this->assertSame( [ 'wp-json/albert/v1/oauth', 'wp-json/albert/v1/mcp' ], $method->invoke( $this->discovery ) );
+	}
+
+	/**
 	 * A query string after the path does not block interception.
 	 *
 	 * @return void
@@ -250,6 +375,7 @@ class OAuthDiscoveryTest extends TestCase {
 			'https://example.test/.well-known/oauth-protected-resource/wp-json/albert/v1/mcp',
 			// Not Albert's: the client needs the 404, not a guessed post.
 			'https://example.test/.well-known/oauth-authorization-server/shop/issuer',
+			'https://example.test/.well-known/openid-configuration/wp-json/albert/v1/oauth',
 		];
 
 		foreach ( $urls as $url ) {
