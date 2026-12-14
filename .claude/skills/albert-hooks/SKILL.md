@@ -93,7 +93,16 @@ All hooks follow `albert/{location}/{hook_name}` convention:
 | `albert/context/sections` | filter | Which auto-detected sections are included, keyed by section |
 | `albert/context/site` | filter | The assembled site context array, before it is rendered to the wire text. Add, drop or rewrite a section; unrecognised sections render generically. The untrusted-data framing is deliberately outside this array and cannot be filtered away |
 | `albert/context/skills` | filter | The skills index entries, after preconditions have been applied |
-| `albert/skills/registry` | filter | Register a skill: `slug`, `summary`, and either `file` or `body`, plus optional `requires` / `when` preconditions |
+| `albert/skills/registry` | filter | Register a skill: `slug`, `summary`, and either `file` or `body`, plus optional `requires` / `when` preconditions, `abilities` (the ability ids it belongs to) and `priority`. For people: `title`, `used_when` (one sentence) and `changed` (what the latest text changed) |
+| `albert/skills/ability_links` | filter | `( string[] $slugs, string $ability_id, int $user_id )`: the skills that come with an ability's `get-ability-info`. Unavailable slugs are dropped after it, then the budget applies |
+| `albert/skills/served` | action | `( string $slug, string $route, int $user_id, array $context )` when a skill reaches an assistant; `$route` is `index`, `get_skill`, `ability_info`, `prompt` or `native`; `$context` holds `client_id`, `client_name`, `digest` (sha256 of the text served) |
+| `albert/skills/available` | filter | `( bool $available, Skill $skill, int $user_id, ?array $connection ): bool`. Narrows which skills a user and connection are offered, everywhere: index, `get-skill`, prompts, ability info and native. Asked only about skills Albert offers; can never add one |
+| `albert/skills/conditions` | filter | Add a precondition skills may name in `requires`: `slug => [ check, requirement, active ]`. Adds only; Albert's cannot be replaced, and an undefined one fails closed |
+| `albert/skills/templates` | filter | `( array $templates ): array`. Starting texts under "Add skill": `id => [ title, description, used_when, body ]`. A template is not a skill until the owner saves it |
+| `albert/skills/editable` | filter | `( true\|string $editable, Skill $skill, int $user_id ): true\|string`. Return a reason to refuse edits to a skill on the Skills screen: name, sentence, text and links. Never asked by the on/off switch |
+| `albert/skills/changed` | action | `( string $slug, string $what, int $user_id )` after the owner changed a skill; `$what` is `created`, `saved`, `customised`, `reset`, `switched_on`, `switched_off` or `deleted` |
+| `albert/skills/files` | filter | Deprecated 1.7.0, notice when hooked. Starts from the bundled files at their 1.6.0 paths; removing one withholds that skill, extra files join the registry without `requires` |
+| `albert/skills/native` | filter | `( bool $enabled, int $user_id, ?array $connection )`. Default true: clients on MCP 2026-07-28 get skills natively through `io.modelcontextprotocol/skills` (`skills/list`, `skills/get`, `skill://` files). False leaves them on the index and `get-skill` like every other client |
 | `albert/abilities/payload_row` | filter | Augment a normalized ability row before it reaches the Abilities screen (e.g. append `badges`). Fires on both the bulk build and single-row paths. See `docs/extending-the-abilities-screen.md` |
 | `albert/abilities/environment_policy` | filter | `( string $policy, string $environment )`, @since 1.6.0. The ability policy for this site's `WP_ENVIRONMENT_TYPE`: `toggles` (default), `read-write` (switch on every ability that declares itself read or write, not destructive) or `all`. Widens `AbilitiesState::effective()` without writing the toggles; safe mode still holds. Not called when the `ALBERT_ENVIRONMENT_ABILITIES` constant (environment type => policy) names this environment. The environment comes from `wp_get_environment_type()`, so Bedrock's `WP_ENV` works, and a value outside core's four types reads as `production`. An unknown policy from either source is ignored with a `_doing_it_wrong()` |
 | `albert/abilities/required_capability` | filter | Deprecated in 1.6.0, no effect: the Abilities screen no longer shows a capability |
@@ -117,6 +126,7 @@ All hooks follow `albert/{location}/{hook_name}` convention:
 | `albert/safe_mode/expired` | action | A held call lapsed without a decision |
 | `albert/safe_mode/abandoned` | action | An approved run never reported back. It may or may not have completed |
 | `albert/safe_mode/option_write_blocked` | action | `( string $option, string $operation )`. An assistant's write (`write`) or delete (`delete`) of one of Albert's control options was refused, under any spelling the database treats as that option |
+| `albert/safe_mode/skill_write_blocked` | action | `( string $operation )`. An assistant's write (`write`) or delete (`delete`) of an owner skill or its revisions was refused. `option_write_blocked` keeps naming options only |
 | `albert/safe_mode/option_restored` | action | `( string $option, bool $restored )`. A control option was changed outside the option API during an assistant request (a plugin's own SQL) and was put back; `$restored` is false when it could not be put back or checked |
 | `albert/admin/submenu_pages` | filter | Add addon admin pages |
 | `albert/abilities_icons` | filter | Customize category icons |
@@ -157,7 +167,7 @@ these published handles and constants. All are part of the public contract.
 | `albert-tokens` (`Admin\Assets::TOKENS_HANDLE`) | The design tokens. Colour, spacing, type, radius, motion. |
 | `albert-primitives` (`Admin\Assets::PRIMITIVES_HANDLE`) | The shared components. Depends on the tokens, so naming this one alone is enough. |
 | `albert-abilities-app`, `albert-skills-app`, `albert-context-app` | Each React screen's script. Depend on `albert-abilities-app` to run before the Abilities screen renders (the JS seams below). |
-| `albert-dataviews` (`Admin\Assets::DATAVIEWS_HANDLE`, 1.6.0+) | Script and stylesheet: the one shared @wordpress/dataviews build, loaded ahead of the Abilities and Skills scripts. The script is a chunk of Albert's webpack build that runs only under the `albert-runtime` script, so an add-on cannot import DataViews from it; depend on the screen script instead. The stylesheet handle predates 1.6.0. |
+| `albert-dataviews` (`Admin\Assets::DATAVIEWS_HANDLE`, 1.6.0+) | Script and stylesheet: Albert's shared data views (the table, grid and list behind Abilities and Skills), loaded ahead of those screens' scripts. Built on `wp-components`; it replaced the bundled @wordpress/dataviews and keeps its contract. The script is a chunk of Albert's webpack build that runs only under the `albert-runtime` script, so an add-on cannot import from it; depend on the screen script instead. The stylesheet handle predates 1.6.0. |
 | `Admin\Menu::POSITION_*` | `admin_menu` priorities that fix submenu order. Add-ons use `POSITION_ADDONS` or later so a future core screen cannot be pushed below third-party entries. |
 
 ```php
@@ -186,7 +196,7 @@ Full token and primitive reference: `docs/design-system.md`.
 
 Filters run on the structured array; the wire text and the Context screen's preview are both built from `Payload::segments()`. The rules are in `.claude/rules/agent-context.md`.
 
-JS (client-side) seams for the Abilities DataViews screen (`@wordpress/hooks` filters):
+JS (client-side) seams for the Abilities screen (`@wordpress/hooks` filters):
 `albert.abilities.permissions_section` replaces the fly-in's Permissions section (its `api` exposes
 `capabilityContent` to reuse and `registerCloseGuard` to confirm before close), and
 `albert.abilities.panel_sections` appends generic sections. Full contract for every Abilities-screen
