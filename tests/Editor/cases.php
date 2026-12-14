@@ -520,4 +520,14 @@ foreach ( $images as $label => $markup ) {
 	}
 }
 
+// A synced pattern's image with alt text of its own in one instance, from the older `values` shape.
+$instance = '<!-- wp:block {"ref":5,"content":{"Team photo":{"values":{"alt":"Old","caption":"Kept"}}}} /-->';
+foreach ( [ '' => 'decorative', 'A "new" <alt> & more' => 'new text' ] as $alt => $what ) {
+	$out[] = [
+		'label'  => "alt text of a pattern override: {$what}",
+		'markup' => serialize_blocks( [ Albert\Media\PatternOverride::set_alt( parse_blocks( $instance )[0], 'Team photo', (string) $alt ) ] ),
+		'issues' => [],
+	];
+}
+
 echo wp_json_encode( $out );

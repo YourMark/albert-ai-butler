@@ -367,6 +367,257 @@ class UpdateImageAltTest extends TestCase {
 	}
 
 	/**
+	 * A synced pattern's image gets alt text of its own in one instance; the pattern and the text around stay.
+	 *
+	 * @return void
+	 */
+	public function test_an_override_in_a_synced_pattern(): void {
+		$pattern = $this->pattern();
+		$stored  = get_post( $pattern )->post_content;
+		$post    = self::factory()->post->create(
+			[
+				'post_content' => "<!-- wp:paragraph -->\n<p>Meet the team.</p>\n<!-- /wp:paragraph -->\n\n"
+					. '<!-- wp:block {"ref":' . $pattern . ',"content":{"Team photo":{"alt":"Old here","caption":"Kept"}}} /-->',
+			]
+		);
+		$image   = [
+			'path'     => [ 1 ],
+			'override' => 'Team photo',
+			'alt'      => 'The team at the stand',
+		];
+
+		$result = $this->update( $post, [ $image ] );
+
+		$this->assertNotInstanceOf( WP_Error::class, $result );
+		$this->assertTrue( $result['updated'] );
+		$this->assertSame( 'Old here', $result['images'][0]['previous_alt'] );
+		$this->assertSame(
+			[
+				'alt'     => 'The team at the stand',
+				'caption' => 'Kept',
+			],
+			$this->overrides( $post )['Team photo']
+		);
+		$this->assertStringStartsWith( "<!-- wp:paragraph -->\n<p>Meet the team.</p>\n<!-- /wp:paragraph -->", get_post( $post )->post_content );
+		$this->assertSame( $stored, get_post( $pattern )->post_content, 'The pattern itself is not changed.' );
+
+		$this->assertFalse( $this->update( $post, [ $image ] )['updated'], 'Sending what it has saves nothing.' );
+
+		// An empty alt overrides too: WordPress falls back to the pattern only for a missing one.
+		$this->update(
+			$post,
+			[
+				[
+					'path'       => [ 1 ],
+					'override'   => 'Team photo',
+					'decorative' => true,
+				],
+			]
+		);
+		$this->assertSame( '', $this->overrides( $post )['Team photo']['alt'] );
+		$place = array_column( MediaUsage::of( $this->image )['placements'], null, 'post_id' )[ $post ];
+		$this->assertSame( '', $place['alt'] );
+		$this->assertTrue( $place['decorative'] );
+	}
+
+	/**
+	 * An older override, which the front end does not show, is saved for that name alone in the shape WordPress renders.
+	 *
+	 * Other names keep showing nothing, and stay out of `overrides`, which the
+	 * editor would copy over `content`.
+	 *
+	 * @return void
+	 */
+	public function test_an_older_override_is_migrated(): void {
+		$pattern = $this->pattern();
+		$cases   = [
+			'values'    => [ '"content":{"Team photo":{"values":{"alt":"Old","id":99999}},"Logo":{"values":{"alt":"Dormant"}}}', [ 'values' => [ 'alt' => 'Dormant' ] ] ],
+			'overrides' => [ '"overrides":{"Team photo":{"alt":"Old"},"Logo":{"alt":"Dormant"}}', [ 'values' => [ 'alt' => 'Dormant' ] ] ],
+		];
+
+		foreach ( $cases as $label => [ $attributes, $logo ] ) {
+			$post   = self::factory()->post->create( [ 'post_content' => '<!-- wp:block {"ref":' . $pattern . ',' . $attributes . '} /-->' ] );
+			$result = $this->update(
+				$post,
+				[
+					[
+						'path'     => [ 0 ],
+						'override' => 'Team photo',
+						'alt'      => 'New',
+					],
+				]
+			);
+
+			$this->assertSame( 'Pattern alt', $result['images'][0]['previous_alt'], $label . ': what the front end showed.' );
+			$attrs = parse_blocks( get_post( $post )->post_content )[0]['attrs'];
+			$this->assertSame(
+				[
+					'Team photo' => [ 'alt' => 'New' ],
+					'Logo'       => $logo,
+				],
+				$attrs['content'],
+				$label
+			);
+			$this->assertArrayNotHasKey( 'overrides', $attrs, $label );
+			$this->assertStringContainsString( 'alt="New"', do_blocks( get_post( $post )->post_content ), $label );
+		}
+	}
+
+	/**
+	 * Images that share a name take one override: the result says how many, and a decorative alt is refused when one of them is all there is in a link.
+	 *
+	 * @return void
+	 */
+	public function test_an_override_for_images_that_share_a_name(): void {
+		$image   = fn( string $html ): string => '<!-- wp:image {"id":' . $this->image . ',"metadata":{"name":"Team photo","bindings":{"__default":{"source":"core/pattern-overrides"}}}} --><figure class="wp-block-image">' . $html . '</figure><!-- /wp:image -->';
+		$img     = '<img src="p.jpg" alt="Pattern alt" class="wp-image-' . $this->image . '"/>';
+		$pattern = self::factory()->post->create(
+			[
+				'post_type'    => 'wp_block',
+				'post_status'  => 'publish',
+				'post_content' => $image( $img ) . $image( '<a href="https://example.test/team">' . $img . '</a>' ),
+			]
+		);
+		$post    = self::factory()->post->create( [ 'post_content' => '<!-- wp:block {"ref":' . $pattern . ',"content":{"Team photo":{"alt":"Old"}}} /-->' ] );
+		$stored  = get_post( $post )->post_content;
+
+		$refused = $this->update(
+			$post,
+			[
+				[
+					'path'       => [ 0 ],
+					'override'   => 'Team photo',
+					'decorative' => true,
+				],
+			]
+		);
+		$this->assertSame( 'invalid_decorative', $refused->get_error_code() );
+		$this->assertStringContainsString( 'https://example.test/team', $refused->get_error_message() );
+		$this->assertSame( $stored, get_post( $post )->post_content );
+
+		$result = $this->update(
+			$post,
+			[
+				[
+					'path'     => [ 0 ],
+					'override' => 'Team photo',
+					'alt'      => 'Our team page',
+				],
+			]
+		);
+		$this->assertSame( 2, $result['images'][0]['alt_applies_to'] );
+		$this->assertSame( 2, substr_count( do_blocks( get_post( $post )->post_content ), 'alt="Our team page"' ) );
+	}
+
+	/**
+	 * A pattern image that takes no alt override is refused, and nothing is saved.
+	 *
+	 * @return void
+	 */
+	public function test_an_override_without_an_alt_binding_is_refused(): void {
+		$other   = self::factory()->attachment->create( [ 'post_mime_type' => 'image/jpeg' ] );
+		$pattern = self::factory()->post->create(
+			[
+				'post_type'    => 'wp_block',
+				'post_status'  => 'publish',
+				'post_content' => '<!-- wp:image {"id":' . $other . ',"metadata":{"name":"Logo","bindings":{"id":{"source":"core/pattern-overrides"},"url":{"source":"core/pattern-overrides"}}}} --><figure class="wp-block-image"><img src="p.jpg" alt="Pattern alt" class="wp-image-' . $other . '"/></figure><!-- /wp:image -->',
+			]
+		);
+		$post    = self::factory()->post->create( [ 'post_content' => '<!-- wp:block {"ref":' . $pattern . ',"content":{"Logo":{"id":' . $this->image . ',"url":"x.jpg"}}} /-->' ] );
+		$stored  = get_post( $post )->post_content;
+
+		$result = $this->update(
+			$post,
+			[
+				[
+					'path'     => [ 0 ],
+					'override' => 'Logo',
+					'alt'      => 'Our logo',
+				],
+			]
+		);
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertStringContainsString( 'no alt text of its own', $result->get_error_message() );
+		$this->assertSame( $stored, get_post( $post )->post_content );
+	}
+
+	/**
+	 * An instance that shows the pattern's image as it is, or the wrong address for one, is refused with a reason.
+	 *
+	 * @return void
+	 */
+	public function test_an_override_that_does_not_fit_is_refused(): void {
+		$pattern = $this->pattern();
+		$post    = self::factory()->post->create(
+			[
+				'post_content' => '<!-- wp:block {"ref":' . $pattern . '} /-->'
+					. '<!-- wp:block {"ref":' . $pattern . ',"content":{"Team photo":{"alt":"Here"}}} /-->'
+					. $this->image_block( 'Plain' ),
+			]
+		);
+		$stored  = get_post( $post )->post_content;
+
+		$cases = [
+			'not overridden'    => [
+				'path'     => [ 0 ],
+				'override' => 'Team photo',
+			],
+			'no override'       => [ 'path' => [ 1 ] ],
+			'another name'      => [
+				'path'     => [ 1 ],
+				'override' => 'Logo',
+			],
+			'not a pattern'     => [
+				'path'     => [ 2 ],
+				'override' => 'Team photo',
+			],
+			'second occurrence' => [
+				'path'       => [ 1 ],
+				'override'   => 'Team photo',
+				'occurrence' => 2,
+			],
+		];
+		foreach ( $cases as $label => $image ) {
+			$result = $this->update( $post, [ $image + [ 'alt' => 'New' ] ] );
+			$this->assertInstanceOf( WP_Error::class, $result, $label );
+			$this->assertSame( 'invalid_path', $result->get_error_code(), $label );
+		}
+		$this->assertStringContainsString( '"override"', $this->update( $post, [ $cases['no override'] + [ 'alt' => 'New' ] ] )->get_error_message() );
+		$this->assertSame( $stored, get_post( $post )->post_content );
+	}
+
+	/**
+	 * A pattern image marked decorative stays hidden whatever an instance says, so alt text there is refused.
+	 *
+	 * @return void
+	 */
+	public function test_an_override_of_a_hidden_pattern_image_is_refused(): void {
+		$pattern = self::factory()->post->create(
+			[
+				'post_type'    => 'wp_block',
+				'post_status'  => 'publish',
+				'post_content' => '<!-- wp:image {"id":' . $this->image . ',"isDecorative":true,"metadata":{"name":"Team photo","bindings":{"__default":{"source":"core/pattern-overrides"}}}} --><figure class="wp-block-image"><img src="p.jpg" alt="" class="wp-image-' . $this->image . '" role="none"/></figure><!-- /wp:image -->',
+			]
+		);
+		$post    = self::factory()->post->create( [ 'post_content' => '<!-- wp:block {"ref":' . $pattern . ',"content":{"Team photo":{"alt":"x"}}} /-->' ] );
+
+		$result = $this->update(
+			$post,
+			[
+				[
+					'path'     => [ 0 ],
+					'override' => 'Team photo',
+					'alt'      => 'The team',
+				],
+			]
+		);
+
+		$this->assertSame( 'invalid_alt', $result->get_error_code() );
+		$this->assertStringContainsString( (string) $pattern, $result->get_error_message() );
+	}
+
+	/**
 	 * Someone else's post looks the same as no post.
 	 *
 	 * @return void
@@ -441,6 +692,39 @@ class UpdateImageAltTest extends TestCase {
 				'images'  => array_map( fn( array $image ): array => $image + [ 'media_id' => $this->image ], $images ),
 			]
 		);
+	}
+
+	/**
+	 * A published synced pattern whose Image block, named "Team photo", takes overrides.
+	 *
+	 * @return int The wp_block post.
+	 */
+	private function pattern(): int {
+		return self::factory()->post->create(
+			[
+				'post_type'    => 'wp_block',
+				'post_status'  => 'publish',
+				'post_content' => '<!-- wp:image {"id":' . $this->image . ',"metadata":{"name":"Team photo","bindings":{"__default":{"source":"core/pattern-overrides"}}}} -->'
+					. "\n<figure class=\"wp-block-image\"><img src=\"p.jpg\" alt=\"Pattern alt\" class=\"wp-image-{$this->image}\"/></figure>\n<!-- /wp:image -->",
+			]
+		);
+	}
+
+	/**
+	 * The overrides of the first synced pattern instance in a post, as stored.
+	 *
+	 * @param int $post The post.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function overrides( int $post ): array {
+		foreach ( parse_blocks( get_post( $post )->post_content ) as $block ) {
+			if ( $block['blockName'] === 'core/block' ) {
+				return $block['attrs']['content'];
+			}
+		}
+
+		return [];
 	}
 
 	/**
