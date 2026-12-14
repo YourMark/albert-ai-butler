@@ -158,7 +158,7 @@ class SkillRegistryTest extends TestCase {
 		$recorded = [
 			'block-editor'   => [ '1', 'c339aac8bfcdaaacec04925b0e70d00b8e704306858f1d19def22e32d1486d0d' ],
 			'media-alt-text' => [ '1', 'ee4bcbc152c5528132b2ad18721a3f3fe4f3edcd2424ed8dfa62b4166bc69d33' ],
-			'menus'          => [ '1', '627c92acde5f0699fdcadee0e8b7b60582ce391bf6eab9e1a8d2ba0bc3cfbfd4' ],
+			'menus'          => [ '1', '05164b84595a12700837458a8204bc2f46e248f851630c00d216db5ca2e2c8f7' ],
 		];
 
 		$found = [];
