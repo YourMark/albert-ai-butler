@@ -111,8 +111,8 @@ class ImageMarkup {
 				if ( ! $tags->is_tag_closer() ) {
 					$in_link = count( $links );
 					$links[] = [
-						'href' => (string) $tags->get_attribute( 'href' ),
-						'name' => (string) $tags->get_attribute( 'aria-label' ),
+						'href' => self::attribute( $tags, 'href' ),
+						'name' => self::attribute( $tags, 'aria-label' ),
 					];
 				}
 				continue;
@@ -122,9 +122,9 @@ class ImageMarkup {
 				continue;
 			}
 
-			$alt = trim( (string) $tags->get_attribute( 'alt' ) );
+			$alt = trim( self::attribute( $tags, 'alt' ) );
 			if ( self::matches( $tags, $attachment_id, $own, $seen_at === [] ) ) {
-				$seen_at[] = [ strlen( $text ), $alt, (string) $tags->get_attribute( 'role' ), $heading, $in_link ];
+				$seen_at[] = [ strlen( $text ), $alt, self::attribute( $tags, 'role' ), $heading, $in_link ];
 			} elseif ( $in_link !== null ) {
 				$links[ $in_link ]['name'] .= $alt;
 			}
@@ -230,6 +230,21 @@ class ImageMarkup {
 	 */
 	private static function matches( WP_HTML_Tag_Processor $tags, int $attachment_id, bool $own, bool $first ): bool {
 		return $own ? $first : $tags->has_class( 'wp-image-' . $attachment_id ) === true;
+	}
+
+	/**
+	 * An attribute's text; a valueless one, such as `<img alt>`, is empty rather than "1".
+	 *
+	 * @param WP_HTML_Tag_Processor $tags Positioned on a tag.
+	 * @param string                $name The attribute.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	private static function attribute( WP_HTML_Tag_Processor $tags, string $name ): string {
+		$value = $tags->get_attribute( $name );
+
+		return is_string( $value ) ? $value : '';
 	}
 
 	/**

@@ -139,6 +139,19 @@ class MediaUsageTest extends TestCase {
 	}
 
 	/**
+	 * A valueless attribute, as in `<img alt>` or `<a href>`, is empty rather than "1".
+	 *
+	 * @return void
+	 */
+	public function test_a_valueless_attribute_is_empty(): void {
+		self::factory()->post->create( [ 'post_content' => '<p>Before <a href><img class="wp-image-' . $this->image . '" src="x.jpg" alt></a></p>' ] );
+
+		$place = MediaUsage::of( $this->image )['placements'][0];
+		$this->assertSame( '', $place['alt'] );
+		$this->assertSame( '', $place['link'] );
+	}
+
+	/**
 	 * A longer id that starts with this one is not a match, and content the user cannot read is left out.
 	 *
 	 * @return void

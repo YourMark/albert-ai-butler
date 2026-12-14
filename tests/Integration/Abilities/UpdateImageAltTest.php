@@ -408,6 +408,7 @@ class UpdateImageAltTest extends TestCase {
 		$this->assertStringContainsString( 'albert/update-image-alt', $refused['issues'][0]['message'] );
 
 		$this->assertSame( [], ( new BlockSerializer() )->serialize_with_issues( $spec( '<img src="x.jpg" alt="" role="none"/>' ) )['issues'] );
+		$this->assertSame( [], ( new BlockSerializer() )->serialize_with_issues( $spec( '<img src="x.jpg" alt role="none"/>' ) )['issues'], 'A valueless alt is empty.' );
 	}
 
 	/**
