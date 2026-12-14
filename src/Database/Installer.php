@@ -87,9 +87,9 @@ class Installer {
 		// Where the site runs, chosen in the connect guide.
 		'albert_site_location',
 		// Warnings dismissed in the notification center, for the whole site.
-		'albert_ignored_attention',
-		// Pre-1.7.0 dismissals waiting to move into albert_ignored_attention.
-		'albert_ignored_attention_legacy',
+		'albert_dismissed_attention_site',
+		// Pre-1.7.0 dismissals waiting to move into albert_dismissed_attention_site.
+		'albert_dismissed_attention_legacy',
 		// When each notification first appeared.
 		'albert_attention_first_seen',
 		// Legacy options retired in earlier releases, cleared here for completeness.
@@ -228,14 +228,30 @@ class Installer {
 	 * this early. A flat list of ids predates timestamps and counts as lapsed,
 	 * as it did in 1.6.0. Then the per-user meta goes.
 	 *
+	 * On multisite the user meta is shared by every site, so only this site's
+	 * users are read and the meta stays: deleting it here would lose the
+	 * dismissals of a site that has not upgraded yet.
+	 *
 	 * @return void
 	 * @since 1.7.0
 	 */
 	private static function migrate_attention_dismissals(): void {
 		global $wpdb;
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- One-off upgrade read across every user.
-		$rows   = $wpdb->get_col( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->usermeta} WHERE meta_key = %s", 'albert_dismissed_attention' ) );
+		if ( is_multisite() ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- One-off upgrade read across this site's users.
+			$rows = $wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT m.meta_value FROM {$wpdb->usermeta} m INNER JOIN {$wpdb->usermeta} c ON c.user_id = m.user_id AND c.meta_key = %s WHERE m.meta_key = %s",
+					$wpdb->get_blog_prefix() . 'capabilities',
+					'albert_dismissed_attention'
+				)
+			);
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- One-off upgrade read across every user.
+			$rows = $wpdb->get_col( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->usermeta} WHERE meta_key = %s", 'albert_dismissed_attention' ) );
+		}
+
 		$cutoff = time() - ( 90 * DAY_IN_SECONDS );
 		$kept   = [];
 
@@ -254,10 +270,12 @@ class Installer {
 		}
 
 		if ( $kept !== [] ) {
-			update_option( 'albert_ignored_attention_legacy', $kept, false );
+			update_option( 'albert_dismissed_attention_legacy', $kept, false );
 		}
 
-		delete_metadata( 'user', 0, 'albert_dismissed_attention', '', true );
+		if ( ! is_multisite() ) {
+			delete_metadata( 'user', 0, 'albert_dismissed_attention', '', true );
+		}
 	}
 
 	/**

@@ -78,7 +78,6 @@ class AttentionTest extends TestCase {
 	 */
 	public function test_dismissing_abilities_to_review_keeps_them_on_the_list(): void {
 		update_option( AbilityReview::OPTION, [ 'albert/view-site-health' => 1000 ] );
-		update_option( AbilityReview::LATEST_OPTION, 1000 );
 
 		$items = array_column( ( new Attention() )->items( 1 ), null, 'id' );
 		$item  = $items['abilities-to-review'] ?? null;
@@ -133,6 +132,41 @@ class AttentionTest extends TestCase {
 		delete_option( Dismissed::OPTION );
 		delete_option( AbilityReview::OPTION );
 		delete_option( AbilityReview::LATEST_OPTION );
+	}
+
+	/**
+	 * A refused endpoint override is a dismissible warning that names the
+	 * value and the reason, under the id it has had since 1.4.0. It comes back
+	 * after dismissing when the filter returns another unusable address.
+	 *
+	 * @return void
+	 */
+	public function test_refused_endpoint_override_is_a_dismissible_warning(): void {
+		$this->setExpectedIncorrectUsage( 'albert/mcp/external_url' );
+		$address  = 'http://10.0.0.5';
+		$override = static function () use ( &$address ): string {
+			return $address;
+		};
+		add_filter( 'albert/mcp/external_url', $override );
+
+		$items = array_column( ( new Attention() )->items( 1 ), null, 'id' );
+
+		$this->assertArrayHasKey( 'endpoint-override-invalid', $items );
+		$item = $items['endpoint-override-invalid'];
+		$this->assertSame( 'warning', $item['tone'] );
+		$this->assertTrue( Placement::is_dismissible( $item ) );
+		$this->assertStringContainsString( 'page=albert-connections', $item['action']['url'] );
+		$this->assertStringContainsString( 'http://10.0.0.5', $item['detail'] );
+		$this->assertStringContainsString( 'private or local network address', $item['detail'] );
+
+		Dismissed::dismiss( $item );
+		$this->assertNotContains( 'endpoint-override-invalid', $this->item_ids() );
+
+		$address = 'http://192.168.0.5';
+		$this->assertContains( 'endpoint-override-invalid', $this->item_ids(), 'Another unusable address brings it back.' );
+
+		remove_filter( 'albert/mcp/external_url', $override );
+		delete_option( Dismissed::OPTION );
 	}
 
 	/**

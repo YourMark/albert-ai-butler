@@ -163,15 +163,28 @@ class NotificationCenter implements Hookable {
 			self::HANDLE,
 			'albertNotifications',
 			[
-				'ajaxUrl'       => admin_url( 'admin-ajax.php' ),
-				'dismissAction' => self::DISMISS_ACTION,
-				'dismissNonce'  => wp_create_nonce( self::DISMISS_ACTION ),
-				'undoAction'    => self::UNDO_ACTION,
-				'undoNonce'     => wp_create_nonce( self::UNDO_ACTION ),
-				'refreshAction' => self::REFRESH_ACTION,
-				'refreshNonce'  => wp_create_nonce( self::REFRESH_ACTION ),
+				'ajaxUrl'            => admin_url( 'admin-ajax.php' ),
+				'dismissAction'      => self::DISMISS_ACTION,
+				'dismissNonce'       => wp_create_nonce( self::DISMISS_ACTION ),
+				'undoAction'         => self::UNDO_ACTION,
+				'undoNonce'          => wp_create_nonce( self::UNDO_ACTION ),
+				'refreshAction'      => self::REFRESH_ACTION,
+				'refreshNonce'       => wp_create_nonce( self::REFRESH_ACTION ),
+				// So counts the script redraws are grouped as number_format_i18n() groups them.
+				'thousandsSeparator' => self::thousands_separator(),
 			]
 		);
+	}
+
+	/**
+	 * The locale's thousands separator, as number_format_i18n() uses it.
+	 *
+	 * @return string
+	 */
+	private static function thousands_separator(): string {
+		global $wp_locale;
+
+		return isset( $wp_locale->number_format['thousands_sep'] ) ? (string) $wp_locale->number_format['thousands_sep'] : ',';
 	}
 
 	/**
@@ -295,8 +308,6 @@ class NotificationCenter implements Hookable {
 		if ( $id === '' ) {
 			wp_send_json_error( [ 'code' => 'missing' ], 400 );
 		}
-
-		self::flush();
 
 		foreach ( ( new Attention() )->items() as $item ) {
 			if ( (string) ( $item['id'] ?? '' ) !== $id ) {

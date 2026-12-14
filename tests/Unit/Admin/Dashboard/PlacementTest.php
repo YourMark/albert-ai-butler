@@ -54,14 +54,15 @@ class PlacementTest extends TestCase {
 	}
 
 	/**
-	 * Only a warning that declares `dismissible` has a cross; a problem never.
+	 * Only an item that declares `dismissible` has a cross.
 	 *
 	 * @return void
 	 */
-	public function test_only_warnings_can_be_dismissed(): void {
+	public function test_only_an_item_that_asks_can_be_dismissed(): void {
 		$this->assertTrue( Placement::is_dismissible( $this->item( 'x', 'warning', [ 'dismissible' => true ] ) ) );
 		$this->assertFalse( Placement::is_dismissible( $this->item( 'x', 'warning' ) ), 'A warning opts in.' );
-		$this->assertFalse( Placement::is_dismissible( $this->item( 'x', 'danger', [ 'dismissible' => true ] ) ), 'A problem never, whatever it declares.' );
+		$this->assertFalse( Placement::is_dismissible( $this->item( 'x', 'danger' ) ), 'A problem opts in too.' );
+		$this->assertTrue( Placement::is_dismissible( $this->item( 'x', 'danger', [ 'dismissible' => true ] ) ), 'As in 1.6.0, for an add-on that asks.' );
 	}
 
 	/**

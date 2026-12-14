@@ -117,16 +117,19 @@ class Attention {
 		 * notification center. Any tone but `danger`, `info` and none included,
 		 * is a warning.
 		 *
-		 * - `danger` is a problem, with no cross: it goes when it is fixed. Set
+		 * - `danger` is a problem: it goes when it is fixed. Set
 		 *   `blocks_connections` on one that means assistants can't connect:
 		 *   it is listed first in the card and the panel, and the status card
 		 *   shows its title.
-		 * - `warning` needs a decision. With `dismissible` true it has a cross.
-		 *   Dismissing is for the whole site and holds until the item's state
-		 *   changes: pass `fingerprint` (a string) to say what that state is,
-		 *   else a hash of title and detail is used. Or pass a list of strings,
-		 *   such as the ids it covers, for a site-wide condition: the warning
-		 *   then returns only when an id enters the list ({@see Dismissed}).
+		 * - `warning` needs a decision.
+		 *
+		 * With `dismissible` true an item has a cross; Albert gives one only to
+		 * warnings, but honours it on a problem, as 1.6.0 did. Dismissing is for
+		 * the whole site and holds until the item's state changes: pass
+		 * `fingerprint` (a string) to say what that state is, else a hash of
+		 * title and detail is used. Or pass a list of strings, such as the ids
+		 * it covers, for a site-wide condition: the warning then returns only
+		 * when an id enters the list ({@see Dismissed}).
 		 *
 		 * `date` is an optional Unix timestamp: when the condition began (1.7.0).
 		 * Without one, an item is dated when Albert first saw it ({@see FirstSeen}).
@@ -432,11 +435,10 @@ class Attention {
 				'tone'        => 'warning',
 				'title'       => __( 'Assistants get this site\'s own address, not the one set in code', 'albert-ai-butler' ),
 				'detail'      => sprintf(
-					/* translators: 1: the address the filter returned, 2: why Albert can't use it, e.g. "it uses port 3000", 3: the allowed ports, e.g. "80, 443, 8080". */
-					__( 'The albert/mcp/external_url filter returns %1$s, which Albert can\'t use: %2$s. Albert needs a public http or https address on one of these ports: %3$s. Until the filter is fixed, assistants that can only reach that address, through a tunnel for example, can\'t connect.', 'albert-ai-butler' ),
+					/* translators: 1: the address the filter returned, 2: why Albert can't use it, e.g. "it uses port 3000, which WordPress doesn't allow". */
+					__( 'The albert/mcp/external_url filter returns %1$s, which Albert can\'t use: %2$s. Albert needs a public http or https address that WordPress accepts as safe. Until the filter is fixed, assistants that can only reach that address, through a tunnel for example, can\'t connect.', 'albert-ai-butler' ),
 					$state['value'],
-					self::external_url_problem( $state['value'] ),
-					implode( ', ', self::allowed_ports( $state['value'] ) )
+					$state['reason']
 				),
 				'action'      => [
 					'label' => __( 'See address on Connections', 'albert-ai-butler' ),
@@ -445,116 +447,6 @@ class Attention {
 				'dismissible' => true,
 			],
 		];
-	}
-
-	/**
-	 * Why `wp_http_validate_url()` refuses an address, in words an owner can act on.
-	 *
-	 * Follows that function's checks in its order, as it says only whether,
-	 * never why. A refusal none of them explains, such as a character core
-	 * strips or a lookup that failed only then, gets a neutral reason rather
-	 * than a wrong one.
-	 *
-	 * @since 1.7.0
-	 *
-	 * @param string $url The rejected address.
-	 *
-	 * @return string
-	 */
-	public static function external_url_problem( string $url ): string {
-		if ( ! preg_match( '#^https?://#i', $url ) ) {
-			return __( 'it doesn\'t start with http:// or https://', 'albert-ai-butler' );
-		}
-
-		$parts = wp_parse_url( $url );
-
-		if ( ! is_array( $parts ) ) {
-			// PHP refuses an address with a port out of range or not a number.
-			$authority = (string) preg_replace( '#^https?://([^/?\#]*).*$#is', '$1', $url );
-			$authority = substr( (string) strrchr( '@' . $authority, '@' ), 1 );
-
-			if ( preg_match( '#:([^:\]]*)$#', $authority, $port ) && ! self::is_port_number( $port[1] ) ) {
-				return __( 'its port is not a valid port number', 'albert-ai-butler' );
-			}
-
-			return __( 'it is not a complete web address', 'albert-ai-butler' );
-		}
-
-		$host = (string) ( $parts['host'] ?? '' );
-
-		if ( $host === '' ) {
-			return __( 'it has no host name', 'albert-ai-butler' );
-		}
-
-		if ( isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
-			return __( 'it contains a user name or password', 'albert-ai-butler' );
-		}
-
-		if ( str_starts_with( $host, '[' ) ) {
-			return __( 'it is an IPv6 address', 'albert-ai-butler' );
-		}
-
-		if ( strpbrk( $host, ':#?[]' ) !== false ) {
-			return __( 'its host name contains a character a host name can\'t have', 'albert-ai-butler' );
-		}
-
-		$home      = wp_parse_url( (string) get_option( 'home' ) );
-		$same_host = is_array( $home ) && strtolower( (string) ( $home['host'] ?? '' ) ) === strtolower( $host );
-
-		if ( ! $same_host ) {
-			$name = trim( $host, '.' );
-			$ip   = filter_var( $name, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) ? $name : gethostbyname( $name );
-
-			if ( $ip === $name && ! filter_var( $name, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) ) {
-				return __( 'this server can\'t look up its host name', 'albert-ai-butler' );
-			}
-
-			// Core's own range check, on the address alone.
-			if ( wp_http_validate_url( 'http://' . $ip . '/' ) === false ) {
-				return __( 'its host name points to a private or local network address', 'albert-ai-butler' );
-			}
-		}
-
-		$port = (int) ( $parts['port'] ?? 0 );
-
-		if ( $port !== 0 && ! in_array( $port, self::allowed_ports( $url ), true )
-			&& ! ( $same_host && (int) ( $home['port'] ?? 0 ) === $port ) ) {
-			/* translators: %d: the port number in the address. */
-			return sprintf( __( 'it uses port %d', 'albert-ai-butler' ), $port );
-		}
-
-		return __( 'WordPress does not accept it as a safe web address', 'albert-ai-butler' );
-	}
-
-	/**
-	 * The ports WordPress accepts for an address, after `http_allowed_safe_ports`.
-	 *
-	 * @since 1.7.0
-	 *
-	 * @param string $url The address.
-	 *
-	 * @return array<int, int>
-	 */
-	private static function allowed_ports( string $url ): array {
-		$host = (string) wp_parse_url( $url, PHP_URL_HOST );
-
-		/** This filter is documented in wp-includes/http.php */
-		$ports = apply_filters( 'http_allowed_safe_ports', [ 80, 443, 8080 ], $host, $url );
-
-		return is_array( $ports ) ? array_values( array_filter( $ports, 'is_int' ) ) : [];
-	}
-
-	/**
-	 * Whether the text is a port PHP accepts: a number from 0 to 65535.
-	 *
-	 * @since 1.7.0
-	 *
-	 * @param string $port The text after the colon.
-	 *
-	 * @return bool
-	 */
-	private static function is_port_number( string $port ): bool {
-		return ctype_digit( $port ) && (int) $port <= 65535;
 	}
 
 	/**

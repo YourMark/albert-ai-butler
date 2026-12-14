@@ -56,18 +56,16 @@
 	color: var(--albert-color-text);
 }
 
-/* Every count is a way into its list: the summary's own size and line, the
-   link colour throughout, its number included. */
-.albert-abilities__summary-link {
-	/* A 24px target, also when the line wraps (WCAG 2.5.8). */
+/* Every count is a way into its list: the summary's own size and line, in the
+   text colour with an underline, its number included. The accent is under
+   4.5:1 on the admin's grey in most colour schemes. Inline-block, so it is a
+   24px target also when the line wraps (WCAG 2.5.8). */
+.albert-abilities__summary-link,
+.albert-abilities__summary-link:hover {
 	display: inline-block;
 	line-height: 24px;
-	color: var(--albert-color-accent);
+	color: var(--albert-color-text);
 	text-underline-offset: 2px;
-}
-
-.albert-abilities__summary .albert-abilities__summary-link strong {
-	color: inherit;
 }
 
 /* The list showing now: a link without href, so plain text. */
@@ -990,8 +988,13 @@ code.albert-flyin__card-value {
  * slips out to the side and fades, then the rows below close the gap. Rows
  * that only move are not cross-faded, and the page itself does not animate.
  * Scoped to the class the script sets on <html> for that transition only, so
- * WordPress's own page transitions are left alone.
+ * WordPress's own page transitions are left alone. The overlay lets clicks
+ * through to the page underneath.
  */
+html.albert-row-transition::view-transition {
+	pointer-events: none;
+}
+
 html.albert-row-transition::view-transition-group(root),
 html.albert-row-transition::view-transition-old(root),
 html.albert-row-transition::view-transition-new(root),
@@ -1113,4 +1116,14 @@ html.albert-row-transition::view-transition-old(albert-snackbar) {
 
 html[dir="rtl"] {
 	--albert-row-leave-shift: 24px;
+}
+
+/* The script skips the transition under reduced motion; a second guard. */
+@media (prefers-reduced-motion: reduce) {
+
+	html.albert-row-transition::view-transition-group(*),
+	html.albert-row-transition::view-transition-old(*),
+	html.albert-row-transition::view-transition-new(*) {
+		animation: none !important;
+	}
 }

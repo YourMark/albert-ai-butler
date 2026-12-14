@@ -33,7 +33,7 @@ final class Dismissed {
 	 * @since 1.7.0
 	 * @var string
 	 */
-	public const OPTION = 'albert_ignored_attention';
+	public const OPTION = 'albert_dismissed_attention_site';
 
 	/**
 	 * Option holding pre-1.7.0 dismissals as `item id => dismissed at`, until each is adopted.
@@ -41,7 +41,7 @@ final class Dismissed {
 	 * @since 1.7.0
 	 * @var string
 	 */
-	public const LEGACY_OPTION = 'albert_ignored_attention_legacy';
+	public const LEGACY_OPTION = 'albert_dismissed_attention_legacy';
 
 	/**
 	 * How long a pre-1.7.0 dismissal held, in days.
