@@ -62,6 +62,7 @@ class ConnectionGuard implements Hookable {
 		'albert_abilities_saved',
 		'albert_known_abilities',
 		'albert_abilities_to_review',
+		'albert_abilities_review_latest',
 		'albert_context',
 		'albert_allowed_user_expiry_days',
 		'albert_connection_never_used_days',
