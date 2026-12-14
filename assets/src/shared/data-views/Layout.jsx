@@ -40,6 +40,22 @@ function FieldValue( { field, item } ) {
 }
 
 /**
+ * The fields that render something for this row, each with its value.
+ *
+ * Grid and list label every value, so a field that renders nothing (such as an
+ * action shown only on some rows) would leave a label with an empty value.
+ *
+ * @param {Array}  fields Normalised fields.
+ * @param {Object} item   Row.
+ * @return {Array} `[ field, value ]` pairs.
+ */
+function renderedFields( fields, item ) {
+	return fields
+		.map( ( field ) => [ field, FieldValue( { field, item } ) ] )
+		.filter( ( [ , value ] ) => value !== null && value !== undefined );
+}
+
+/**
  * The row's open button around `children`, or `children` alone when the row
  * does not open.
  *
@@ -426,6 +442,7 @@ function Grid() {
 		<ul className="albert-data-grid" role="list">
 			{ data.map( ( item ) => {
 				const id = getItemId( item );
+				const values = renderedFields( regular, item );
 				return (
 					<li
 						key={ id }
@@ -465,20 +482,15 @@ function Grid() {
 									}
 								/>
 							</div>
-							{ regular.length > 0 && (
+							{ values.length > 0 && (
 								<dl className="albert-data-grid__fields">
-									{ regular.map( ( field ) => (
+									{ values.map( ( [ field, value ] ) => (
 										<div
 											key={ field.id }
 											className="albert-data-grid__field"
 										>
 											<dt>{ field.label }</dt>
-											<dd>
-												<FieldValue
-													field={ field }
-													item={ item }
-												/>
-											</dd>
+											<dd>{ value }</dd>
 										</div>
 									) ) }
 								</dl>
@@ -504,37 +516,35 @@ function List() {
 	return (
 		// eslint-disable-next-line jsx-a11y/no-redundant-roles
 		<ul className="albert-data-list" role="list">
-			{ data.map( ( item ) => (
-				<li
-					key={ getItemId( item ) }
-					className="albert-data-list__item"
-					data-item-id={ getItemId( item ) }
-				>
-					<article className="albert-data-list__row">
-						<Title item={ item } />
-						{ shown.length > 0 && (
-							<dl className="albert-data-list__fields">
-								{ shown.map( ( field ) => (
-									<div
-										key={ field.id }
-										className="albert-data-list__field"
-									>
-										<dt className="screen-reader-text">
-											{ field.label }
-										</dt>
-										<dd>
-											<FieldValue
-												field={ field }
-												item={ item }
-											/>
-										</dd>
-									</div>
-								) ) }
-							</dl>
-						) }
-					</article>
-				</li>
-			) ) }
+			{ data.map( ( item ) => {
+				const values = renderedFields( shown, item );
+				return (
+					<li
+						key={ getItemId( item ) }
+						className="albert-data-list__item"
+						data-item-id={ getItemId( item ) }
+					>
+						<article className="albert-data-list__row">
+							<Title item={ item } />
+							{ values.length > 0 && (
+								<dl className="albert-data-list__fields">
+									{ values.map( ( [ field, value ] ) => (
+										<div
+											key={ field.id }
+											className="albert-data-list__field"
+										>
+											<dt className="screen-reader-text">
+												{ field.label }
+											</dt>
+											<dd>{ value }</dd>
+										</div>
+									) ) }
+								</dl>
+							) }
+						</article>
+					</li>
+				);
+			} ) }
 		</ul>
 	);
 }

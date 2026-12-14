@@ -78,6 +78,7 @@ class AttentionTest extends TestCase {
 	 */
 	public function test_dismissing_abilities_to_review_keeps_them_on_the_list(): void {
 		update_option( AbilityReview::OPTION, [ 'albert/view-site-health' => 1000 ] );
+		update_option( AbilityReview::LATEST_OPTION, 1000 );
 
 		$items = array_column( ( new Attention() )->items( 1 ), null, 'id' );
 		$item  = $items['abilities-to-review'] ?? null;
