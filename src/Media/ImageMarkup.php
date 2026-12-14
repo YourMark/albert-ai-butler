@@ -149,7 +149,10 @@ class ImageMarkup {
 	 * Set the alt text of one image in a parsed block.
 	 *
 	 * Only that `<img>` changes, plus what the block keeps about it in its
-	 * comment. The caller checked with {@see self::find()} that it is there.
+	 * comment. A value that is already right stays as written, so sending the
+	 * current alt text changes nothing: rewritten, `'` would become `&apos;`
+	 * and a comment key would move. The caller checked with {@see self::find()}
+	 * that the image is there.
 	 *
 	 * @param array<string, mixed> $block         Parsed block, as `parse_blocks()` returns it.
 	 * @param int                  $attachment_id The media file.
@@ -164,8 +167,8 @@ class ImageMarkup {
 		$attributes = (array) ( $block['attrs'] ?? [] );
 		$own        = self::is_own( $name, $attributes, $attachment_id );
 		$declared   = (array) ( $name === null ? [] : \WP_Block_Type_Registry::get_instance()->get_registered( $name )?->attributes );
-		// Other blocks' save() writes no role, and the editor would call the block invalid.
-		$has_role = $name === null || $name === 'core/html' || isset( $declared['isDecorative'] );
+		// Other blocks' save() writes no role; the Image block writes it from isDecorative, kept only for its own image.
+		$has_role = $name === null || $name === 'core/html' || ( $own && isset( $declared['isDecorative'] ) );
 		$seen     = 0;
 
 		foreach ( $block['innerContent'] as $index => $chunk ) {
@@ -179,10 +182,13 @@ class ImageMarkup {
 					continue;
 				}
 
-				$tags->set_attribute( 'alt', $alt );
-				if ( $alt !== '' && in_array( $tags->get_attribute( 'role' ), [ 'none', 'presentation' ], true ) ) {
+				if ( $tags->get_attribute( 'alt' ) !== $alt ) {
+					$tags->set_attribute( 'alt', $alt );
+				}
+				$no_role = in_array( $tags->get_attribute( 'role' ), [ 'none', 'presentation' ], true );
+				if ( $alt !== '' && $no_role ) {
 					$tags->remove_attribute( 'role' );
-				} elseif ( $alt === '' && $has_role ) {
+				} elseif ( $alt === '' && $has_role && ! $no_role ) {
 					$tags->set_attribute( 'role', 'none' );
 				}
 				break;
@@ -193,15 +199,20 @@ class ImageMarkup {
 
 		if ( $own ) {
 			// Cover keeps its alt in the comment; where it is read from the markup, a copy there only goes stale.
-			unset( $attributes['alt'], $attributes['mediaAlt'], $attributes['isDecorative'] );
+			unset( $attributes['mediaAlt'] );
 			if ( $alt !== '' && isset( $declared['alt'] ) && ! isset( $declared['alt']['source'] ) ) {
 				$attributes['alt'] = $alt;
+			} else {
+				unset( $attributes['alt'] );
 			}
-			if ( $alt === '' && isset( $declared['isDecorative'] ) ) {
-				$attributes['isDecorative'] = true;
-			}
-			$block['attrs'] = $attributes;
 		}
+		// The flag and role="none" go together: save() writes the role from the flag.
+		if ( $alt === '' && $own && isset( $declared['isDecorative'] ) ) {
+			$attributes['isDecorative'] = true;
+		} elseif ( $alt !== '' || $own ) {
+			unset( $attributes['isDecorative'] );
+		}
+		$block['attrs'] = $attributes;
 
 		return $block;
 	}
