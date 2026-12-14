@@ -582,7 +582,7 @@ code.albert-flyin__card-value {
 .albert-abilities__bulkbar {
 	background: var(--albert-color-accent-surface);
 	border-bottom: 1px solid var(--albert-color-border);
-	padding: 6px 12px;
+	padding: 6px var(--albert-card-padding);
 }
 
 /* Permissions section — Free default. Mirrors Premium's Capability/Custom

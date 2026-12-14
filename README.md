@@ -208,6 +208,7 @@ Website: https://yourmark.nl
 
 - Assistants can connect on servers whose OpenSSL has no default configuration file, such as Local and many Windows setups. Before, sign-in failed with "Invalid key supplied".
 - Another plugin's ability that declares its options in a common shorthand no longer stops Albert from working on the Balanced privacy setting.
+- On the Abilities screen the toolbar, the selection bar, the rows and the footer start on one line, in every layout.
 - Searching users by the administrator role no longer waits for approval in safe mode. A search only finds people; it gives nobody a role.
 - When the server cannot create the keys that sign sign-ins at all, administrators see why on Albert's screens and the Plugins screen, and the sign-in window says so instead of showing a library error.
 - Assistants can connect to a site in a subdirectory, such as example.com/shop/, when the main site on that domain also runs Albert. Update Albert on the main site, then connect the assistant again.
