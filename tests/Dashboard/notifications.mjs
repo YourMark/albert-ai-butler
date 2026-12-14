@@ -596,7 +596,7 @@ try {
 			const status = '.albert-setupdone--problem';
 			assert.equal(
 				( await text( tab, `${ status } h2` ) ).trim(),
-				"New assistants can't connect: the connection limit is reached"
+				"Problem: New assistants can't connect: the connection limit is reached"
 			);
 			assert.equal(
 				await count( tab, `${ status } a, ${ status } button` ),

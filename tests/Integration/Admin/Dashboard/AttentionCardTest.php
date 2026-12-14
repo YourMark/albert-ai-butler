@@ -299,7 +299,8 @@ class AttentionCardTest extends TestCase {
 		$section = $this->only( $xpath, '//section' );
 		$heading = $this->only( $xpath, '//h2' );
 
-		$this->assertSame( 'New assistants can\'t connect: the connection limit is reached', $this->content( $heading ) );
+		$this->assertSame( 'Problem: New assistants can\'t connect: the connection limit is reached', $this->content( $heading ) );
+		$this->assertSame( 'Problem:', $this->text( $xpath, '//h2/*[@class="screen-reader-text"]' ) );
 		$this->assertSame( $heading->getAttribute( 'id' ), $section->getAttribute( 'aria-labelledby' ) );
 		$this->assertSame( 'true', $this->only( $xpath, '//*[@class="albert-setupdone__icon"]/svg' )->getAttribute( 'aria-hidden' ) );
 		$this->assertStringNotContainsString( 'This site allows', $section->textContent, 'No explanation: the card below has it.' ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM property.
