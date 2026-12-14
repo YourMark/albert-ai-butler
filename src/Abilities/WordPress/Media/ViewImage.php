@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 use Albert\Abstracts\BaseAbility;
 use Albert\Core\Annotations;
+use Albert\Media\StrippingImagickEditor;
 use WP_Error;
 
 /**
@@ -45,6 +46,13 @@ class ViewImage extends BaseAbility {
 	private const MIN_READY_SIDE = 600;
 
 	/**
+	 * Above this many bytes a PNG or WebP is sent as JPEG instead: a photo kept as PNG is large.
+	 *
+	 * @since 1.7.0
+	 */
+	private const MAX_BYTES = 1048576;
+
+	/**
 	 * Constructor.
 	 *
 	 * @since 1.7.0
@@ -52,20 +60,21 @@ class ViewImage extends BaseAbility {
 	public function __construct() {
 		$this->id          = 'albert/view-image';
 		$this->label       = __( 'View Image', 'albert-ai-butler' );
-		$this->description = __( 'See an image from the media library: returns the picture itself, at most 1024 pixels on its longest side, so you can describe what it shows. The picture goes to the assistant\'s provider, and privacy mode cannot mask what is in it.', 'albert-ai-butler' );
+		$this->description = __( 'See an image from the media library: returns the picture itself, at most 1024 pixels on its longest side, so you can describe what it shows. The picture goes to the assistant\'s provider as it is, people in it included: privacy mode cannot mask what is in it. Camera data such as a location is removed.', 'albert-ai-butler' );
 		$this->category    = 'content';
 		$this->group       = 'media';
 
 		$this->input_schema = [
-			'type'       => 'object',
-			'properties' => [
+			'type'                 => 'object',
+			'properties'           => [
 				'id' => [
 					'type'        => 'integer',
 					'minimum'     => 1,
 					'description' => 'The media ID of the image.',
 				],
 			],
-			'required'   => [ 'id' ],
+			'required'             => [ 'id' ],
+			'additionalProperties' => false,
 		];
 
 		// The bytes are for the assistant only, never for activity logs.
@@ -84,10 +93,10 @@ class ViewImage extends BaseAbility {
 	}
 
 	/**
-	 * Return the image at most MAX_SIDE pixels on its longest side.
+	 * Return the image at most MAX_SIDE pixels on its longest side, re-encoded without metadata.
 	 *
-	 * A size WordPress already made is sent as it is; only when none fits is the
-	 * original converted.
+	 * A size WordPress already made is the source when it is large enough;
+	 * otherwise the original is converted.
 	 *
 	 * @param array<string, mixed> $args Input parameters.
 	 *
@@ -111,24 +120,32 @@ class ViewImage extends BaseAbility {
 			return new WP_Error( 'albert_not_an_image', __( 'This media file is not an image this site can open, such as a photo or a PNG. Ask the person what it shows.', 'albert-ai-butler' ) );
 		}
 
-		$ready = $this->ready_size( $media_id, $file );
-		if ( $ready !== null && $ready['side'] >= self::MIN_READY_SIDE ) {
-			return $this->result( $ready['path'], $ready['mime'] );
+		$detected = wp_get_image_mime( $file );
+		$original = [
+			'path' => $file,
+			'mime' => is_string( $detected ) ? $detected : $media->post_mime_type,
+		];
+		$ready    = $this->ready_size( $media_id, $file );
+		$sources  = $ready !== null && $ready['side'] >= self::MIN_READY_SIDE ? [ $ready, $original ] : [ $original, $ready ];
+		$error    = null;
+
+		foreach ( array_filter( $sources ) as $source ) {
+			$sent = $this->encode( $source['path'], $source['mime'] );
+			if ( ! is_wp_error( $sent ) ) {
+				return $sent;
+			}
+			// The original's error says what is wrong with the image itself.
+			$error = $source === $original || $error === null ? $sent : $error;
 		}
 
-		$converted = $this->convert( $file, $media->post_mime_type );
-		if ( is_wp_error( $converted ) && $ready !== null ) {
-			return $this->result( $ready['path'], $ready['mime'] );
-		}
-
-		return $converted;
+		return $error;
 	}
 
 	/**
 	 * The largest size WordPress made that fits MAX_SIDE, in a format assistants accept.
 	 *
-	 * The original is never sent as it is: it can carry camera data such as a
-	 * location, which the made sizes leave out.
+	 * The metadata is not trusted for the path or the format: only a file in
+	 * the original's folder counts, and its bytes decide its type.
 	 *
 	 * @param int    $media_id The attachment.
 	 * @param string $file     Path of the original.
@@ -143,16 +160,21 @@ class ViewImage extends BaseAbility {
 
 		foreach ( $sizes as $size ) {
 			$side = max( (int) ( $size['width'] ?? 0 ), (int) ( $size['height'] ?? 0 ) );
-			$mime = (string) ( $size['mime-type'] ?? '' );
-			$path = path_join( dirname( $file ), (string) ( $size['file'] ?? '' ) );
+			$name = wp_basename( (string) ( $size['file'] ?? '' ) );
+			$path = path_join( dirname( $file ), $name );
 
-			if ( $side > self::MAX_SIDE || ! in_array( $mime, self::ACCEPTED, true ) || ( $best !== null && $side <= $best['side'] ) || ! is_readable( $path ) ) {
+			if ( $name === '' || $side > self::MAX_SIDE || ( $best !== null && $side <= $best['side'] ) || ! is_file( $path ) ) {
+				continue;
+			}
+
+			$mime = wp_get_image_mime( $path );
+			if ( ! in_array( $mime, self::ACCEPTED, true ) ) {
 				continue;
 			}
 
 			$best = [
 				'path' => $path,
-				'mime' => $mime,
+				'mime' => (string) $mime,
 				'side' => $side,
 			];
 		}
@@ -161,22 +183,46 @@ class ViewImage extends BaseAbility {
 	}
 
 	/**
-	 * Convert the original to an accepted format, scaled to fit MAX_SIDE.
+	 * Re-encode an image in an accepted format, upright, scaled to fit MAX_SIDE, without metadata.
 	 *
-	 * The site's output-format filter is held off for this one save: it may turn
-	 * the copy into AVIF, which assistants cannot read.
+	 * Only GD and {@see StrippingImagickEditor} are offered: GD writes no
+	 * metadata, and Imagick keeps EXIF, IPTC and XMP unless stripped. The
+	 * site's output-format filter is held off: it may turn the copy into AVIF,
+	 * which assistants cannot read.
 	 *
-	 * @param string $file The original.
-	 * @param string $mime The original's MIME type.
+	 * @param string $file The image.
+	 * @param string $mime Its MIME type.
 	 *
 	 * @return array<string, mixed>|WP_Error
 	 * @since 1.7.0
 	 */
-	private function convert( string $file, string $mime ): array|WP_Error {
-		$editor = wp_get_image_editor( $file );
+	private function encode( string $file, string $mime ): array|WP_Error {
+		$stripping = static function ( $editors ): array {
+			$offered = [];
+			foreach ( (array) $editors as $editor ) {
+				if ( $editor === 'WP_Image_Editor_Imagick' ) {
+					$offered[] = StrippingImagickEditor::class;
+				} elseif ( is_string( $editor ) && is_a( $editor, 'WP_Image_Editor_GD', true ) ) {
+					$offered[] = $editor;
+				}
+			}
+
+			return $offered;
+		};
+
+		add_filter( 'wp_image_editors', $stripping, PHP_INT_MAX );
+		try {
+			$editor = wp_get_image_editor( $file );
+		} finally {
+			remove_filter( 'wp_image_editors', $stripping, PHP_INT_MAX );
+		}
+
 		if ( is_wp_error( $editor ) ) {
 			return $this->unreadable_format( $mime );
 		}
+
+		// Stripping removes the orientation tag, so turn the pixels first.
+		$editor->maybe_exif_rotate();
 
 		$size = $editor->get_size();
 		if ( $size['width'] > self::MAX_SIDE || $size['height'] > self::MAX_SIDE ) {
@@ -186,21 +232,22 @@ class ViewImage extends BaseAbility {
 			}
 		}
 
-		$target = in_array( $mime, self::ACCEPTED, true ) ? $mime : 'image/jpeg';
-		$keep   = static fn(): array => [];
-
-		add_filter( 'image_editor_output_format', $keep, PHP_INT_MAX );
-		try {
-			$saved = $editor->save( get_temp_dir() . 'albert-view-image-' . wp_generate_password( 12, false ), $target );
-		} finally {
-			remove_filter( 'image_editor_output_format', $keep, PHP_INT_MAX );
+		if ( $editor instanceof StrippingImagickEditor && ! $editor->strip_metadata() ) {
+			return new WP_Error( 'albert_image_not_prepared', __( 'The image could not be prepared for you. Ask the person what it shows.', 'albert-ai-butler' ) );
 		}
 
-		if ( is_wp_error( $saved ) || ! in_array( $saved['mime-type'] ?? '', self::ACCEPTED, true ) ) {
+		$target = in_array( $mime, self::ACCEPTED, true ) && $editor->supports_mime_type( $mime ) ? $mime : 'image/jpeg';
+		$saved  = $this->save( $editor, $target );
+
+		// A photo kept as PNG, or a WebP this site cannot write, goes as JPEG.
+		if ( $target !== 'image/jpeg' && ( is_wp_error( $saved ) || (int) filesize( $saved['path'] ) > self::MAX_BYTES ) ) {
 			if ( ! is_wp_error( $saved ) ) {
 				wp_delete_file( $saved['path'] );
 			}
+			$saved = $this->save( $editor, 'image/jpeg' );
+		}
 
+		if ( is_wp_error( $saved ) ) {
 			return $this->unreadable_format( $mime );
 		}
 
@@ -209,6 +256,42 @@ class ViewImage extends BaseAbility {
 		} finally {
 			wp_delete_file( $saved['path'] );
 		}
+	}
+
+	/**
+	 * Save the editor's image to a temporary file, with the site's output-format filter held off.
+	 *
+	 * @param \WP_Image_Editor $editor The image.
+	 * @param string           $mime   The format to write.
+	 *
+	 * @return array{path: string, mime-type: string}|WP_Error
+	 * @since 1.7.0
+	 */
+	private function save( \WP_Image_Editor $editor, string $mime ): array|WP_Error {
+		$keep = static fn(): array => [];
+
+		add_filter( 'image_editor_output_format', $keep, PHP_INT_MAX );
+		try {
+			$saved = $editor->save( get_temp_dir() . 'albert-view-image-' . wp_generate_password( 12, false ), $mime );
+		} finally {
+			remove_filter( 'image_editor_output_format', $keep, PHP_INT_MAX );
+		}
+
+		if ( is_wp_error( $saved ) ) {
+			return $saved;
+		}
+
+		$written = wp_get_image_mime( $saved['path'] );
+		if ( ! in_array( $written, self::ACCEPTED, true ) ) {
+			wp_delete_file( $saved['path'] );
+
+			return new WP_Error( 'albert_image_format', 'Not written in an accepted format.' );
+		}
+
+		return [
+			'path'      => $saved['path'],
+			'mime-type' => (string) $written,
+		];
 	}
 
 	/**
