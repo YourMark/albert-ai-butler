@@ -636,7 +636,7 @@ code.albert-flyin__card-value {
    the bulk actions, never both. Neutral, so the warning icon and the selected
    rows' tint are the only colour in it. */
 .albert-abilities__bar {
-	padding: 10px var(--albert-space-400);
+	padding: 10px var(--albert-card-padding);
 	border-block-end: 1px solid var(--albert-color-border-subtle);
 	background: var(--albert-color-surface-sunken);
 }
