@@ -1010,7 +1010,7 @@ class Connections implements Hookable {
 	 * The same in every state. Moving it below the lists once something is
 	 * connected made the screen rearrange itself between visits.
 	 *
-	 * @param string                              $endpoint       The MCP endpoint URL.
+	 * @param string                                              $endpoint       The MCP endpoint URL.
 	 * @param array{state: string, value: string, reason: string} $external_state External-URL filter state.
 	 *
 	 * @return void

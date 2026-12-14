@@ -127,7 +127,7 @@ class AbilityReviewTest extends TestCase {
 	 * @return void
 	 */
 	public function test_restore_puts_back_only_valid_entries(): void {
-		$GLOBALS['albert_test_abilities']                            = [
+		$GLOBALS['albert_test_abilities']                         = [
 			new ReviewAbilityDouble( 'albert/create-post' ),
 			new ReviewAbilityDouble( 'albert/find-posts' ),
 			new ReviewAbilityDouble( 'albert/delete-post' ),
