@@ -301,10 +301,11 @@ class Attention {
 	 * @return array<int, array<string, mixed>>
 	 */
 	private function deprecated_abilities(): array {
+		// On a network a per-user deprecation differs between administrators, so it is left out, as Switch leaves it out.
 		$deprecations = array_filter(
 			Deprecations::active( true ),
-			static fn( string $id ): bool => AbilitiesState::is_enabled( $id ),
-			ARRAY_FILTER_USE_KEY
+			static fn( Deprecation $deprecation, string $id ): bool => AbilitiesState::is_enabled( $id ) && ! ( $deprecation->per_user && is_multisite() ),
+			ARRAY_FILTER_USE_BOTH
 		);
 		$count        = count( $deprecations );
 
