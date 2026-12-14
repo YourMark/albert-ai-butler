@@ -118,6 +118,11 @@ jest.mock( '@wordpress/components', () => {
 } );
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+// Icons::get( 'attention' ), as AbilitiesPage puts it on the page.
+window.albertAbilities = {
+	warningIcon:
+		'<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"></svg>',
+};
 window.CSS ??= { escape: ( value ) => value };
 // Reduced motion: a review updates at once, without a view transition.
 window.matchMedia = ( query ) => ( {
