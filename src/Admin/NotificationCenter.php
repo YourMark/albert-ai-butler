@@ -287,8 +287,6 @@ class NotificationCenter implements Hookable {
 			wp_send_json_error( [ 'code' => 'missing' ], 400 );
 		}
 
-		self::flush();
-
 		foreach ( ( new Attention() )->items() as $item ) {
 			if ( (string) ( $item['id'] ?? '' ) !== $id ) {
 				continue;
