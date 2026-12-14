@@ -36,6 +36,17 @@ class AbilityReview {
 	public const OPTION = 'albert_abilities_to_review';
 
 	/**
+	 * Option holding the Unix time of the latest arrival on the list.
+	 *
+	 * Kept apart from the list so it does not fall back when the newest entry
+	 * is reviewed, which would bring back a dismissed notice.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
+	public const LATEST_OPTION = 'albert_abilities_review_latest';
+
+	/**
 	 * Query arg that filters the Abilities screen on review state.
 	 *
 	 * @since 1.7.0
@@ -107,7 +118,14 @@ class AbilityReview {
 	public static function notice_id( string $place ): string {
 		$pending = self::registered();
 
-		return $pending === [] ? '' : 'abilities-to-review-' . $place . ':' . max( $pending );
+		if ( $pending === [] ) {
+			return '';
+		}
+
+		// A list written before this option existed falls back to its own times.
+		$latest = (int) get_option( self::LATEST_OPTION, 0 );
+
+		return 'abilities-to-review-' . $place . ':' . ( $latest > 0 ? $latest : max( $pending ) );
 	}
 
 	/**
@@ -145,12 +163,14 @@ class AbilityReview {
 
 		if ( $changed ) {
 			update_option( self::OPTION, $pending, false );
+			update_option( self::LATEST_OPTION, $now, false );
 		}
 	}
 
 	/**
 	 * Put reviewed abilities back on the list with their original first-seen
-	 * time, to undo a review. Only registered abilities, and never a time in the future.
+	 * time, to undo a review. Only registered abilities that are still switched
+	 * off, so a listed ability is always off, and never a time in the future.
 	 *
 	 * @param array<string, int> $entries Ability ID => Unix time first seen.
 	 *
@@ -160,13 +180,14 @@ class AbilityReview {
 	public static function restore( array $entries ): int {
 		$pending  = self::pending();
 		$known    = AbilitiesRegistry::get_all_raw();
+		$disabled = array_flip( AbilitiesState::disabled() );
 		$now      = time();
 		$restored = 0;
 
 		foreach ( $entries as $id => $seen ) {
 			$id   = (string) $id;
 			$seen = (int) $seen;
-			if ( isset( $known[ $id ] ) && ! isset( $pending[ $id ] ) && $seen > 0 && $seen <= $now ) {
+			if ( isset( $known[ $id ], $disabled[ $id ] ) && ! isset( $pending[ $id ] ) && $seen > 0 && $seen <= $now ) {
 				$pending[ $id ] = $seen;
 				++$restored;
 			}

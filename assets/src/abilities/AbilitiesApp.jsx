@@ -1,17 +1,21 @@
 /**
- * Abilities (DataViews) admin app.
+ * Abilities admin app.
  *
- * Renders the registered abilities as a DataViews table/grid with search,
- * filters, sort, density, layout switch, pagination, and an in-row enabled
- * toggle. Data is loaded once over REST and filtered/sorted/paginated
+ * Renders the registered abilities as a table, grid or list (see
+ * ../shared/data-views) with search, filters, sort, density, layout switch,
+ * pagination, and an in-row enabled toggle. Data is loaded once over REST and filtered/sorted/paginated
  * client-side via filterSortAndPaginate. Clicking an ability opens the detail
  * fly-in (FlyInPanel); rows can be bulk enabled/disabled from the selection
  * toolbar, and the header offers Enable all / Disable all.
  *
- * The accent follows the site's WordPress admin color scheme — DataViews and
- * wp-components read --wp-admin-theme-color, which we do not override.
+ * The accent follows the site's WordPress admin color scheme: the data views
+ * and wp-components read --wp-admin-theme-color, which we do not override.
  */
-import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
+import {
+	DataViews,
+	filterSortAndPaginate,
+	focusItem,
+} from '../shared/data-views';
 import {
 	Button,
 	Snackbar,
@@ -45,9 +49,8 @@ import ReviewNotice from './ReviewNotice';
 import { filterValue } from '../shared/ToolbarControls';
 import InfoPopover from '../shared/InfoPopover';
 
-// The row's open button, in DataViews and in Albert's own table.
-const TITLE_BUTTONS =
-	'.dataviews-title-field--clickable, .albert-data-views__title-button';
+// The row's open button.
+const TITLE_BUTTONS = '.albert-data-views__title-button';
 
 const DEFAULT_VIEW = {
 	type: 'table',
@@ -198,6 +201,8 @@ export default function AbilitiesApp() {
 		( message, previous, toggled ) => {
 			const reviewed = previous.filter( ( row ) => row.isNew );
 			if ( reviewed.length === 0 ) {
+				// An older Undo would revert rows this change has moved on from.
+				setUndo( null );
 				return;
 			}
 			const revert = () => {
@@ -249,6 +254,13 @@ export default function AbilitiesApp() {
 	const onToggle = useCallback(
 		( item, enabled ) => {
 			setError( null );
+			if ( item.isNew ) {
+				// The row may leave the "New" list and take the focused switch with it.
+				focusAfterReview.current = dataRef.current.findIndex(
+					( row ) => row.id === item.id
+				);
+				reviewing.current = true;
+			}
 			setItems( ( prev ) =>
 				prev.map( ( row ) =>
 					row.id === item.id ? { ...row, enabled, isNew: false } : row
@@ -280,7 +292,8 @@ export default function AbilitiesApp() {
 					)
 				)
 				.catch( ( err ) => {
-					// Revert the optimistic change.
+					// Revert the optimistic change; its Undo has nothing to undo.
+					setUndo( null );
 					setItems( ( prev ) =>
 						prev.map( ( row ) =>
 							row.id === item.id
@@ -317,6 +330,7 @@ export default function AbilitiesApp() {
 			const reviewedCount = selectedItems.filter(
 				( item ) => item.isNew
 			).length;
+			reviewing.current = reviewedCount > 0;
 			offerUndo(
 				sprintf(
 					/* translators: %d: number of new abilities. */
@@ -559,7 +573,10 @@ export default function AbilitiesApp() {
 
 	const onClickItem = useCallback( ( item ) => setOpenId( item.id ), [] );
 
-	const onCloseFlyIn = useCallback( () => setOpenId( null ), [] );
+	const onCloseFlyIn = useCallback( () => {
+		setOpenId( null );
+		focusItem( openId );
+	}, [ openId ] );
 
 	const hasUndeclared = useMemo(
 		() => items.some( ( item ) => item.operation === 'undeclared' ),
@@ -594,7 +611,7 @@ export default function AbilitiesApp() {
 			 * load-bearing. Passed as a string because this is React 18, where
 			 * `inert` is not yet a known boolean prop.
 			 */ }
-			<header
+			<div
 				className="albert-page__header albert-abilities__header"
 				aria-hidden={ openItem ? true : undefined }
 				inert={ openItem ? '' : undefined }
@@ -629,7 +646,7 @@ export default function AbilitiesApp() {
 						</InfoPopover>
 					</p>
 				</div>
-			</header>
+			</div>
 
 			{ /*
 			 * Counts and the two bulk actions, on one full-width row directly

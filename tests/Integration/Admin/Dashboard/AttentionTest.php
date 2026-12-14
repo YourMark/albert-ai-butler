@@ -82,6 +82,7 @@ class AttentionTest extends TestCase {
 	 */
 	public function test_abilities_to_review_are_flagged_until_reviewed(): void {
 		update_option( AbilityReview::OPTION, [ 'albert/view-site-health' => 1000 ] );
+		update_option( AbilityReview::LATEST_OPTION, 1000 );
 
 		$first = AbilityReview::notice_id( 'dashboard' );
 		$items = array_column( ( new Attention() )->items( 1 ), null, 'id' );
@@ -102,13 +103,22 @@ class AttentionTest extends TestCase {
 				'albert/get-skill'        => 2000,
 			]
 		);
+		update_option( AbilityReview::LATEST_OPTION, 2000 );
 		$this->assertContains( AbilityReview::notice_id( 'dashboard' ), $this->item_ids() );
 
-		AbilityReview::mark_reviewed( [ 'albert/view-site-health', 'albert/get-skill' ] );
+		// Reviewing the newest arrival keeps a dismissed item dismissed.
+		$second = AbilityReview::notice_id( 'dashboard' );
+		Attention::dismiss( $second, 1 );
+		AbilityReview::mark_reviewed( [ 'albert/get-skill' ] );
+		$this->assertNotContains( $second, $this->item_ids() );
+		$this->assertNotContains( AbilityReview::notice_id( 'dashboard' ), $this->item_ids() );
+
+		AbilityReview::mark_reviewed( [ 'albert/view-site-health' ] );
 		$this->assertSame( '', AbilityReview::notice_id( 'dashboard' ) );
 
 		delete_user_meta( 1, Attention::DISMISSED_META );
 		delete_option( AbilityReview::OPTION );
+		delete_option( AbilityReview::LATEST_OPTION );
 	}
 
 	/**
