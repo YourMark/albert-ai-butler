@@ -246,7 +246,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * Albert's skills have a version number. When an update of Albert changes one, Needs your attention says which skill and what changed. A skill you edited says who edited it and when, and Compare shows your text beside Albert's with the differences marked.
 * Switch any skill on or off from the Skills list, and see a short reason when a skill cannot be used now. Each skill keeps a history of the versions you saved.
 * The Abilities screen shows the skills sent along with each ability, and lets you link or unlink your own skills there.
-* Skills reach your assistant right before it uses the abilities they are about: a short guide comes in full, a longer one, such as the menus and block editor guides, as a pointer to read it first.
+* Skills reach your assistant right before it uses the abilities they are about: a short guide comes in full, a longer one, such as the block editor guide, as a pointer to read it first.
 * **Native skills.** Assistants that support MCP skills, such as Claude Code, now list and load Albert's skills as their own. Every other assistant gets the same skills as before.
 * When a skill from your site contradicts a skill your assistant already has, it is told to do what you asked, or to ask you when the difference matters.
 * **Alt text for each place.** The same image can be decoration on one page, information on another and a link on a third. Your assistant now sees what surrounds the image in each place and gives each its own alt text, or marks it as decorative, without touching the rest of the page. A skill tells it how to choose, and to ask you what an image shows when it cannot look at it.
@@ -269,6 +269,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 **Fixes**
 
+* A block sent with an alignment it does not offer, such as a centred paragraph through `align`, is refused with the right way to centre text, instead of being saved as a block the editor reports as broken.
 * Assistants can connect on servers whose OpenSSL has no default configuration file, such as Local and many Windows setups. Before, sign-in failed with "Invalid key supplied".
 * Another plugin's ability that declares its options in a common shorthand no longer stops Albert from working on the Balanced privacy setting.
 * Searching users by the administrator role no longer waits for approval in safe mode. A search only finds people; it gives nobody a role.

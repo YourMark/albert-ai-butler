@@ -13,6 +13,7 @@ use Albert\Abstracts\BaseAbility;
 use Albert\Blocks\BlockTreeEditor;
 use Albert\Core\Annotations;
 use Albert\Media\ImageMarkup;
+use Albert\Media\MediaUsage;
 use WP_Error;
 use WP_Post;
 use WP_REST_Request;
@@ -47,7 +48,7 @@ class UpdateImageAlt extends BaseAbility {
 	public function __construct() {
 		$this->id          = 'albert/update-image-alt';
 		$this->label       = __( 'Update Image Alt', 'albert-ai-butler' );
-		$this->description = __( 'Set the alt text of images in a post, page or other content, each place on its own and nothing else changed; get the places from albert/view-media with "include_usage" first.', 'albert-ai-butler' );
+		$this->description = __( 'Set the alt text of images in a post, page or other content, each place on its own, leaving the other images and the text as they are; get the places from albert/view-media with "include_usage" first.', 'albert-ai-butler' );
 		$this->category    = 'content';
 		$this->group       = 'media';
 
@@ -197,8 +198,7 @@ class UpdateImageAlt extends BaseAbility {
 			);
 		}
 
-		$route = in_array( $post->post_type, [ 'wp_template', 'wp_template_part' ], true ) ? '' : rest_get_route_for_post( $post );
-		if ( $route === '' || ! post_type_supports( $post->post_type, 'editor' ) ) {
+		if ( ! MediaUsage::can_change( $post ) ) {
 			return new WP_Error(
 				'invalid_post_id',
 				__( 'Albert cannot change this kind of content. Tell the person where the image is, so they can change it in the editor.', 'albert-ai-butler' ),
@@ -206,6 +206,7 @@ class UpdateImageAlt extends BaseAbility {
 			);
 		}
 
+		$route  = rest_get_route_for_post( $post );
 		$tree   = array_values( parse_blocks( $post->post_content ) );
 		$before = $tree;
 		$done   = [];
@@ -300,7 +301,7 @@ class UpdateImageAlt extends BaseAbility {
 			);
 		}
 
-		if ( $name !== null && ! str_starts_with( $name, 'core/' ) ) {
+		if ( ! ImageMarkup::knows_block( $name ) ) {
 			return new WP_Error(
 				'invalid_path',
 				/* translators: %s: block name. */

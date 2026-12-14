@@ -60,6 +60,20 @@ class ImageMarkup {
 	}
 
 	/**
+	 * Whether Albert knows how this block keeps an image's alt text: core blocks and classic content.
+	 *
+	 * A plugin block may keep its own copy in the comment, which would no longer match.
+	 *
+	 * @param string|null $name Block name; null for classic content.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function knows_block( ?string $name ): bool {
+		return $name === null || str_starts_with( $name, 'core/' );
+	}
+
+	/**
 	 * Every image of one attachment in the markup, in order.
 	 *
 	 * @param string $html          The markup.
@@ -111,8 +125,8 @@ class ImageMarkup {
 				if ( ! $tags->is_tag_closer() ) {
 					$in_link = count( $links );
 					$links[] = [
-						'href' => (string) $tags->get_attribute( 'href' ),
-						'name' => (string) $tags->get_attribute( 'aria-label' ),
+						'href' => self::attribute( $tags, 'href' ),
+						'name' => self::attribute( $tags, 'aria-label' ),
 					];
 				}
 				continue;
@@ -122,9 +136,9 @@ class ImageMarkup {
 				continue;
 			}
 
-			$alt = trim( (string) $tags->get_attribute( 'alt' ) );
+			$alt = trim( self::attribute( $tags, 'alt' ) );
 			if ( self::matches( $tags, $attachment_id, $own, $seen_at === [] ) ) {
-				$seen_at[] = [ strlen( $text ), $alt, (string) $tags->get_attribute( 'role' ), $heading, $in_link ];
+				$seen_at[] = [ strlen( $text ), $alt, self::attribute( $tags, 'role' ), $heading, $in_link ];
 			} elseif ( $in_link !== null ) {
 				$links[ $in_link ]['name'] .= $alt;
 			}
@@ -149,7 +163,10 @@ class ImageMarkup {
 	 * Set the alt text of one image in a parsed block.
 	 *
 	 * Only that `<img>` changes, plus what the block keeps about it in its
-	 * comment. The caller checked with {@see self::find()} that it is there.
+	 * comment. A value that is already right stays as written, so sending the
+	 * current alt text changes nothing: rewritten, `'` would become `&apos;`
+	 * and a comment key would move. The caller checked with {@see self::find()}
+	 * that the image is there.
 	 *
 	 * @param array<string, mixed> $block         Parsed block, as `parse_blocks()` returns it.
 	 * @param int                  $attachment_id The media file.
@@ -164,8 +181,8 @@ class ImageMarkup {
 		$attributes = (array) ( $block['attrs'] ?? [] );
 		$own        = self::is_own( $name, $attributes, $attachment_id );
 		$declared   = (array) ( $name === null ? [] : \WP_Block_Type_Registry::get_instance()->get_registered( $name )?->attributes );
-		// Other blocks' save() writes no role, and the editor would call the block invalid.
-		$has_role = $name === null || $name === 'core/html' || isset( $declared['isDecorative'] );
+		// Other blocks' save() writes no role; the Image block writes it from isDecorative, kept only for its own image.
+		$has_role = $name === null || $name === 'core/html' || ( $own && isset( $declared['isDecorative'] ) );
 		$seen     = 0;
 
 		foreach ( $block['innerContent'] as $index => $chunk ) {
@@ -179,10 +196,13 @@ class ImageMarkup {
 					continue;
 				}
 
-				$tags->set_attribute( 'alt', $alt );
-				if ( $alt !== '' && in_array( $tags->get_attribute( 'role' ), [ 'none', 'presentation' ], true ) ) {
+				if ( $tags->get_attribute( 'alt' ) !== $alt ) {
+					$tags->set_attribute( 'alt', $alt );
+				}
+				$no_role = in_array( $tags->get_attribute( 'role' ), [ 'none', 'presentation' ], true );
+				if ( $alt !== '' && $no_role ) {
 					$tags->remove_attribute( 'role' );
-				} elseif ( $alt === '' && $has_role ) {
+				} elseif ( $alt === '' && $has_role && ! $no_role ) {
 					$tags->set_attribute( 'role', 'none' );
 				}
 				break;
@@ -193,15 +213,20 @@ class ImageMarkup {
 
 		if ( $own ) {
 			// Cover keeps its alt in the comment; where it is read from the markup, a copy there only goes stale.
-			unset( $attributes['alt'], $attributes['mediaAlt'], $attributes['isDecorative'] );
+			unset( $attributes['mediaAlt'] );
 			if ( $alt !== '' && isset( $declared['alt'] ) && ! isset( $declared['alt']['source'] ) ) {
 				$attributes['alt'] = $alt;
+			} else {
+				unset( $attributes['alt'] );
 			}
-			if ( $alt === '' && isset( $declared['isDecorative'] ) ) {
-				$attributes['isDecorative'] = true;
-			}
-			$block['attrs'] = $attributes;
 		}
+		// The flag and role="none" go together: save() writes the role from the flag.
+		if ( $alt === '' && $own && isset( $declared['isDecorative'] ) ) {
+			$attributes['isDecorative'] = true;
+		} elseif ( $alt !== '' || $own ) {
+			unset( $attributes['isDecorative'] );
+		}
+		$block['attrs'] = $attributes;
 
 		return $block;
 	}
@@ -219,6 +244,21 @@ class ImageMarkup {
 	 */
 	private static function matches( WP_HTML_Tag_Processor $tags, int $attachment_id, bool $own, bool $first ): bool {
 		return $own ? $first : $tags->has_class( 'wp-image-' . $attachment_id ) === true;
+	}
+
+	/**
+	 * An attribute's text; a valueless one, such as `<img alt>`, is empty rather than "1".
+	 *
+	 * @param WP_HTML_Tag_Processor $tags Positioned on a tag.
+	 * @param string                $name The attribute.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	private static function attribute( WP_HTML_Tag_Processor $tags, string $name ): string {
+		$value = $tags->get_attribute( $name );
+
+		return is_string( $value ) ? $value : '';
 	}
 
 	/**

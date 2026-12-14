@@ -24,8 +24,8 @@ on a third. Never write one alt text and use it for every place.
 3. Leave an alt text that already does this. Write the others with `albert/update-image-alt`,
    the images of one post in one call.
 
-A place with a `note` shows the file without an `<img>` (a video, a cover background): it
-has no alt text to set.
+A place with a `note` cannot be changed with `albert/update-image-alt`; the note says why
+and what to tell the person.
 
 `kind: featured_image` has no alt text of its own: themes show the media library's, set with
 `albert/update-media`. That one is also only the start for new places; it changes no image
