@@ -489,6 +489,25 @@ if ( ! function_exists( 'update_option' ) ) {
 	}
 }
 
+if ( ! function_exists( 'delete_option' ) ) {
+	/**
+	 * Stub delete_option that removes from $GLOBALS['albert_test_options'].
+	 *
+	 * @param string $option Option name.
+	 *
+	 * @return bool Whether the option existed.
+	 */
+	function delete_option( string $option ): bool {
+		if ( ! isset( $GLOBALS['albert_test_options'][ $option ] ) ) {
+			return false;
+		}
+
+		unset( $GLOBALS['albert_test_options'][ $option ] );
+
+		return true;
+	}
+}
+
 if ( ! function_exists( 'set_transient' ) ) {
 	/**
 	 * Stub set_transient that writes to $GLOBALS['albert_test_transients'].
