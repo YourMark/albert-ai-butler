@@ -163,6 +163,62 @@ class ViewImageMcpTest extends TestCase {
 	}
 
 	/**
+	 * A switched-off tool is refused on tools/call, and the refusal is logged once, as a block.
+	 *
+	 * @return void
+	 */
+	public function test_a_switched_off_tool_is_refused_on_call(): void {
+		update_option( 'albert_disabled_abilities', [ 'albert/view-image' ] );
+
+		$response = $this->call(
+			'tools/call',
+			[
+				'name'      => 'albert-view-image',
+				'arguments' => [ 'id' => $this->image ],
+			]
+		);
+
+		$result = $response['data']['result'] ?? [];
+		$this->assertTrue( $result['isError'] ?? false, $response['json'] );
+		$this->assertStringContainsString( 'switched off', $result['content'][0]['text'] );
+		$this->assertSame( [ 'warning' ], $this->logged_statuses() );
+	}
+
+	/**
+	 * A call that fails while running is logged once, not again by the MCP request's own error.
+	 *
+	 * @return void
+	 */
+	public function test_a_failed_call_is_logged_once(): void {
+		wp_set_current_user( 1 );
+		$document = self::factory()->attachment->create( [ 'post_mime_type' => 'application/pdf' ] );
+		wp_set_current_user( 0 );
+
+		$response = $this->call(
+			'tools/call',
+			[
+				'name'      => 'albert-view-image',
+				'arguments' => [ 'id' => $document ],
+			]
+		);
+
+		$this->assertTrue( $response['data']['result']['isError'] ?? false, $response['json'] );
+		$this->assertSame( [ 'error' ], $this->logged_statuses() );
+	}
+
+	/**
+	 * The statuses of View Image's log rows.
+	 *
+	 * @return array<int, string>
+	 */
+	private function logged_statuses(): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Reads the test's own rows.
+		return $wpdb->get_col( $wpdb->prepare( 'SELECT status FROM %i WHERE ability_name = %s', Tables::ability_log(), 'albert/view-image' ) );
+	}
+
+	/**
 	 * Register Albert's MCP route when an earlier test's hook reset dropped it.
 	 *
 	 * @return void

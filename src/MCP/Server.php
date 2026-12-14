@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\Core\AbilitiesRegistry;
+use Albert\Core\AbilitiesState;
 use Albert\Core\Plugin;
 use Albert\Core\RestRequest;
 use Albert\Logging\ObservabilityHandler;
@@ -252,6 +253,18 @@ class Server implements Hookable {
 		if ( ! self::is_albert_server( $server ) ) {
 			return $tools;
 		}
+
+		// A switched-off ability is never listed, as discovery leaves it out; only permission is optional below.
+		$tools = array_values(
+			array_filter(
+				$tools,
+				static function ( $tool ): bool {
+					$direct = is_object( $tool ) && method_exists( $tool, 'getName' ) ? DirectTools::ability_for( (string) $tool->getName() ) : null;
+
+					return $direct === null || AbilitiesState::is_enabled( $direct );
+				}
+			)
+		);
 
 		/**
 		 * Filters whether tools the connected user can't execute are hidden from
