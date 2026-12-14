@@ -469,9 +469,12 @@ export default function AbilitiesApp() {
 		[ offerUndo, failed, returnToReview ]
 	);
 
-	// Keeps the abilities switched off: reviewing is choosing, and off is a choice.
+	/*
+	 * Keeps the abilities switched off: reviewing is choosing, and off is a
+	 * choice. `all` is "Mark all as reviewed", which releases every kept row.
+	 */
 	const markReviewed = useCallback(
-		( selectedItems, focusTo = null ) => {
+		( selectedItems, focusTo = null, all = false ) => {
 			setError( null );
 			const reviewed = selectedItems.filter( ( item ) => item.isNew );
 			if ( reviewed.length === 0 ) {
@@ -480,16 +483,22 @@ export default function AbilitiesApp() {
 			const ids = reviewed.map( ( item ) => item.id );
 			focusAfterReview.current = focusTo;
 			reviewing.current = true;
-			// Reviewed is done, so the row leaves the review list, animated;
-			// a switch flipped by mistake stays put instead (see keepInView).
-			withRowTransition( () => {
-				releaseFromView( ids );
+			const update = () => {
+				setKept( ( prev ) =>
+					all ? NOTHING_KEPT : release( prev, ids )
+				);
 				setItems( ( prev ) =>
 					prev.map( ( row ) =>
 						ids.includes( row.id ) ? { ...row, isNew: false } : row
 					)
 				);
-			} );
+			};
+			// Only the review list loses the rows, so only it animates.
+			if ( filterValue( viewRef.current, 'review' ) === 'new' ) {
+				withRowTransition( cardRef.current, update );
+			} else {
+				update();
+			}
 			offerUndo(
 				reviewed.length === 1
 					? sprintf(
@@ -514,7 +523,7 @@ export default function AbilitiesApp() {
 			markAbilitiesReviewed( ids ).catch( failed );
 			setSelection( [] );
 		},
-		[ offerUndo, failed, releaseFromView ]
+		[ offerUndo, failed ]
 	);
 
 	const onReviewPage = filterValue( view, 'review' ) === 'new';
@@ -826,10 +835,7 @@ export default function AbilitiesApp() {
 			{ ! isLoading && ! reviewNoticeDismissed && onReviewPage && (
 				<ReviewNotice
 					count={ newCount }
-					onReviewAll={ () => {
-						setKept( NOTHING_KEPT );
-						markReviewed( items, 'summary' );
-					} }
+					onReviewAll={ () => markReviewed( items, 'summary', true ) }
 					onDismiss={ onDismissReviewNotice }
 					hidden={ !! openItem }
 				/>
