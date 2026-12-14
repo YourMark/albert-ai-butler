@@ -128,7 +128,7 @@ class AbilityReview {
 	 * Read from {@see self::LATEST_OPTION}, so reviewing the newest entry does not
 	 * move it. A list written before that option existed falls back to its own times.
 	 *
-	 * @param array<string, int> $pending Ability ID => Unix time first seen; not empty.
+	 * @param non-empty-array<string, int> $pending Ability ID => Unix time first seen.
 	 *
 	 * @return int Unix time.
 	 * @since 1.7.0
@@ -136,7 +136,7 @@ class AbilityReview {
 	public static function latest_arrival( array $pending ): int {
 		$latest = (int) get_option( self::LATEST_OPTION, 0 );
 
-		return $latest > 0 ? $latest : (int) max( $pending );
+		return $latest > 0 ? $latest : max( $pending );
 	}
 
 	/**
