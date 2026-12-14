@@ -87,9 +87,9 @@ class Installer {
 		// Where the site runs, chosen in the connect guide.
 		'albert_site_location',
 		// Warnings dismissed in the notification center, for the whole site.
-		'albert_ignored_attention',
-		// Pre-1.7.0 dismissals waiting to move into albert_ignored_attention.
-		'albert_ignored_attention_legacy',
+		'albert_dismissed_attention_site',
+		// Pre-1.7.0 dismissals waiting to move into albert_dismissed_attention_site.
+		'albert_dismissed_attention_legacy',
 		// Legacy options retired in earlier releases, cleared here for completeness.
 		'albert_logging_db_version',
 		'albert_oauth_db_version',
@@ -252,7 +252,7 @@ class Installer {
 		}
 
 		if ( $kept !== [] ) {
-			update_option( 'albert_ignored_attention_legacy', $kept, false );
+			update_option( 'albert_dismissed_attention_legacy', $kept, false );
 		}
 
 		delete_metadata( 'user', 0, 'albert_dismissed_attention', '', true );

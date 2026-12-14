@@ -143,7 +143,7 @@ const focused = ( tab ) =>
 const card = '[data-albert-attention-card]';
 const panel = '#albert-notifications';
 const crossIn = ( scope, id ) => `${ scope } [data-albert-dismiss="${ id }"]`;
-const line = '.albert-attention__item--ignored';
+const line = '.albert-attention__item--dismissed';
 const dismissedText =
 	'Dismissed. Albert shows it again only if something changes.';
 const abilities = '5 new abilities are switched off until you review them';
@@ -320,7 +320,7 @@ const cases = {
 			'In the card and the panel.'
 		);
 		assert.equal(
-			await text( tab, `${ card } .albert-attention__ignored p` ),
+			await text( tab, `${ card } .albert-attention__dismissed p` ),
 			dismissedText
 		);
 		assert.equal( await count( tab, `${ card } ${ line } svg` ), 1 );
@@ -492,7 +492,7 @@ try {
 				await tab.waitForFunction(
 					() =>
 						! document.querySelector(
-							'.albert-attention__item--ignored'
+							'.albert-attention__item--dismissed'
 						)
 				);
 				assert.equal(

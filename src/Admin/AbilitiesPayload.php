@@ -124,7 +124,7 @@ class AbilitiesPayload {
 				'new'     => $new_count,
 			],
 			'policy'                => EnvironmentPolicy::is_active() ? EnvironmentPolicy::current() : null,
-			// Whether the site ignored the "new abilities" notice since the latest arrival.
+			// Whether the site dismissed the "new abilities" notice since the latest arrival.
 			'reviewNoticeDismissed' => $new_count > 0 && Dismissed::is_dismissed( AbilityReview::screen_notice() ),
 			'ownSkills'             => SkillsPayload::own_skills(),
 		];

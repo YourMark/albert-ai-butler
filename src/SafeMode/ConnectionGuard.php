@@ -64,8 +64,8 @@ class ConnectionGuard implements Hookable {
 		'albert_abilities_to_review',
 		'albert_abilities_review_latest',
 		// A dismissal silences a warning for the whole site; a legacy entry becomes one.
-		'albert_ignored_attention',
-		'albert_ignored_attention_legacy',
+		'albert_dismissed_attention_site',
+		'albert_dismissed_attention_legacy',
 		'albert_context',
 		'albert_allowed_user_expiry_days',
 		'albert_connection_never_used_days',

@@ -105,9 +105,9 @@ class AbilityReview {
 	}
 
 	/**
-	 * The Abilities screen's "new abilities" notice, as an item to ignore.
+	 * The Abilities screen's "new abilities" notice, as an item to dismiss.
 	 *
-	 * The fingerprint is the latest arrival, so an ignored notice comes back
+	 * The fingerprint is the latest arrival, so a dismissed notice comes back
 	 * for a new arrival but not while the owner works through the list.
 	 *
 	 * @return array{id: string, fingerprint: string}

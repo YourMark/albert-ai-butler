@@ -40,7 +40,7 @@
 
 	// Items still standing; a dismissed one is a line with Undo now.
 	const ITEM =
-		'.albert-attention__item:not(.albert-attention__item--ignored)';
+		'.albert-attention__item:not(.albert-attention__item--dismissed)';
 	const itemsIn = ( root ) =>
 		root ? [ ...root.querySelectorAll( ITEM ) ] : [];
 	const titleOf = ( row ) =>
@@ -301,7 +301,7 @@
 	const dismissedLine = ( id, title ) => {
 		const row = document.createElement( 'li' );
 		row.className =
-			'albert-attention__item albert-attention__item--ignored';
+			'albert-attention__item albert-attention__item--dismissed';
 		row.dataset.albertItem = id;
 
 		const icon = document.createElement( 'span' );
@@ -309,7 +309,7 @@
 		icon.innerHTML = checkIcon;
 
 		const line = document.createElement( 'div' );
-		line.className = 'albert-attention__ignored';
+		line.className = 'albert-attention__dismissed';
 
 		const text = document.createElement( 'p' );
 		text.textContent = dismissed;
@@ -452,7 +452,7 @@
 
 		if ( undoButton && ! undoButton.disabled ) {
 			undo(
-				undoButton.closest( '.albert-attention__item--ignored' ),
+				undoButton.closest( '.albert-attention__item--dismissed' ),
 				undoButton
 			);
 		}

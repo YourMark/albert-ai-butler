@@ -278,7 +278,7 @@ class AbilitiesController implements Hookable {
 	}
 
 	/**
-	 * POST /abilities/dismiss-review-notice — ignore the "new abilities" notice for
+	 * POST /abilities/dismiss-review-notice — dismiss the "new abilities" notice for
 	 * the site until another ability arrives. The abilities stay on the review list.
 	 *
 	 * @return WP_REST_Response

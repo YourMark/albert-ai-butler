@@ -379,14 +379,14 @@ class InstallerTest extends TestCase {
 				'skills-unreachable' => $now - 5 * DAY_IN_SECONDS,
 				'add-on-thing'       => $now - DAY_IN_SECONDS,
 			],
-			get_option( 'albert_ignored_attention_legacy' )
+			get_option( 'albert_dismissed_attention_legacy' )
 		);
 
 		foreach ( [ $one, $two, $three ] as $user_id ) {
 			$this->assertSame( '', get_user_meta( $user_id, 'albert_dismissed_attention', true ) );
 		}
 
-		delete_option( 'albert_ignored_attention_legacy' );
+		delete_option( 'albert_dismissed_attention_legacy' );
 	}
 
 	/**

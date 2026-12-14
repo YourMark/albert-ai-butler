@@ -458,10 +458,10 @@ class ConnectionGuardTest extends TestCase {
 	 * @return void
 	 */
 	public function test_legacy_dismissals_cannot_be_created(): void {
-		add_option( 'albert_ignored_attention_legacy', [ 'skills-unreachable' => time() ] );
-		update_option( 'albert_ignored_attention_legacy', [ 'skills-unreachable' => time() ] );
+		add_option( 'albert_dismissed_attention_legacy', [ 'skills-unreachable' => time() ] );
+		update_option( 'albert_dismissed_attention_legacy', [ 'skills-unreachable' => time() ] );
 
-		$this->assertNull( $this->stored( 'albert_ignored_attention_legacy' ) );
+		$this->assertNull( $this->stored( 'albert_dismissed_attention_legacy' ) );
 	}
 
 	/**

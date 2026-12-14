@@ -142,7 +142,7 @@
 	color: var(--albert-color-warning);
 }
 
-.albert-attention__item--ignored .albert-attention__icon {
+.albert-attention__item--dismissed .albert-attention__icon {
 	color: var(--albert-color-text-faint);
 }
 
@@ -253,20 +253,20 @@
 }
 
 /* After dismissing: one line that says what happened, with Undo at its end. */
-.albert-attention__item--ignored {
+.albert-attention__item--dismissed {
 	align-items: center;
 	padding-block: 10px;
 	background: var(--albert-color-surface-sunken);
 }
 
-.albert-attention__ignored {
+.albert-attention__dismissed {
 	display: flex;
 	align-items: center;
 	gap: var(--albert-space-300);
 	color: var(--albert-color-text-muted);
 }
 
-.albert-attention__ignored p {
+.albert-attention__dismissed p {
 	flex: 1;
 	min-inline-size: 0;
 }
