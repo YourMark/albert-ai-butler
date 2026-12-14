@@ -514,10 +514,10 @@ export default function AbilitiesApp() {
 
 	const onReviewPage = filterValue( view, 'review' ) === 'new';
 
-	// A real link, so it can open in a new tab; a plain click filters in place
-	// and keeps an Undo that is still on screen.
-	const showNew = useCallback(
-		( event ) => {
+	// Real links, so they can open in a new tab; a plain click changes the view
+	// in place and keeps an Undo that is still on screen.
+	const inPlace = useCallback(
+		( change ) => ( event ) => {
 			if (
 				event.button !== 0 ||
 				event.metaKey ||
@@ -528,9 +528,15 @@ export default function AbilitiesApp() {
 				return;
 			}
 			event.preventDefault();
-			setFilter( view, onChangeView, 'review', 'new' );
+			change();
 		},
-		[ view, onChangeView ]
+		[]
+	);
+	const showNew = inPlace( () =>
+		setFilter( view, onChangeView, 'review', 'new' )
+	);
+	const showAll = inPlace( () =>
+		onChangeView( { ...view, search: '', filters: [], page: 1 } )
 	);
 
 	// The notice's button is gone once it is dismissed, so say what happened.
@@ -867,6 +873,27 @@ export default function AbilitiesApp() {
 										'albert-ai-butler'
 									) }
 								</a>
+							</>
+						) }
+						{ newCount === 0 && onReviewPage && (
+							<>
+								<span aria-hidden="true">·</span>
+								<span>
+									{ __(
+										'Nothing left to review.',
+										'albert-ai-butler'
+									) }{ ' ' }
+									<a
+										className="albert-abilities__review-link"
+										href="admin.php?page=albert-abilities"
+										onClick={ showAll }
+									>
+										{ __(
+											'Show all abilities',
+											'albert-ai-butler'
+										) }
+									</a>
+								</span>
 							</>
 						) }
 					</p>
