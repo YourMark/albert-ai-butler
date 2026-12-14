@@ -968,6 +968,11 @@ code.albert-flyin__card-value {
  * Scoped to the class the script sets on <html> for that transition only, so
  * WordPress's own page transitions are left alone.
  */
+/* The overlay would take clicks meant for the page underneath. */
+html.albert-row-transition::view-transition {
+	pointer-events: none;
+}
+
 html.albert-row-transition::view-transition-group(root),
 html.albert-row-transition::view-transition-old(root),
 html.albert-row-transition::view-transition-new(root),
@@ -1018,4 +1023,14 @@ html.albert-row-transition::view-transition-old(albert-snackbar) {
 
 html[dir="rtl"] {
 	--albert-row-leave-shift: 24px;
+}
+
+/* The script skips the transition under reduced motion; this is the second guard. */
+@media (prefers-reduced-motion: reduce) {
+
+	html.albert-row-transition::view-transition-group(*),
+	html.albert-row-transition::view-transition-old(*),
+	html.albert-row-transition::view-transition-new(*) {
+		animation: none !important;
+	}
 }

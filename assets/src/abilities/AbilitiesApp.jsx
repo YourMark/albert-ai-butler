@@ -477,14 +477,20 @@ export default function AbilitiesApp() {
 			reviewing.current = true;
 			// Reviewed is done, so the row leaves the review list, animated;
 			// a switch flipped by mistake stays put instead (see keepInView).
-			withRowTransition( () => {
+			const update = () => {
 				releaseFromView( ids );
 				setItems( ( prev ) =>
 					prev.map( ( row ) =>
 						ids.includes( row.id ) ? { ...row, isNew: false } : row
 					)
 				);
-			}, onReviewListRef.current );
+			};
+			// Only the review list loses the rows, so only it animates.
+			if ( onReviewListRef.current ) {
+				withRowTransition( cardRef.current, update );
+			} else {
+				update();
+			}
 			let message = sprintf(
 				/* translators: %d: number of abilities. */
 				_n(
