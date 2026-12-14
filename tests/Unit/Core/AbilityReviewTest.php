@@ -112,11 +112,12 @@ class AbilityReviewTest extends TestCase {
 	 * @return void
 	 */
 	public function test_restore_puts_back_only_valid_entries(): void {
-		$GLOBALS['albert_test_abilities'] = [
+		$GLOBALS['albert_test_abilities']                            = [
 			new ReviewAbilityDouble( 'albert/create-post' ),
 			new ReviewAbilityDouble( 'albert/find-posts' ),
 			new ReviewAbilityDouble( 'albert/delete-post' ),
 		];
+		$GLOBALS['albert_test_options']['albert_disabled_abilities'] = [ 'albert/create-post', 'albert/find-posts', 'albert/delete-post' ];
 		AbilityReview::mark_reviewed( [ 'albert/create-post' ] );
 
 		$restored = AbilityReview::restore(
@@ -144,5 +145,60 @@ class AbilityReviewTest extends TestCase {
 	 */
 	public function test_url_filters_on_new(): void {
 		$this->assertStringEndsWith( 'admin.php?page=albert-abilities&review=new', AbilityReview::url() );
+	}
+
+	/**
+	 * Undo never lists an ability that was switched on since: listed means off.
+	 *
+	 * @return void
+	 */
+	public function test_restore_skips_an_enabled_ability(): void {
+		$GLOBALS['albert_test_abilities'] = [ new ReviewAbilityDouble( 'albert/create-post' ) ];
+		AbilityReview::mark_reviewed( [ 'albert/create-post' ] );
+
+		$this->assertSame( 0, AbilityReview::restore( [ 'albert/create-post' => 1000 ] ) );
+		$this->assertFalse( AbilityReview::is_pending( 'albert/create-post' ) );
+
+		$GLOBALS['albert_test_abilities'] = [];
+	}
+
+	/**
+	 * Reviewing the newest entry keeps the notice id, so a dismissed notice
+	 * stays dismissed; a new arrival changes it.
+	 *
+	 * @return void
+	 */
+	public function test_notice_id_follows_arrivals_not_reviews(): void {
+		$GLOBALS['albert_test_abilities']                               = [
+			new ReviewAbilityDouble( 'albert/create-post' ),
+			new ReviewAbilityDouble( 'albert/delete-post' ),
+			new ReviewAbilityDouble( 'albert/find-posts' ),
+		];
+		$GLOBALS['albert_test_options'][ AbilityReview::LATEST_OPTION ] = 2000;
+		$dismissed = AbilityReview::notice_id( 'dashboard' );
+
+		AbilityReview::mark_reviewed( [ 'albert/delete-post' ] );
+		$this->assertSame( $dismissed, AbilityReview::notice_id( 'dashboard' ) );
+
+		AbilityReview::add( [ 'albert/find-posts' ] );
+		$this->assertNotSame( $dismissed, AbilityReview::notice_id( 'dashboard' ) );
+
+		$GLOBALS['albert_test_abilities'] = [];
+	}
+
+	/**
+	 * A list stored before the latest-arrival option existed still gets an id.
+	 *
+	 * @return void
+	 */
+	public function test_notice_id_falls_back_to_the_list(): void {
+		$GLOBALS['albert_test_abilities'] = [
+			new ReviewAbilityDouble( 'albert/create-post' ),
+			new ReviewAbilityDouble( 'albert/delete-post' ),
+		];
+
+		$this->assertSame( 'abilities-to-review-dashboard:2000', AbilityReview::notice_id( 'dashboard' ) );
+
+		$GLOBALS['albert_test_abilities'] = [];
 	}
 }

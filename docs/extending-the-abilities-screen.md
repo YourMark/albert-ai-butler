@@ -1,6 +1,6 @@
 # Extending the Abilities screen
 
-The `Albert → Abilities` screen (the `@wordpress/dataviews` admin app) exposes extension points so
+The `Albert → Abilities` screen (a React admin app) exposes extension points so
 add-ons — notably **Albert Premium Service** — can add UI to the detail fly-in and surface row
 indicators, without Core depending on the add-on.
 

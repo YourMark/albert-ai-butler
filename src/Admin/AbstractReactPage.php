@@ -5,7 +5,7 @@
  * Abilities, Skills, and Context each follow the identical shape: a submenu
  * entry, a render_page() that shows either an actionable notice or a bare
  * React mount point, and an enqueue_assets() that loads the compiled bundle
- * plus the shared token/primitive/DataViews stylesheets. Subclasses supply
+ * plus the shared token/primitive/data-views stylesheets. Subclasses supply
  * only what differs between screens.
  *
  * @package Albert
@@ -36,6 +36,14 @@ abstract class AbstractReactPage implements Hookable {
 	 * @var string
 	 */
 	protected const PAGE_SLUG = '';
+
+	/**
+	 * Plugin-relative path of the data views stylesheet: the table, grid,
+	 * list, toolbar controls and pagination Abilities and Skills share.
+	 *
+	 * @var string
+	 */
+	private const DATAVIEWS_STYLESHEET = 'assets/css/admin-data-views.css';
 
 	/**
 	 * Compiled bundle basename, e.g. 'skills' for assets/build/js/skills.js
@@ -98,8 +106,8 @@ abstract class AbstractReactPage implements Hookable {
 	abstract protected function stylesheet(): array;
 
 	/**
-	 * Whether this screen uses @wordpress/dataviews, so it loads the shared
-	 * `albert-dataviews` script chunk and stylesheet.
+	 * Whether this screen renders a data view (assets/src/shared/data-views/),
+	 * so it loads the shared `albert-dataviews` script chunk and stylesheet.
 	 *
 	 * @return bool
 	 * @since 1.4.0
@@ -221,8 +229,8 @@ abstract class AbstractReactPage implements Hookable {
 	 * Reads the wp-scripts asset manifest (dependencies + version) emitted to
 	 * assets/build/js/{asset_key}.asset.php. @wordpress/* deps load from
 	 * core's registered handles. The webpack runtime and, where used, the
-	 * shared DataViews chunk load ahead of the screen script; the DataViews
-	 * stylesheet is shipped as assets/build/css/dataviews.css. Bails quietly if
+	 * shared data-views chunk load ahead of the screen script, and the
+	 * data-views stylesheet ahead of the screen's own. Bails quietly if
 	 * the build is absent (render_page shows the build notice in that case).
 	 *
 	 * @param string $hook Current admin page hook.
@@ -256,25 +264,17 @@ abstract class AbstractReactPage implements Hookable {
 		$style_dependency = 'wp-components';
 
 		if ( $this->needs_dataviews_css() ) {
-			$dataviews_version = $this->register_chunk( Assets::DATAVIEWS_HANDLE, 'dataviews', [ Assets::RUNTIME_HANDLE ] );
-
-			if ( $dataviews_version !== null ) {
+			if ( $this->register_chunk( Assets::DATAVIEWS_HANDLE, 'dataviews', [ Assets::RUNTIME_HANDLE ] ) !== null ) {
 				$dependencies[] = Assets::DATAVIEWS_HANDLE;
 			}
 
-			// Core registers no DataViews style handle, so the build copies the
-			// package's stylesheet alongside the chunk.
-			$dataviews_css = ALBERT_PLUGIN_DIR . 'assets/build/css/dataviews.css';
-
-			if ( file_exists( $dataviews_css ) ) {
-				wp_enqueue_style(
-					Assets::DATAVIEWS_HANDLE,
-					ALBERT_PLUGIN_URL . 'assets/build/css/dataviews.css',
-					[ 'wp-components' ],
-					$dataviews_version ?? $version
-				);
-				$style_dependency = Assets::DATAVIEWS_HANDLE;
-			}
+			wp_enqueue_style(
+				Assets::DATAVIEWS_HANDLE,
+				ALBERT_PLUGIN_URL . self::DATAVIEWS_STYLESHEET,
+				[ Assets::PRIMITIVES_HANDLE, 'wp-components' ],
+				Assets::version( self::DATAVIEWS_STYLESHEET )
+			);
+			$style_dependency = Assets::DATAVIEWS_HANDLE;
 		}
 
 		// Our authored screen styles, loaded last so they can override the above.
@@ -316,7 +316,7 @@ abstract class AbstractReactPage implements Hookable {
 	 * Register a shared chunk of the webpack build under a stable handle.
 	 *
 	 * Absent from a build made before 1.6.0, whose screen bundles carry their
-	 * own runtime and DataViews; the caller then leaves the dependency out.
+	 * own runtime and data views; the caller then leaves the dependency out.
 	 *
 	 * @param non-empty-string $handle       Script handle to register.
 	 * @param string           $chunk        Chunk basename in assets/build/js/.
