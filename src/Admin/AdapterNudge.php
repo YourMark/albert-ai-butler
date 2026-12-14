@@ -18,8 +18,9 @@ use Albert\MCP\AdapterSource;
 /**
  * Puts "install the MCP Adapter plugin" wherever an owner will see it.
  *
- * The Dashboard's attention card, a notice on every other Albert screen, a
- * notice on Albert's row on the Plugins screen, and Site Health. Each goes away
+ * The Dashboard's attention card and the notification panel, a notice on an
+ * Albert screen without the panel, a notice on Albert's row on the Plugins
+ * screen, and Site Health. Each goes away
  * by itself once the plugin is active, so none is dismissible.
  *
  * @since 1.5.0
@@ -115,16 +116,18 @@ class AdapterNudge implements Hookable {
 	}
 
 	/**
-	 * The notice on every Albert screen except the Dashboard, which has its card.
+	 * The notice on an Albert screen with neither the card nor the panel.
 	 *
+	 * The panel already lists this item, so a notice there would say it twice.
 	 * Administrators only: anyone else reaching Albert has only the Connect
 	 * page, and a warning they cannot act on reads as a fault in their setup.
 	 *
 	 * @return void
 	 * @since 1.5.0
+	 * @since 1.7.0 Not where the notification panel shows.
 	 */
 	public function render_screen_notice(): void {
-		if ( ! Menu::is_albert_screen() || ! current_user_can( 'manage_options' ) ) {
+		if ( ! Menu::is_albert_screen() || Menu::shows_navigation() || ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
 

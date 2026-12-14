@@ -266,7 +266,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * At the start of a conversation, an administrator's assistant is told how many abilities await review and where to review them.
 * When the endpoint address set in your site's code can't be used, Needs your attention names the address, says why (for example "it uses port 3000, which WordPress doesn't allow") and links to Connections, which gives the same reason, as does the address card on the Dashboard. Assistants still connect through the site's own address, so it is now a warning you can dismiss.
 * The item about skills your assistant can't reach says which ability it switches on.
-* Problems and warnings now have one home: a bell at the end of Albert's tab bar opens a list of them on every Albert screen, problems first. The Dashboard's status card says when assistants can't connect, and Needs your attention lists the rest.
+* Problems and warnings now have one home: a bell at the end of Albert's tab bar opens a list of them on every Albert screen, problems first. The Dashboard's status card says when assistants can't connect, and Needs your attention lists the rest. The request to install the MCP Adapter plugin is in that list now, not in a separate notice above each screen.
 * Dismissing a warning now hides it for the whole site until its state changes, for example when another ability arrives, instead of for one person for 90 days. A dismissal made before this update carries over to the whole site.
 
 **Fixes**

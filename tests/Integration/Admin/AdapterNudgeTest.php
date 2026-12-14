@@ -10,6 +10,7 @@
 namespace Albert\Tests\Integration\Admin;
 
 use Albert\Admin\AdapterNudge;
+use Albert\Admin\Menu;
 use Albert\MCP\AdapterPlugin;
 use Albert\MCP\AdapterSource;
 use Albert\MCP\DiscoveryContext;
@@ -166,6 +167,31 @@ class AdapterNudgeTest extends TestCase {
 		$this->assertStringContainsString( 'data-albert-adapter-install="install"', $on_settings );
 		$this->assertSame( '', $on_dashboard );
 		$this->assertSame( '', $elsewhere );
+	}
+
+	/**
+	 * Where the notification panel shows, it holds the item, so there is no notice.
+	 *
+	 * @return void
+	 */
+	public function test_screen_notice_leaves_it_to_the_panel(): void {
+		global $submenu;
+
+		wp_set_current_user( $this->admin_id );
+		set_current_screen( 'albert_page_albert-settings' );
+
+		$saved = $submenu;
+		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restored below.
+		$submenu[ Menu::PARENT_SLUG ] = [
+			[ 'Dashboard', 'manage_options', Menu::PARENT_SLUG ],
+			[ 'Settings', 'manage_options', 'albert-settings' ],
+		];
+
+		$notice = get_echo( [ new AdapterNudge(), 'render_screen_notice' ] );
+		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restoring.
+		$submenu = $saved;
+
+		$this->assertSame( '', $notice );
 	}
 
 	/**
