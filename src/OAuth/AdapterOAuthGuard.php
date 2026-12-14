@@ -4,7 +4,7 @@
  *
  * @package Albert
  * @subpackage OAuth
- * @since      1.7.0
+ * @since      1.8.0
  */
 
 namespace Albert\OAuth;
@@ -21,14 +21,14 @@ use Albert\Core\Plugin;
  * no longer sign in to Albert. Registered from the main plugin file because the
  * adapter asks on `plugins_loaded`, and load order must not decide. See #174.
  *
- * @since 1.7.0
+ * @since 1.8.0
  */
 class AdapterOAuthGuard {
 
 	/**
 	 * Whether the guard switched the adapter's server off on this request.
 	 *
-	 * @since 1.7.0
+	 * @since 1.8.0
 	 * @var bool
 	 */
 	private static bool $switched_off = false;
@@ -40,7 +40,7 @@ class AdapterOAuthGuard {
 	 * its own `oauth_server_enabled` filter still can.
 	 *
 	 * @return void
-	 * @since 1.7.0
+	 * @since 1.8.0
 	 */
 	public static function register(): void {
 		add_filter( 'oauth_server_enabled', [ self::class, 'keep_disabled' ], 1 );
@@ -58,7 +58,7 @@ class AdapterOAuthGuard {
 	 * @param mixed $enabled Whether the adapter's server runs.
 	 *
 	 * @return mixed False unless the site opted out of the guard.
-	 * @since 1.7.0
+	 * @since 1.8.0
 	 */
 	public static function keep_disabled( mixed $enabled ): mixed {
 		/**
@@ -70,7 +70,7 @@ class AdapterOAuthGuard {
 		 * Tokens Albert already issued keep working, as the adapter only reads
 		 * its own (`wpoa_at_`).
 		 *
-		 * @since 1.7.0
+		 * @since 1.8.0
 		 *
 		 * @param bool $disable Whether to switch it off. Default true.
 		 */
@@ -89,7 +89,7 @@ class AdapterOAuthGuard {
 	 * @param mixed $enabled The final answer.
 	 *
 	 * @return mixed Unchanged.
-	 * @since 1.7.0
+	 * @since 1.8.0
 	 */
 	public static function note_outcome( mixed $enabled ): mixed {
 		if ( $enabled ) {
@@ -105,7 +105,7 @@ class AdapterOAuthGuard {
 	 * @param mixed $tests Registered Site Health tests.
 	 *
 	 * @return mixed Tests with Albert's note added.
-	 * @since 1.7.0
+	 * @since 1.8.0
 	 */
 	public static function add_site_health_test( mixed $tests ): mixed {
 		if ( ! self::$switched_off || ! is_array( $tests ) ) {
@@ -127,7 +127,7 @@ class AdapterOAuthGuard {
 	 * owner has nothing to do.
 	 *
 	 * @return array<string, mixed>
-	 * @since 1.7.0
+	 * @since 1.8.0
 	 */
 	public static function site_health_result(): array {
 		return [
@@ -155,7 +155,7 @@ class AdapterOAuthGuard {
 	 * @param mixed $routes REST routes the adapter protects.
 	 *
 	 * @return mixed The routes without Albert's.
-	 * @since 1.7.0
+	 * @since 1.8.0
 	 */
 	public static function drop_albert_routes( mixed $routes ): mixed {
 		if ( ! is_array( $routes ) ) {

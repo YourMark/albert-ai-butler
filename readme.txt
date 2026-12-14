@@ -236,6 +236,16 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 == Changelog ==
 
+= 1.8.0 =
+
+**Improvements**
+
+* Connections keep working when the MCP Adapter plugin adds its own sign-in, which is planned: Albert switches it off so assistants keep signing in through Albert, and Site Health says so.
+
+**Developer**
+
+* New filter `albert/oauth/disable_adapter_oauth_server` (default true). Return false to let the MCP Adapter plugin's OAuth server run; assistants then can no longer sign in to Albert. Tokens Albert already issued keep working. Albert's routes are never in the adapter's protected resources.
+
 = 1.7.0 =
 
 **Features**
@@ -282,8 +292,6 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * Restoring a revision says up front what comes back (the title, content, excerpt and any fields the site keeps in revisions) and what stays as it is, so your assistant does not promise more.
 * `albert/safe_mode/held` passes the stored hold, a `PendingAction` or null, as a second argument. Listeners that take one argument are unaffected.
 * When your assistant looks at a media file, it can now also ask where the file is used: each post or page, the alt text there, whether the image is a link, its caption and the text around it. Good alt text depends on that place, not on the file alone.
-* Connections keep working when the MCP Adapter plugin adds its own sign-in system, which is planned: Albert switches it off so assistants keep signing in through Albert, and Site Health says so.
-* New filter `albert/oauth/disable_adapter_oauth_server` (default true). Return false to let the MCP Adapter plugin's OAuth server run; assistants then can no longer sign in to Albert. Tokens Albert already issued keep working. Albert's routes are never in the adapter's protected resources.
 * Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
 * Skills are Agent Skills folders, `skills/<name>/SKILL.md`, with Albert's own keys under `metadata`: `requires`, `abilities` (the abilities a skill belongs to), `priority`, and for people `title`, `used_when`, `changed` and `version`. `albert/skills/registry` takes the same keys. `SkillCheck::problems()` checks a skill file in an add-on's tests.
 * New filter `albert/skills/conditions` lets an add-on add preconditions a skill can require.
