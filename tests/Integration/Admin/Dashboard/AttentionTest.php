@@ -128,6 +128,7 @@ class AttentionTest extends TestCase {
 	 * @return void
 	 */
 	public function test_refused_endpoint_override_is_a_dismissible_warning(): void {
+		$this->setExpectedIncorrectUsage( 'albert/mcp/external_url' );
 		$override = static fn () => 'http://10.0.0.5';
 		add_filter( 'albert/mcp/external_url', $override );
 
