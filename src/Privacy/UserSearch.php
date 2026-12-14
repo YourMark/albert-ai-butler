@@ -24,6 +24,9 @@ use WP_User_Query;
  *   with an `@` finds nobody.
  *
  * A restricted term with an `@` is never matched partially, in any column.
+ * Nor is a value holding an address: where usernames are email addresses, a
+ * fragment such as "gmail.com" or "gmail-com" would otherwise match the login,
+ * nicename or default display name of everyone at that domain.
  *
  * Applies on calls over an Albert connection, where privacy mode masks the
  * result too. Every other caller searches as WordPress does.
@@ -131,6 +134,7 @@ final class UserSearch {
 
 		return [
 			// With an `@`, whole values only, so a fragment such as "@gmail.com" lists no one.
+			// Without one, apply() keeps the fragment from matching a value that holds an address.
 			'search'         => $has_at ? $term : '*' . $term . '*',
 			'search_columns' => $columns,
 			'notice'         => '',
@@ -155,6 +159,76 @@ final class UserSearch {
 			// No user has ID 0.
 			$query->set( 'include', [ 0 ] );
 		}
+		if ( $plan['restricted'] && str_starts_with( $plan['search'], '*' ) ) {
+			self::guard_partial_matches( $query, trim( $plan['search'], '*' ), $plan['search_columns'] );
+		}
+	}
+
+	/**
+	 * Narrow one query's partial search so a value holding an address matches only whole.
+	 *
+	 * WordPress's search SQL is built after `pre_get_users`, so the condition is
+	 * added on `pre_user_query`, for this query object only. It is ANDed with
+	 * WordPress's own, so it can only take rows away.
+	 *
+	 * @param WP_User_Query $query   The query being prepared.
+	 * @param string        $term    The search term, without wildcards.
+	 * @param list<string>  $columns The columns searched.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	private static function guard_partial_matches( WP_User_Query $query, string $term, array $columns ): void {
+		$guard = static function ( WP_User_Query $prepared ) use ( $query, $term, $columns, &$guard ): void {
+			if ( $prepared !== $query ) {
+				return;
+			}
+			remove_action( 'pre_user_query', $guard );
+			$prepared->query_where .= self::guard_sql( $term, $columns );
+		};
+		add_action( 'pre_user_query', $guard );
+	}
+
+	/**
+	 * The condition a row must also meet: a whole match in a searched column, or
+	 * a partial match in one that holds no address.
+	 *
+	 * A nicename is the login with `@` and `.` turned into `-`, so it counts as
+	 * an address when the login is one.
+	 *
+	 * @param string       $term    The search term, without wildcards.
+	 * @param list<string> $columns The columns searched.
+	 *
+	 * @return string SQL starting with ` AND `, or empty when no column is searched.
+	 * @since 1.7.0
+	 */
+	private static function guard_sql( string $term, array $columns ): string {
+		global $wpdb;
+
+		$like    = '%' . $wpdb->esc_like( $term ) . '%';
+		$address = '%@%';
+		// Where the address would sit for each column that may match partially.
+		$holders = [
+			'user_login'    => 'user_login',
+			'user_nicename' => 'user_login',
+			'display_name'  => 'display_name',
+			'user_url'      => 'user_url',
+		];
+
+		$matches = [];
+		foreach ( $columns as $column ) {
+			if ( ! in_array( $column, [ 'ID', 'user_login', 'user_email', 'user_url', 'user_nicename', 'display_name' ], true ) ) {
+				continue;
+			}
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Column names come from the list above.
+			$matches[] = $wpdb->prepare( "{$column} = %s", $term );
+			if ( isset( $holders[ $column ] ) ) {
+				$matches[] = $wpdb->prepare( "({$column} LIKE %s AND {$holders[ $column ]} NOT LIKE %s)", $like, $address );
+			}
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
+
+		return $matches === [] ? '' : ' AND (' . implode( ' OR ', $matches ) . ')';
 	}
 
 	/**

@@ -321,6 +321,53 @@ class CoreExtensionsTest extends TestCase {
 	}
 
 	/**
+	 * Where a username is an email address, a domain or its nicename form does not list it.
+	 *
+	 * @dataProvider addressLoginCases
+	 *
+	 * @param string $mode  Privacy mode.
+	 * @param string $term  The search term.
+	 * @param bool   $found Whether the user is found.
+	 *
+	 * @return void
+	 */
+	public function test_a_domain_does_not_match_an_address_username( string $mode, string $term, bool $found ): void {
+		if ( $found && is_multisite() ) {
+			$this->markTestSkipped( 'A site administrator on a network searches the public columns only, which hold no address.' );
+		}
+		$anna = self::factory()->user->create(
+			[
+				'user_login'   => 'anna@gmail.com',
+				'user_email'   => 'anna@gmail.com',
+				'display_name' => 'Anna Smit',
+			]
+		);
+		update_option( 'albert_privacy_mode', $mode );
+		ConnectionContext::set( 'client-1' );
+
+		$result = $this->call( 'core/users-query', $this->users_input( $term ), Server::SERVER_ID );
+
+		$this->assertTrue( $result['success'], (string) ( $result['error'] ?? '' ) );
+		$this->assertSame( $found, in_array( $anna, array_column( $result['data']['items'], 'id' ), true ) );
+	}
+
+	/**
+	 * Mode, term, found.
+	 *
+	 * @return array<string, array{string, string, bool}>
+	 */
+	public static function addressLoginCases(): array {
+		return [
+			'strict, domain'         => [ 'strict', 'gmail.com', false ],
+			'strict, nicename'       => [ 'strict', 'gmail-com', false ],
+			'balanced, domain'       => [ 'balanced', 'gmail.com', false ],
+			'balanced, nicename'     => [ 'balanced', 'gmail-com', false ],
+			'balanced, display name' => [ 'balanced', 'Anna', true ],
+			'off, domain'            => [ 'off', 'gmail.com', true ],
+		];
+	}
+
+	/**
 	 * A caller who may not list users searches what REST lets them: names and slugs, not email.
 	 *
 	 * @return void

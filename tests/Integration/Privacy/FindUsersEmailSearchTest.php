@@ -112,6 +112,54 @@ class FindUsersEmailSearchTest extends TestCase {
 	}
 
 	/**
+	 * Where a username is an email address, a domain matches it only under Off.
+	 *
+	 * @dataProvider addressLoginCases
+	 *
+	 * @param string $mode  Privacy mode.
+	 * @param string $term  The search term.
+	 * @param bool   $found Whether the user is found.
+	 *
+	 * @return void
+	 */
+	public function test_a_domain_does_not_match_an_address_username( string $mode, string $term, bool $found ): void {
+		$anna = self::factory()->user->create(
+			[
+				'user_login'   => 'anna@gmail.com',
+				'user_email'   => 'anna@gmail.com',
+				'display_name' => 'Anna Smit',
+			]
+		);
+		ConnectionContext::reset();
+		update_option( 'albert_privacy_mode', $mode );
+		ConnectionContext::set( 'client-1' );
+
+		$result = wp_get_ability( 'albert/find-users' )->execute( [ 'search' => $term ] );
+
+		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
+		$this->assertSame( $found, in_array( $anna, array_column( $result['users'], 'id' ), true ) );
+	}
+
+	/**
+	 * Mode, term, found.
+	 *
+	 * @return array<string, array{string, string, bool}>
+	 */
+	public static function addressLoginCases(): array {
+		return [
+			'strict, domain'          => [ 'strict', 'gmail.com', false ],
+			'strict, nicename domain' => [ 'strict', 'gmail-com', false ],
+			'strict, display name'    => [ 'strict', 'Anna', true ],
+			'balanced, domain'        => [ 'balanced', 'gmail.com', false ],
+			'balanced, nicename'      => [ 'balanced', 'gmail-com', false ],
+			'balanced, host'          => [ 'balanced', 'gmail', false ],
+			'balanced, display name'  => [ 'balanced', 'Smit', true ],
+			'balanced, whole address' => [ 'balanced', 'anna@gmail.com', true ],
+			'off, domain'             => [ 'off', 'gmail.com', true ],
+		];
+	}
+
+	/**
 	 * Without a connection Find Users searches as in 1.6.0, whatever the mode.
 	 *
 	 * @return void
