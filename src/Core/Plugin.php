@@ -101,6 +101,7 @@ use Albert\Admin\Settings;
 use Albert\Settings\Overrides as SettingsOverrides;
 use Albert\Settings\Storage as SettingsStorage;
 use Albert\Admin\SkillsPage;
+use Albert\Admin\SkillUpdates;
 use Albert\Cron\AllowedUserExpiry;
 use Albert\Cron\ConnectionRetentionSweep;
 use Albert\Cron\PendingActionSweep;
@@ -110,7 +111,9 @@ use Albert\Logging\Logger;
 use Albert\Logging\ExecutionObserver;
 use Albert\Logging\Repository as LoggingRepository;
 use Albert\MCP\AdapterHealth as McpAdapterHealth;
+use Albert\MCP\ClientDiagnostics;
 use Albert\MCP\Server as McpServer;
+use Albert\MCP\Skills\OwnerSkills;
 use Albert\Media\UploadLinks\UploadLinkController;
 use Albert\OAuth\Endpoints\AuthorizationPage;
 use Albert\OAuth\Endpoints\ClientRegistration;
@@ -133,6 +136,7 @@ use Albert\SafeMode\Approver as SafeModeApprover;
 use Albert\SafeMode\ApprovalPolicy as SafeModeApprovalPolicy;
 use Albert\SafeMode\Interceptor as SafeModeInterceptor;
 use Albert\SafeMode\ConnectionGuard as SafeModeConnectionGuard;
+use Albert\SafeMode\SkillGuard;
 use Albert\SafeMode\OptionRestorer as SafeModeOptionRestorer;
 use Albert\Admin\Approvals;
 use WP\MCP\Core\McpAdapter;
@@ -261,6 +265,10 @@ class Plugin {
 		( new SafeModeConnectionGuard() )->register_hooks();
 		( new SafeModeOptionRestorer() )->register_hooks();
 
+		// The owner's skills: stored as private posts no assistant may write.
+		( new OwnerSkills() )->register_hooks();
+		( new SkillGuard() )->register_hooks();
+
 		// Daily sweep of never-authorised allowed-user invitations. schedule()
 		// is idempotent (guarded by wp_next_scheduled()), so calling it here
 		// too — not just from activate() — self-heals sites that already had
@@ -340,6 +348,9 @@ class Plugin {
 			add_action( 'admin_menu', [ $this, 'register_addon_admin_pages' ], Menu::POSITION_ADDONS );
 		}
 
+		// Says when an update of Albert changed one of its skills. Also hears the Skills screen's REST writes.
+		( new SkillUpdates() )->register_hooks();
+
 		// Register the abilities REST controller (data + toggles for the admin screen).
 		( new AbilitiesController() )->register_hooks();
 
@@ -375,6 +386,9 @@ class Plugin {
 
 		// Say why assistants cannot connect when OpenSSL could not create the signing keys.
 		( new KeyHealth() )->register_hooks();
+
+		// What each connected client reports about itself, for Site Health.
+		( new ClientDiagnostics() )->register_hooks();
 
 		// Register MCP server (uses OAuth for authentication).
 		( new McpServer() )->register_hooks();

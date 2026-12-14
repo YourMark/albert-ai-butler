@@ -35,6 +35,7 @@ import { close } from '@wordpress/icons';
  *                                        whether that actually closes (a screen may intercept it, e.g. to confirm
  *                                        discarding unsaved input) or calls its own close handler directly.
  * @param {Element}  props.children      Body content, inside the scrollable region.
+ * @param {Element}  [props.actions]     Optional header controls, before the close button.
  * @param {Element}  [props.footer]      Optional footer content.
  * @return {Element} The fly-in.
  */
@@ -43,6 +44,7 @@ export default function FlyInShell( {
 	heading,
 	onRequestClose,
 	children,
+	actions,
 	footer,
 } ) {
 	const panelRef = useRef( null );
@@ -61,7 +63,8 @@ export default function FlyInShell( {
 
 	const onKeyDown = useCallback(
 		( event ) => {
-			if ( event.key === 'Escape' ) {
+			// A menu or popover inside the panel closes first.
+			if ( event.key === 'Escape' && ! event.defaultPrevented ) {
 				event.stopPropagation();
 				onRequestClose();
 			}
@@ -86,22 +89,23 @@ export default function FlyInShell( {
 				ref={ dialogRef }
 				onKeyDown={ onKeyDown }
 			>
-				<header className="albert-flyin__header">
+				{ /* Divs, not header and footer: with no sectioning ancestor
+				    those map to banner and contentinfo landmarks. */ }
+				<div className="albert-flyin__header">
 					<div className="albert-flyin__heading">{ heading }</div>
+					{ actions }
 					<Button
 						icon={ close }
 						label={ __( 'Close', 'albert-ai-butler' ) }
 						onClick={ onRequestClose }
 						className="albert-flyin__close"
 					/>
-				</header>
+				</div>
 
 				<div className="albert-flyin__body">{ children }</div>
 
 				{ footer && (
-					<footer className="albert-flyin__footer">
-						{ footer }
-					</footer>
+					<div className="albert-flyin__footer">{ footer }</div>
 				) }
 			</div>
 		</>
