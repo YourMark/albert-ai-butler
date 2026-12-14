@@ -471,7 +471,7 @@ class UpdateImageAltTest extends TestCase {
 	}
 
 	/**
-	 * Images that share a name take one override: the result says how many, and a decorative alt is refused when one of them is all there is in a link.
+	 * Images that share a name take one override: the result says how many, a decorative alt is refused when one of them is all there is in a link, and so are two texts for it in one call.
 	 *
 	 * @return void
 	 */
@@ -514,6 +514,20 @@ class UpdateImageAltTest extends TestCase {
 		);
 		$this->assertSame( 2, $result['images'][0]['alt_applies_to'] );
 		$this->assertSame( 2, substr_count( do_blocks( get_post( $post )->post_content ), 'alt="Our team page"' ) );
+
+		$stored = get_post( $post )->post_content;
+		$twice  = [
+			'path'     => [ 0 ],
+			'override' => 'Team photo',
+			'alt'      => 'Our team page',
+		];
+		$this->assertFalse( $this->update( $post, [ $twice, $twice ] )['updated'], 'The same text twice is fine.' );
+
+		$refused = $this->update( $post, [ $twice, [ 'alt' => 'The team at work' ] + $twice ] );
+		$this->assertSame( 'invalid_alt', $refused->get_error_code() );
+		$this->assertSame( 1, $refused->get_error_data()['image_index'] );
+		$this->assertStringContainsString( 'every image with that name', $refused->get_error_message() );
+		$this->assertSame( $stored, get_post( $post )->post_content );
 	}
 
 	/**

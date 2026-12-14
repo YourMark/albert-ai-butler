@@ -217,10 +217,25 @@ class UpdateImageAlt extends BaseAbility {
 		$before  = $tree;
 		$done    = [];
 		$dropped = [];
+		$sent    = [];
 		$editor  = new BlockTreeEditor();
 
 		foreach ( array_values( (array) ( $args['images'] ?? [] ) ) as $index => $image ) {
 			$result = $this->apply( $editor, $tree, (array) $image );
+
+			// One override feeds every image with that name in the instance, so two texts for it cannot both hold.
+			if ( ! $result instanceof WP_Error && isset( $result[1]['override'] ) ) {
+				$key            = (string) wp_json_encode( [ $result[1]['path'], $result[1]['override'] ] );
+				$sent[ $key ] ??= $result[1]['alt'];
+				if ( $sent[ $key ] !== $result[1]['alt'] ) {
+					$result = new WP_Error(
+						'invalid_alt',
+						/* translators: 1: the override name, 2: the path, e.g. [2,0]. */
+						sprintf( __( 'An earlier image in this call gives "%1$s" in the synced pattern at path %2$s another alt text. One text goes to every image with that name there: send one that fits them all.', 'albert-ai-butler' ), $result[1]['override'], (string) wp_json_encode( $result[1]['path'] ) )
+					);
+				}
+			}
+
 			if ( $result instanceof WP_Error ) {
 				return new WP_Error(
 					$result->get_error_code(),
