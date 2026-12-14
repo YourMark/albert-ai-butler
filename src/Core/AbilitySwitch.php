@@ -28,6 +28,10 @@ final class AbilitySwitch {
 	/**
 	 * Albert Premium's class that copies its rules on a switch (1.2.0 and later).
 	 *
+	 * Only ever passed to `class_exists()`, as is Premium's main class below: a
+	 * guarded read of an add-on, made for the same reason as the rule option's
+	 * in {@see CoreAbilityOverlap}.
+	 *
 	 * @since 1.7.0
 	 * @var string
 	 */
