@@ -13,6 +13,7 @@ namespace Albert\Tests\Integration\Database;
 
 use Albert\Admin\Dashboard\FirstSeen;
 use Albert\Core\AbilityReview;
+use Albert\Core\Deprecations;
 use Albert\Database\Installer;
 use Albert\Database\Tables;
 use Albert\OAuth\AllowedUsers;
@@ -651,11 +652,14 @@ class InstallerTest extends TestCase {
 	public function test_uninstall_removes_site_location_and_transients(): void {
 		update_option( 'albert_site_location', 'local' );
 		set_transient( 'albert_discovery_reachable', 'ok', HOUR_IN_SECONDS );
+		$note = Deprecations::notice_key( 'client-1', 'albert/view-user' );
+		set_transient( $note, time(), DAY_IN_SECONDS );
 
 		Installer::uninstall();
 
 		$this->assertFalse( get_option( 'albert_site_location' ) );
 		$this->assertFalse( get_transient( 'albert_discovery_reachable' ) );
+		$this->assertFalse( get_transient( $note ), 'The notes about deprecated abilities go with the albert_ prefix.' );
 
 		Installer::install();
 	}
