@@ -424,18 +424,20 @@ class UpdateImageAltTest extends TestCase {
 	 * An older override, which the front end does not show, is saved for that name alone in the shape WordPress renders.
 	 *
 	 * Other names keep showing nothing, and stay out of `overrides`, which the
-	 * editor would copy over `content`.
+	 * editor would copy over `content`. Dormant values that had to go are named
+	 * in the notice.
 	 *
 	 * @return void
 	 */
 	public function test_an_older_override_is_migrated(): void {
 		$pattern = $this->pattern();
 		$cases   = [
-			'values'    => [ '"content":{"Team photo":{"values":{"alt":"Old","id":99999}},"Logo":{"values":{"alt":"Dormant"}}}', [ 'values' => [ 'alt' => 'Dormant' ] ] ],
-			'overrides' => [ '"overrides":{"Team photo":{"alt":"Old"},"Logo":{"alt":"Dormant"}}', [ 'values' => [ 'alt' => 'Dormant' ] ] ],
+			'values'                => [ '"content":{"Team photo":{"values":{"alt":"Old","id":99999}},"Logo":{"values":{"alt":"Dormant"}}}', [ 'values' => [ 'alt' => 'Dormant' ] ], 'Pattern alt', '"Team photo" at path [0]: id.' ],
+			'overrides'             => [ '"overrides":{"Team photo":{"alt":"Old"},"Logo":{"alt":"Dormant"}}', [ 'values' => [ 'alt' => 'Dormant' ] ], 'Pattern alt', null ],
+			'content and overrides' => [ '"content":{"Team photo":{"alt":"Live"},"Logo":{"alt":"Live logo"}},"overrides":{"Team photo":{"alt":"Old","caption":"Old"},"Logo":{"alt":"Dormant"}}', [ 'alt' => 'Live logo' ], 'Live', '"Team photo" at path [0]: caption; "Logo" at path [0]: alt.' ],
 		];
 
-		foreach ( $cases as $label => [ $attributes, $logo ] ) {
+		foreach ( $cases as $label => [ $attributes, $logo, $previous, $dropped ] ) {
 			$post   = self::factory()->post->create( [ 'post_content' => '<!-- wp:block {"ref":' . $pattern . ',' . $attributes . '} /-->' ] );
 			$result = $this->update(
 				$post,
@@ -448,7 +450,7 @@ class UpdateImageAltTest extends TestCase {
 				]
 			);
 
-			$this->assertSame( 'Pattern alt', $result['images'][0]['previous_alt'], $label . ': what the front end showed.' );
+			$this->assertSame( $previous, $result['images'][0]['previous_alt'], $label . ': what the front end showed.' );
 			$attrs = parse_blocks( get_post( $post )->post_content )[0]['attrs'];
 			$this->assertSame(
 				[
@@ -460,11 +462,16 @@ class UpdateImageAltTest extends TestCase {
 			);
 			$this->assertArrayNotHasKey( 'overrides', $attrs, $label );
 			$this->assertStringContainsString( 'alt="New"', do_blocks( get_post( $post )->post_content ), $label );
+			if ( $dropped === null ) {
+				$this->assertArrayNotHasKey( 'notice', $result, $label . ': only the replaced alt went.' );
+			} else {
+				$this->assertStringEndsWith( $dropped, $result['notice'], $label );
+			}
 		}
 	}
 
 	/**
-	 * Images that share a name take one override: the result says how many, and a decorative alt is refused when one of them is all there is in a link.
+	 * Images that share a name take one override: the result says how many, a decorative alt is refused when one of them is all there is in a link, and so are two texts for it in one call.
 	 *
 	 * @return void
 	 */
@@ -507,6 +514,20 @@ class UpdateImageAltTest extends TestCase {
 		);
 		$this->assertSame( 2, $result['images'][0]['alt_applies_to'] );
 		$this->assertSame( 2, substr_count( do_blocks( get_post( $post )->post_content ), 'alt="Our team page"' ) );
+
+		$stored = get_post( $post )->post_content;
+		$twice  = [
+			'path'     => [ 0 ],
+			'override' => 'Team photo',
+			'alt'      => 'Our team page',
+		];
+		$this->assertFalse( $this->update( $post, [ $twice, $twice ] )['updated'], 'The same text twice is fine.' );
+
+		$refused = $this->update( $post, [ $twice, [ 'alt' => 'The team at work' ] + $twice ] );
+		$this->assertSame( 'invalid_alt', $refused->get_error_code() );
+		$this->assertSame( 1, $refused->get_error_data()['image_index'] );
+		$this->assertStringContainsString( 'every image with that name', $refused->get_error_message() );
+		$this->assertSame( $stored, get_post( $post )->post_content );
 	}
 
 	/**

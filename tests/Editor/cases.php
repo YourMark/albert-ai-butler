@@ -525,7 +525,7 @@ $instance = '<!-- wp:block {"ref":5,"content":{"Team photo":{"values":{"alt":"Ol
 foreach ( [ '' => 'decorative', 'A "new" <alt> & more' => 'new text' ] as $alt => $what ) {
 	$out[] = [
 		'label'  => "alt text of a pattern override: {$what}",
-		'markup' => serialize_blocks( [ Albert\Media\PatternOverride::set_alt( parse_blocks( $instance )[0], 'Team photo', (string) $alt ) ] ),
+		'markup' => serialize_blocks( [ Albert\Media\PatternOverride::set_alt( parse_blocks( $instance )[0], 'Team photo', (string) $alt )[0] ] ),
 		'issues' => [],
 	];
 }

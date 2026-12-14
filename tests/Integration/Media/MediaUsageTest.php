@@ -687,6 +687,39 @@ class MediaUsageTest extends TestCase {
 	}
 
 	/**
+	 * A failed gallery search keeps the block places and says there may be more; a failed search finds nothing and says so too.
+	 *
+	 * @return void
+	 */
+	public function test_a_failed_search_says_there_is_more(): void {
+		global $wpdb;
+
+		$block = self::factory()->post->create( [ 'post_content' => '<!-- wp:image {"id":' . $this->image . '} --><figure class="wp-block-image"><img src="x.jpg" alt="Here" class="wp-image-' . $this->image . '"/></figure><!-- /wp:image -->' ] );
+		self::factory()->post->create( [ 'post_content' => '[gallery ids="' . $this->image . '"]' ] );
+		set_post_thumbnail( self::factory()->post->create(), $this->image );
+
+		$gallery  = static fn( string $query ): string => str_contains( $query, '[gallery' ) ? str_replace( 'ORDER BY post_modified', 'ORDER BY no_such_column', $query ) : $query;
+		$any      = static fn( string $query ): string => str_contains( $query, 'post_content LIKE' ) || str_contains( $query, '_thumbnail_id' ) ? $query . ' no_such_clause' : $query;
+		$suppress = $wpdb->suppress_errors( true );
+
+		add_filter( 'query', $gallery );
+		$partial = MediaUsage::of( $this->image );
+		remove_filter( 'query', $gallery );
+
+		add_filter( 'query', $any );
+		$none = MediaUsage::of( $this->image );
+		remove_filter( 'query', $any );
+
+		$wpdb->suppress_errors( $suppress );
+
+		$this->assertSame( [ 'block' ], array_column( array_filter( $partial['placements'], static fn( array $place ): bool => $place['post_id'] === $block ), 'kind' ) );
+		$this->assertNotContains( 'gallery_shortcode', array_column( $partial['placements'], 'kind' ) );
+		$this->assertTrue( $partial['more'] );
+		$this->assertSame( [], $none['placements'] );
+		$this->assertTrue( $none['more'] );
+	}
+
+	/**
 	 * Each override shape lists the alt text the front end shows for the file, as do_blocks() renders it.
 	 *
 	 * @dataProvider overrideShapes
