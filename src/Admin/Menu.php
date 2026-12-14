@@ -161,6 +161,17 @@ class Menu implements Hookable {
 	}
 
 	/**
+	 * Whether this screen shows the navigation bar, and with it the notification panel.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function shows_navigation(): bool {
+		// One item is not a navigation; it is a label pretending to be a choice.
+		return self::is_albert_screen() && count( self::items() ) >= 2;
+	}
+
+	/**
 	 * Render the page navigation above the screen content.
 	 *
 	 * Real links with `aria-current="page"`, not `role="tablist"`. Each entry is
@@ -173,16 +184,11 @@ class Menu implements Hookable {
 	 * @since 1.4.0
 	 */
 	public function render_navigation(): void {
-		if ( ! self::is_albert_screen() ) {
+		if ( ! self::shows_navigation() ) {
 			return;
 		}
 
 		$items = self::items();
-
-		// One item is not a navigation; it is a label pretending to be a choice.
-		if ( count( $items ) < 2 ) {
-			return;
-		}
 
 		$current = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen identification, no state change.
 
@@ -193,7 +199,7 @@ class Menu implements Hookable {
 				<nav class="albert-nav__menu" aria-label="<?php esc_attr_e( 'Albert', 'albert-ai-butler' ); ?>">
 					<span class="albert-nav__brand"><?php esc_html_e( 'Albert', 'albert-ai-butler' ); ?></span>
 					<ul class="albert-nav__list">
-						<?php foreach ( $items as $item ) : ?>
+						<?php foreach ( $items as $item ) { ?>
 							<?php $is_current = ( $item['slug'] === $current ); ?>
 							<li class="albert-nav__item">
 								<a
@@ -202,7 +208,7 @@ class Menu implements Hookable {
 									<?php echo $is_current ? 'aria-current="page"' : ''; ?>
 								><?php echo esc_html( $item['label'] ); ?></a>
 							</li>
-						<?php endforeach; ?>
+						<?php } ?>
 					</ul>
 				</nav>
 				<?php ( new NotificationCenter() )->render(); ?>
