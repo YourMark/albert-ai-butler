@@ -64,9 +64,11 @@ class AdapterOAuthGuard {
 		/**
 		 * Filters whether Albert switches off the MCP Adapter plugin's OAuth server.
 		 *
-		 * Return false to let it run next to Albert's. Albert's own MCP route is
-		 * still kept out of it, but its discovery documents may then answer for
-		 * Albert's, and assistants may fail to connect.
+		 * Return false to let it run next to Albert's. Assistants then can no
+		 * longer sign in to Albert: the adapter answers every
+		 * `/.well-known/oauth-authorization-server` request, Albert's included.
+		 * Tokens Albert already issued keep working, as the adapter only reads
+		 * its own (`wpoa_at_`).
 		 *
 		 * @since 1.7.0
 		 *
@@ -138,7 +140,7 @@ class AdapterOAuthGuard {
 			'description' => '<p>' . esc_html__( 'The MCP Adapter plugin has its own OAuth sign-in, which would take over Albert&#8217;s and stop assistants connecting to Albert. Albert switches it off for the whole site, so other MCP servers on this site cannot use it to sign in either. Assistants connected to Albert are not affected.', 'albert-ai-butler' ) . '</p>'
 				. '<p>' . sprintf(
 					/* translators: %s: filter name */
-					esc_html__( 'A developer can let it run with the %s filter, at the risk that assistants fail to connect to Albert.', 'albert-ai-butler' ),
+					esc_html__( 'A developer can let it run with the %s filter, but assistants then can no longer sign in to Albert.', 'albert-ai-butler' ),
 					'<code>albert/oauth/disable_adapter_oauth_server</code>'
 				) . '</p>',
 			'test'        => 'albert_adapter_oauth_server',

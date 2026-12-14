@@ -8,7 +8,12 @@
 namespace Albert\Tests\Integration\OAuth;
 
 use Albert\OAuth\AdapterOAuthGuard;
+use Albert\OAuth\Entities\AccessTokenEntity;
+use Albert\OAuth\Entities\ClientEntity;
+use Albert\OAuth\Server\KeyManager;
 use Albert\Tests\TestCase;
+use DateTimeImmutable;
+use League\OAuth2\Server\CryptKey;
 use ReflectionProperty;
 
 /**
@@ -104,13 +109,36 @@ class AdapterOAuthGuardTest extends TestCase {
 	}
 
 	/**
-	 * Albert's MCP route is never one the adapter protects; others stay.
+	 * Albert's MCP route is never one the adapter protects, also when the site lets its server run; others stay.
 	 *
 	 * @return void
 	 */
 	public function test_albert_routes_are_not_protected_by_the_adapter(): void {
-		$routes = apply_filters( 'oauth_server_protected_resources', [ '/albert/v1/mcp', 'albert/v1/mcp/', '/mcp/mcp-adapter-default-server', '/albert-other/route' ] );
+		$routes = [ '/albert/v1/mcp', 'albert/v1/mcp/', '/mcp/mcp-adapter-default-server', '/albert-other/route' ];
+		$others = [ '/mcp/mcp-adapter-default-server', '/albert-other/route' ];
 
-		$this->assertSame( [ '/mcp/mcp-adapter-default-server', '/albert-other/route' ], $routes );
+		$this->assertSame( $others, apply_filters( 'oauth_server_protected_resources', $routes ) );
+
+		add_filter( 'albert/oauth/disable_adapter_oauth_server', '__return_false' );
+		$this->assertSame( $others, apply_filters( 'oauth_server_protected_resources', $routes ) );
+	}
+
+	/**
+	 * The adapter's bearer check reads only tokens with its own prefix, so a running adapter server leaves Albert's alone.
+	 *
+	 * @return void
+	 */
+	public function test_albert_tokens_never_look_like_the_adapters(): void {
+		$client = new ClientEntity();
+		$client->setIdentifier( 'client' );
+
+		$token = new AccessTokenEntity();
+		$token->setIdentifier( 'token' );
+		$token->setClient( $client );
+		$token->setUserIdentifier( '1' );
+		$token->setExpiryDateTime( new DateTimeImmutable( '+1 hour' ) );
+		$token->setPrivateKey( new CryptKey( KeyManager::get_private_key(), null, false ) );
+
+		$this->assertDoesNotMatchRegularExpression( '/^wpoa_(at|rt)_/', $token->toString() );
 	}
 }
