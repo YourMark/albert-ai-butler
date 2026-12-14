@@ -236,6 +236,187 @@ class ConnectedResultRedactorTest extends TestCase {
 	}
 
 	/**
+	 * A post as core's content query returns it, with its author nested.
+	 *
+	 * @param mixed $author The author record.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function content( mixed $author ): array {
+		return [
+			'items' => [
+				[
+					'id'     => 5,
+					'name'   => 'Hello world',
+					'slug'   => 'hello-world',
+					'link'   => 'https://site.example/hello-world',
+					'terms'  => [
+						[
+							'name' => 'News',
+							'slug' => 'news',
+							'link' => 'https://site.example/news',
+						],
+					],
+					'author' => $author,
+				],
+			],
+		];
+	}
+
+	/**
+	 * A bare `{ id, name }` from core's user query is a person, so its name is masked.
+	 *
+	 * @return void
+	 */
+	public function test_users_query_masks_a_bare_id_and_name(): void {
+		$result = [
+			'items' => [
+				[
+					'id'   => 12,
+					'name' => 'Jane Doe',
+				],
+			],
+		];
+
+		$this->assertSame(
+			[
+				'id'   => 12,
+				'name' => 'User #12',
+			],
+			$this->call( 'core/users-query', $result )['items'][0]
+		);
+	}
+
+	/**
+	 * The person pass misses hash and token keys, so the generic pass still runs on all-people results.
+	 *
+	 * @return void
+	 */
+	public function test_person_results_also_get_the_generic_keys(): void {
+		$user = [
+			'id'            => 12,
+			'user_login'    => 'jane',
+			'password_hash' => '$P$abc',
+			'session_token' => 'abc',
+			'auth_token'    => 'def',
+			'access_token'  => 'ghi',
+			'refresh_token' => 'jkl',
+		];
+
+		foreach ( [ 'core/users-query', 'core/get-user-info' ] as $ability ) {
+			$this->assertSame(
+				[
+					'id'         => 12,
+					'user_login' => 'User #12',
+				],
+				$this->call( $ability, $user ),
+				$ability
+			);
+		}
+	}
+
+	/**
+	 * Core's content query masks the author nested in each item and leaves the post's own name, slug and link.
+	 *
+	 * @return void
+	 */
+	public function test_content_query_masks_only_the_nested_author(): void {
+		$item = $this->call(
+			'core/content-query',
+			$this->content(
+				[
+					'id'   => 12,
+					'name' => 'Jane Doe',
+					'slug' => 'jane',
+					'link' => 'https://site.example/author/jane',
+				]
+			)
+		)['items'][0];
+
+		$this->assertSame(
+			[
+				'id'   => 12,
+				'name' => 'User #12',
+				'slug' => 'User #12',
+				'link' => '',
+			],
+			$item['author']
+		);
+		$this->assertSame( 'Hello world', $item['name'] );
+		$this->assertSame( 'hello-world', $item['slug'] );
+		$this->assertSame( 'https://site.example/hello-world', $item['link'] );
+		$this->assertSame( $this->content( null )['items'][0]['terms'], $item['terms'] );
+	}
+
+	/**
+	 * An author that is null, or has null fields, passes without error and reveals nothing.
+	 *
+	 * @return void
+	 */
+	public function test_content_query_takes_a_null_author(): void {
+		$none  = $this->call( 'core/content-query', $this->content( null ) );
+		$blank = $this->call(
+			'core/content-query',
+			$this->content(
+				[
+					'id'   => null,
+					'name' => null,
+					'slug' => null,
+				]
+			)
+		)['items'][0]['author'];
+
+		$this->assertSame( $this->content( null ), $none );
+		$this->assertNull( $blank['id'] );
+		$this->assertNotSame( 'Jane', $blank['name'] );
+	}
+
+	/**
+	 * A content query result that is not an array gets only the generic pass.
+	 *
+	 * @return void
+	 */
+	public function test_content_query_takes_a_non_array_result(): void {
+		$this->assertSame( 3, $this->call( 'core/content-query', 3 ) );
+		$this->assertSame( 'j***@e***.com', $this->call( 'core/content-query', 'jane@example.com' ) );
+	}
+
+	/**
+	 * On Balanced the reveal input returns the real people from core's queries.
+	 *
+	 * @return void
+	 */
+	public function test_core_queries_reveal_on_balanced(): void {
+		$reveal = [ 'reveal_personal_data' => true ];
+		$user   = [
+			'id'   => 12,
+			'name' => 'Jane Doe',
+		];
+
+		$this->assertSame( [ 'items' => [ $user ] ], $this->call( 'core/users-query', [ 'items' => [ $user ] ], $reveal ) );
+		$this->assertSame( 'Jane Doe', $this->call( 'core/content-query', $this->content( $user ), $reveal )['items'][0]['author']['name'] );
+	}
+
+	/**
+	 * `albert/privacy/personal_keys` says which pass it filters.
+	 *
+	 * @return void
+	 */
+	public function test_personal_keys_filter_is_told_the_pass(): void {
+		$passes = [];
+		$GLOBALS['albert_test_filter_callbacks']['albert/privacy/personal_keys'] = static function ( array $keys, string $ability, string $pass ) use ( &$passes ): array {
+			$passes[] = $ability . ':' . $pass;
+
+			return $keys;
+		};
+
+		$this->call( 'core/content-query', $this->content( [ 'id' => 12 ] ) );
+		$this->call( self::ABILITY, [] );
+
+		$this->assertSame( [ 'core/content-query:person', 'core/content-query:generic', self::ABILITY . ':generic' ], $passes );
+	}
+
+	/**
 	 * A call without a connection is the site's own and stays untouched.
 	 *
 	 * @return void
