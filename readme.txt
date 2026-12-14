@@ -261,10 +261,10 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * The connection guides match how each app connects today. ChatGPT now uses Add custom MCP server instead of Developer mode, which ChatGPT removed, and says which plans can add one. Claude uses its new Customize menu and warns when the site's address has its own port number.
 * The Claude Desktop install file is much smaller, and so is Albert: it now carries Albert's own small connector instead of a general-purpose one. A file you installed before keeps working as it is. To switch, download the file again from Connections and install it: Claude Desktop asks you to approve the connection once, and after that it stays connected across restarts.
 * Your assistant only sees the abilities your account may run. Abilities it cannot run are left out of the list and of its suggestions. Asking about or running one by name still answers as before, with the reason it was refused.
-* New abilities stay on a review list until you switch them on or off, or mark them as reviewed to keep them off. The Abilities screen can list just those, with a count and Undo, and Needs your attention links there. The notice about new abilities on every admin screen is gone.
+* The plugin download is about 370 KB smaller, and the Abilities and Skills screens load about 2 MB less code. They look and work as before.
+* New abilities stay on a review list until you switch them on or off, or mark them as reviewed to keep them off. The count of new abilities on the Abilities screen links to a review page that lists just those, with a notice and Undo; Needs your attention links there too. The notice about new abilities on every admin screen is gone.
 * At the start of a conversation, an administrator's assistant is told how many abilities await review and where to review them.
-* The notice about new abilities shows on the review page only. Elsewhere on the Abilities screen, the count of new abilities links there.
-* An ability you switch on or off on the review page stays in the list, showing its new state, until the page reloads, so a slip can be seen and undone.
+* An ability you switch on or off on the review page, or in a list filtered by status, stays in view with its new state until you change the filter or search, so a slip can be seen and undone. Switching a new one back puts it back on the review list.
 * A row marked as reviewed slides out of the review list and the rows below close the gap, so you can see which one went. With reduced motion switched on, it just goes.
 
 **Fixes**
@@ -275,6 +275,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * When the server cannot create the keys that sign sign-ins at all, administrators see why on Albert's screens and the Plugins screen, and the sign-in window says so instead of showing a library error.
 * Every i-button looks and works the same on all of Albert's screens: the same light box, size and place. On phones the box stays on the screen.
 * Safe mode is ready for the settings writer WordPress is planning: when it arrives, a change to your site's settings through it waits for your approval.
+* On a phone, Albert's tabs no longer sit under the WordPress admin bar, so every tab can be tapped.
 * After the first admin page you opened, nothing said which new abilities still needed a decision. Albert now keeps track until each one is reviewed.
 
 **Developer**
@@ -296,6 +297,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * New filter `albert/skills/native` turns native MCP skills (the `io.modelcontextprotocol/skills` extension, for clients on protocol 2026-07-28) off. They stand down by themselves when the MCP adapter serves the extension.
 * Removed: the bundled mcp-remote build and its `tools/claude-desktop/` build project. The Claude Desktop bridge is now plain Node.js modules in `assets/claude-desktop/` with no dependencies, tested with `npm run test:bridge`. It keeps its sign-in in `~/.albert-ai-butler/claude-desktop/`. `ClaudeDesktopBundle::BRIDGE_VERSION` is deprecated: use `ClientSetupGuides::MCP_REMOTE_VERSION`.
 * Discovery on Albert's server, and the suggestions for an unknown name, leave out abilities the connected user may not run, checked without input. `get-ability-info` and `execute-ability` answer as in 1.6.0. For a check that needs input to answer, `albert/mcp/ability_visible` can show the ability again. Return false from `albert/mcp/hide_unauthorized_tools` to list everything, as before. See `Albert\MCP\PermittedAbilities`.
+* The Abilities and Skills screens use Albert's own data table, built on `wp-components`, instead of a bundled copy of `@wordpress/dataviews`. It takes the same `fields` and `view` objects. The `albert-dataviews` handles stay; the stylesheet is now `assets/css/admin-data-views.css`.
 * Abilities screen rows carry `isNew` and `newSince`. New REST routes `abilities/reviewed`, `abilities/unreviewed` and `abilities/dismiss-review-notice`. The review list is the `albert_abilities_to_review` option, which a connection cannot write. `AbilitiesManager::render_new_abilities_notice()` is deprecated and does nothing.
 
 **Credits**
