@@ -14,7 +14,10 @@ defined( 'ABSPATH' ) || exit;
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\Core\AbilitiesRegistry;
 use Albert\Core\Plugin;
+use Albert\Core\RestRequest;
 use Albert\Logging\ObservabilityHandler;
+use Albert\MCP\Skills\AbilitySkills;
+use Albert\MCP\Skills\NativeSkills;
 use Albert\MCP\Skills\SkillLoader;
 use Albert\OAuth\Server\TokenValidator;
 use Albert\OAuth\ServerMetadata;
@@ -93,6 +96,7 @@ class Server implements Hookable {
 		// discovery matches what's actually callable (the adapter only enforces
 		// permission on tools/call).
 		add_filter( 'mcp_adapter_tools_list', [ $this, 'hide_unauthorized_tools' ], 10, 2 );
+		add_filter( 'mcp_adapter_prompts_list', [ $this, 'hide_unavailable_prompts' ], 10, 2 );
 
 		// Improve LLM-facing tool errors and log failures rejected before the
 		// ability runs (e.g. input-schema validation).
@@ -110,6 +114,11 @@ class Server implements Hookable {
 		// Add `site` and `skills` to the discovery response, so an assistant
 		// knows what this site is before it starts guessing.
 		( new DiscoveryContext() )->register_hooks();
+
+		// Linked skills with each ability's info.
+		( new AbilitySkills() )->register_hooks();
+		// Skills as the MCP skills extension, for clients that declare it.
+		( new NativeSkills() )->register_hooks();
 
 		// CORE_TOOL_ABILITIES otherwise only exist while the adapter's default
 		// server is on, which any plugin can switch off for the whole site.
@@ -293,6 +302,26 @@ class Server implements Hookable {
 	}
 
 	/**
+	 * Hide prompts whose skill is not offered to the authenticated user and connection.
+	 *
+	 * The prompts are registered before authentication, so the
+	 * `albert/skills/available` filter can only be asked here, at list time.
+	 *
+	 * @param array<int, mixed> $prompts Prompt records about to be returned to the client.
+	 * @param mixed             $server  The MCP server firing the filter.
+	 *
+	 * @return array<int, mixed>
+	 * @since 1.7.0
+	 */
+	public function hide_unavailable_prompts( $prompts, $server ) {
+		if ( ! is_array( $prompts ) || ! self::is_albert_server( $server ) ) {
+			return $prompts;
+		}
+
+		return SkillLoader::visible( $prompts );
+	}
+
+	/**
 	 * Add OAuth discovery headers for unauthorized MCP requests.
 	 *
 	 * When a request to our MCP endpoint fails authentication, the client is told
@@ -470,11 +499,19 @@ class Server implements Hookable {
 	 * Skills are bundled Markdown playbooks loaded as built McpPrompt instances
 	 * (not abilities), mirroring how resources are supplied. See {@see SkillLoader}.
 	 *
+	 * The server is created on every REST request; a request for another route
+	 * never lists prompts, so it skips building the skill registry.
+	 *
 	 * @return list<McpPrompt> The prompt instances to expose.
 	 * @since 1.2.0
+	 * @since 1.7.0 Every registered skill, filtered per user when listed or fetched. None for other REST routes.
 	 */
 	private function get_prompts(): array {
-		return ( new SkillLoader() )->prompts();
+		if ( RestRequest::route() !== '' && ! RestRequest::targets( '/' . Plugin::rest_namespace() . '/' . self::ROUTE ) ) {
+			return [];
+		}
+
+		return ( new SkillLoader() )->server_prompts();
 	}
 
 	/**

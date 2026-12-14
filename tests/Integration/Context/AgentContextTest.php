@@ -14,6 +14,7 @@ use Albert\Context\Payload;
 use Albert\Context\PayloadRenderer;
 use Albert\Context\SkillIndex;
 use Albert\Context\SiteContext;
+use Albert\Core\AbilitiesState;
 use Albert\MCP\DiscoveryContext;
 use Albert\MCP\Server;
 use Albert\MCP\Skills\SkillRegistry;
@@ -41,6 +42,8 @@ class AgentContextTest extends TestCase {
 	public function set_up(): void {
 		parent::set_up();
 
+		// Writing is off by default, and a skill about abilities that are all off is not offered.
+		update_option( AbilitiesState::SAVED_OPTION, true );
 		delete_option( ContextSettings::OPTION );
 		ContextSettings::reset_cache();
 		SiteContext::reset_cache();
@@ -233,6 +236,46 @@ class AgentContextTest extends TestCase {
 		$this->assertInstanceOf( WP_Error::class, $result );
 		$this->assertSame( 'skill_not_found', $result->get_error_code() );
 		$this->assertStringContainsString( 'block-editor', $result->get_error_message() );
+	}
+
+	/**
+	 * A skill the index hides is unknown to `get-skill` too, whatever hides it.
+	 *
+	 * @return void
+	 */
+	public function test_get_skill_refuses_a_hidden_skill_as_unknown(): void {
+		wp_set_current_user( $this->factory()->user->create( [ 'role' => 'administrator' ] ) );
+
+		add_filter(
+			'albert/skills/registry',
+			static fn( array $skills ): array => $skills + [
+				'unmet'    => [
+					'body'     => 'Guidance.',
+					'requires' => [ 'nonsense-condition' ],
+				],
+				'withheld' => [ 'body' => 'Guidance.' ],
+			]
+		);
+		add_filter( 'albert/skills/available', static fn( bool $available, $skill ): bool => $skill->slug() !== 'withheld', 10, 2 );
+		SkillRegistry::reset_cache();
+
+		$unknown = ( new GetSkill() )->execute( [ 'slug' => 'no-such-skill' ] );
+		$this->assertStringNotContainsString( 'unmet', $unknown->get_error_message() );
+		$this->assertStringNotContainsString( 'withheld', $unknown->get_error_message() );
+
+		foreach ( [ 'unmet', 'withheld' ] as $slug ) {
+			$result = ( new GetSkill() )->execute( [ 'slug' => $slug ] );
+
+			$this->assertInstanceOf( WP_Error::class, $result, $slug );
+			$this->assertSame( 'skill_not_found', $result->get_error_code(), $slug );
+			$this->assertSame( str_replace( 'no-such-skill', $slug, $unknown->get_error_message() ), $result->get_error_message() );
+		}
+
+		$this->assertIsArray( ( new GetSkill() )->execute( [ 'slug' => 'block-editor' ] ) );
+
+		remove_all_filters( 'albert/skills/registry' );
+		remove_all_filters( 'albert/skills/available' );
+		SkillRegistry::reset_cache();
 	}
 
 	/**

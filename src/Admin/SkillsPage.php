@@ -2,10 +2,9 @@
 /**
  * Skills Admin Page
  *
- * Mounts the Albert → Skills screen: a read-only React overview of the task
- * guides Albert currently ships, on the doc-21 registry. The PHP side renders
- * the mount point and enqueues the bundle; the data flows over REST (see
- * Admin\Rest\SkillsController).
+ * Mounts the Albert → Skills screen, a React app on the skill registry. The
+ * PHP side renders the mount point and enqueues the bundle; the data flows
+ * over REST (see Admin\Rest\SkillsController).
  *
  * @package Albert
  * @subpackage Admin
@@ -19,9 +18,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Registers the Albert → Skills admin page.
  *
- * View-only, on purpose: 1.4.0 ships visibility of the skills Albert and
- * official add-ons ship, nothing else. No enable/disable, no edit, no import, no
- * settings this screen could write. See docs/features/23-skills.md.
+ * Since 1.7.0 the owner switches skills on and off, writes their own, adds
+ * lines to or replaces Albert's and add-ons', and uploads or downloads one.
  *
  * @since 1.4.0
  */

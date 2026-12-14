@@ -8,6 +8,7 @@
 namespace Albert\Tests\Unit\Context;
 
 use Albert\Context\PayloadRenderer;
+use Albert\Context\SkillIndex;
 use PHPUnit\Framework\TestCase;
 
 require_once dirname( __DIR__ ) . '/stubs/wordpress.php';
@@ -252,6 +253,7 @@ class PayloadRendererTest extends TestCase {
 
 		$this->assertStringContainsString( 'albert/get-skill', $rendered );
 		$this->assertStringContainsString( '- block-editor: Writing block markup.', $rendered );
+		$this->assertSame( 1, substr_count( $rendered, SkillIndex::CONFLICT_RULE ) );
 	}
 
 	/**
