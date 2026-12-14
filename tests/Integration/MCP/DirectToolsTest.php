@@ -149,6 +149,40 @@ class DirectToolsTest extends TestCase {
 	}
 
 	/**
+	 * A switched-off tool stays out of tools/list when a site lists tools it may not run.
+	 *
+	 * @return void
+	 */
+	public function test_a_switched_off_tool_is_not_listed_when_permission_filtering_is_off(): void {
+		add_filter( 'albert/mcp/hide_unauthorized_tools', '__return_false' );
+		update_option( 'albert_disabled_abilities', [ 'albert/view-image' ] );
+
+		$listed = ( new Server() )->hide_unauthorized_tools( [ $this->tool( 'mcp-adapter-execute-ability' ), $this->tool( 'albert-view-image' ) ], $this->server() );
+
+		$this->assertSame( [ 'mcp-adapter-execute-ability' ], array_map( static fn( $tool ): string => $tool->getName(), $listed ) );
+	}
+
+	/**
+	 * Calling a switched-off tool is refused before it runs, and the refusal has its log row.
+	 *
+	 * @return void
+	 */
+	public function test_a_switched_off_tool_is_refused(): void {
+		$tools = new DirectTools();
+		$args  = [ 'id' => 5 ];
+
+		$this->assertSame( $args, $tools->refuse_switched_off( $args, 'albert-view-image', null, $this->server() ) );
+
+		update_option( 'albert_disabled_abilities', [ 'albert/view-image' ] );
+		DirectTools::take_reported();
+
+		$refused = $tools->refuse_switched_off( $args, 'albert-view-image', null, $this->server() );
+		$this->assertInstanceOf( \WP_Error::class, $refused );
+		$this->assertSame( 'ability_disabled', $refused->get_error_code() );
+		$this->assertSame( $args, $tools->refuse_switched_off( $args, 'albert-view-image', null, $this->server( 'someone-else' ) ) );
+	}
+
+	/**
 	 * A tool as the adapter lists it.
 	 *
 	 * @param string $name Tool name.

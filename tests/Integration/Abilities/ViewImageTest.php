@@ -81,20 +81,77 @@ class ViewImageTest extends TestCase {
 	}
 
 	/**
-	 * A large photo is sent as the size WordPress already made, not the original.
+	 * A large photo is sent from the size WordPress already made, not from the original.
 	 *
 	 * @return void
 	 */
-	public function test_a_made_size_is_sent_as_it_is(): void {
-		$id     = $this->upload( 'jpeg', 1600, 1000 );
-		$large  = image_get_intermediate_size( $id, 'large' );
+	public function test_a_made_size_is_the_source(): void {
+		$id    = $this->upload( 'jpeg', 1600, 1000 );
+		$large = image_get_intermediate_size( $id, 'large' );
+		$this->assertIsArray( $large );
+		$this->write_jpeg( path_join( dirname( (string) get_attached_file( $id ) ), $large['file'] ), 1024, 640, [ 20, 40, 200 ] );
+
 		$result = $this->view( $id );
 
-		$this->assertIsArray( $large );
 		$this->assertSame( 'image', $result['type'] );
 		$this->assertSame( 'image/jpeg', $result['mimeType'] );
 		$this->assertSame( [ 1024, 640 ], $this->size( $result ) );
-		$this->assertSame( file_get_contents( path_join( dirname( (string) get_attached_file( $id ) ), $large['file'] ) ), $result['results'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertTrue( $this->is_blue( $result ), 'The made size, not the red original.' );
+	}
+
+	/**
+	 * Camera data such as a location never leaves the site, from the original or from a made size.
+	 *
+	 * @return void
+	 */
+	public function test_metadata_is_removed_from_what_is_sent(): void {
+		$id   = $this->upload( 'jpeg', 1600, 1000 );
+		$file = (string) get_attached_file( $id );
+		$this->write_jpeg( $file, 1600, 1000, [ 200, 30, 40 ], true );
+		$large = image_get_intermediate_size( $id, 'large' );
+		$this->assertIsArray( $large );
+		$this->write_jpeg( path_join( dirname( $file ), $large['file'] ), 1024, 640, [ 200, 30, 40 ], true );
+
+		$from_size = $this->view( $id )['results'];
+		$this->forget_sizes( $id );
+		$from_original = $this->view( $id )['results'];
+
+		foreach ( [ $from_size, $from_original ] as $bytes ) {
+			$this->assertStringNotContainsString( "Exif\0\0", $bytes );
+			$this->assertStringNotContainsString( 'secret-location', $bytes );
+		}
+	}
+
+	/**
+	 * A made size is looked for only beside the original, and only an image there counts.
+	 *
+	 * @return void
+	 */
+	public function test_the_metadata_cannot_point_elsewhere(): void {
+		$id     = $this->upload( 'jpeg', 1600, 1000 );
+		$folder = dirname( (string) get_attached_file( $id ) );
+		$decoy  = 'albert-view-image-decoy-' . wp_generate_password( 6, false ) . '.jpg';
+		$this->write_jpeg( dirname( $folder, 2 ) . '/' . $decoy, 1024, 640, [ 20, 40, 200 ] );
+		$text          = path_join( $folder, 'albert-view-image-text-' . wp_generate_password( 6, false ) . '.jpg' );
+		$this->files[] = $text;
+		file_put_contents( $text, 'not an image' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+
+		$metadata          = wp_get_attachment_metadata( $id );
+		$metadata['sizes'] = [];
+		foreach ( [ '../../' . $decoy, dirname( $folder, 2 ) . '/' . $decoy, '../../wp-config.php', '/etc/passwd', wp_basename( $text ) ] as $index => $path ) {
+			$metadata['sizes'][ 'size-' . $index ] = [
+				'file'      => $path,
+				'width'     => 1024,
+				'height'    => 640,
+				'mime-type' => 'image/jpeg',
+			];
+		}
+		wp_update_attachment_metadata( $id, $metadata );
+
+		$result = $this->view( $id );
+
+		$this->assertSame( [ 1024, 640 ], $this->size( $result ) );
+		$this->assertFalse( $this->is_blue( $result ), 'Converted from the original, not the decoy.' );
 	}
 
 	/**
@@ -144,17 +201,16 @@ class ViewImageTest extends TestCase {
 	}
 
 	/**
-	 * A made size in a format assistants cannot read is passed over.
+	 * A made size whose bytes are not in a format assistants read is passed over, whatever the metadata says.
 	 *
 	 * @return void
 	 */
-	public function test_a_made_size_in_avif_is_passed_over(): void {
-		$id       = $this->upload( 'jpeg', 1600, 1000 );
-		$metadata = wp_get_attachment_metadata( $id );
-		foreach ( $metadata['sizes'] as $name => $size ) {
-			$metadata['sizes'][ $name ]['mime-type'] = 'image/avif';
+	public function test_a_made_size_in_another_format_is_passed_over(): void {
+		$id     = $this->upload( 'jpeg', 1600, 1000 );
+		$folder = dirname( (string) get_attached_file( $id ) );
+		foreach ( wp_get_attachment_metadata( $id )['sizes'] as $size ) {
+			file_put_contents( path_join( $folder, $size['file'] ), 'stored as AVIF' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		}
-		wp_update_attachment_metadata( $id, $metadata );
 
 		$result = $this->view( $id );
 
@@ -325,6 +381,50 @@ class ViewImageTest extends TestCase {
 		$this->assertIsArray( $size );
 
 		return [ $size[0], $size[1] ];
+	}
+
+	/**
+	 * Whether the middle of the image in a result is blue rather than red.
+	 *
+	 * @param array<string, mixed> $result The ability's result.
+	 *
+	 * @return bool
+	 */
+	private function is_blue( array $result ): bool {
+		$image = imagecreatefromstring( $result['results'] );
+		$this->assertNotFalse( $image );
+		$rgb = imagecolorat( $image, (int) ( imagesx( $image ) / 2 ), (int) ( imagesy( $image ) / 2 ) );
+
+		return ( $rgb & 0xFF ) > ( ( $rgb >> 16 ) & 0xFF );
+	}
+
+	/**
+	 * Write a plain JPEG, optionally with an EXIF and an XMP block such as a camera adds.
+	 *
+	 * @param string         $file     Where.
+	 * @param int            $width    Width in pixels.
+	 * @param int            $height   Height in pixels.
+	 * @param array<int,int> $rgb      Its colour.
+	 * @param bool           $metadata Add EXIF and XMP.
+	 *
+	 * @return void
+	 */
+	private function write_jpeg( string $file, int $width, int $height, array $rgb, bool $metadata = false ): void {
+		$image = imagecreatetruecolor( $width, $height );
+		imagefill( $image, 0, 0, (int) imagecolorallocate( $image, $rgb[0], $rgb[1], $rgb[2] ) );
+		ob_start();
+		imagejpeg( $image );
+		$jpeg = (string) ob_get_clean();
+
+		if ( $metadata ) {
+			$segment = static fn( string $data ): string => "\xFF\xE1" . pack( 'n', strlen( $data ) + 2 ) . $data;
+			$exif    = "Exif\0\0MM\0\x2A\0\0\0\x08\0\0\0\0\0\0";
+			$xmp     = "http://ns.adobe.com/xap/1.0/\0" . '<x:xmpmeta xmlns:x="adobe:ns:meta/">secret-location 52.37 4.89</x:xmpmeta>';
+			$jpeg    = substr( $jpeg, 0, 2 ) . $segment( $exif ) . $segment( $xmp ) . substr( $jpeg, 2 );
+		}
+
+		file_put_contents( $file, $jpeg ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$this->files[] = $file;
 	}
 
 	/**

@@ -258,6 +258,20 @@ class BlockSupports {
 	}
 
 	/**
+	 * Whether the block aligns its text through `style.typography.textAlign`.
+	 *
+	 * @param string $name Block name.
+	 * @return bool
+	 *
+	 * @since 1.7.0
+	 */
+	public function aligns_text( string $name ): bool {
+		$supports = $this->supports_of( $name );
+
+		return ! empty( $supports['typography']['textAlign'] ) && $this->serializes( $supports, 'typography', 'textAlign' );
+	}
+
+	/**
 	 * Whether the block declares a support and lets the engine write it.
 	 *
 	 * Mirrors block_has_support() and wp_should_skip_block_supports_serialization()

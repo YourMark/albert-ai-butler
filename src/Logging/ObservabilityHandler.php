@@ -11,6 +11,7 @@ namespace Albert\Logging;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\MCP\DirectTools;
 use WP\MCP\Infrastructure\Observability\Contracts\McpObservabilityHandlerInterface;
 use WP\MCP\Infrastructure\Observability\McpObservabilityHelperTrait;
 
@@ -22,7 +23,8 @@ use WP\MCP\Infrastructure\Observability\McpObservabilityHelperTrait;
  *
  * Acts only on `mcp.request` errors whose tags name something other than the
  * three meta-tools. A call through a meta-tool is tagged with the meta-tool,
- * and the ability it ran is logged by {@see ExecutionObserver}.
+ * and the ability it ran is logged by {@see ExecutionObserver}. So is a
+ * {@see DirectTools} call that failed while running or was refused.
  *
  * The Repository is instantiated inside `record_event()` because the adapter
  * resolves handler classes by name with no constructor args (mirrors
@@ -76,6 +78,9 @@ class ObservabilityHandler implements McpObservabilityHandlerInterface {
 				return;
 			}
 
+			// Asked at every request's end, so a failure never carries over to the next.
+			$reported = DirectTools::take_reported();
+
 			if ( ( $tags['status'] ?? '' ) !== 'error' ) {
 				return;
 			}
@@ -92,6 +97,11 @@ class ObservabilityHandler implements McpObservabilityHandlerInterface {
 			// Skip the three generic meta-tools — their failures don't map to a
 			// named inner ability and would produce misleading log entries.
 			if ( str_starts_with( $ability_name, self::META_TOOL_PREFIX ) ) {
+				return;
+			}
+
+			// A direct tool's failure that has its row already, from the observer or a refusal.
+			if ( isset( $reported[ DirectTools::ability_for( $ability_name ) ?? '' ] ) ) {
 				return;
 			}
 

@@ -67,10 +67,11 @@ class MediaUsage {
 		}
 
 		$reader = new BlockReader();
+		$editor = new BlockTreeEditor();
 		foreach ( self::candidates( $attachment_id ) as $post ) {
 			$parsed  = array_values( parse_blocks( $post->post_content ) );
 			$heading = '';
-			array_push( $placements, ...self::in_blocks( $reader->shape( $parsed ), $attachment_id, $post, $heading, [], $parsed ) );
+			array_push( $placements, ...self::in_blocks( $reader->shape( $parsed ), $attachment_id, $post, $heading, [], $parsed, $editor ) );
 		}
 
 		return [
@@ -88,11 +89,12 @@ class MediaUsage {
 	 * @param string                                           $heading       The last heading so far in document order, updated in place.
 	 * @param list<array{0: array<int, mixed>, 1: int|string}> $ancestors     Each enclosing list with the parent's position in it, nearest last.
 	 * @param array<int, mixed>                                $parsed        The whole post, as `parse_blocks()` returns it.
+	 * @param BlockTreeEditor                                  $editor        Finds a block's own markup in `$parsed`.
 	 *
 	 * @return list<array<string, mixed>>
 	 * @since 1.7.0
 	 */
-	private static function in_blocks( array $blocks, int $attachment_id, WP_Post $post, string &$heading, array $ancestors, array $parsed ): array {
+	private static function in_blocks( array $blocks, int $attachment_id, WP_Post $post, string &$heading, array $ancestors, array $parsed, BlockTreeEditor $editor ): array {
 		$found = [];
 
 		foreach ( $blocks as $index => $block ) {
@@ -103,7 +105,7 @@ class MediaUsage {
 			}
 
 			// A container's own markup, such as a cover's image, is not in the shaped tree.
-			$html   = (string) ( ( new BlockTreeEditor() )->find( $parsed, $block['path'] )['innerHTML'] ?? '' );
+			$html   = (string) ( $editor->find( $parsed, $block['path'] )['innerHTML'] ?? '' );
 			$own    = ImageMarkup::is_own( $name, $block['attributes'], $attachment_id );
 			$images = $own || str_contains( $html, 'wp-image-' . $attachment_id ) ? ImageMarkup::find( $html, $attachment_id, $own ) : [];
 
@@ -130,8 +132,26 @@ class MediaUsage {
 				];
 			}
 
+			if ( $own && $images === [] ) {
+				$levels  = [ ...$ancestors, [ $blocks, $index ] ];
+				$inside  = trim( BlockReader::plaintext_of( $block['innerBlocks'] ) );
+				$found[] = self::base( $post ) + [
+					'kind'       => 'block',
+					'block'      => $name,
+					'path'       => $block['path'],
+					'heading'    => $heading,
+					'before'     => self::context( $levels, -1 ),
+					'after'      => $inside !== '' ? mb_substr( $inside, 0, self::CONTEXT_CHARS ) : self::context( $levels, 1 ),
+					'alt'        => '',
+					'decorative' => false,
+					'link'       => '',
+					'caption'    => '',
+					'note'       => 'Shown without an <img>, as a video or a fixed or repeated cover background: there is no alt text here to set.',
+				];
+			}
+
 			if ( $block['innerBlocks'] !== [] ) {
-				array_push( $found, ...self::in_blocks( $block['innerBlocks'], $attachment_id, $post, $heading, [ ...$ancestors, [ $blocks, $index ] ], $parsed ) );
+				array_push( $found, ...self::in_blocks( $block['innerBlocks'], $attachment_id, $post, $heading, [ ...$ancestors, [ $blocks, $index ] ], $parsed, $editor ) );
 			}
 		}
 

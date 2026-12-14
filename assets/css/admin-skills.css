@@ -92,7 +92,7 @@
 
 /* One inline edge for the toolbar, the selection bar, the rows and the footer. */
 .albert-skills__card .albert-toolbar,
-.albert-skills__card .dataviews-footer {
+.albert-skills__card .albert-data-views__footer {
 	padding-inline: var(--albert-card-padding);
 }
 

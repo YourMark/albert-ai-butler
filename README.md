@@ -190,7 +190,7 @@ Website: https://yourmark.nl
 - When a skill from your site contradicts a skill your assistant already has, it is told to do what you asked, or to ask you when the difference matters.
 - Your assistant's list of skills names the abilities each skill is for, so it knows from the start which guide goes with which task. A skill's page marks the abilities you switched off.
 - **Alt text for each place.** The same image can be decoration on one page, information on another and a link on a third. Your assistant now sees what surrounds the image in each place and gives each its own alt text, or marks it as decorative, without touching the rest of the page. A skill tells it how to choose, and to ask you when it has not seen the image.
-- **Your assistant can look at an image.** With View Image switched on, it sees the picture itself, so alt text describes what is really in it instead of what the file name suggests. The picture goes to your assistant's provider, so it is off until you switch it on.
+- **Your assistant can look at an image.** With View Image switched on, it sees the picture itself, so alt text describes what is really in it instead of what the file name suggests. The picture goes to your assistant's provider as it is, people in it included, so it is off until you switch it on. Camera data such as the location is removed first.
 
 **Improvements**
 
@@ -203,6 +203,9 @@ Website: https://yourmark.nl
 - The connection guides match how each app connects today. ChatGPT now uses Add custom MCP server instead of Developer mode, which ChatGPT removed, and says which plans can add one. Claude uses its new Customize menu and warns when the site's address has its own port number.
 - The Claude Desktop install file is much smaller, and so is Albert: it now carries Albert's own small connector instead of a general-purpose one. A file you installed before keeps working as it is. To switch, download the file again from Connections and install it: Claude Desktop asks you to approve the connection once, and after that it stays connected across restarts.
 - Your assistant only sees the abilities your account may run. Abilities it cannot run are left out of the list and of its suggestions. Asking about or running one by name still answers as before, with the reason it was refused.
+- The plugin download is about 370 KB smaller, and the Abilities and Skills screens load about 2 MB less code. They look and work as before.
+- New abilities stay on a review list until you switch them on or off, or mark them as reviewed to keep them off. The Abilities screen can list just those, with a count and Undo, and Needs your attention links there. The notice about new abilities on every admin screen is gone.
+- At the start of a conversation, an administrator's assistant is told how many abilities await review and where to review them.
 
 **Fixes**
 
@@ -211,9 +214,11 @@ Website: https://yourmark.nl
 - Searching users by the administrator role no longer waits for approval in safe mode. A search only finds people; it gives nobody a role.
 - When the server cannot create the keys that sign sign-ins at all, administrators see why on Albert's screens and the Plugins screen, and the sign-in window says so instead of showing a library error.
 - Every i-button looks and works the same on all of Albert's screens: the same light box, size and place. On phones the box stays on the screen.
-- Marking an image as decorative while it still had alt text reported success, but screen readers kept reading the old text. Your assistant is now told to clear it.
+- Marking an image as decorative while it still had alt text reported success, but screen readers kept reading the old text. The change is now refused with an error that points your assistant to `albert/update-image-alt`.
 - The instructions for uploading media by link named a field that does not exist, so an assistant that followed them got an error.
 - Safe mode is ready for the settings writer WordPress is planning: when it arrives, a change to your site's settings through it waits for your approval.
+- On a phone, Albert's tabs no longer sit under the WordPress admin bar, so every tab can be tapped.
+- After the first admin page you opened, nothing said which new abilities still needed a decision. Albert now keeps track until each one is reviewed.
 
 **Developer**
 
@@ -221,7 +226,7 @@ Website: https://yourmark.nl
 - Restoring a revision says up front what comes back (the title, content, excerpt and any fields the site keeps in revisions) and what stays as it is, so your assistant does not promise more.
 - `albert/safe_mode/held` passes the stored hold, a `PendingAction` or null, as a second argument. Listeners that take one argument are unaffected.
 - New ability `albert/update-image-alt` sets the alt text of one or more images in a post, each by `path` and `occurrence`, or marks them as decorative. It also covers Cover, Media & Text and classic content. `albert/view-media` with `include_usage` returns those places, each with its alt text, link, caption, heading and the text around it.
-- New ability `albert/view-image` returns the image itself as an MCP image block, at most 1024 pixels on its longest side. It is its own tool, `albert-view-image`, beside the three meta-tools: through `execute-ability` an image would arrive as text, so that call is refused with the tool to use. It sends a size WordPress already made when one fits, never the original with its camera data, and always JPEG, PNG, GIF or WebP; an image kept only as AVIF or HEIC that the site cannot convert is refused by name.
+- New ability `albert/view-image` returns the image itself as an MCP image block, at most 1024 pixels on its longest side. It is its own tool, `albert-view-image`, beside the three meta-tools: through `execute-ability` an image would arrive as text, so that call is refused with the tool to use. It starts from a size WordPress already made when one fits, turns the picture upright, and always sends a new copy without camera data such as a location, as JPEG, PNG, GIF or WebP; an image kept only as AVIF or HEIC that the site cannot convert is refused by name. An environment policy does not switch it on.
 - Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
 - Skills are Agent Skills folders, `skills/<name>/SKILL.md`, with Albert's own keys under `metadata`: `requires`, `abilities` (the abilities a skill belongs to), `priority`, and for people `title`, `used_when`, `changed` and `version`. `albert/skills/registry` takes the same keys. `SkillCheck::problems()` checks a skill file in an add-on's tests.
 - Entries of `albert/context/skills` carry `abilities`: the skill's linked abilities the connected user can run now.
@@ -236,6 +241,8 @@ Website: https://yourmark.nl
 - New filter `albert/skills/native` turns native MCP skills (the `io.modelcontextprotocol/skills` extension, for clients on protocol 2026-07-28) off. They stand down by themselves when the MCP adapter serves the extension.
 - Removed: the bundled mcp-remote build and its `tools/claude-desktop/` build project. The Claude Desktop bridge is now plain Node.js modules in `assets/claude-desktop/` with no dependencies, tested with `npm run test:bridge`. It keeps its sign-in in `~/.albert-ai-butler/claude-desktop/`. `ClaudeDesktopBundle::BRIDGE_VERSION` is deprecated: use `ClientSetupGuides::MCP_REMOTE_VERSION`.
 - Discovery on Albert's server, and the suggestions for an unknown name, leave out abilities the connected user may not run, checked without input. `get-ability-info` and `execute-ability` answer as in 1.6.0. For a check that needs input to answer, `albert/mcp/ability_visible` can show the ability again. Return false from `albert/mcp/hide_unauthorized_tools` to list everything, as before. See `Albert\MCP\PermittedAbilities`.
+- The Abilities and Skills screens use Albert's own data table, built on `wp-components`, instead of a bundled copy of `@wordpress/dataviews`. It takes the same `fields` and `view` objects. The `albert-dataviews` handles stay; the stylesheet is now `assets/css/admin-data-views.css`.
+- Abilities screen rows carry `isNew` and `newSince`. New REST routes `abilities/reviewed`, `abilities/unreviewed` and `abilities/dismiss-review-notice`. The review list is the `albert_abilities_to_review` option, which a connection cannot write. `AbilitiesManager::render_new_abilities_notice()` is deprecated and does nothing.
 
 **Credits**
 

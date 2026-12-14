@@ -16,6 +16,7 @@
 namespace Albert\Blocks;
 
 use Albert\Utilities\BlockConverter;
+use WP_HTML_Tag_Processor;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -509,7 +510,7 @@ class BlockSerializer {
 			$issues[] = $this->issue(
 				self::SEVERITY_ERROR,
 				"{$path}.attributes.{$attribute} is not written into {$name}'s HTML by this server, so the editor would flag the block as invalid. "
-					. ( $attribute === 'textAlign' ? 'To align text, use style.typography.textAlign.' : "Remove it, or send the block's saved markup in 'html'." )
+					. ( $attribute === 'textAlign' && $this->supports->aligns_text( $name ) ? 'To align text, use style.typography.textAlign.' : "Remove it, or send the block's saved markup in 'html'." )
 			);
 		}
 
@@ -607,7 +608,7 @@ class BlockSerializer {
 
 		// The flag alone changes nothing for a visitor: the alt text in `html` is still read out.
 		if ( ! empty( $attributes['isDecorative'] ) && $this->declares( $name, 'isDecorative' ) ) {
-			$image = new \WP_HTML_Tag_Processor( $html );
+			$image = new WP_HTML_Tag_Processor( $html );
 			if ( $image->next_tag( [ 'tag_name' => 'IMG' ] ) && trim( (string) $image->get_attribute( 'alt' ) ) !== '' ) {
 				$differs  = true;
 				$issues[] = $this->issue(

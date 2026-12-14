@@ -1176,6 +1176,34 @@ class BlockSerializerTest extends TestCase {
 		$this->assertStringContainsString( 'class="wp-block-columns are-vertically-aligned-center is-not-stacked-on-mobile project-card"', $result['markup'] );
 	}
 
+	public function test_a_refused_text_align_points_to_the_support_only_where_the_block_has_it(): void {
+		albert_test_register_block_type( 'core/heading', false, [], [ 'typography' => [ 'textAlign' => true ] ] );
+		albert_test_register_block_type( 'core/quote', false, [], [] );
+
+		$result = $this->serializer->serialize_with_issues(
+			[
+				[
+					'name'       => 'core/heading',
+					'attributes' => [
+						'content'   => 'Hi',
+						'textAlign' => 'center',
+					],
+				],
+				[
+					'name'       => 'core/quote',
+					'attributes' => [ 'textAlign' => 'center' ],
+				],
+			]
+		);
+
+		$errors = $this->messages( $result['issues'], 'error' );
+		$this->assertCount( 2, $errors );
+		$this->assertStringContainsString( 'content[0].attributes.textAlign', $errors[0] );
+		$this->assertStringContainsString( 'use style.typography.textAlign', $errors[0] );
+		$this->assertStringContainsString( 'content[1].attributes.textAlign', $errors[1] );
+		$this->assertStringNotContainsString( 'style.typography.textAlign', $errors[1] );
+	}
+
 	public function test_an_attribute_no_template_or_support_writes_fails_the_write(): void {
 		$result = $this->serializer->serialize_with_issues(
 			[

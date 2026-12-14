@@ -11,6 +11,7 @@
 
 namespace Albert\Tests\Integration\Database;
 
+use Albert\Core\AbilityReview;
 use Albert\Database\Installer;
 use Albert\Database\Tables;
 use Albert\OAuth\AllowedUsers;
@@ -309,6 +310,35 @@ class InstallerTest extends TestCase {
 			// Exempt for good via expires_at alone, still allowed regardless.
 			$this->assertTrue( AllowedUsers::is_allowed( $user_id ) );
 		}
+	}
+
+	/**
+	 * Upgrading from before 1.7.0 moves the abilities the old transient still
+	 * names onto the review list, except one switched on since, and drops the
+	 * transient. Without the transient nothing is flagged. Seeded at 1.5.0:
+	 * below both the running version and the 1.7.0 gate.
+	 *
+	 * @return void
+	 */
+	public function test_maybe_upgrade_moves_the_new_abilities_transient_to_the_review_list(): void {
+		delete_option( AbilityReview::OPTION );
+		update_option( 'albert_disabled_abilities', [ 'albert/delete-comment', 'albert/find-menus' ] );
+		set_transient( 'albert_new_abilities_disabled', [ 'albert/delete-comment', 'albert/view-site-health' ], DAY_IN_SECONDS );
+		update_option( Installer::VERSION_OPTION, '1.5.0' );
+
+		Installer::maybe_upgrade();
+
+		$this->assertSame( [ 'albert/delete-comment' ], array_keys( AbilityReview::pending() ) );
+		$this->assertFalse( get_transient( 'albert_new_abilities_disabled' ) );
+
+		delete_option( AbilityReview::OPTION );
+		update_option( Installer::VERSION_OPTION, '1.5.0' );
+
+		Installer::maybe_upgrade();
+
+		$this->assertSame( [], AbilityReview::pending(), 'No transient, nothing guessed.' );
+
+		delete_option( 'albert_disabled_abilities' );
 	}
 
 	/**

@@ -151,6 +151,63 @@ class UpdateImageAltTest extends TestCase {
 	}
 
 	/**
+	 * An image deep in a plugin's container: the container's own markup between its children stays.
+	 *
+	 * @return void
+	 */
+	public function test_an_image_deep_in_a_plugin_container_leaves_the_container_alone(): void {
+		$content = '<!-- wp:acme/tabs --><div class="tabs"><h3>Tab one</h3>'
+			. '<!-- wp:group --><div class="wp-block-group">' . $this->image_block( 'old' ) . '</div><!-- /wp:group -->'
+			. '<hr class="sep"/><h3>Tab two</h3>'
+			. "<!-- wp:paragraph -->\n<p>Second tab</p>\n<!-- /wp:paragraph -->"
+			. '</div><!-- /wp:acme/tabs -->';
+		$post    = self::factory()->post->create( [ 'post_content' => $content ] );
+
+		$result = $this->update(
+			$post,
+			[
+				[
+					'path' => [ 0, 0, 0 ],
+					'alt'  => 'New',
+				],
+			]
+		);
+
+		$this->assertTrue( $result['updated'] );
+		$this->assertSame( str_replace( 'alt="old"', 'alt="New"', $content ), get_post( $post )->post_content );
+	}
+
+	/**
+	 * An image in a column changes alone, and sending the alt text it already has saves nothing.
+	 *
+	 * @return void
+	 */
+	public function test_an_image_in_columns(): void {
+		$column  = static fn( string $inner ): string => "<!-- wp:column -->\n<div class=\"wp-block-column\">{$inner}</div>\n<!-- /wp:column -->";
+		$content = "<!-- wp:columns -->\n<div class=\"wp-block-columns\">"
+			. $column( $this->image_block( 'old' ) ) . "\n\n"
+			. $column( "<!-- wp:paragraph -->\n<p>Next to it</p>\n<!-- /wp:paragraph -->" )
+			. "</div>\n<!-- /wp:columns -->";
+		$post    = self::factory()->post->create( [ 'post_content' => $content ] );
+		$image   = [
+			[
+				'path' => [ 0, 0, 0 ],
+				'alt'  => 'New',
+			],
+		];
+
+		$this->assertTrue( $this->update( $post, $image )['updated'] );
+		$changed = str_replace( 'alt="old"', 'alt="New"', $content );
+		$this->assertSame( $changed, get_post( $post )->post_content );
+
+		$revisions = count( wp_get_post_revisions( $post ) );
+		$again     = $this->update( $post, $image );
+		$this->assertFalse( $again['updated'] );
+		$this->assertSame( $changed, get_post( $post )->post_content );
+		$this->assertCount( $revisions, wp_get_post_revisions( $post ), 'Nothing was saved.' );
+	}
+
+	/**
 	 * What would leave a visitor worse off is refused, and nothing of the call is saved.
 	 *
 	 * @return void

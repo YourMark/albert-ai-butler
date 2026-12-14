@@ -140,6 +140,25 @@ class EnvironmentPolicyTest extends TestCase {
 	}
 
 	/**
+	 * View Image stays off under any policy until the owner switches it on: privacy mode cannot mask a picture.
+	 *
+	 * @return void
+	 */
+	public function test_a_privacy_off_ability_follows_its_toggle(): void {
+		$GLOBALS['albert_test_abilities'][]                         = new WP_Ability( 'albert/view-image', [ 'annotations' => [ 'readonly' => true ] ] );
+		$GLOBALS['albert_test_options'][ AbilitiesState::OPTION ][] = 'albert/view-image';
+
+		foreach ( [ EnvironmentPolicy::ALL, EnvironmentPolicy::READ_WRITE ] as $policy ) {
+			$this->filter_policy( $policy );
+			$this->assertContains( 'albert/view-image', AbilitiesState::effective(), $policy );
+		}
+
+		$GLOBALS['albert_test_options'][ AbilitiesState::OPTION ] = [];
+		$this->filter_policy( EnvironmentPolicy::ALL );
+		$this->assertTrue( AbilitiesState::is_enabled( 'albert/view-image' ), 'Switched on by the owner.' );
+	}
+
+	/**
 	 * A high-risk name keeps its toggle even when it annotates itself as a plain write.
 	 *
 	 * @return void
