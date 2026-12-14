@@ -14,6 +14,7 @@ use Albert\Blocks\BlockTreeEditor;
 use Albert\Core\Annotations;
 use Albert\Media\ImageMarkup;
 use Albert\Media\MediaUsage;
+use Albert\Media\PatternOverride;
 use WP_Error;
 use WP_Post;
 use WP_REST_Request;
@@ -60,7 +61,7 @@ class UpdateImageAlt extends BaseAbility {
 				'public' => true,
 			],
 			'annotations' => Annotations::update(
-				'Copy `path` and `occurrence` from the `used_in` of `albert/view-media`, read just before. Write each '
+				'Copy `path`, `occurrence` and any `override` from the `used_in` of `albert/view-media`, read just before. Write each '
 				. 'alt text for what the image does in that place; do not repeat one text for every place the file is '
 				. 'used. A featured image has no alt text of its own: themes show the media library\'s, set with '
 				. '`albert/update-media`. Send the images of one post together: one save, one revision.'
@@ -113,6 +114,11 @@ class UpdateImageAlt extends BaseAbility {
 								'minimum'     => 1,
 								'default'     => 1,
 								'description' => 'The `occurrence` of the placement, when the file is shown more than once at that path. Default 1.',
+							],
+							'override'   => [
+								'type'        => 'string',
+								'minLength'   => 1,
+								'description' => 'The `override` of the placement: an image in a synced pattern that has alt text of its own in this place. Leave out otherwise.',
 							],
 							'alt'        => [
 								'type'        => 'string',
@@ -279,8 +285,29 @@ class UpdateImageAlt extends BaseAbility {
 			return new WP_Error( 'invalid_alt', __( 'Send either "alt" with a text, or "decorative": true.', 'albert-ai-butler' ) );
 		}
 
-		$block  = $editor->find( $tree, $path );
-		$name   = $block['blockName'] ?? null;
+		$block = $editor->find( $tree, $path );
+		$name  = $block['blockName'] ?? null;
+
+		if ( $name === 'core/block' ) {
+			if ( ! isset( $image['override'] ) ) {
+				return new WP_Error(
+					'invalid_path',
+					/* translators: %s: the path, e.g. [2,0]. */
+					sprintf( __( 'The block at path %s is a synced pattern: send the "override" of the placement. An image the pattern shows unchanged is set in the pattern itself.', 'albert-ai-butler' ), (string) wp_json_encode( $path ) )
+				);
+			}
+
+			return $this->apply_override( $editor, $tree, (array) $block, $path, $media_id, $occurrence, (string) $image['override'], $alt );
+		}
+
+		if ( $block !== null && isset( $image['override'] ) ) {
+			return new WP_Error(
+				'invalid_path',
+				/* translators: %s: the path, e.g. [2,0]. */
+				sprintf( __( 'Only a synced pattern takes an "override", and the block at path %s is not one. Leave "override" out.', 'albert-ai-butler' ), (string) wp_json_encode( $path ) )
+			);
+		}
+
 		$own    = $block !== null && ImageMarkup::is_own( $name, (array) $block['attrs'], $media_id );
 		$images = $block === null ? [] : ImageMarkup::find( (string) $block['innerHTML'], $media_id, $own );
 		$found  = $images[ $occurrence - 1 ] ?? null;
@@ -331,6 +358,77 @@ class UpdateImageAlt extends BaseAbility {
 				'alt'          => $alt,
 				'decorative'   => $decorative,
 				'previous_alt' => $found['alt'],
+			],
+		];
+	}
+
+	/**
+	 * Change the alt text one synced pattern instance gives an image of the pattern.
+	 *
+	 * @param BlockTreeEditor      $editor     The call's editor.
+	 * @param array<int, mixed>    $tree       Parsed blocks as the earlier images left them.
+	 * @param array<string, mixed> $block      The core/block at `$path`.
+	 * @param array<int, int>      $path       Its path.
+	 * @param int                  $media_id   The media file shown there.
+	 * @param int                  $occurrence Always 1: the instance shows the named image once.
+	 * @param string               $override   The image's `metadata.name` in the pattern.
+	 * @param string               $alt        The alt text; empty marks the image as decorative.
+	 *
+	 * @return array{0: array<int, mixed>, 1: array<string, mixed>}|WP_Error The new tree, and what changed.
+	 * @since 1.7.0
+	 */
+	private function apply_override( BlockTreeEditor $editor, array $tree, array $block, array $path, int $media_id, int $occurrence, string $override, string $alt ): array|WP_Error {
+		$shown = PatternOverride::image( (array) $block['attrs'], $override );
+
+		if ( $shown === null || $shown['id'] !== $media_id || $occurrence !== 1 || ( ! $shown['id_overridden'] && ! $shown['alt_overridden'] ) ) {
+			return new WP_Error(
+				'invalid_path',
+				/* translators: 1: media ID, 2: the override name, 3: the path, e.g. [2,0]. */
+				sprintf( __( 'The synced pattern at path %3$s does not show image %1$d as "%2$s" with an override of its own. An image the pattern shows unchanged is set in the pattern itself. The content may have changed: read albert/view-media with "include_usage" again.', 'albert-ai-butler' ), $media_id, $override, (string) wp_json_encode( $path ) )
+			);
+		}
+
+		if ( ! $shown['alt_bound'] ) {
+			return new WP_Error(
+				'invalid_path',
+				__( 'The synced pattern gives this place no alt text of its own: it shows the pattern\'s. Tell the person, so they can change it in the editor.', 'albert-ai-butler' )
+			);
+		}
+
+		if ( $alt === '' && $shown['link'] !== '' && ! $shown['link_named'] ) {
+			return new WP_Error(
+				'invalid_decorative',
+				/* translators: %s: the link's address. */
+				sprintf( __( 'This image is all there is in a link to %s, so its alt text is the name of that link. Send an "alt" that says where it leads.', 'albert-ai-butler' ), $shown['link'] )
+			);
+		}
+
+		// No override removes role="none", so screen readers would still skip the image.
+		if ( $alt !== '' && $shown['hidden'] ) {
+			return new WP_Error(
+				'invalid_alt',
+				/* translators: %d: the pattern's post ID. */
+				sprintf( __( 'The synced pattern marks this image as decorative, which hides it in every place the pattern is used. Set its alt text in the pattern first (post %d), then here.', 'albert-ai-butler' ), (int) ( $block['attrs']['ref'] ?? 0 ) )
+			);
+		}
+
+		if ( $shown['alt'] !== $alt ) {
+			$tree = $editor->change( $tree, $path, static fn( array $node ): array => PatternOverride::set_alt( $node, $override, $alt ) );
+			if ( $tree instanceof WP_Error ) {
+				return $tree;
+			}
+		}
+
+		return [
+			$tree,
+			[
+				'media_id'     => $media_id,
+				'path'         => $path,
+				'occurrence'   => 1,
+				'override'     => $override,
+				'alt'          => $alt,
+				'decorative'   => $alt === '',
+				'previous_alt' => $shown['alt'],
 			],
 		];
 	}

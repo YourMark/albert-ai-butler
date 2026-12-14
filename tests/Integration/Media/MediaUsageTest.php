@@ -93,6 +93,174 @@ class MediaUsageTest extends TestCase {
 		$this->assertTrue( $kinds['block']['decorative'] );
 		$this->assertSame( 'Classic alt', $kinds['classic']['alt'] );
 		$this->assertSame( $featured, $kinds['featured_image']['post_id'] );
+		$this->assertStringContainsString( 'post title', $kinds['featured_image']['note'], 'A linked Post Featured Image block shows the title.' );
+		$this->assertArrayNotHasKey( 'shared', $kinds['block'] );
+	}
+
+	/**
+	 * A synced pattern instance with an override is a place of its own; one without is the pattern's place, listed once.
+	 *
+	 * @return void
+	 */
+	public function test_a_pattern_override_is_its_own_place(): void {
+		$id      = $this->image;
+		$other   = self::factory()->attachment->create( [ 'post_mime_type' => 'image/jpeg' ] );
+		$pattern = $this->pattern( $id, 'Team photo', '{"__default":{"source":"core/pattern-overrides"}}' );
+		$swapped = $this->pattern( $other, 'Team photo', '{"__default":{"source":"core/pattern-overrides"}}' );
+
+		$alt_only   = self::factory()->post->create(
+			[
+				'post_content' => '<!-- wp:paragraph --><p>Meet the team.</p><!-- /wp:paragraph -->'
+					. '<!-- wp:block {"ref":' . $pattern . ',"content":{"Team photo":{"alt":"The team at the stand"}}} /-->'
+					. '<!-- wp:paragraph --><p>We are hiring.</p><!-- /wp:paragraph -->',
+			]
+		);
+		$unchanged  = self::factory()->post->create( [ 'post_content' => '<!-- wp:block {"ref":' . $pattern . ',"content":{"Team photo":{"caption":"Only the caption"}}} /-->' ] );
+		$image_only = self::factory()->post->create( [ 'post_content' => '<!-- wp:block {"ref":' . $swapped . ',"content":{"Team photo":{"id":' . $id . ',"url":"x.jpg"}}} /-->' ] );
+
+		$places = array_column( MediaUsage::of( $id )['placements'], null, 'post_id' );
+
+		$this->assertEqualsCanonicalizing( [ $pattern, $alt_only, $image_only ], array_keys( $places ) );
+		$this->assertArrayNotHasKey( $unchanged, $places, 'Shown with the pattern\'s alt text: listed once, in the pattern.' );
+
+		$this->assertTrue( $places[ $pattern ]['shared'] );
+		$this->assertSame( 'Pattern alt', $places[ $pattern ]['alt'] );
+
+		$place = $places[ $alt_only ];
+		$this->assertSame( 'core/block', $place['block'] );
+		$this->assertSame( [ 1 ], $place['path'] );
+		$this->assertSame( 'Team photo', $place['override'] );
+		$this->assertSame( 1, $place['occurrence'] );
+		$this->assertSame( 'The team at the stand', $place['alt'] );
+		$this->assertSame( 'Meet the team.', $place['before'] );
+		$this->assertSame( 'We are hiring.', $place['after'] );
+		$this->assertArrayNotHasKey( 'shared', $place );
+
+		$this->assertSame( 'Pattern alt', $places[ $image_only ]['alt'], 'Without an alt override the pattern\'s shows.' );
+		$this->assertSame( 'Team photo', $places[ $image_only ]['override'] );
+
+		$this->assertSame( [], array_column( MediaUsage::of( $other )['placements'], 'override' ), 'Where another file takes its place, the pattern image is not shown.' );
+	}
+
+	/**
+	 * A pattern image that takes no alt override (per-attribute bindings without alt) is listed with a note.
+	 *
+	 * @return void
+	 */
+	public function test_a_pattern_without_an_alt_override_says_so(): void {
+		$id      = $this->image;
+		$other   = self::factory()->attachment->create( [ 'post_mime_type' => 'image/jpeg' ] );
+		$pattern = $this->pattern( $other, 'Logo', '{"id":{"source":"core/pattern-overrides"},"url":{"source":"core/pattern-overrides"}}' );
+		$post    = self::factory()->post->create( [ 'post_content' => '<!-- wp:block {"ref":' . $pattern . ',"content":{"Logo":{"id":' . $id . ',"url":"x.jpg"}}} /-->' ] );
+
+		$place = array_column( MediaUsage::of( $id )['placements'], null, 'post_id' )[ $post ];
+
+		$this->assertSame( 'Logo', $place['override'] );
+		$this->assertSame( 'Pattern alt', $place['alt'] );
+		$this->assertArrayNotHasKey( 'occurrence', $place );
+		$this->assertStringContainsString( 'pattern', $place['note'] );
+	}
+
+	/**
+	 * A [gallery] shortcode shows the media library alt text: listed with a note, by ids, include or the post's attachments.
+	 *
+	 * @return void
+	 */
+	public function test_a_gallery_shortcode_shows_the_library_alt(): void {
+		$id      = $this->image;
+		$by_ids  = self::factory()->post->create( [ 'post_content' => '<p>Our shop.</p>[gallery ids="99999,' . $id . '"]<p>Come by.</p>' ] );
+		$block   = self::factory()->post->create( [ 'post_content' => '<!-- wp:shortcode -->[gallery include="' . $id . '" columns="2"]<!-- /wp:shortcode -->' ] );
+		$parent  = self::factory()->post->create( [ 'post_content' => '<!-- wp:shortcode -->[gallery]<!-- /wp:shortcode -->' ] );
+		$exclude = self::factory()->post->create( [ 'post_content' => '[gallery id="' . $parent . '" exclude="' . $id . '"]' ] );
+		$escaped = self::factory()->post->create( [ 'post_content' => '<p>Type [[gallery ids="' . $id . '"]] to show one.</p>' ] );
+		$longer  = self::factory()->post->create( [ 'post_content' => '[gallery ids="' . $id . '7"]' ] );
+		wp_update_post(
+			[
+				'ID'          => $id,
+				'post_parent' => $parent,
+			]
+		);
+
+		$places = array_column( MediaUsage::of( $id )['placements'], null, 'post_id' );
+
+		foreach ( [ $exclude, $escaped, $longer ] as $none ) {
+			$this->assertArrayNotHasKey( $none, $places );
+		}
+		foreach ( [ $by_ids, $block, $parent ] as $shown ) {
+			$this->assertSame( 'gallery_shortcode', $places[ $shown ]['kind'] );
+			$this->assertSame( 'Library default', $places[ $shown ]['alt'] );
+			$this->assertArrayNotHasKey( 'occurrence', $places[ $shown ] );
+			$this->assertStringContainsString( 'albert/update-media', $places[ $shown ]['note'] );
+		}
+		$this->assertSame( 'Our shop.', $places[ $by_ids ]['before'] );
+		$this->assertSame( 'Come by.', $places[ $by_ids ]['after'] );
+		$this->assertSame( 'core/shortcode', $places[ $block ]['block'] );
+	}
+
+	/**
+	 * An add-on can add places; Albert keeps those with a note in readable posts, without anything that addresses a change.
+	 *
+	 * @return void
+	 */
+	public function test_an_add_on_can_add_places(): void {
+		$id      = $this->image;
+		$product = self::factory()->post->create( [ 'post_title' => 'Birch kit' ] );
+		$hidden  = self::factory()->post->create(
+			[
+				'post_status' => 'private',
+				'post_author' => self::factory()->user->create( [ 'role' => 'administrator' ] ),
+			]
+		);
+		self::factory()->post->create( [ 'post_content' => '<!-- wp:image {"id":' . $id . '} --><figure class="wp-block-image"><img src="x.jpg" alt="Here" class="wp-image-' . $id . '"/></figure><!-- /wp:image -->' ] );
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'author' ] ) );
+
+		$seen = null;
+		$add  = static function ( array $placements, int $attachment_id ) use ( &$seen, $product, $hidden ): array {
+			$seen = $attachment_id;
+			// Albert's own place, changed by the add-on, counts as added.
+			$placements[] = [ 'occurrence' => 2 ] + $placements[0];
+			$placements[] = [
+				'post_id'    => $product,
+				'title'      => 'Not the title',
+				'kind'       => 'product_gallery',
+				'occurrence' => 3,
+				'override'   => 'x',
+				'alt'        => 'Library default',
+				'note'       => 'A product gallery shows the media library alt text: set it with albert/update-media.',
+			];
+			$placements[] = [
+				'post_id' => $product,
+				'kind'    => 'product_gallery',
+			];
+			$placements[] = [
+				'post_id' => $hidden,
+				'kind'    => 'product_gallery',
+				'note'    => 'Not readable.',
+			];
+			$placements[] = [
+				'post_id' => 999999,
+				'kind'    => 'product_gallery',
+				'note'    => 'Gone.',
+			];
+			$placements[] = 'not a place';
+
+			return $placements;
+		};
+		add_filter( 'albert/media/usage', $add, 10, 2 );
+		$places = MediaUsage::of( $id )['placements'];
+		remove_filter( 'albert/media/usage', $add, 10 );
+
+		$this->assertSame( $id, $seen );
+		$this->assertCount( 2, $places, 'A changed place without a note is dropped like an added one.' );
+		$this->assertSame( 1, $places[0]['occurrence'], 'Albert\'s own place keeps its occurrence.' );
+
+		$added = $places[1];
+		$this->assertSame( $product, $added['post_id'] );
+		$this->assertSame( 'Birch kit', $added['title'], 'Taken from the post.' );
+		$this->assertSame( 'post', $added['post_type'] );
+		$this->assertSame( 'product_gallery', $added['kind'] );
+		$this->assertArrayNotHasKey( 'occurrence', $added );
+		$this->assertArrayNotHasKey( 'override', $added );
 	}
 
 	/**
@@ -414,5 +582,24 @@ class MediaUsageTest extends TestCase {
 		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
 		$this->assertArrayNotHasKey( 'used_in', $result );
 		$this->assertSame( $this->image, $result['media']['id'] );
+	}
+
+	/**
+	 * A published synced pattern with one Image block named for overrides.
+	 *
+	 * @param int    $image    The file it shows.
+	 * @param string $name     The block's `metadata.name`.
+	 * @param string $bindings The block's `metadata.bindings`, as JSON.
+	 *
+	 * @return int The wp_block post.
+	 */
+	private function pattern( int $image, string $name, string $bindings ): int {
+		return self::factory()->post->create(
+			[
+				'post_type'    => 'wp_block',
+				'post_status'  => 'publish',
+				'post_content' => '<!-- wp:image {"id":' . $image . ',"metadata":{"name":"' . $name . '","bindings":' . $bindings . '}} --><figure class="wp-block-image"><img src="p.jpg" alt="Pattern alt" class="wp-image-' . $image . '"/></figure><!-- /wp:image -->',
+			]
+		);
 	}
 }
