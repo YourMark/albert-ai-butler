@@ -23,10 +23,13 @@ Give each place its own alt text, never one text for all.
 4. Save with `albert/update-image-alt`, the images of one post in one call.
 
 - `kind: featured_image` or `gallery_shortcode`: these show the media library alt; set it with
-  `albert/update-media`. It is one text for all such places and changes no image already in a post.
+  `albert/update-media`. It is one text for all such places, so describe the image itself; step 2's
+  link and decorative rules do not apply. It changes no image already in a post.
 - Any other place with a `note` cannot be changed with `albert/update-image-alt`: tell the person
   what the note says.
-- `shared: true` or `alt_applies_to`: the text shows in more than one place; write one that fits each.
+- `shared: true`: the text shows in more than one place; write one that fits each.
+- `alt_applies_to`: one text goes to that many images. If they are different images, tell the
+  person to give the pattern's images different names.
 - `missing_alt_text` in `albert/find-media` checks only the media library: judge the places.
 - Many images: small batches. Say what changed per page; list what you left and why.
 
