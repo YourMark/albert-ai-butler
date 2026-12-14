@@ -10,35 +10,27 @@ metadata:
 
 # Alt text, one place at a time
 
-The same image can be decoration on one page, information on another and the name of a link
-on a third. Never write one alt text and use it for every place.
+Give each place its own alt text, never one text for all.
 
-1. Call `albert/view-media` with `include_usage: true`. `used_in` lists each place with the
-   text around it. `used_in_more: true`: there are more places than listed, so say that.
-2. Decide per place what the image does there, in this order:
-   - It is a `link`: say where it leads, not what it looks like.
+1. Call `albert/view-media` with `include_usage: true`. `used_in_more: true`: say there are more.
+2. For each place, the first that fits:
+   - A `link`: say where it leads.
    - It tells something `heading`, `before`, `after` and `caption` do not: say that, in the
-     language of the page. Not what the caption already says.
-   - It only sets the mood, or repeats the text: `decorative: true`. Only Image blocks and
-     classic content record it; elsewhere an empty `alt` may be on purpose.
-3. Leave an alt text that already does this. Write the others with `albert/update-image-alt`,
-   the images of one post in one call.
+     language of the page.
+   - Otherwise: `decorative: true`.
+3. Keep alt text that already does this. Only Image blocks and classic content record
+   `decorative`; elsewhere an empty alt may be on purpose.
+4. Save with `albert/update-image-alt`, the images of one post in one call.
 
-A place with a `note` cannot be changed with `albert/update-image-alt`; the note says why
-and what to tell the person.
-
-`kind: featured_image` has no alt text of its own: themes show the media library's, set with
-`albert/update-media`. That one is also only the start for new places; it changes no image
-already in a post.
+- A place with a `note` cannot be changed with `albert/update-image-alt`: tell the person what
+  the note says.
+- `shared: true`: write alt text that fits every place the pattern is used.
+- `kind: featured_image`: set the media library alt with `albert/update-media`. It changes no
+  image already in a post.
+- `missing_alt_text` in `albert/find-media` checks only the media library: judge the places.
+- Many images: small batches. Say what changed per page; list what you left and why.
 
 ## If you have not seen the image
 
-A file name, a title and the text around it tell what the image is for, not what it shows.
-Say that you cannot see it. Ask what it shows, or offer drafts marked as guesses, and save
-only what the person confirmed. Never make up people, colours or text.
-
-## Many images
-
-`missing_alt_text` in `albert/find-media` checks only the media library. A file it lists can
-be fine where it is used, and a file it leaves out can lack alt text in a post. Judge the
-places. Work in small batches, say what you changed per page, and list what you left and why.
+Say you cannot see it. Ask what it shows, or offer drafts marked as guesses. Save only what the
+person confirmed. Never make up people, colours or text.

@@ -147,8 +147,9 @@ class AbilitySkillsTest extends TestCase {
 	 */
 	public function test_bundled_skills_inline_or_pointer(): void {
 		$expected = [
-			'block-editor' => 'pointer',
-			'menus'        => 'pointer',
+			'block-editor'   => 'pointer',
+			'media-alt-text' => 'inline',
+			'menus'          => 'pointer',
 		];
 
 		foreach ( $expected as $slug => $mode ) {
