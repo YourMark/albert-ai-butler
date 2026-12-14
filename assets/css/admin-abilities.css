@@ -56,13 +56,15 @@
 	color: var(--albert-color-text);
 }
 
-/* Every count is a way into its list: the summary's own size and line, the
-   link colour throughout, its number included. */
-.albert-abilities__summary-link {
+/* Every count is a way into its list: the summary's own size and line, in the
+   text colour with an underline, its number included. The accent is under
+   4.5:1 on the admin's grey in most colour schemes. */
+.albert-abilities__summary-link,
+.albert-abilities__summary-link:hover {
 	/* A 24px target, also when the line wraps (WCAG 2.5.8). */
 	display: inline-block;
 	line-height: 24px;
-	color: var(--albert-color-accent);
+	color: var(--albert-color-text);
 	text-underline-offset: 2px;
 }
 
