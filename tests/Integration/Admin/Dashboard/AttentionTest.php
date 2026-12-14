@@ -122,6 +122,29 @@ class AttentionTest extends TestCase {
 	}
 
 	/**
+	 * A refused endpoint override is a dismissible warning that names the
+	 * value and the reason, under the id it has had since 1.4.0.
+	 *
+	 * @return void
+	 */
+	public function test_refused_endpoint_override_is_a_dismissible_warning(): void {
+		$override = static fn () => 'http://10.0.0.5';
+		add_filter( 'albert/mcp/external_url', $override );
+
+		$items = array_column( ( new Attention() )->items( 1 ), null, 'id' );
+
+		remove_filter( 'albert/mcp/external_url', $override );
+
+		$this->assertArrayHasKey( 'endpoint-override-invalid', $items );
+		$item = $items['endpoint-override-invalid'];
+		$this->assertSame( 'warning', $item['tone'] );
+		$this->assertTrue( $item['dismissible'] );
+		$this->assertStringContainsString( 'page=albert-connections', $item['action']['url'] );
+		$this->assertStringContainsString( 'http://10.0.0.5', $item['detail'] );
+		$this->assertStringContainsString( 'private or local network address', $item['detail'] );
+	}
+
+	/**
 	 * Add-ons can contribute, and the filter runs before dismissal is applied
 	 * so their items can be dismissed too.
 	 *

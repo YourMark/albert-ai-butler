@@ -302,8 +302,7 @@ class Attention {
 	 * the address the owner copies is not the one they configured. The item
 	 * names the value and the reason, because the only fix is in code.
 	 *
-	 * Dismissible. The id stays `endpoint-override-invalid`, as in 1.6.0, so
-	 * code that looks the item up by id still finds it.
+	 * Dismissible. Looked up by id, so `endpoint-override-invalid` must not change.
 	 *
 	 * @since 1.4.0
 	 * @since 1.7.0 A dismissible warning that names the value, the reason and where to look.
@@ -324,10 +323,10 @@ class Attention {
 				'tone_label'  => __( 'Ignored', 'albert-ai-butler' ),
 				'title'       => __( 'Assistants get this site\'s own address, not the one set in code', 'albert-ai-butler' ),
 				'detail'      => sprintf(
-					/* translators: 1: the address the filter returned, 2: why Albert can't use it, e.g. "it uses port 3000". */
-					__( 'The albert/mcp/external_url filter returns %1$s, which Albert can\'t use: %2$s. Albert needs a public http or https address on port 80, 443 or 8080. Until the filter is fixed, assistants that can only reach that address, through a tunnel for example, can\'t connect.', 'albert-ai-butler' ),
+					/* translators: 1: the address the filter returned, 2: why Albert can't use it, e.g. "it uses port 3000, which WordPress doesn't allow". */
+					__( 'The albert/mcp/external_url filter returns %1$s, which Albert can\'t use: %2$s. Albert needs a public http or https address that WordPress accepts as safe. Until the filter is fixed, assistants that can only reach that address, through a tunnel for example, can\'t connect.', 'albert-ai-butler' ),
 					$state['value'],
-					self::external_url_problem( $state['value'] )
+					$state['reason']
 				),
 				'action'      => [
 					'label' => __( 'See the address on Connections', 'albert-ai-butler' ),
@@ -336,62 +335,6 @@ class Attention {
 				'dismissible' => true,
 			],
 		];
-	}
-
-	/**
-	 * Why `wp_http_validate_url()` refuses an address, in words an owner can act on.
-	 *
-	 * Runs the same checks as that function, which says only whether, never why.
-	 *
-	 * @since 1.7.0
-	 *
-	 * @param string $url The rejected address.
-	 *
-	 * @return string
-	 */
-	public static function external_url_problem( string $url ): string {
-		// The scheme from the text itself: an address PHP cannot parse, such as
-		// `https://` with nothing after it, has a scheme all the same.
-		$parts = wp_parse_url( $url );
-		$host  = is_array( $parts ) ? (string) ( $parts['host'] ?? '' ) : '';
-
-		if ( ! preg_match( '#^https?://#i', $url ) ) {
-			return __( 'it doesn\'t start with http:// or https://', 'albert-ai-butler' );
-		}
-
-		if ( $host === '' ) {
-			return __( 'it has no host name', 'albert-ai-butler' );
-		}
-
-		if ( isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
-			return __( 'it contains a user name or password', 'albert-ai-butler' );
-		}
-
-		if ( str_starts_with( $host, '[' ) ) {
-			return __( 'it is an IPv6 address', 'albert-ai-butler' );
-		}
-
-		if ( strpbrk( $host, ':#?[]' ) !== false ) {
-			return __( 'its host name contains a character a host name can\'t have', 'albert-ai-butler' );
-		}
-
-		$port = (int) ( $parts['port'] ?? 0 );
-
-		/** This filter is documented in wp-includes/http.php */
-		$allowed_ports = (array) apply_filters( 'http_allowed_safe_ports', [ 80, 443, 8080 ], $host, $url );
-
-		if ( $port !== 0 && ! in_array( $port, $allowed_ports, true ) ) {
-			/* translators: %d: the port number in the address. */
-			return sprintf( __( 'it uses port %d', 'albert-ai-butler' ), $port );
-		}
-
-		$ip = filter_var( $host, FILTER_VALIDATE_IP ) ? $host : gethostbyname( $host );
-
-		if ( $ip === $host && ! filter_var( $host, FILTER_VALIDATE_IP ) ) {
-			return __( 'this server can\'t look up its host name', 'albert-ai-butler' );
-		}
-
-		return __( 'its host name points to a private or local network address', 'albert-ai-butler' );
 	}
 
 	/**
