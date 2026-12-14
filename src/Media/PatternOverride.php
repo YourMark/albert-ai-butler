@@ -23,8 +23,9 @@ use WP_Post;
  *
  * Older shapes, `overrides` (6.5) and items that wrap their values in `values`,
  * show nothing on the front end: render_block_core_block() migrates only a local
- * copy, and the bindings read the block context, the stored `content`. The editor
- * migrates them when the person opens the post.
+ * copy, and the bindings read the block context, the stored `content`. Opening the
+ * post in the editor migrates them, but only while `overrides` exists or every
+ * `content` item is wrapped.
  *
  * @since 1.7.0
  */
@@ -68,7 +69,7 @@ class PatternOverride {
 	}
 
 	/**
-	 * The image an instance shows as this attachment for the pattern's images with this name, or null.
+	 * How one instance shows this attachment as a pattern image with this name, or null when it does not.
 	 *
 	 * Only `content[<name>]` without `values` counts as shown. An older shape
 	 * for the name is reported as `legacy`, with what the front end shows now.

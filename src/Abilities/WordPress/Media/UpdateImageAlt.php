@@ -400,7 +400,7 @@ class UpdateImageAlt extends BaseAbility {
 	 * @param array<string, mixed> $block      The core/block at `$path`.
 	 * @param array<int, int>      $path       Its path.
 	 * @param int                  $media_id   The media file shown there.
-	 * @param int                  $occurrence Always 1: the instance shows the named image once.
+	 * @param int                  $occurrence Anything but 1 is refused: a placement is listed once per name and file.
 	 * @param string               $override   The image's `metadata.name` in the pattern.
 	 * @param string               $alt        The alt text; empty marks the image as decorative.
 	 *
