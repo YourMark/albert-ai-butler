@@ -41,9 +41,9 @@ class StatusCard {
 			<span class="albert-setupdone__icon"><?php Icons::render( 'urgent' ); ?></span>
 			<div class="albert-setupdone__text">
 				<?php if ( $single !== null ) { ?>
-					<h2 class="albert-setupdone__title" id="albert-status-title"><?php echo esc_html( (string) ( $single['title'] ?? '' ) ); ?></h2>
-					<?php if ( is_string( $single['detail'] ?? null ) && $single['detail'] !== '' ) { ?>
-						<p class="albert-setupdone__detail"><?php echo esc_html( $single['detail'] ); ?></p>
+					<h2 class="albert-setupdone__title" id="albert-status-title"><span class="screen-reader-text"><?php echo esc_html( AttentionItem::level_text( 'urgent' ) ); ?></span><?php echo esc_html( (string) ( $single['title'] ?? '' ) ); ?></h2>
+					<?php if ( is_scalar( $single['detail'] ?? null ) && (string) $single['detail'] !== '' ) { ?>
+						<p class="albert-setupdone__detail"><?php echo esc_html( (string) $single['detail'] ); ?></p>
 					<?php } ?>
 				<?php } else { ?>
 					<h2 class="albert-setupdone__title" id="albert-status-title"><?php esc_html_e( 'Assistants can\'t connect', 'albert-ai-butler' ); ?></h2>
