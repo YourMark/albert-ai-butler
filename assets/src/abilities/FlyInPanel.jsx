@@ -13,12 +13,7 @@
  * `albert.abilities.panel_sections` filter, see the [Premium seam] below.
  */
 import { Button, Icon, Modal, ToggleControl } from '@wordpress/components';
-import {
-	Component,
-	useCallback,
-	useRef,
-	useState,
-} from '@wordpress/element';
+import { Component, useCallback, useRef, useState } from '@wordpress/element';
 import { applyFilters } from '@wordpress/hooks';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { chevronRight } from '@wordpress/icons';
@@ -27,6 +22,7 @@ import InfoPopover from '../shared/InfoPopover';
 import { OPERATION_LABELS, operationTitle } from './constants';
 import { Badges } from './fields';
 import AdvancedPermissionsUpsell from './AdvancedPermissionsUpsell';
+import LinkedSkills from './LinkedSkills';
 
 /**
  * Invokes one add-on section's render factory.
@@ -68,7 +64,11 @@ class SectionBoundary extends Component {
 	componentDidCatch( error, info ) {
 		// Surface third-party section failures; the fallback UI is otherwise silent.
 		// eslint-disable-next-line no-console
-		console.error( '[Albert] An abilities panel section threw during render:', error, info );
+		console.error(
+			'[Albert] An abilities panel section threw during render:',
+			error,
+			info
+		);
 	}
 
 	render() {
@@ -148,18 +148,30 @@ function CollapsibleSection( {
 /**
  * The detail fly-in for one ability.
  *
- * @param {Object}   props          Props.
- * @param {Object}   props.ability  The ability row.
- * @param {Array}    props.roles    Role options ({ value, label }) for add-on sections.
- * @param {Function} props.onClose  Close handler.
- * @param {Function} props.onToggle Enabled toggle handler (item, nextEnabled).
+ * @param {Object}   props                  Props.
+ * @param {Object}   props.ability          The ability row.
+ * @param {Array}    props.roles            Role options ({ value, label }) for add-on sections.
+ * @param {Array}    [props.ownSkills]      The owner's own skills (`{ slug, title }`), which can be linked here.
+ * @param {Function} props.onClose          Close handler.
+ * @param {Function} props.onToggle         Enabled toggle handler (item, nextEnabled).
+ * @param {Function} [props.onSkillsChange] Called with (abilityId, linkedSkills) after a link changes.
+ * @param {Function} props.onMarkReviewed   Marks a new ability as reviewed, leaving it as it is.
  * @return {Element} The fly-in.
  */
-export default function FlyInPanel( { ability, roles, onClose, onToggle } ) {
+export default function FlyInPanel( {
+	ability,
+	roles,
+	ownSkills = [],
+	onClose,
+	onToggle,
+	onSkillsChange = () => {},
+	onMarkReviewed,
+} ) {
 	// An add-on (e.g. Premium) can register a close guard via the seam api. On a
 	// close attempt the guard may return a confirmation descriptor; if so we show
 	// a styled dialog instead of closing immediately.
 	const closeGuardRef = useRef( null );
+	const enabledRef = useRef( null );
 	const [ closePrompt, setClosePrompt ] = useState( null );
 
 	// Panel-level save status, reported by an add-on via api.setSaveStatus and
@@ -198,7 +210,9 @@ export default function FlyInPanel( { ability, roles, onClose, onToggle } ) {
 		[],
 		ability,
 		api
-	).slice().sort( ( a, b ) => ( a.priority ?? 10 ) - ( b.priority ?? 10 ) );
+	)
+		.slice()
+		.sort( ( a, b ) => ( a.priority ?? 10 ) - ( b.priority ?? 10 ) );
 
 	/**
 	 * [Premium seam] Replace the whole Permissions section. Returning the
@@ -304,7 +318,8 @@ export default function FlyInPanel( { ability, roles, onClose, onToggle } ) {
 				role="status"
 				aria-live="polite"
 			>
-				{ saveStatus === 'saving' && __( 'Saving…', 'albert-ai-butler' ) }
+				{ saveStatus === 'saving' &&
+					__( 'Saving…', 'albert-ai-butler' ) }
 				{ saveStatus === 'saved' && __( 'Saved', 'albert-ai-butler' ) }
 			</span>
 			<Button variant="tertiary" onClick={ requestClose }>
@@ -321,7 +336,7 @@ export default function FlyInPanel( { ability, roles, onClose, onToggle } ) {
 				onRequestClose={ requestClose }
 				footer={ footer }
 			>
-				<div className="albert-flyin__enabled">
+				<div className="albert-flyin__enabled" ref={ enabledRef }>
 					<ToggleControl
 						__nextHasNoMarginBottom
 						label={ __( 'Enabled', 'albert-ai-butler' ) }
@@ -339,6 +354,31 @@ export default function FlyInPanel( { ability, roles, onClose, onToggle } ) {
 						checked={ ability.enabled }
 						onChange={ ( value ) => onToggle( ability, value ) }
 					/>
+					{ ability.isNew && (
+						<div className="albert-flyin__review">
+							<p className="albert-flyin__review-text">
+								{ __(
+									'New since you last saved your abilities. Switch it on, or mark it as reviewed to keep it off.',
+									'albert-ai-butler'
+								) }
+							</p>
+							<Button
+								variant="secondary"
+								size="compact"
+								onClick={ () => {
+									onMarkReviewed( ability );
+									// This button is about to go; the switch above it stays.
+									window.requestAnimationFrame( () =>
+										enabledRef.current
+											?.querySelector( 'input' )
+											?.focus()
+									);
+								} }
+							>
+								{ __( 'Mark as reviewed', 'albert-ai-butler' ) }
+							</Button>
+						</div>
+					) }
 				</div>
 
 				<Section title={ __( 'Description', 'albert-ai-butler' ) }>
@@ -346,6 +386,15 @@ export default function FlyInPanel( { ability, roles, onClose, onToggle } ) {
 						{ ability.description }
 					</p>
 				</Section>
+
+				<LinkedSkills
+					ability={ ability }
+					ownSkills={ ownSkills }
+					onChange={ ( skills ) =>
+						onSkillsChange( ability.id, skills )
+					}
+					onStatus={ reportSaveStatus }
+				/>
 
 				{ ability.inputs.length > 0 && (
 					<CollapsibleSection

@@ -1,16 +1,15 @@
 /**
- * Custom toolbar for the Abilities DataViews screen.
+ * Custom toolbar for the Abilities screen.
  *
  * DataViews renders `children ?? DefaultUI`, so by composing our own children we
- * replace DataViews' default toolbar (search + funnel toggle + chip filters on a
- * second row) with a single aligned row of accessible <select> filters
- * (SelectControl). The data engine is unchanged: each select writes to the
+ * replace its default toolbar with a single aligned row of accessible <select>
+ * filters (SelectControl). The data engine is unchanged: each select writes to the
  * `view` object (filters/sort), which filterSortAndPaginate consumes.
  *
- * Search, density (ViewConfig) and the table/grid switch (LayoutSwitcher) reuse
- * DataViews' own sub-components, which read the shared context.
+ * Search, view options (ViewConfig) and the layout switch (LayoutSwitcher) are
+ * the data views' own sub-components, which read the shared context.
  */
-import { DataViews } from '@wordpress/dataviews/wp';
+import { DataViews } from '../shared/data-views';
 import { SelectControl } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import {
@@ -27,6 +26,11 @@ const OPERATION_OPTIONS = [
 	{ value: 'write', label: __( 'Write', 'albert-ai-butler' ) },
 	{ value: 'destructive', label: __( 'Destructive', 'albert-ai-butler' ) },
 	{ value: 'undeclared', label: __( 'Not declared', 'albert-ai-butler' ) },
+];
+
+const REVIEW_OPTIONS = [
+	{ value: '', label: __( 'All abilities', 'albert-ai-butler' ) },
+	{ value: 'new', label: __( 'New, to review', 'albert-ai-butler' ) },
 ];
 
 const SORT_OPTIONS = [
@@ -46,6 +50,7 @@ const SORT_OPTIONS = [
  * @param {Array}    props.sources       Source filter elements.
  * @param {Array}    props.badges        Badge filter elements.
  * @param {boolean}  props.hasUndeclared Whether any ability is "Not declared".
+ * @param {boolean}  props.hasNew        Whether any ability awaits review.
  * @return {Element} The toolbar.
  */
 export default function Toolbar( {
@@ -55,13 +60,16 @@ export default function Toolbar( {
 	sources,
 	badges,
 	hasUndeclared,
+	hasNew,
 } ) {
 	// "Not declared" only when a row has it, or when it is the active filter
 	// (from the URL), so the select never loses its selected value.
 	const operationOptions =
 		hasUndeclared || filterValue( view, 'operation' ) === 'undeclared'
 			? OPERATION_OPTIONS
-			: OPERATION_OPTIONS.filter( ( option ) => option.value !== 'undeclared' );
+			: OPERATION_OPTIONS.filter(
+					( option ) => option.value !== 'undeclared'
+			  );
 
 	// Badges live in an array on each row, so they use DataViews' `isAny`
 	// operator (array filter value), unlike the single-value ("is") filters
@@ -79,7 +87,14 @@ export default function Toolbar( {
 		const filters =
 			value === ''
 				? others
-				: [ ...others, { field: 'badges', operator: 'isAny', value: [ value ] } ];
+				: [
+						...others,
+						{
+							field: 'badges',
+							operator: 'isAny',
+							value: [ value ],
+						},
+				  ];
 		onChangeView( { ...view, filters, page: 1 } );
 	};
 
@@ -111,6 +126,15 @@ export default function Toolbar( {
 					field="status"
 					options={ STATUS_OPTIONS }
 				/>
+				{ ( hasNew || filterValue( view, 'review' ) !== '' ) && (
+					<FilterSelect
+						view={ view }
+						onChangeView={ onChangeView }
+						label={ __( 'Filter by review', 'albert-ai-butler' ) }
+						field="review"
+						options={ REVIEW_OPTIONS }
+					/>
+				) }
 				<FilterSelect
 					view={ view }
 					onChangeView={ onChangeView }
@@ -142,7 +166,9 @@ export default function Toolbar( {
 					label={ __( 'Sort abilities', 'albert-ai-butler' ) }
 					value={ view.sort?.field || 'label' }
 					options={ SORT_OPTIONS }
-					onChange={ ( field ) => setSort( view, onChangeView, field ) }
+					onChange={ ( field ) =>
+						setSort( view, onChangeView, field )
+					}
 				/>
 				<DataViews.ViewConfig />
 				<DataViews.LayoutSwitcher />
