@@ -24,7 +24,8 @@ use Albert\OAuth\Server\ConnectionContext;
  * and in the notification center. The assistant hears of it only where it
  * can switch ({@see Deprecation::steers()}): a line in the description it
  * reads through Albert's server or the adapter's default server, and a note
- * in a call's result, at most once per connection per interval. The registry
+ * in a call's result on Albert's server, at most once per connection per
+ * interval. The registry
  * keeps the ability's own description, so REST and other servers see it as
  * before.
  *
@@ -120,10 +121,9 @@ class Deprecations implements Hookable {
 	}
 
 	/**
-	 * The deprecation of one ability, when it applies on this site.
+	 * The deprecation of one ability, when it applies on this site for the current user.
 	 *
-	 * Does not ask whether the ability itself is registered, so it also answers
-	 * while the ability is being registered.
+	 * Does not ask whether the ability itself is registered.
 	 *
 	 * @param string $ability_id The ability.
 	 *
@@ -131,7 +131,7 @@ class Deprecations implements Hookable {
 	 * @since 1.7.0
 	 */
 	public static function get( string $ability_id ): ?Deprecation {
-		// Every registration asks; most abilities are not deprecated and nobody filters.
+		// Most abilities are not deprecated and nobody filters: skip running the filter.
 		if ( ! isset( self::$own[ $ability_id ] ) && ! has_filter( 'albert/abilities/deprecated' ) ) {
 			return null;
 		}
@@ -146,7 +146,7 @@ class Deprecations implements Hookable {
 	 *
 	 * Starts the abilities registry if nothing has yet.
 	 *
-	 * @param bool $site Judge for the whole site, leaving out what depends on the current user.
+	 * @param bool $site Judge for the whole site: a `covers` check that depends on the current user is skipped, so it counts as covered.
 	 *
 	 * @return array<string, Deprecation>
 	 * @since 1.7.0
@@ -318,6 +318,10 @@ class Deprecations implements Hookable {
 	 * interval, so it learns it without every call repeating it. Added to the
 	 * meta-tool's result, beside the ability's own, so its output schema stays
 	 * untouched.
+	 *
+	 * Albert's server only, unlike the description line ({@see self::describe_for_mcp()}),
+	 * which the adapter's default server gets too: the note is rationed per Albert
+	 * connection, and a call through the default server has none.
 	 *
 	 * @param mixed  $result    The meta-tool result.
 	 * @param mixed  $args      The meta-tool arguments.
