@@ -194,6 +194,7 @@ Website: https://yourmark.nl
 **Improvements**
 
 - Updating a user, term or pattern without changing anything no longer reports a success: the result says nothing changed. For these and for posts and pages, your assistant is told up front which fields count as a change.
+- Privacy mode covers the user and content searches WordPress 7.2 adds: people's names, usernames, email addresses and websites are masked just as in Albert's own user search, and a post's author is masked too. WordPress's own "Get User Information" ability now masks the connected user's profile in the same way.
 - Every skill your assistant can read as a prompt is also in its skills list, and a skill about abilities that are all switched off is no longer offered.
 - Context comes before Skills in the Albert menu: first what your assistant always knows, then the guides it reads for a task.
 - Site Health > Info lists what each connected assistant reports about itself: its app and version, the protocol version it speaks and whether it supports skills.
@@ -220,8 +221,10 @@ Website: https://yourmark.nl
 
 - Assistants can connect on servers whose OpenSSL has no default configuration file, such as Local and many Windows setups. Before, sign-in failed with "Invalid key supplied".
 - Another plugin's ability that declares its options in a common shorthand no longer stops Albert from working on the Balanced privacy setting.
+- On the Abilities screen the toolbar, the selection bar, the rows and the footer start on one line, in every layout.
 - Searching users by the administrator role no longer waits for approval in safe mode. A search only finds people; it gives nobody a role.
 - When the server cannot create the keys that sign sign-ins at all, administrators see why on Albert's screens and the Plugins screen, and the sign-in window says so instead of showing a library error.
+- Assistants can connect to a site in a subdirectory, such as example.com/shop/, when the main site on that domain also runs Albert. Update Albert on the main site, then connect the assistant again.
 - Every i-button looks and works the same on all of Albert's screens: the same light box, size and place. On phones the box stays on the screen.
 - Safe mode is ready for the settings writer WordPress is planning: when it arrives, a change to your site's settings through it waits for your approval.
 - After the first admin page you opened, nothing said which new abilities still needed a decision. Albert now keeps track until each one is reviewed.
@@ -234,6 +237,7 @@ Website: https://yourmark.nl
 - `albert/safe_mode/held` passes the stored hold, a `PendingAction` or null, as a second argument. Listeners that take one argument are unaffected.
 - When your assistant looks at a media file, it can now also ask where the file is used: each post or page, the alt text there, whether the image is a link, its caption and the text around it. Good alt text depends on that place, not on the file alone.
 - Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
+- `albert/privacy/personal_keys` starts from the full key list for `core/users-query`, `core/content-query` and `core/get-user-info`, as for Albert's own abilities. For these it runs twice, for the people in the result and then for the whole result, and a third argument says which: `person` or `generic`.
 - Skills are Agent Skills folders, `skills/<name>/SKILL.md`, with Albert's own keys under `metadata`: `requires`, `abilities` (the abilities a skill belongs to), `priority`, and for people `title`, `used_when`, `changed` and `version`. `albert/skills/registry` takes the same keys. `SkillCheck::problems()` checks a skill file in an add-on's tests.
 - New filter `albert/skills/conditions` lets an add-on add preconditions a skill can require.
 - A skill file's summary may span several lines (`>`, `|` or an indented next line) and use escaped quotes, and a file that starts with a byte order mark is read.
@@ -245,6 +249,7 @@ Website: https://yourmark.nl
 - New filter `albert/skills/ability_links` and action `albert/skills/served`.
 - New filter `albert/skills/native` turns native MCP skills (the `io.modelcontextprotocol/skills` extension, for clients on protocol 2026-07-28) off. They stand down by themselves when the MCP adapter serves the extension.
 - Removed: the bundled mcp-remote build and its `tools/claude-desktop/` build project. The Claude Desktop bridge is now plain Node.js modules in `assets/claude-desktop/` with no dependencies, tested with `npm run test:bridge`. It keeps its sign-in in `~/.albert-ai-butler/claude-desktop/`. `ClaudeDesktopBundle::BRIDGE_VERSION` is deprecated: use `ClientSetupGuides::MCP_REMOTE_VERSION`.
+- The root `/.well-known/oauth-authorization-server/<path>` and `/.well-known/oauth-protected-resource/<path>` URLs answer only for this site's own issuer or MCP endpoint path. Another Albert path on the domain, such as a subdirectory install, a subsite or `/nl/`, gets a 302 to the metadata route at that path. Anything else is a 404.
 - Discovery on Albert's server, and the suggestions for an unknown name, leave out abilities the connected user may not run, checked without input. `get-ability-info` and `execute-ability` answer as in 1.6.0. For a check that needs input to answer, `albert/mcp/ability_visible` can show the ability again. Return false from `albert/mcp/hide_unauthorized_tools` to list everything, as before. See `Albert\MCP\PermittedAbilities`.
 - The Abilities and Skills screens use Albert's own data views (the table, grid and list on Abilities, the search and paging on Skills), built on `wp-components`, instead of a bundled copy of `@wordpress/dataviews`. It takes the same `fields` and `view` objects. The `albert-dataviews` handles stay; the stylesheet is now `assets/css/admin-data-views.css`.
 - Abilities screen rows carry `isNew` and `newSince`. New REST routes `abilities/reviewed` and `abilities/unreviewed`. The review list is the `albert_abilities_to_review` option, which a connection cannot write. `AbilitiesManager::render_new_abilities_notice()` is deprecated and does nothing.
