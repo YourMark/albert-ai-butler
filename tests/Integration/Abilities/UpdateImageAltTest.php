@@ -16,7 +16,7 @@ use Albert\Tests\TestCase;
 use WP_Error;
 
 /**
- * One file, several places, each with its own alt text; nothing else changes.
+ * One file, several places, each with its own alt text; the other images and the text stay.
  *
  * @covers \Albert\Abilities\WordPress\Media\UpdateImageAlt
  * @covers \Albert\Media\ImageMarkup

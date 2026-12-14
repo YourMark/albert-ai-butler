@@ -48,7 +48,7 @@ class UpdateImageAlt extends BaseAbility {
 	public function __construct() {
 		$this->id          = 'albert/update-image-alt';
 		$this->label       = __( 'Update Image Alt', 'albert-ai-butler' );
-		$this->description = __( 'Set the alt text of images in a post, page or other content, each place on its own and nothing else changed; get the places from albert/view-media with "include_usage" first.', 'albert-ai-butler' );
+		$this->description = __( 'Set the alt text of images in a post, page or other content, each place on its own, leaving the other images and the text as they are; get the places from albert/view-media with "include_usage" first.', 'albert-ai-butler' );
 		$this->category    = 'content';
 		$this->group       = 'media';
 
