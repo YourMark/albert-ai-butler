@@ -72,6 +72,7 @@ const answer = ( respond ) => {
  * @param {number}                       options.width   Viewport width.
  * @param {string}                       options.dir     'rtl' for right to left.
  * @param {string}                       options.current The current tab's label.
+ * @param {number}                       options.delay   Milliseconds before the endpoint answers.
  */
 const open = async (
 	browser,
@@ -82,6 +83,7 @@ const open = async (
 		width = 1280,
 		dir = '',
 		current = 'Dashboard',
+		delay = 0,
 	} = {}
 ) => {
 	const context = await browser.newContext( {
@@ -92,7 +94,7 @@ const open = async (
 	const html = fixture( state, dir, current );
 	tab.posted = [];
 
-	await tab.route( `${ origin }/**`, ( route ) => {
+	await tab.route( `${ origin }/**`, async ( route ) => {
 		const path = new URL( route.request().url() ).pathname;
 
 		if ( path === '/' ) {
@@ -105,6 +107,7 @@ const open = async (
 				typeof respond === 'function' ? respond( body ) : respond
 			);
 			tab.posted.push( body );
+			await new Promise( ( resolve ) => setTimeout( resolve, delay ) );
 			return route.fulfill( {
 				status,
 				contentType: 'application/json',
@@ -563,6 +566,37 @@ try {
 		);
 
 		await run(
+			'Undo on a dismiss that then fails says so once',
+			{ motion, respond: 'fail', delay: 300 },
+			async ( tab ) => {
+				await press( tab, crossIn( card, 'abilities-to-review' ) );
+				await press( tab, `${ card } ${ line } [data-albert-undo]` );
+				await tab
+					.locator( `${ card } .albert-attention__error` )
+					.waitFor();
+				assert.equal( tab.posted.length, 1, 'No undo request.' );
+				assert.equal( await focused( tab ), `Dismiss: ${ abilities }` );
+				assert.deepEqual( await spoken( tab ), [
+					dismissedText,
+					'This could not be dismissed. Try again.',
+				] );
+			}
+		);
+
+		await run(
+			'without the panel the card still dismisses and counts',
+			{ motion, state: 'no-panel' },
+			async ( tab ) => {
+				assert.equal( await count( tab, panel ), 0 );
+				assert.equal( await text( tab, pill( card ) ), '3' );
+				await press( tab, crossIn( card, 'skills-unreachable' ) );
+				assert.equal( await count( tab, `${ card } ${ line }` ), 1 );
+				assert.equal( await text( tab, pill( card ) ), '2' );
+				assert.deepEqual( await spoken( tab ), [ dismissedText ] );
+			}
+		);
+
+		await run(
 			'an item that no longer applies goes without Undo',
 			{ motion, respond: 'gone' },
 			async ( tab ) => {
@@ -634,10 +668,7 @@ try {
 		'assistants can connect: the status card is unchanged',
 		{ motion: 'reduce', state: 'warnings' },
 		async ( tab ) => {
-			assert.equal(
-				await count( tab, '.albert-setupdone--problem' ),
-				0
-			);
+			assert.equal( await count( tab, '.albert-setupdone--problem' ), 0 );
 			assert.equal(
 				( await text( tab, '.albert-setupdone__title' ) ).trim(),
 				'Albert is connected and ready'

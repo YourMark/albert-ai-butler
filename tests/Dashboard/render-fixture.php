@@ -129,6 +129,8 @@ $keys  = match ( $state ) {
 	'calm'     => [],
 	'two'      => [ 'permalinks', 'limit', 'endpoint', 'abilities', 'skills' ],
 	'warnings' => [ 'endpoint', 'abilities', 'skills' ],
+	// The tab bar, and with it the panel, is left out when there is one tab.
+	'no-panel' => [ 'endpoint', 'abilities', 'skills' ],
 	'addon'    => [ 'abilities', 'bare', 'skills' ],
 	'status'   => [ 'limit' ],
 	default    => [ 'limit', 'urgent', 'endpoint', 'abilities', 'skills' ],
@@ -152,6 +154,7 @@ $set = NotificationSet::from_items( Albert\Admin\Dashboard\FirstSeen::stamp( arr
 <link rel="stylesheet" href="/assets/css/admin-notifications.css">
 <style>body{margin:0;background:#f0f0f1;font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}.fixture-content{padding-inline:20px}.fixture-content .wrap{margin:10px 20px 0 2px}.wrap{max-width:1186px}</style>
 </head><body class="wp-admin wp-core-ui">
+<?php if ( $state !== 'no-panel' ) { ?>
 <div class="albert-nav" style="margin-inline-start:0;padding-inline-start:20px">
 	<div class="albert-nav__inner">
 		<nav class="albert-nav__menu" aria-label="Albert">
@@ -165,6 +168,7 @@ $set = NotificationSet::from_items( Albert\Admin\Dashboard\FirstSeen::stamp( arr
 		<?php ( new NotificationCenter() )->render(); ?>
 	</div>
 </div>
+<?php } ?>
 <main class="fixture-content"><div class="wrap albert-dashboard-page"><div class="albert-page">
 	<div class="albert-page__header"><div class="albert-page__text"><h1 class="albert-page__title">Albert</h1></div></div>
 	<div class="albert-page__body">
