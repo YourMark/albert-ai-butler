@@ -264,7 +264,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * The plugin download is about 370 KB smaller, and the Abilities and Skills screens load about 2 MB less code. They look and work as before.
 * New abilities stay on a review list until you switch them on or off, or mark them as reviewed to keep them off. The count of new abilities on the Abilities screen links to a review page that lists just those, with a notice and Undo; Needs your attention links there too. The notice about new abilities on every admin screen is gone.
 * At the start of a conversation, an administrator's assistant is told how many abilities await review and where to review them.
-* An ability you switch on or off on the review page stays in the list, showing its new state, until the page reloads, so a slip can be seen and undone.
+* An ability you switch on or off on the review page, or in a list filtered by status, stays in view with its new state until you change the filter or search, so a slip can be seen and undone. Switching a new one back puts it back on the review list.
 
 **Fixes**
 

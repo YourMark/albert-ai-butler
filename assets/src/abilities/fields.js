@@ -15,6 +15,7 @@ import { moreVertical } from '@wordpress/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { OPERATION_LABELS, operationTitle } from './constants';
 import { SINGLE_SELECT } from '../shared/ToolbarControls';
+import { reviewValue, statusValue } from './keepInView';
 
 const OPERATION_ELEMENTS = [
 	{ value: 'read', label: OPERATION_LABELS.read },
@@ -351,9 +352,8 @@ export function getFields( {
 					? item.badges.map( ( badge ) => badge.id )
 					: [],
 		},
-		// A row switched on or off on this page load stays in the "New" list
-		// until the page reloads; one marked as reviewed leaves it. The
-		// snackbar offers to take either back.
+		// A kept row (see keepInView.js) filters on its state from before the
+		// switch, so it stays in view.
 		{
 			id: 'review',
 			label: __( 'Review', 'albert-ai-butler' ),
@@ -361,9 +361,7 @@ export function getFields( {
 			enableSorting: false,
 			elements: REVIEW_ELEMENTS,
 			filterBy: SINGLE_SELECT,
-			// Filters on the state at page load once a row was switched here.
-			getValue: ( { item } ) =>
-				item.filterAs?.isNew ?? item.isNew ? 'new' : 'reviewed',
+			getValue: ( { item } ) => reviewValue( item.filterAs ?? item ),
 		},
 		{
 			id: 'lastUsed',
@@ -379,9 +377,7 @@ export function getFields( {
 			enableHiding: false,
 			elements: STATUS_ELEMENTS,
 			filterBy: SINGLE_SELECT,
-			// Filters and sorts on the state at page load once a row was switched here.
-			getValue: ( { item } ) =>
-				item.filterAs?.enabled ?? item.enabled ? 'enabled' : 'disabled',
+			getValue: ( { item } ) => statusValue( item.filterAs ?? item ),
 			render: ( { item } ) => (
 				<EnabledToggle item={ item } onToggle={ onToggle } />
 			),
