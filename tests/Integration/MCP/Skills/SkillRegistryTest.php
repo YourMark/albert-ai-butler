@@ -101,7 +101,7 @@ class SkillRegistryTest extends TestCase {
 		$this->assertSame( [ 'albert/update-image-alt', 'albert/view-image' ], $entries['media-alt-text'] );
 
 		$rendered = ( new PayloadRenderer() )->render_skills( SkillIndex::entries() );
-		$this->assertStringContainsString( 'Uses: albert/update-image-alt, albert-view-image (a tool of its own).', $rendered );
+		$this->assertStringContainsString( 'For: albert/update-image-alt, albert-view-image (a tool of its own).', $rendered );
 
 		SkillIndex::reset_cache();
 	}

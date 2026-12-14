@@ -277,7 +277,7 @@ class PayloadRendererTest extends TestCase {
 			]
 		);
 
-		$this->assertStringContainsString( '- media-alt-text: Alt text per place. Uses: albert/update-image-alt, albert-view-image (a tool of its own).', $rendered );
+		$this->assertStringContainsString( '- media-alt-text: Alt text per place. For: albert/update-image-alt, albert-view-image (a tool of its own).', $rendered );
 		$this->assertStringContainsString( "- notes: Own notes.\n", $rendered . "\n" );
 		$this->assertStringNotContainsString( 'notes: Own notes. Uses', $rendered );
 	}

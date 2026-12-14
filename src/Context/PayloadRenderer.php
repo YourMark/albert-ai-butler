@@ -216,8 +216,8 @@ class PayloadRenderer {
 			$slug    = $this->flatten( $slug );
 			$summary = isset( $entry['summary'] ) ? $this->flatten( $entry['summary'] ) : '';
 			$line    = $summary !== '' ? '- ' . $slug . ': ' . $summary : '- ' . $slug;
-			$uses    = $this->skill_abilities( $entry['abilities'] ?? [] );
-			$lines[] = $uses !== '' ? $line . ' Uses: ' . $uses . '.' : $line;
+			$for     = $this->skill_abilities( $entry['abilities'] ?? [] );
+			$lines[] = $for !== '' ? $line . ' For: ' . $for . '.' : $line;
 		}
 
 		if ( $lines === [] ) {
