@@ -458,16 +458,21 @@ class PhaseOutTest extends TestCase {
 	 * @return void
 	 */
 	private function register_core( string $id, string $core_class ): void {
-		if ( wp_has_ability( $id ) ) {
-			wp_unregister_ability( $id );
+		// From 7.3 a class registers siblings too (core/content-create); a second register() would collide with them.
+		$family = substr( $id, 0, (int) strrpos( $id, '-' ) + 1 );
+		foreach ( array_keys( wp_get_abilities() ) as $name ) {
+			if ( $name === $id || str_starts_with( $name, $family ) ) {
+				wp_unregister_ability( $name );
+			}
 		}
 		$this->during(
 			'wp_abilities_api_init',
-			static function () use ( $core_class ): void {
+			function () use ( $id, $core_class ): void {
+				$before = array_keys( wp_get_abilities() );
 				( new $core_class() )->register();
+				$this->registered = array_values( array_unique( array_merge( $this->registered, array_diff( array_keys( wp_get_abilities() ), $before ), [ $id ] ) ) );
 			}
 		);
-		$this->registered[] = $id;
 	}
 
 	/**
