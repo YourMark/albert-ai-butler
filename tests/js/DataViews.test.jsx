@@ -167,3 +167,40 @@ test( "focusItem focuses the row's open button, once a frame has passed", async 
 		document.activeElement.closest( '[data-item-id]' ).dataset.itemId
 	).toBe( 'b' );
 } );
+
+test( 'the list layout leaves out a field that renders nothing for a row', () => {
+	const listFields = [
+		...fields,
+		{
+			id: 'flag',
+			label: 'Flag',
+			render: ( { item } ) => ( item.id === 'a' ? 'New' : null ),
+		},
+	];
+	act( () =>
+		root.render(
+			<DataViews
+				data={ rows }
+				fields={ listFields }
+				view={ {
+					type: 'list',
+					titleField: 'label',
+					fields: [ 'flag' ],
+					page: 1,
+					perPage: 10,
+				} }
+				onChangeView={ () => {} }
+				paginationInfo={ { totalItems: rows.length, totalPages: 1 } }
+			>
+				<DataViews.Layout />
+			</DataViews>
+		)
+	);
+
+	const labels = ( id ) =>
+		[
+			...container.querySelectorAll( `[data-item-id="${ id }"] dt` ),
+		].map( ( dt ) => dt.textContent );
+	expect( labels( 'a' ) ).toEqual( [ 'Flag' ] );
+	expect( labels( 'b' ) ).toEqual( [] );
+} );
