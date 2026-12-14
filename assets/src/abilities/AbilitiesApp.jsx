@@ -49,9 +49,8 @@ import ReviewNotice from './ReviewNotice';
 import { filterValue, setFilter } from '../shared/ToolbarControls';
 import InfoPopover from '../shared/InfoPopover';
 
-// The row's open button, in DataViews and in Albert's own table.
-const TITLE_BUTTONS =
-	'.dataviews-title-field--clickable, .albert-data-views__title-button';
+// The row's open button.
+const TITLE_BUTTONS = '.albert-data-views__title-button';
 
 const DEFAULT_VIEW = {
 	type: 'table',
@@ -202,6 +201,8 @@ export default function AbilitiesApp() {
 		( message, previous, toggled ) => {
 			const reviewed = previous.filter( ( row ) => row.isNew );
 			if ( reviewed.length === 0 ) {
+				// An older Undo would revert rows this change has moved on from.
+				setUndo( null );
 				return;
 			}
 			const revert = () => {
@@ -253,6 +254,13 @@ export default function AbilitiesApp() {
 	const onToggle = useCallback(
 		( item, enabled ) => {
 			setError( null );
+			if ( item.isNew ) {
+				// The row may leave the "New" list and take the focused switch with it.
+				focusAfterReview.current = dataRef.current.findIndex(
+					( row ) => row.id === item.id
+				);
+				reviewing.current = true;
+			}
 			setItems( ( prev ) =>
 				prev.map( ( row ) =>
 					row.id === item.id ? { ...row, enabled, isNew: false } : row
@@ -284,7 +292,8 @@ export default function AbilitiesApp() {
 					)
 				)
 				.catch( ( err ) => {
-					// Revert the optimistic change.
+					// Revert the optimistic change; its Undo has nothing to undo.
+					setUndo( null );
 					setItems( ( prev ) =>
 						prev.map( ( row ) =>
 							row.id === item.id
@@ -321,6 +330,7 @@ export default function AbilitiesApp() {
 			const reviewedCount = selectedItems.filter(
 				( item ) => item.isNew
 			).length;
+			reviewing.current = reviewedCount > 0;
 			offerUndo(
 				sprintf(
 					/* translators: %d: number of new abilities. */
