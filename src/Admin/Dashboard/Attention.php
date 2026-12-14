@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 use Albert\Context\SkillIndex;
 use Albert\Core\AbilitiesState;
+use Albert\Core\AbilityReview;
 use Albert\MCP\Server as McpServer;
 use Albert\MCP\Skills\SkillRegistry;
 use Albert\OAuth\Endpoints\ClientRegistration;
@@ -98,6 +99,7 @@ class Attention {
 
 		$items = array_merge(
 			$this->plain_permalinks(),
+			$this->abilities_to_review(),
 			$this->unreachable_skills(),
 			$this->broken_endpoint_override(),
 			$this->client_limit_reached()
@@ -132,7 +134,7 @@ class Attention {
 				$items,
 				fn( $item ): bool => is_array( $item )
 					&& isset( $item['id'], $item['title'] )
-					&& ! $this->is_dismissed( (string) $item['id'], $user_id )
+					&& ! self::is_dismissed( (string) $item['id'], $user_id )
 			)
 		);
 
@@ -207,6 +209,50 @@ class Attention {
 						rawurlencode( SkillIndex::FETCH_ABILITY ),
 						admin_url( 'admin.php?page=albert-abilities' )
 					),
+				],
+				'dismissible' => true,
+			],
+		];
+	}
+
+	/**
+	 * Abilities added since the toggles were saved that nobody has reviewed.
+	 *
+	 * A standing condition: they stay switched off until the owner decides, and
+	 * the item goes when the last one is reviewed. Dismissible, because leaving
+	 * them off is a valid answer; the id carries the latest arrival, so the item
+	 * comes back when another ability arrives.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function abilities_to_review(): array {
+		$count = count( AbilityReview::registered() );
+
+		if ( $count === 0 ) {
+			return [];
+		}
+
+		return [
+			[
+				'id'          => AbilityReview::notice_id( 'dashboard' ),
+				'tone'        => 'warning',
+				'tone_label'  => __( 'To review', 'albert-ai-butler' ),
+				'title'       => sprintf(
+					/* translators: %s: number of new abilities */
+					_n(
+						'%s new ability is switched off until you review it',
+						'%s new abilities are switched off until you review them',
+						$count,
+						'albert-ai-butler'
+					),
+					number_format_i18n( $count )
+				),
+				'detail'      => __( 'An update or another plugin added them after you saved your abilities, so assistants can\'t use them yet. Switch each one on or off, or mark it as reviewed to keep it off.', 'albert-ai-butler' ),
+				'action'      => [
+					'label' => _n( 'Review the new ability', 'Review the new abilities', $count, 'albert-ai-butler' ),
+					'url'   => AbilityReview::url(),
 				],
 				'dismissible' => true,
 			],
@@ -346,13 +392,14 @@ class Attention {
 	 * and the card stays silent about it.
 	 *
 	 * @since 1.4.0
+	 * @since 1.7.0 Public and static, for a screen that offers a finding outside this card.
 	 *
 	 * @param string $id      Item id.
 	 * @param int    $user_id User id.
 	 *
 	 * @return bool
 	 */
-	private function is_dismissed( string $id, int $user_id ): bool {
+	public static function is_dismissed( string $id, int $user_id ): bool {
 		if ( $user_id <= 0 ) {
 			return false;
 		}

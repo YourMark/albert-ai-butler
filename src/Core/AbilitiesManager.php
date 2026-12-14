@@ -78,9 +78,6 @@ class AbilitiesManager implements Hookable {
 		// Before safe mode, so a switched-off ability is refused rather than held.
 		add_filter( 'wp_pre_execute_ability', [ $this, 'refuse_disabled_execution' ], 1, 2 );
 
-		// Tell the admin when an upgrade disabled newly-added abilities by default.
-		add_action( 'admin_notices', [ $this, 'render_new_abilities_notice' ] );
-
 		// Add abilities to settings page filters.
 		add_filter( 'albert/abilities/wordpress', [ $this, 'add_wordpress_abilities_to_settings' ] );
 
@@ -353,13 +350,14 @@ class AbilitiesManager implements Hookable {
 	 *  4. Compute the newly-seen IDs. None → return (no option writes in the
 	 *     steady state).
 	 *  5. Disable ALL the new IDs by merging them into the persisted disabled
-	 *     option, and flag them in a transient so the admin can be told.
+	 *     option, and put them on the review list ({@see AbilityReview}).
 	 *  6. Fold the new IDs into the known set.
 	 *
 	 * Hooked on `wp_abilities_api_init` at `PHP_INT_MAX - 1`.
 	 *
 	 * @return void
 	 * @since 1.2.0
+	 * @since 1.7.0 Flags the new abilities for review instead of a one-shot transient.
 	 */
 	public function reconcile_new_abilities(): void {
 		if ( ! get_option( 'albert_abilities_saved' ) ) {
@@ -418,65 +416,23 @@ class AbilitiesManager implements Hookable {
 		$disabled = array_values( array_unique( array_merge( array_map( 'strval', $disabled ), $new ) ) );
 		update_option( AbilitiesPage::DISABLED_ABILITIES_OPTION, $disabled );
 
-		set_transient( 'albert_new_abilities_disabled', $new, DAY_IN_SECONDS );
+		AbilityReview::add( $new );
 
 		update_option( 'albert_known_abilities', array_values( array_unique( array_merge( $known, $new ) ) ), false );
 	}
 
 	/**
-	 * Show a one-time admin notice when an upgrade disabled new abilities.
+	 * Formerly the admin notice about newly switched-off abilities.
 	 *
-	 * Reads the transient set by {@see self::reconcile_new_abilities()} and, when
-	 * present, tells the admin that newly-added abilities were disabled by default
-	 * for safety, linking to the Abilities page. The transient is cleared once the
-	 * notice has been rendered so it shows only once. The richer per-item review
-	 * UX belongs to the abilities-page redo, not here.
+	 * The review list replaced it; kept so callers and unhook calls still work.
 	 *
-	 * Note: this follows the standard single-shot transient pattern — the first
-	 * `manage_options` user to load any admin page consumes it. On a multi-admin
-	 * site a second admin may not see the notice; the safe default state still
-	 * applies regardless, and the Abilities page remains the source of truth.
+	 * @deprecated 1.7.0 New abilities are listed for review on the Abilities screen.
 	 *
 	 * @return void
 	 * @since 1.2.0
 	 */
 	public function render_new_abilities_notice(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
-			return;
-		}
-
-		$disabled = get_transient( 'albert_new_abilities_disabled' );
-
-		if ( empty( $disabled ) || ! is_array( $disabled ) ) {
-			return;
-		}
-
-		delete_transient( 'albert_new_abilities_disabled' );
-
-		$count = count( $disabled );
-		$url   = menu_page_url( AbilitiesPage::PAGE_SLUG, false );
-
-		$message = sprintf(
-			/* translators: %s: number of new abilities. */
-			_n(
-				'Albert found %s new ability and switched it off for assistants until you review it.',
-				'Albert found %s new abilities and switched them off for assistants until you review them.',
-				$count,
-				'albert-ai-butler'
-			),
-			number_format_i18n( $count )
-		);
-
-		?>
-		<div class="notice notice-info is-dismissible">
-			<p>
-				<?php echo esc_html( $message ); ?>
-				<a href="<?php echo esc_url( $url ); ?>">
-					<?php esc_html_e( 'Review them on the Abilities page.', 'albert-ai-butler' ); ?>
-				</a>
-			</p>
-		</div>
-		<?php
+		_deprecated_function( __METHOD__, '1.7.0' );
 	}
 
 	/**
