@@ -30,7 +30,8 @@ defined( 'ABSPATH' ) || exit;
  * never depends on add-ons", not a pattern to copy: Premium 1.0 and 1.1
  * cannot answer a new filter, and core's ability must start off while their
  * rules exist, or the assistant would be handed a tool past them. Every read
- * is guarded and answers "no rules" when Premium or its option is missing.
+ * is guarded (`is_array()`) and answers "no rules" when Premium or its option
+ * is missing; nothing else in Free reads it.
  *
  * @since 1.7.0
  */
@@ -92,6 +93,9 @@ class CoreAbilityOverlap {
 
 	/**
 	 * The option Albert Premium keeps its per-ability rules in, keyed by ability id.
+	 *
+	 * Never written, and read only once {@see self::has_premium_rules()} found an
+	 * entry of the expected shape: a guarded read of an add-on, see the class docblock.
 	 *
 	 * @since 1.7.0
 	 * @var string

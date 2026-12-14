@@ -178,4 +178,19 @@ class AbilityReviewTest extends TestCase {
 	public function test_url_filters_on_new(): void {
 		$this->assertStringEndsWith( 'admin.php?page=albert-abilities&review=new', AbilityReview::url() );
 	}
+
+	/**
+	 * Undo never lists an ability that was switched on since: listed means off.
+	 *
+	 * @return void
+	 */
+	public function test_restore_skips_an_enabled_ability(): void {
+		$GLOBALS['albert_test_abilities'] = [ new ReviewAbilityDouble( 'albert/create-post' ) ];
+		AbilityReview::mark_reviewed( [ 'albert/create-post' ] );
+
+		$this->assertSame( 0, AbilityReview::restore( [ 'albert/create-post' => 1000 ] ) );
+		$this->assertFalse( AbilityReview::is_pending( 'albert/create-post' ) );
+
+		$GLOBALS['albert_test_abilities'] = [];
+	}
 }

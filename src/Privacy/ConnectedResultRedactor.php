@@ -54,7 +54,8 @@ class ConnectedResultRedactor implements Hookable {
 	 * masks users, rather than with the short list kept for unknown shapes.
 	 * `''` means every record in the result is a person, so a bare
 	 * `{ id, name }` public author is masked too; a key names the nested record
-	 * that is, and the rest of the result gets the short list.
+	 * that is. The whole result also gets the short list, which holds keys the
+	 * full list lacks, such as `password_hash` and the token keys.
 	 *
 	 * @since 1.7.0
 	 * @var array<string, string>
@@ -233,12 +234,10 @@ class ConnectedResultRedactor implements Hookable {
 			return $result;
 		}
 
-		$args       = [ self::REVEAL_INPUT => $this->reveal ];
-		$redacted   = self::redact_people( $result, $ability_name, $args );
-		$all_people = ( self::PERSON_RESULTS[ $ability_name ] ?? null ) === '';
-		if ( ! $all_people ) {
-			$redacted = PiiPolicy::redact_value( $redacted, $args, self::anonymizer_options( $ability_name ) );
-		}
+		$args = [ self::REVEAL_INPUT => $this->reveal ];
+		// Masking is idempotent, so the generic pass is safe after the person pass.
+		$redacted = self::redact_people( $result, $ability_name, $args );
+		$redacted = PiiPolicy::redact_value( $redacted, $args, self::anonymizer_options( $ability_name ) );
 
 		if ( $redacted !== $result ) {
 			$this->unredacted[ $ability_name ][] = $result;
@@ -395,14 +394,19 @@ class ConnectedResultRedactor implements Hookable {
 		 * from that full list; anything else only from email, phone, IP address,
 		 * password hash and token keys.
 		 *
+		 * Runs twice for `core/users-query`, `core/content-query` and
+		 * `core/get-user-info`: once for the people in the result (`person`),
+		 * then for the whole result (`generic`).
+		 *
 		 * @since 1.6.0
 		 * @since 1.7.0 The people in core's user and content queries, and core's
-		 *              user info, start from the full list.
+		 *              user info, start from the full list. Added `$pass`.
 		 *
 		 * @param array<string, array<int, string>> $keys         Key names per rule.
 		 * @param string                            $ability_name The ability whose result is masked.
+		 * @param string                            $pass         `person` or `generic`.
 		 */
-		$filtered = apply_filters( 'albert/privacy/personal_keys', $keys, $ability_name );
+		$filtered = apply_filters( 'albert/privacy/personal_keys', $keys, $ability_name, $people ? 'person' : 'generic' );
 
 		return [
 			'rules'     => is_array( $filtered ) ? $filtered : $keys,
