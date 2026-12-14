@@ -453,6 +453,18 @@ class ConnectionGuardTest extends TestCase {
 	}
 
 	/**
+	 * A connection cannot plant pre-1.7.0 dismissals for the upgrade to adopt.
+	 *
+	 * @return void
+	 */
+	public function test_legacy_dismissals_cannot_be_created(): void {
+		add_option( 'albert_ignored_attention_legacy', [ 'skills-unreachable' => time() ] );
+		update_option( 'albert_ignored_attention_legacy', [ 'skills-unreachable' => time() ] );
+
+		$this->assertNull( $this->stored( 'albert_ignored_attention_legacy' ) );
+	}
+
+	/**
 	 * Ordinary options and transients are untouched over a connection.
 	 *
 	 * @return void
