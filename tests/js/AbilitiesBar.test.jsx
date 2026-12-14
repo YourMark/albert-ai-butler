@@ -18,7 +18,9 @@ jest.mock( '@wordpress/icons', () => ( {} ) );
 jest.mock( '../../assets/src/abilities/api', () => ( {
 	fetchAbilities: jest.fn(),
 	markAbilitiesReviewed: jest.fn( () => Promise.resolve( {} ) ),
-	restoreUnreviewed: jest.fn( () => Promise.resolve( {} ) ),
+	restoreUnreviewed: jest.fn( ( entries ) =>
+		Promise.resolve( { restored: Object.keys( entries ).length } )
+	),
 	setAbilityEnabled: jest.fn( () => new Promise( () => {} ) ),
 	setAbilitiesEnabledBulk: jest.fn( () => Promise.resolve( {} ) ),
 } ) );
@@ -605,6 +607,22 @@ test( 'a kept new row switched back is new again, to review', async () => {
 		'albert/find-plugins': 1000,
 	} );
 	expect( current().textContent ).toBe( '2 new, to review' );
+} );
+
+test( 'when the server puts back fewer than asked, the rows load again', async () => {
+	await load( '?page=albert-abilities' );
+	restoreUnreviewed.mockImplementationOnce( () =>
+		Promise.resolve( { restored: 0 } )
+	);
+	setAbilityEnabled.mockImplementationOnce( () =>
+		Promise.resolve( { ...abilities()[ 0 ], enabled: true, isNew: false } )
+	);
+	const loads = fetchAbilities.mock.calls.length;
+
+	await act( async () => toggle( 'Find Plugins' ).click() );
+	await act( async () => button( 'Undo' ).click() );
+
+	expect( fetchAbilities.mock.calls.length ).toBe( loads + 1 );
 } );
 
 test( 'Undo waits for the switch it undoes, and a late answer does not win', async () => {

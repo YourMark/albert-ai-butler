@@ -246,6 +246,24 @@ export default function AbilitiesApp() {
 	}, [] );
 
 	/*
+	 * Put rows back on the review list, as `id => newSince`; 0 for a time the
+	 * screen never had. The server skips a row switched on since, so when it
+	 * puts back fewer, the rows are loaded again to show what it did.
+	 */
+	const putBackOnReview = useCallback( ( since ) => {
+		const entries = Object.fromEntries(
+			Object.entries( since ).map( ( [ id, time ] ) => [ id, time || 0 ] )
+		);
+		return restoreUnreviewed( entries ).then( ( result ) => {
+			if ( ( result?.restored ?? 0 ) < Object.keys( entries ).length ) {
+				fetchAbilities()
+					.then( ( payload ) => setItems( payload.abilities ) )
+					.catch( () => {} );
+			}
+		} );
+	}, [] );
+
+	/*
 	 * Say what a review did and offer to take it back. `previous` are the rows
 	 * as they were; `switchedTo` is the state a switch set them to, or null.
 	 * `request` is the change on the server: Undo waits for it, so the two
@@ -306,7 +324,7 @@ export default function AbilitiesApp() {
 							: null
 					)
 					.then( () =>
-						restoreUnreviewed(
+						putBackOnReview(
 							Object.fromEntries(
 								reviewed.map( ( row ) => [
 									row.id,
@@ -322,7 +340,7 @@ export default function AbilitiesApp() {
 			setUndo( entry );
 			return entry;
 		},
-		[ failed, releaseFromView ]
+		[ failed, releaseFromView, putBackOnReview ]
 	);
 
 	/*
@@ -391,7 +409,7 @@ export default function AbilitiesApp() {
 			const since = returnToReview( [ item ], enabled );
 			if ( since[ item.id ] !== undefined ) {
 				setAbilityEnabled( item.id, enabled )
-					.then( () => restoreUnreviewed( since ) )
+					.then( () => putBackOnReview( since ) )
 					.catch( failed );
 				return;
 			}
@@ -454,7 +472,7 @@ export default function AbilitiesApp() {
 					setError( err.message || String( err ) );
 				} );
 		},
-		[ offerUndo, returnToReview, failed ]
+		[ offerUndo, returnToReview, failed, putBackOnReview ]
 	);
 
 	const bulkToggle = useCallback(
@@ -510,7 +528,7 @@ export default function AbilitiesApp() {
 			const request = setAbilitiesEnabledBulk( ids, enabled ).then(
 				( response ) =>
 					Object.keys( since ).length
-						? restoreUnreviewed( since )
+						? putBackOnReview( since )
 						: response
 			);
 			offerUndo(
@@ -531,7 +549,7 @@ export default function AbilitiesApp() {
 			request.catch( failed );
 			setSelection( [] );
 		},
-		[ offerUndo, failed, returnToReview ]
+		[ offerUndo, failed, returnToReview, putBackOnReview ]
 	);
 
 	// Keeps the abilities switched off: reviewing is choosing, and off is a choice.

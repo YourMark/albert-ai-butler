@@ -170,6 +170,23 @@ class AbilityReviewTest extends TestCase {
 	}
 
 	/**
+	 * Undo of a row whose first-seen time the screen never had lists it as seen now.
+	 *
+	 * @return void
+	 */
+	public function test_restore_without_a_time_lists_it_as_seen_now(): void {
+		$GLOBALS['albert_test_abilities']                         = [ new ReviewAbilityDouble( 'albert/create-post' ) ];
+		$GLOBALS['albert_test_options'][ AbilitiesState::OPTION ] = [ 'albert/create-post' ];
+		AbilityReview::mark_reviewed( [ 'albert/create-post' ] );
+
+		$before = time();
+		$this->assertSame( 1, AbilityReview::restore( [ 'albert/create-post' => 0 ] ) );
+		$this->assertGreaterThanOrEqual( $before, AbilityReview::pending()['albert/create-post'] );
+
+		$GLOBALS['albert_test_abilities'] = [];
+	}
+
+	/**
 	 * The review link opens the Abilities screen on the "New" filter.
 	 *
 	 * @return void
