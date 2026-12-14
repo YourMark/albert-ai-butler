@@ -174,10 +174,13 @@ class MediaUsageTest extends TestCase {
 		$exclude = self::factory()->post->create( [ 'post_content' => '[gallery id="' . $parent . '" exclude="' . $id . '"]' ] );
 		$escaped = self::factory()->post->create( [ 'post_content' => '<p>Type [[gallery ids="' . $id . '"]] to show one.</p>' ] );
 		$longer  = self::factory()->post->create( [ 'post_content' => '[gallery ids="' . $id . '7"]' ] );
+		$other   = self::factory()->post->create( [ 'post_content' => '[gallery id="' . $parent . '" link="none"]' ] );
+		$file    = self::factory()->post->create( [ 'post_content' => '[gallery ids="' . $id . '" link="file"]' ] );
 		wp_update_post(
 			[
-				'ID'          => $id,
-				'post_parent' => $parent,
+				'ID'           => $id,
+				'post_parent'  => $parent,
+				'post_excerpt' => 'Our shop at night',
 			]
 		);
 
@@ -186,15 +189,46 @@ class MediaUsageTest extends TestCase {
 		foreach ( [ $exclude, $escaped, $longer ] as $none ) {
 			$this->assertArrayNotHasKey( $none, $places );
 		}
-		foreach ( [ $by_ids, $block, $parent ] as $shown ) {
+		foreach ( [ $by_ids, $block, $parent, $other, $file ] as $shown ) {
 			$this->assertSame( 'gallery_shortcode', $places[ $shown ]['kind'] );
 			$this->assertSame( 'Library default', $places[ $shown ]['alt'] );
+			$this->assertFalse( $places[ $shown ]['decorative'] );
+			$this->assertSame( 'Our shop at night', $places[ $shown ]['caption'], 'A gallery shows the file\'s own caption.' );
 			$this->assertArrayNotHasKey( 'occurrence', $places[ $shown ] );
 			$this->assertStringContainsString( 'albert/update-media', $places[ $shown ]['note'] );
 		}
 		$this->assertSame( 'Our shop.', $places[ $by_ids ]['before'] );
 		$this->assertSame( 'Come by.', $places[ $by_ids ]['after'] );
 		$this->assertSame( 'core/shortcode', $places[ $block ]['block'] );
+		$this->assertSame( get_attachment_link( $id ), $places[ $by_ids ]['link'], 'By default each image links to its attachment page.' );
+		$this->assertSame( '', $places[ $other ]['link'] );
+		$this->assertSame( wp_get_attachment_url( $id ), $places[ $file ]['link'] );
+	}
+
+	/**
+	 * A [gallery] shows images only, and one without an id in a pattern shows the page's attachments, which are not known.
+	 *
+	 * @return void
+	 */
+	public function test_a_gallery_shortcode_that_cannot_show_the_file(): void {
+		$video   = self::factory()->attachment->create( [ 'post_mime_type' => 'video/mp4' ] );
+		$pattern = self::factory()->post->create(
+			[
+				'post_type'    => 'wp_block',
+				'post_status'  => 'publish',
+				'post_content' => '<!-- wp:shortcode -->[gallery]<!-- /wp:shortcode -->',
+			]
+		);
+		self::factory()->post->create( [ 'post_content' => '[gallery ids="' . $video . '"]' ] );
+		wp_update_post(
+			[
+				'ID'          => $this->image,
+				'post_parent' => $pattern,
+			]
+		);
+
+		$this->assertSame( [], MediaUsage::of( $video )['placements'] );
+		$this->assertSame( [], MediaUsage::of( $this->image )['placements'] );
 	}
 
 	/**
@@ -582,6 +616,21 @@ class MediaUsageTest extends TestCase {
 		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
 		$this->assertArrayNotHasKey( 'used_in', $result );
 		$this->assertSame( $this->image, $result['media']['id'] );
+	}
+
+	/**
+	 * When the content search stops at its limit, `more` says there may be places it did not reach.
+	 *
+	 * @return void
+	 */
+	public function test_a_search_cut_off_says_there_is_more(): void {
+		// Matches the search, but parsing finds no image in it.
+		self::factory()->post->create_many( 101, [ 'post_content' => '<!-- wp:acme/counter {"id":' . $this->image . ',"start":1} /-->' ] );
+
+		$usage = MediaUsage::of( $this->image );
+
+		$this->assertSame( [], $usage['placements'] );
+		$this->assertTrue( $usage['more'] );
 	}
 
 	/**

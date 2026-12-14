@@ -57,23 +57,26 @@ class MediaUsage {
 	 * @since 1.7.0
 	 */
 	public static function of( int $attachment_id ): array {
-		$placements = [];
+		$placements          = [];
+		[ $featured, $more ] = self::featured_in( $attachment_id );
 
-		foreach ( self::featured_in( $attachment_id ) as $post ) {
+		foreach ( $featured as $post ) {
 			$placements[] = self::base( $post ) + [
 				'kind' => 'featured_image',
 				'note' => 'Themes show the media library alt text for a featured image; a block theme that links it to the post shows the post title instead.',
 			];
 		}
 
-		$posts    = self::unique( [ ...self::candidates( $attachment_id ), ...self::galleries( $attachment_id ) ] );
-		$patterns = [];
+		[ $posts, $capped ] = self::mentions( $attachment_id );
+		$patterns           = [];
 		foreach ( $posts as $post ) {
 			if ( $post->post_type === 'wp_block' ) {
 				$patterns[ $post->ID ] = true;
 			}
 		}
-		$posts = self::unique( [ ...$posts, ...self::instances( $posts ) ] );
+		[ $users, $capped_users ] = self::instances( array_keys( $patterns ) );
+		$posts                    = self::unique( [ ...$posts, ...$users ] );
+		$more                     = $more || $capped || $capped_users;
 
 		$reader = new BlockReader();
 		$editor = new BlockTreeEditor();
@@ -108,7 +111,7 @@ class MediaUsage {
 
 		return [
 			'placements' => array_slice( $placements, 0, self::LIMIT ),
-			'more'       => count( $placements ) > self::LIMIT,
+			'more'       => $more || count( $placements ) > self::LIMIT,
 		];
 	}
 
@@ -214,17 +217,21 @@ class MediaUsage {
 				];
 			}
 
-			foreach ( self::gallery_shortcodes( $html, $attachment_id, $post ) as [ $before, $after ] ) {
+			foreach ( self::gallery_shortcodes( $html, $attachment_id, $post ) as [ $before, $after, $link ] ) {
 				$levels  = [ ...$ancestors, [ $blocks, $index ] ];
 				$found[] = self::base( $post ) + [
-					'kind'    => 'gallery_shortcode',
-					'block'   => $name,
-					'path'    => $block['path'],
-					'heading' => $heading,
-					'before'  => $before !== '' ? mb_substr( $before, -self::CONTEXT_CHARS ) : self::context( $levels, -1 ),
-					'after'   => $after !== '' ? mb_substr( $after, 0, self::CONTEXT_CHARS ) : self::context( $levels, 1 ),
-					'alt'     => (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ),
-					'note'    => 'A [gallery] shortcode shows the media library alt text: set it with albert/update-media.',
+					'kind'       => 'gallery_shortcode',
+					'block'      => $name,
+					'path'       => $block['path'],
+					'heading'    => $heading,
+					'before'     => $before !== '' ? mb_substr( $before, -self::CONTEXT_CHARS ) : self::context( $levels, -1 ),
+					'after'      => $after !== '' ? mb_substr( $after, 0, self::CONTEXT_CHARS ) : self::context( $levels, 1 ),
+					'alt'        => (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ),
+					'decorative' => false,
+					'link'       => $link,
+					// gallery_shortcode() shows the file's own caption.
+					'caption'    => trim( wp_strip_all_tags( (string) get_post( $attachment_id )?->post_excerpt ) ),
+					'note'       => 'A [gallery] shortcode shows the media library alt text, unless a plugin replaces galleries: set it with albert/update-media.',
 				];
 			}
 
@@ -313,7 +320,7 @@ class MediaUsage {
 	 * @param int     $attachment_id The media file.
 	 * @param WP_Post $post          The post the markup is in.
 	 *
-	 * @return list<array{0: string, 1: string}>
+	 * @return list<array{0: string, 1: string, 2: string}> The text before and after, and where the image links to.
 	 * @since 1.7.0
 	 */
 	private static function gallery_shortcodes( string $html, int $attachment_id, WP_Post $post ): array {
@@ -337,15 +344,24 @@ class MediaUsage {
 
 			if ( ! empty( $include ) ) {
 				$shown = in_array( $attachment_id, wp_parse_id_list( $include ), true );
+			} elseif ( ! array_key_exists( 'id', $attributes ) && in_array( $post->post_type, [ 'wp_block', 'wp_template', 'wp_template_part' ], true ) ) {
+				// Without an id it shows the images attached to the page that shows it, which is not known here.
+				$shown = false;
 			} else {
 				$parent = array_key_exists( 'id', $attributes ) ? (int) $attributes['id'] : $post->ID;
 				$shown  = $file->post_parent === $parent && ! in_array( $attachment_id, wp_parse_id_list( $attributes['exclude'] ?? '' ), true );
 			}
 
 			if ( $shown ) {
+				$link    = $attributes['link'] ?? '';
 				$found[] = [
 					self::text_of( substr( $html, 0, $match[0][1] ) ),
 					self::text_of( substr( $html, $match[0][1] + strlen( $match[0][0] ) ) ),
+					match ( $link ) {
+						'none'  => '',
+						'file'  => (string) wp_get_attachment_url( $attachment_id ),
+						default => (string) get_attachment_link( $attachment_id ),
+					},
 				];
 			}
 		}
@@ -550,98 +566,121 @@ class MediaUsage {
 	}
 
 	/**
-	 * Readable content whose text may refer to the attachment.
+	 * Readable content whose text may refer to the attachment, and whether the search was cut off.
 	 *
-	 * Each pattern ends where the id ends, so attachment 12 does not pull in
-	 * posts that use 123. The newest 100 matches only; parsing still confirms
-	 * each placement.
+	 * Blocks and classic content name it by class or attribute; each pattern
+	 * ends where the id ends, so attachment 12 does not pull in posts that use
+	 * 123. A `[gallery]` shortcode lists it among its ids, or shows the images
+	 * attached to a post: its parent, named by `id` or by the post itself.
+	 * Parsing confirms each placement.
 	 *
 	 * @param int $attachment_id The media file.
 	 *
-	 * @return list<WP_Post>
+	 * @return array{0: list<WP_Post>, 1: bool}
 	 * @since 1.7.0
 	 */
-	private static function candidates( int $attachment_id ): array {
+	private static function mentions( int $attachment_id ): array {
 		$like = [];
 		foreach ( [ 'wp-image-%d"', 'wp-image-%d ', '"id":%d,', '"id":%d}', '"mediaId":%d,', '"mediaId":%d}' ] as $pattern ) {
 			$like[] = sprintf( $pattern, $attachment_id );
 		}
+		$where  = self::any_like( count( $like ) );
+		$values = array_map( [ self::class, 'like' ], $like );
 
-		return self::search( $like );
-	}
+		// gallery_shortcode() shows images only.
+		$file = get_post( $attachment_id );
+		if ( $file instanceof WP_Post && str_starts_with( $file->post_mime_type, 'image/' ) ) {
+			// The id inside a [gallery ...] tag, between non-digits.
+			$in_gallery = static fn( int $id ): string => '\\[gallery[^\\]]*[^0-9]' . $id . '[^0-9]';
+			$ids        = $file->post_parent > 0 ? [ $attachment_id, $file->post_parent ] : [ $attachment_id ];
 
-	/**
-	 * Readable content with a `[gallery]` shortcode that may show the attachment.
-	 *
-	 * Its ids are in a list, so any mention of the id counts here; parsing
-	 * confirms. Without ids, a gallery shows the images attached to the post.
-	 *
-	 * @param int $attachment_id The media file.
-	 *
-	 * @return list<WP_Post>
-	 * @since 1.7.0
-	 */
-	private static function galleries( int $attachment_id ): array {
-		$parent = (int) get_post( $attachment_id )?->post_parent;
-		$like   = [ (string) $attachment_id ];
-		if ( $parent > 0 ) {
-			$like[] = (string) $parent;
-		}
-
-		return self::search( $like, [ '[gallery' ], $parent );
-	}
-
-	/**
-	 * Readable content with an instance of these synced patterns that overrides something.
-	 *
-	 * An instance that overrides only the alt text does not name the file.
-	 *
-	 * @param list<WP_Post> $posts Posts found so far; only patterns count.
-	 *
-	 * @return list<WP_Post>
-	 * @since 1.7.0
-	 */
-	private static function instances( array $posts ): array {
-		$like = [];
-		foreach ( $posts as $post ) {
-			if ( $post->post_type === 'wp_block' ) {
-				$like[] = '"ref":' . $post->ID . ',';
-				$like[] = '"ref":' . $post->ID . '}';
+			$where .= ' OR ( post_content LIKE %s AND ( ' . implode( ' OR ', array_fill( 0, count( $ids ), 'post_content REGEXP %s' ) ) . ( $file->post_parent > 0 ? ' OR ID = %d' : '' ) . ' ) )';
+			array_push( $values, self::like( '[gallery' ), ...array_map( $in_gallery, $ids ) );
+			if ( $file->post_parent > 0 ) {
+				$values[] = $file->post_parent;
 			}
 		}
 
-		return $like === [] ? [] : self::search( $like, [ '"content":{', '"overrides":{' ] );
+		return self::search( $where, $values );
 	}
 
 	/**
-	 * Readable content of the searched types with one of these strings in its text, newest first.
+	 * Readable content with an instance of these synced patterns that overrides something, and whether the search was cut off.
 	 *
-	 * @param list<string> $any   The content has one of these, or the post is `$or_id`.
-	 * @param list<string> $also  And, when given, one of these.
-	 * @param int          $or_id A post that counts as having one of `$any`.
+	 * An instance that overrides only the alt text does not name the file.
 	 *
-	 * @return list<WP_Post>
+	 * @param list<int> $patterns Synced patterns that show the file.
+	 *
+	 * @return array{0: list<WP_Post>, 1: bool}
 	 * @since 1.7.0
 	 */
-	private static function search( array $any, array $also = [], int $or_id = 0 ): array {
+	private static function instances( array $patterns ): array {
+		$like = [];
+		foreach ( $patterns as $pattern ) {
+			$like[] = '"ref":' . $pattern . ',';
+			$like[] = '"ref":' . $pattern . '}';
+		}
+
+		if ( $like === [] ) {
+			return [ [], false ];
+		}
+
+		return self::search(
+			'( ' . self::any_like( count( $like ) ) . ' ) AND ( ' . self::any_like( 2 ) . ' )',
+			array_map( [ self::class, 'like' ], [ ...$like, '"content":{', '"overrides":{' ] )
+		);
+	}
+
+	/**
+	 * A LIKE value that matches the text anywhere.
+	 *
+	 * @param string $text The text.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	private static function like( string $text ): string {
+		global $wpdb;
+
+		return '%' . $wpdb->esc_like( $text ) . '%';
+	}
+
+	/**
+	 * A condition that the content is LIKE one of this many values.
+	 *
+	 * @param int $count Values.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	private static function any_like( int $count ): string {
+		return implode( ' OR ', array_fill( 0, $count, 'post_content LIKE %s' ) );
+	}
+
+	/**
+	 * The newest 100 readable posts of the searched types that meet the condition, and whether there were more.
+	 *
+	 * @param string            $where  A condition with placeholders.
+	 * @param array<int, mixed> $values Its values.
+	 *
+	 * @return array{0: list<WP_Post>, 1: bool}
+	 * @since 1.7.0
+	 */
+	private static function search( string $where, array $values ): array {
 		global $wpdb;
 
 		$types = self::searched_types();
 		if ( $types === [] ) {
-			return [];
+			return [ [], false ];
 		}
 
-		$like   = static fn( string $text ): string => '%' . $wpdb->esc_like( $text ) . '%';
-		$or     = static fn( array $texts ): string => implode( ' OR ', array_fill( 0, count( $texts ), 'post_content LIKE %s' ) );
-		$in     = implode( ', ', array_fill( 0, count( $types ), '%s' ) );
-		$where  = '( ' . $or( $any ) . ( $or_id > 0 ? ' OR ID = %d' : '' ) . ' )' . ( $also !== [] ? ' AND ( ' . $or( $also ) . ' )' : '' );
-		$values = [ ...array_map( $like, $any ), ...( $or_id > 0 ? [ $or_id ] : [] ), ...array_map( $like, $also ) ];
+		$in = implode( ', ', array_fill( 0, count( $types ), '%s' ) );
 
 		// A content search core has no API for; results are confirmed by parsing.
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 		$ids = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT ID FROM %i WHERE post_type IN ( {$in} ) AND post_status NOT IN ( 'trash', 'auto-draft', 'inherit' ) AND {$where} ORDER BY post_modified DESC LIMIT 100",
+				"SELECT ID FROM %i WHERE post_type IN ( {$in} ) AND post_status NOT IN ( 'trash', 'auto-draft', 'inherit' ) AND ( {$where} ) ORDER BY post_modified DESC LIMIT 101",
 				$wpdb->posts,
 				...$types,
 				...$values
@@ -649,29 +688,29 @@ class MediaUsage {
 		);
 		// phpcs:enable
 
-		return self::readable( $ids );
+		return [ self::readable( array_slice( $ids, 0, 100 ) ), count( $ids ) > 100 ];
 	}
 
 	/**
-	 * Readable content with the attachment as its featured image.
+	 * Readable content with the attachment as its featured image, the first 100, and whether there were more.
 	 *
 	 * @param int $attachment_id The media file.
 	 *
-	 * @return list<WP_Post>
+	 * @return array{0: list<WP_Post>, 1: bool}
 	 * @since 1.7.0
 	 */
 	private static function featured_in( int $attachment_id ): array {
 		global $wpdb;
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One indexed meta lookup.
-		$ids = $wpdb->get_col( $wpdb->prepare( 'SELECT post_id FROM %i WHERE meta_key = %s AND meta_value = %s LIMIT 100', $wpdb->postmeta, '_thumbnail_id', (string) $attachment_id ) );
+		$ids = $wpdb->get_col( $wpdb->prepare( 'SELECT post_id FROM %i WHERE meta_key = %s AND meta_value = %s LIMIT 101', $wpdb->postmeta, '_thumbnail_id', (string) $attachment_id ) );
 
-		return array_values(
-			array_filter(
-				self::readable( $ids ),
-				static fn( WP_Post $post ): bool => ! in_array( $post->post_status, [ 'trash', 'auto-draft', 'inherit' ], true ) && $post->post_type !== 'revision'
-			)
+		$posts = array_filter(
+			self::readable( array_slice( $ids, 0, 100 ) ),
+			static fn( WP_Post $post ): bool => ! in_array( $post->post_status, [ 'trash', 'auto-draft', 'inherit' ], true ) && $post->post_type !== 'revision'
 		);
+
+		return [ array_values( $posts ), count( $ids ) > 100 ];
 	}
 
 	/**
