@@ -104,13 +104,16 @@ class Attention {
 		 * notification center. Any tone but `danger`, `info` and none included,
 		 * is a warning.
 		 *
-		 * - `danger` is a problem, with no cross: it goes when it is fixed. Set
+		 * - `danger` is a problem: it goes when it is fixed. Set
 		 *   `blocks_connections` on one that means assistants can't connect,
 		 *   and it shows in the status card instead of the card.
-		 * - `warning` needs a decision. With `dismissible` true it has a cross.
-		 *   Dismissing is for the whole site and holds until the item's state
-		 *   changes: pass `fingerprint` (a string) to say what that state is,
-		 *   else a hash of title and detail is used.
+		 * - `warning` needs a decision.
+		 *
+		 * With `dismissible` true an item has a cross; Albert gives one only to
+		 * warnings, but honours it on a problem, as 1.6.0 did. Dismissing is for
+		 * the whole site and holds until the item's state changes: pass
+		 * `fingerprint` (a string) to say what that state is, else a hash of
+		 * title and detail is used.
 		 *
 		 * `date` is an optional Unix timestamp: when the condition began (1.7.0).
 		 * `tone_label` is still accepted but no longer shown (1.7.0).
