@@ -281,6 +281,18 @@ class AbilitiesRegistry {
 	}
 
 	/**
+	 * Whether a read-only ability still starts off, and stays off until the owner switches it on.
+	 *
+	 * @param string $id Ability ID.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function starts_off( string $id ): bool {
+		return in_array( $id, self::READ_ONLY_BUT_OFF, true );
+	}
+
+	/**
 	 * Get the default set of disabled abilities.
 	 *
 	 * On fresh install only abilities declared read-only start on; writes,
@@ -303,7 +315,7 @@ class AbilitiesRegistry {
 			$id = $ability->get_name();
 
 			// The transport tools are never off, so they never enter the list a save persists.
-			$starts_on = ( $annotations['readonly'] ?? null ) === true && ! in_array( $id, self::READ_ONLY_BUT_OFF, true );
+			$starts_on = ( $annotations['readonly'] ?? null ) === true && ! self::starts_off( $id );
 			if ( ! $starts_on && ! self::is_transport_ability( $id ) ) {
 				$disabled[] = $id;
 			}
