@@ -62,10 +62,7 @@ final class FirstSeen {
 			}
 		}
 
-		ksort( $seen );
-		ksort( $stored );
-
-		if ( $seen !== $stored ) {
+		if ( $seen != $stored ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseNotEqual -- Loose: a new order of the same items is no change.
 			update_option( self::OPTION, $seen, false );
 		}
 
