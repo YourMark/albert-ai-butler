@@ -60,6 +60,20 @@ class ImageMarkup {
 	}
 
 	/**
+	 * Whether Albert knows how this block keeps an image's alt text: core blocks and classic content.
+	 *
+	 * A plugin block may keep its own copy in the comment, which would no longer match.
+	 *
+	 * @param string|null $name Block name; null for classic content.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function knows_block( ?string $name ): bool {
+		return $name === null || str_starts_with( $name, 'core/' );
+	}
+
+	/**
 	 * Every image of one attachment in the markup, in order.
 	 *
 	 * @param string $html          The markup.

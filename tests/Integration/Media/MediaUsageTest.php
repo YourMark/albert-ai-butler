@@ -139,6 +139,38 @@ class MediaUsageTest extends TestCase {
 	}
 
 	/**
+	 * A place albert/update-image-alt would refuse has a note and no occurrence, so no assistant makes the call.
+	 *
+	 * @return void
+	 */
+	public function test_a_place_that_cannot_be_changed_says_so(): void {
+		$id   = $this->image;
+		$card = self::factory()->post->create( [ 'post_content' => '<!-- wp:acme/card {"alt":"Old"} --><div><img class="wp-image-' . $id . '" src="x.jpg" alt="Old"/></div><!-- /wp:acme/card -->' ] );
+
+		$place = MediaUsage::of( $id )['placements'][0];
+		$this->assertSame( $card, $place['post_id'] );
+		$this->assertSame( 'Old', $place['alt'] );
+		$this->assertArrayNotHasKey( 'occurrence', $place );
+		$this->assertStringContainsString( 'acme/card', $place['note'] );
+
+		wp_delete_post( $card, true );
+		// Templates are read with the theme options capability.
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		self::factory()->post->create(
+			[
+				'post_type'    => 'wp_template',
+				'post_name'    => 'single',
+				'post_content' => '<!-- wp:image {"id":' . $id . '} --><figure class="wp-block-image"><img src="x.jpg" alt="Old" class="wp-image-' . $id . '"/></figure><!-- /wp:image -->',
+			]
+		);
+
+		$place = MediaUsage::of( $id )['placements'][0];
+		$this->assertSame( 'wp_template', $place['post_type'] );
+		$this->assertArrayNotHasKey( 'occurrence', $place );
+		$this->assertArrayHasKey( 'note', $place );
+	}
+
+	/**
 	 * A valueless attribute, as in `<img alt>` or `<a href>`, is empty rather than "1".
 	 *
 	 * @return void
