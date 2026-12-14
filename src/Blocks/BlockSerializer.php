@@ -611,7 +611,9 @@ class BlockSerializer {
 		// The flag alone changes nothing for a visitor: the alt text in `html` is still read out.
 		if ( ! empty( $attributes['isDecorative'] ) && $this->declares( $name, 'isDecorative' ) ) {
 			$image = new WP_HTML_Tag_Processor( $html );
-			if ( $image->next_tag( [ 'tag_name' => 'IMG' ] ) && trim( (string) $image->get_attribute( 'alt' ) ) !== '' ) {
+			$alt   = $image->next_tag( [ 'tag_name' => 'IMG' ] ) ? $image->get_attribute( 'alt' ) : null;
+			// A valueless `alt` is true here, and as empty as alt="".
+			if ( is_string( $alt ) && trim( $alt ) !== '' ) {
 				$differs  = true;
 				$issues[] = $this->issue(
 					self::SEVERITY_ERROR,
