@@ -150,27 +150,37 @@ class AttentionCardTest extends TestCase {
 	}
 
 	/**
-	 * A problem never gets a cross, even when it declares itself dismissible.
+	 * A problem has no cross unless it declares itself dismissible, as an add-on could in 1.6.0.
 	 *
 	 * @return void
 	 */
-	public function test_a_problem_cannot_be_dismissed(): void {
+	public function test_a_problem_has_a_cross_only_when_it_asks(): void {
 		$xpath = $this->render_card(
 			[
 				[
-					'id'          => 'urgent',
+					'id'    => 'urgent',
+					'tone'  => 'danger',
+					'title' => 'The endpoint address set in code was rejected',
+				],
+				[
+					'id'          => 'addon-urgent',
 					'tone'        => 'danger',
-					'title'       => 'The endpoint address set in code was rejected',
+					'title'       => 'An add-on problem the owner may dismiss',
 					'dismissible' => true,
 				],
 			]
 		);
 
-		$item = $this->only( $xpath, '//li' );
+		$items = $xpath->query( '//li' );
+		$this->assertSame( 2, $items->length );
 
-		$this->assertStringContainsString( 'albert-attention__item--urgent', $item->getAttribute( 'class' ) );
-		$this->assertSame( 'Problem:', $this->text( $xpath, './/*[@class="screen-reader-text"]', $item ) );
-		$this->assertSame( 0, $xpath->query( './/button', $item )->length );
+		foreach ( $items as $item ) {
+			$this->assertStringContainsString( 'albert-attention__item--urgent', $item->getAttribute( 'class' ) );
+			$this->assertSame( 'Problem:', $this->text( $xpath, './/*[@class="screen-reader-text"]', $item ) );
+		}
+
+		$this->assertSame( 0, $xpath->query( './/button', $items->item( 0 ) )->length );
+		$this->assertSame( 1, $xpath->query( './/button[@data-albert-dismiss="addon-urgent"]', $items->item( 1 ) )->length );
 	}
 
 	/**
