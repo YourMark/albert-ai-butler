@@ -16,7 +16,7 @@ use Albert\Tests\TestCase;
 use WP_Error;
 
 /**
- * One file, several places, each with its own alt text; nothing else changes.
+ * One file, several places, each with its own alt text; the other images and the text stay.
  *
  * @covers \Albert\Abilities\WordPress\Media\UpdateImageAlt
  * @covers \Albert\Media\ImageMarkup
@@ -208,6 +208,76 @@ class UpdateImageAltTest extends TestCase {
 	}
 
 	/**
+	 * Sending what a place already has saves nothing, even where a rewrite would change the markup.
+	 *
+	 * @return void
+	 */
+	public function test_sending_what_a_place_has_saves_nothing(): void {
+		$id    = $this->image;
+		$cases = [
+			// Rewriting the comment would move "alt" to the end.
+			'cover'      => [
+				"<!-- wp:cover {\"url\":\"x.jpg\",\"id\":{$id},\"alt\":\"old\",\"dimRatio\":50} -->\n<div class=\"wp-block-cover\"><img class=\"wp-block-cover__image-background wp-image-{$id}\" alt=\"old\" src=\"x.jpg\" data-object-fit=\"cover\"/><span aria-hidden=\"true\" class=\"wp-block-cover__background has-background-dim\"></span><div class=\"wp-block-cover__inner-container\"><!-- wp:paragraph -->\n<p>Over the image</p>\n<!-- /wp:paragraph --></div></div>\n<!-- /wp:cover -->",
+				[ 'alt' => 'old' ],
+			],
+			// Rewriting the comment would move "isDecorative" to the end.
+			'decorative' => [
+				"<!-- wp:image {\"id\":{$id},\"isDecorative\":true,\"sizeSlug\":\"large\"} -->\n<figure class=\"wp-block-image size-large\"><img src=\"x.jpg\" alt=\"\" class=\"wp-image-{$id}\" role=\"none\"/></figure>\n<!-- /wp:image -->",
+				[ 'decorative' => true ],
+			],
+			// Rewriting the attribute would store &apos;.
+			'apostrophe' => [
+				$this->image_block( "The band's van" ),
+				[ 'alt' => "The band's van" ],
+			],
+		];
+
+		foreach ( $cases as $label => [ $content, $image ] ) {
+			$post      = self::factory()->post->create( [ 'post_content' => $content ] );
+			$stored    = get_post( $post )->post_content;
+			$revisions = count( wp_get_post_revisions( $post ) );
+
+			$result = $this->update( $post, [ [ 'path' => [ 0 ] ] + $image ] );
+
+			$this->assertNotInstanceOf( WP_Error::class, $result, $label );
+			$this->assertFalse( $result['updated'], $label );
+			$this->assertSame( $stored, get_post( $post )->post_content, $label );
+			$this->assertCount( $revisions, wp_get_post_revisions( $post ), $label );
+		}
+	}
+
+	/**
+	 * An Image block found by its class alone gets no role: its isDecorative flag, which the role follows, is not kept.
+	 *
+	 * @return void
+	 */
+	public function test_an_image_block_without_its_id(): void {
+		$id   = $this->image;
+		$img  = static fn( string $attributes, string $alt ): string => "<!-- wp:image {$attributes}-->\n<figure class=\"wp-block-image\"><img src=\"x.jpg\" {$alt} class=\"wp-image-{$id}\"/></figure>\n<!-- /wp:image -->";
+		$post = self::factory()->post->create( [ 'post_content' => $img( '', 'alt="old"' ) . "\n\n" . $img( '{"isDecorative":true} ', 'alt="" role="none"' ) ] );
+
+		$this->update(
+			$post,
+			[
+				[
+					'path'       => [ 0 ],
+					'decorative' => true,
+				],
+				[
+					'path' => [ 1 ],
+					'alt'  => 'New',
+				],
+			]
+		);
+
+		$stored = get_post( $post )->post_content;
+		$this->assertStringStartsWith( $img( '', 'alt=""' ), $stored, 'Decorative by its empty alt alone, as in Cover and Media & Text.' );
+		$this->assertStringContainsString( 'alt="New"', $stored );
+		$this->assertStringNotContainsString( 'role=', $stored );
+		$this->assertStringNotContainsString( 'isDecorative', $stored, 'The flag goes with the role.' );
+	}
+
+	/**
 	 * What would leave a visitor worse off is refused, and nothing of the call is saved.
 	 *
 	 * @return void
@@ -338,6 +408,7 @@ class UpdateImageAltTest extends TestCase {
 		$this->assertStringContainsString( 'albert/update-image-alt', $refused['issues'][0]['message'] );
 
 		$this->assertSame( [], ( new BlockSerializer() )->serialize_with_issues( $spec( '<img src="x.jpg" alt="" role="none"/>' ) )['issues'] );
+		$this->assertSame( [], ( new BlockSerializer() )->serialize_with_issues( $spec( '<img src="x.jpg" alt role="none"/>' ) )['issues'], 'A valueless alt is empty.' );
 	}
 
 	/**

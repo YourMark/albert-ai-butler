@@ -81,6 +81,22 @@ class MediaUsage {
 	}
 
 	/**
+	 * Whether albert/update-image-alt can save this content.
+	 *
+	 * Templates are saved through their own route, by theme and slug, which it does not use.
+	 *
+	 * @param WP_Post $post The content.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function can_change( WP_Post $post ): bool {
+		return ! in_array( $post->post_type, [ 'wp_template', 'wp_template_part' ], true )
+			&& post_type_supports( $post->post_type, 'editor' )
+			&& rest_get_route_for_post( $post ) !== '';
+	}
+
+	/**
 	 * Placements in one block list, depth first, each with its neighbours' text.
 	 *
 	 * @param array<int, array<string, mixed>>                 $blocks        Shaped blocks ({@see BlockReader}).
@@ -95,7 +111,8 @@ class MediaUsage {
 	 * @since 1.7.0
 	 */
 	private static function in_blocks( array $blocks, int $attachment_id, WP_Post $post, string &$heading, array $ancestors, array $parsed, BlockTreeEditor $editor ): array {
-		$found = [];
+		$found    = [];
+		$editable = self::can_change( $post );
 
 		foreach ( $blocks as $index => $block ) {
 			$name = $block['name'];
@@ -116,11 +133,10 @@ class MediaUsage {
 				$after  = $own ? $inside : $image['after'];
 				$levels = [ ...$ancestors, [ $blocks, $index ] ];
 
-				$found[] = self::base( $post ) + [
+				$place = self::base( $post ) + [
 					'kind'       => $name === null ? 'classic' : 'block',
 					'block'      => $name,
 					'path'       => $block['path'],
-					'occurrence' => $at + 1,
 					'heading'    => $image['heading'] !== '' ? $image['heading'] : $heading,
 					'before'     => $before !== '' ? mb_substr( $before, -self::CONTEXT_CHARS ) : self::context( $levels, -1 ),
 					'after'      => $after !== '' ? mb_substr( $after, 0, self::CONTEXT_CHARS ) : self::context( $levels, 1 ),
@@ -130,6 +146,16 @@ class MediaUsage {
 					// Shown more than once there, the caption of each is in `after`.
 					'caption'    => $own ? self::first_caption( $html ) : ( count( $images ) === 1 ? self::classic_caption( $html, $attachment_id ) : '' ),
 				];
+
+				// No occurrence where albert/update-image-alt would refuse the call, so no assistant makes it.
+				if ( ! $editable ) {
+					$place['note'] = 'Albert cannot save this kind of content, such as a template: the person sets this alt text in the editor.';
+				} elseif ( ! ImageMarkup::knows_block( $name ) ) {
+					$place['note'] = 'In a ' . $name . ' block, which may keep its own copy of the alt text: the person sets it in the editor.';
+				} else {
+					$place['occurrence'] = $at + 1;
+				}
+				$found[] = $place;
 			}
 
 			if ( $own && $images === [] ) {

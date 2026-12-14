@@ -342,6 +342,46 @@ class InstallerTest extends TestCase {
 	}
 
 	/**
+	 * A site whose toggles were saved before 1.2.0 has no known abilities, so
+	 * the update switches off what starts off and lists it for review. A site
+	 * with a known set is left to the reconcile, and one never saved to the default.
+	 *
+	 * @return void
+	 */
+	public function test_maybe_upgrade_switches_off_view_image_on_a_site_without_known_abilities(): void {
+		delete_option( AbilityReview::OPTION );
+		delete_option( 'albert_known_abilities' );
+		update_option( 'albert_abilities_saved', true );
+		update_option( 'albert_disabled_abilities', [ 'albert/delete-comment' ] );
+		update_option( Installer::VERSION_OPTION, '0.0.0' );
+
+		Installer::maybe_upgrade();
+
+		$this->assertSame( [ 'albert/delete-comment', 'albert/view-image' ], get_option( 'albert_disabled_abilities' ) );
+		$this->assertSame( [ 'albert/view-image' ], array_keys( AbilityReview::pending() ) );
+
+		delete_option( AbilityReview::OPTION );
+		update_option( 'albert_disabled_abilities', [] );
+		update_option( 'albert_known_abilities', [ 'albert/find-posts' ] );
+		update_option( Installer::VERSION_OPTION, '1.5.0' );
+
+		Installer::maybe_upgrade();
+
+		$this->assertSame( [], get_option( 'albert_disabled_abilities' ), 'The reconcile handles a site with known abilities.' );
+
+		delete_option( 'albert_known_abilities' );
+		delete_option( 'albert_abilities_saved' );
+		update_option( Installer::VERSION_OPTION, '1.5.0' );
+
+		Installer::maybe_upgrade();
+
+		$this->assertSame( [], get_option( 'albert_disabled_abilities' ), 'A site that never saved keeps the default.' );
+		$this->assertSame( [], AbilityReview::pending() );
+
+		delete_option( 'albert_disabled_abilities' );
+	}
+
+	/**
 	 * A partially-migrated entry (an interrupted upgrade, or one from an
 	 * earlier development build of this shape) has its missing fields
 	 * filled in without disturbing the ones already correct.

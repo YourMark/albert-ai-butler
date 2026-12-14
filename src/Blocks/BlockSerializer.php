@@ -507,10 +507,12 @@ class BlockSerializer {
 		}
 
 		foreach ( $this->supports->unwritten( $name, $attributes, $this->template_attributes( $name ) ) as $attribute ) {
+			$advice   = in_array( $attribute, [ 'textAlign', 'align' ], true ) && $this->supports->aligns_text( $name )
+				? 'To align text, use style.typography.textAlign.'
+				: "Remove it, or send the block's saved markup in 'html'.";
 			$issues[] = $this->issue(
 				self::SEVERITY_ERROR,
-				"{$path}.attributes.{$attribute} is not written into {$name}'s HTML by this server, so the editor would flag the block as invalid. "
-					. ( $attribute === 'textAlign' && $this->supports->aligns_text( $name ) ? 'To align text, use style.typography.textAlign.' : "Remove it, or send the block's saved markup in 'html'." )
+				"{$path}.attributes.{$attribute} is not written into {$name}'s HTML by this server, so the editor would flag the block as invalid. {$advice}"
 			);
 		}
 
@@ -609,7 +611,9 @@ class BlockSerializer {
 		// The flag alone changes nothing for a visitor: the alt text in `html` is still read out.
 		if ( ! empty( $attributes['isDecorative'] ) && $this->declares( $name, 'isDecorative' ) ) {
 			$image = new WP_HTML_Tag_Processor( $html );
-			if ( $image->next_tag( [ 'tag_name' => 'IMG' ] ) && trim( (string) $image->get_attribute( 'alt' ) ) !== '' ) {
+			$alt   = $image->next_tag( [ 'tag_name' => 'IMG' ] ) ? $image->get_attribute( 'alt' ) : null;
+			// A valueless `alt` is true here, and as empty as alt="".
+			if ( is_string( $alt ) && trim( $alt ) !== '' ) {
 				$differs  = true;
 				$issues[] = $this->issue(
 					self::SEVERITY_ERROR,

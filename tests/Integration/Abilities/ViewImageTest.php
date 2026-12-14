@@ -102,15 +102,25 @@ class ViewImageTest extends TestCase {
 	/**
 	 * Camera data such as a location never leaves the site, from the original or from a made size.
 	 *
+	 * @dataProvider editors
+	 *
+	 * @param string $editor    The image editor WordPress would choose.
+	 * @param string $extension The PHP extension it needs.
+	 *
 	 * @return void
 	 */
-	public function test_metadata_is_removed_from_what_is_sent(): void {
+	public function test_metadata_is_removed_from_what_is_sent( string $editor, string $extension ): void {
+		if ( ! extension_loaded( $extension ) ) {
+			$this->markTestSkipped( $extension . ' is not available.' );
+		}
+
 		$id   = $this->upload( 'jpeg', 1600, 1000 );
 		$file = (string) get_attached_file( $id );
 		$this->write_jpeg( $file, 1600, 1000, [ 200, 30, 40 ], true );
 		$large = image_get_intermediate_size( $id, 'large' );
 		$this->assertIsArray( $large );
 		$this->write_jpeg( path_join( dirname( $file ), $large['file'] ), 1024, 640, [ 200, 30, 40 ], true );
+		add_filter( 'wp_image_editors', static fn(): array => [ $editor ] );
 
 		$from_size = $this->view( $id )['results'];
 		$this->forget_sizes( $id );
@@ -119,6 +129,117 @@ class ViewImageTest extends TestCase {
 		foreach ( [ $from_size, $from_original ] as $bytes ) {
 			$this->assertStringNotContainsString( "Exif\0\0", $bytes );
 			$this->assertStringNotContainsString( 'secret-location', $bytes );
+		}
+	}
+
+	/**
+	 * The image editors that write what is sent.
+	 *
+	 * @return array<string, array<int, string>>
+	 */
+	public function editors(): array {
+		return [
+			'GD'      => [ 'WP_Image_Editor_GD', 'gd' ],
+			'Imagick' => [ 'WP_Image_Editor_Imagick', 'imagick' ],
+		];
+	}
+
+	/**
+	 * A cropped size shows part of the picture, so a smaller whole one is sent instead.
+	 *
+	 * @return void
+	 */
+	public function test_a_cropped_size_is_passed_over(): void {
+		add_image_size( 'albert-test-card', 900, 500, true );
+		$no_large = static fn( array $sizes ): array => array_diff_key( $sizes, [ 'large' => true ] );
+		add_filter( 'intermediate_image_sizes_advanced', $no_large );
+
+		try {
+			$id = $this->upload( 'jpeg', 1600, 1600 );
+		} finally {
+			remove_image_size( 'albert-test-card' );
+			remove_filter( 'intermediate_image_sizes_advanced', $no_large );
+		}
+		$this->assertIsArray( image_get_intermediate_size( $id, 'albert-test-card' ), 'The cropped size was made.' );
+
+		$this->assertSame( [ 768, 768 ], $this->size( $this->view( $id ) ) );
+	}
+
+	/**
+	 * An original that fits is sent whole, never a size made from it.
+	 *
+	 * @return void
+	 */
+	public function test_an_original_that_fits_is_sent_whole(): void {
+		add_image_size( 'albert-test-card', 800, 600, true );
+
+		try {
+			$id = $this->upload( 'jpeg', 1000, 1000 );
+		} finally {
+			remove_image_size( 'albert-test-card' );
+		}
+		$this->assertIsArray( image_get_intermediate_size( $id, 'albert-test-card' ), 'The cropped size was made.' );
+
+		$this->assertSame( [ 1000, 1000 ], $this->size( $this->view( $id ) ) );
+	}
+
+	/**
+	 * A JPEG that cannot be opened is not blamed on its format.
+	 *
+	 * @return void
+	 */
+	public function test_a_corrupt_jpeg_is_not_called_a_format_problem(): void {
+		$file          = get_temp_dir() . 'albert-view-image-test-' . wp_generate_password( 6, false ) . '.jpg';
+		$this->files[] = $file;
+		file_put_contents( $file, "\xFF\xD8\xFF\xE0" . str_repeat( 'broken', 64 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+
+		$id = self::factory()->attachment->create_object(
+			[
+				'file'           => $file,
+				'post_mime_type' => 'image/jpeg',
+			]
+		);
+		update_attached_file( $id, $file );
+
+		$result = ( new ViewImage() )->execute( [ 'id' => $id ] );
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'albert_image_not_prepared', $result->get_error_code() );
+		$this->assertStringNotContainsString( 'only available as', $result->get_error_message() );
+		$this->assertStringContainsString( 'Ask the person what it shows', $result->get_error_message() );
+	}
+
+	/**
+	 * An author may not see an image attached to someone else's private or draft post.
+	 *
+	 * @return void
+	 */
+	public function test_an_image_on_a_post_the_user_may_not_read_is_not_found(): void {
+		$owner  = self::factory()->user->create( [ 'role' => 'editor' ] );
+		$author = self::factory()->user->create( [ 'role' => 'author' ] );
+
+		foreach ( [ 'private', 'draft' ] as $status ) {
+			wp_set_current_user( $owner );
+			$parent = self::factory()->post->create(
+				[
+					'post_author' => $owner,
+					'post_status' => $status,
+				]
+			);
+			$id     = $this->upload( 'jpeg', 200, 100 );
+			wp_update_post(
+				[
+					'ID'          => $id,
+					'post_parent' => $parent,
+				]
+			);
+			wp_set_current_user( $author );
+			$this->assertTrue( ( new ViewImage() )->check_permission(), 'An author may upload files.' );
+
+			$result = ( new ViewImage() )->execute( [ 'id' => $id ] );
+
+			$this->assertInstanceOf( WP_Error::class, $result, $status );
+			$this->assertSame( 'albert_media_not_found', $result->get_error_code(), $status );
 		}
 	}
 

@@ -34,7 +34,7 @@ class AbilitiesRegistry {
 	 * @since 1.7.0
 	 * @var array<int, string>
 	 */
-	private const READ_ONLY_BUT_OFF = [
+	public const READ_ONLY_BUT_OFF = [
 		'albert/view-image',
 	];
 

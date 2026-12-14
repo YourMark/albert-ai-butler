@@ -53,6 +53,16 @@ class ViewImage extends BaseAbility {
 	private const MAX_BYTES = 1048576;
 
 	/**
+	 * Largest image, in pixels, that is opened to scale down.
+	 *
+	 * GD holds about 4 bytes a pixel, so 40 megapixels is some 160 MB: inside
+	 * the 256 MB WordPress allows for image work, with room for the copy.
+	 *
+	 * @since 1.7.0
+	 */
+	private const MAX_PIXELS = 40000000;
+
+	/**
 	 * Constructor.
 	 *
 	 * @since 1.7.0
@@ -143,10 +153,12 @@ class ViewImage extends BaseAbility {
 	}
 
 	/**
-	 * The largest size WordPress made that fits MAX_SIDE, in a format assistants accept.
+	 * The largest size WordPress made that fits MAX_SIDE and shows the whole picture, in a format assistants accept.
 	 *
-	 * The metadata is not trusted for the path or the format: only a file in
-	 * the original's folder counts, and its bytes decide its type.
+	 * None when the original fits MAX_SIDE itself: a made size could only be
+	 * smaller. A cropped size, such as a theme's card, is passed over. The
+	 * metadata is not trusted for the path or the format: only a file in the
+	 * original's folder counts, and its bytes decide its type.
 	 *
 	 * @param int    $media_id The attachment.
 	 * @param string $file     Path of the original.
@@ -157,14 +169,27 @@ class ViewImage extends BaseAbility {
 	private function ready_size( int $media_id, string $file ): ?array {
 		$metadata = wp_get_attachment_metadata( $media_id );
 		$sizes    = is_array( $metadata ) && is_array( $metadata['sizes'] ?? null ) ? $metadata['sizes'] : [];
+		$width    = is_array( $metadata ) ? (int) ( $metadata['width'] ?? 0 ) : 0;
+		$height   = is_array( $metadata ) ? (int) ( $metadata['height'] ?? 0 ) : 0;
 		$best     = null;
 
-		foreach ( $sizes as $size ) {
-			$side = max( (int) ( $size['width'] ?? 0 ), (int) ( $size['height'] ?? 0 ) );
-			$name = wp_basename( (string) ( $size['file'] ?? '' ) );
-			$path = path_join( dirname( $file ), $name );
+		// Without the original's dimensions a crop cannot be told from a whole picture.
+		if ( $width < 1 || $height < 1 || max( $width, $height ) <= self::MAX_SIDE ) {
+			return null;
+		}
 
-			if ( $name === '' || $side > self::MAX_SIDE || ( $best !== null && $side <= $best['side'] ) || ! is_file( $path ) ) {
+		foreach ( $sizes as $size ) {
+			$size_width  = (int) ( $size['width'] ?? 0 );
+			$size_height = (int) ( $size['height'] ?? 0 );
+			$side        = max( $size_width, $size_height );
+			$name        = wp_basename( (string) ( $size['file'] ?? '' ) );
+			$path        = path_join( dirname( $file ), $name );
+
+			if ( $name === '' || $size_width < 1 || $size_height < 1 || $side > self::MAX_SIDE || ( $best !== null && $side <= $best['side'] ) ) {
+				continue;
+			}
+
+			if ( ! wp_image_matches_ratio( $width, $height, $size_width, $size_height ) || ! is_file( $path ) ) {
 				continue;
 			}
 
@@ -198,6 +223,12 @@ class ViewImage extends BaseAbility {
 	 * @since 1.7.0
 	 */
 	private function encode( string $file, string $mime ): array|WP_Error {
+		// Read from the header, before an editor decodes every pixel into memory.
+		$dimensions = wp_getimagesize( $file );
+		if ( is_array( $dimensions ) && (int) $dimensions[0] * (int) $dimensions[1] > self::MAX_PIXELS ) {
+			return new WP_Error( 'albert_image_too_large', __( 'This image is too large to prepare here. Ask the person what it shows.', 'albert-ai-butler' ) );
+		}
+
 		$stripping = static function ( $editors ): array {
 			$offered = [];
 			foreach ( (array) $editors as $editor ) {
@@ -219,7 +250,7 @@ class ViewImage extends BaseAbility {
 		}
 
 		if ( is_wp_error( $editor ) ) {
-			return $this->unreadable_format( $mime );
+			return $this->not_prepared( $mime );
 		}
 
 		// Stripping removes the orientation tag, so turn the pixels first.
@@ -249,7 +280,7 @@ class ViewImage extends BaseAbility {
 		}
 
 		if ( is_wp_error( $saved ) ) {
-			return $this->unreadable_format( $mime );
+			return $this->not_prepared( $mime );
 		}
 
 		try {
@@ -319,14 +350,21 @@ class ViewImage extends BaseAbility {
 	}
 
 	/**
-	 * The refusal for an image only stored in a format assistants cannot read.
+	 * The error for an image the site could not open or write.
 	 *
-	 * @param string $mime The original's MIME type.
+	 * Only a format assistants cannot read is named. A JPEG, PNG, GIF or WebP
+	 * that fails is corrupt, or the site lacks a working editor or temp folder.
+	 *
+	 * @param string $mime The image's MIME type.
 	 *
 	 * @return WP_Error
 	 * @since 1.7.0
 	 */
-	private function unreadable_format( string $mime ): WP_Error {
+	private function not_prepared( string $mime ): WP_Error {
+		if ( in_array( $mime, self::ACCEPTED, true ) ) {
+			return new WP_Error( 'albert_image_not_prepared', __( 'The image could not be opened or prepared for you. Ask the person what it shows.', 'albert-ai-butler' ) );
+		}
+
 		$format = strtoupper( (string) preg_replace( '#^image/#', '', $mime ) );
 
 		return new WP_Error(

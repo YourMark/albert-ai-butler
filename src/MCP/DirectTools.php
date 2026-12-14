@@ -37,7 +37,7 @@ class DirectTools implements Hookable {
 	];
 
 	/**
-	 * Direct tools whose failure this request was already reported on `albert/abilities/after_execute`.
+	 * Direct tools whose call this request is logged already, or needs no row.
 	 *
 	 * @since 1.7.0
 	 * @var array<string, true>
@@ -54,6 +54,24 @@ class DirectTools implements Hookable {
 		add_filter( 'mcp_adapter_pre_tool_call', [ $this, 'refuse_through_execute' ], 10, 4 );
 		add_filter( 'mcp_adapter_pre_tool_call', [ $this, 'refuse_switched_off' ], 10, 4 );
 		add_action( 'albert/abilities/after_execute', [ self::class, 'note_failure' ], 10, 3 );
+		add_action( 'wp_ability_invoked', [ self::class, 'note_invoked' ], 10, 1 );
+	}
+
+	/**
+	 * Remember a direct tool whose ability was invoked.
+	 *
+	 * From there its outcome is logged as any call's is, and an input
+	 * rejection gets no row, so the request's own error must not add one.
+	 *
+	 * @param string $ability_name The ability.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	public static function note_invoked( string $ability_name ): void {
+		if ( in_array( $ability_name, self::ABILITIES, true ) ) {
+			self::$reported[ $ability_name ] = true;
+		}
 	}
 
 	/**
@@ -73,7 +91,7 @@ class DirectTools implements Hookable {
 	}
 
 	/**
-	 * The direct tools whose failure has a log row already, forgotten once asked.
+	 * The direct tools whose call is logged already or needs no row, forgotten once asked.
 	 *
 	 * {@see \Albert\Logging\ObservabilityHandler} asks at the end of each MCP
 	 * request, so a failure is not logged a second time as an error. A denial
