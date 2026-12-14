@@ -165,7 +165,7 @@ class UpdateImageAlt extends BaseAbility {
 				'edit_url'  => [ 'type' => 'string' ],
 				'notice'    => [
 					'type'        => 'string',
-					'description' => 'Present when WordPress stored something other than what was sent.',
+					'description' => 'Present when WordPress stored something other than what was sent, or older pattern overrides that never showed were removed.',
 				],
 			],
 			'required'   => [ 'post_id', 'updated', 'images' ],
@@ -212,11 +212,12 @@ class UpdateImageAlt extends BaseAbility {
 			);
 		}
 
-		$route  = rest_get_route_for_post( $post );
-		$tree   = array_values( parse_blocks( $post->post_content ) );
-		$before = $tree;
-		$done   = [];
-		$editor = new BlockTreeEditor();
+		$route   = rest_get_route_for_post( $post );
+		$tree    = array_values( parse_blocks( $post->post_content ) );
+		$before  = $tree;
+		$done    = [];
+		$dropped = [];
+		$editor  = new BlockTreeEditor();
 
 		foreach ( array_values( (array) ( $args['images'] ?? [] ) ) as $index => $image ) {
 			$result = $this->apply( $editor, $tree, (array) $image );
@@ -232,6 +233,10 @@ class UpdateImageAlt extends BaseAbility {
 				);
 			}
 			[ $tree, $done[] ] = $result;
+			foreach ( $result[2] ?? [] as $name => $keys ) {
+				/* translators: 1: an override name, 2: the path, e.g. [2,0], 3: the keys removed, e.g. "id, url". */
+				$dropped[] = sprintf( __( '"%1$s" at path %2$s: %3$s', 'albert-ai-butler' ), $name, (string) wp_json_encode( $result[1]['path'] ), implode( ', ', $keys ) );
+			}
 		}
 
 		$content = serialize_blocks( $tree );
@@ -257,8 +262,16 @@ class UpdateImageAlt extends BaseAbility {
 			'edit_url'  => admin_url( 'post.php?post=' . $post_id . '&action=edit' ),
 		];
 
+		$notices = [];
+		if ( $dropped !== [] ) {
+			/* translators: %s: per override, the keys removed, e.g. "Hero" at path [2]: id, url. */
+			$notices[] = sprintf( __( 'Older pattern overrides that never showed on the front end were removed, so opening the post in the editor does not bring them back: %s.', 'albert-ai-butler' ), implode( '; ', $dropped ) );
+		}
 		if ( $changed && get_post( $post_id )?->post_content !== $content ) {
-			$result['notice'] = __( 'WordPress changed the content while saving it, for example by removing HTML this account may not post. Read it again before the next edit.', 'albert-ai-butler' );
+			$notices[] = __( 'WordPress changed the content while saving it, for example by removing HTML this account may not post. Read it again before the next edit.', 'albert-ai-butler' );
+		}
+		if ( $notices !== [] ) {
+			$result['notice'] = implode( ' ', $notices );
 		}
 
 		return $result;
@@ -271,7 +284,7 @@ class UpdateImageAlt extends BaseAbility {
 	 * @param array<int, mixed>    $tree   Parsed blocks as the earlier images left them.
 	 * @param array<string, mixed> $image  One item of `images`.
 	 *
-	 * @return array{0: array<int, mixed>, 1: array<string, mixed>}|WP_Error The new tree, and what changed.
+	 * @return array{0: array<int, mixed>, 1: array<string, mixed>, 2?: array<string, list<string>>}|WP_Error The new tree, what changed, and any pattern override keys dropped per name.
 	 * @since 1.7.0
 	 */
 	private function apply( BlockTreeEditor $editor, array $tree, array $image ): array|WP_Error {
@@ -376,7 +389,7 @@ class UpdateImageAlt extends BaseAbility {
 	 * @param string               $override   The image's `metadata.name` in the pattern.
 	 * @param string               $alt        The alt text; empty marks the image as decorative.
 	 *
-	 * @return array{0: array<int, mixed>, 1: array<string, mixed>}|WP_Error The new tree, and what changed.
+	 * @return array{0: array<int, mixed>, 1: array<string, mixed>, 2: array<string, list<string>>}|WP_Error The new tree, what changed, and the override keys dropped per name.
 	 * @since 1.7.0
 	 */
 	private function apply_override( BlockTreeEditor $editor, array $tree, array $block, array $path, int $media_id, int $occurrence, string $override, string $alt ): array|WP_Error {
@@ -415,9 +428,17 @@ class UpdateImageAlt extends BaseAbility {
 			);
 		}
 
+		$dropped = [];
 		// An older shape is rewritten even with the same text, or opening the post in the editor could make it show.
 		if ( $shown['alt'] !== $alt || $shown['legacy'] ) {
-			$tree = $editor->change( $tree, $path, static fn( array $node ): array => PatternOverride::set_alt( $node, $override, $alt ) );
+			$tree = $editor->change(
+				$tree,
+				$path,
+				static function ( array $node ) use ( $override, $alt, &$dropped ): array {
+					[ $node, $dropped ] = PatternOverride::set_alt( $node, $override, $alt );
+					return $node;
+				}
+			);
 			if ( $tree instanceof WP_Error ) {
 				return $tree;
 			}
@@ -436,6 +457,6 @@ class UpdateImageAlt extends BaseAbility {
 			$done['alt_applies_to'] = $shown['alt_applies_to'];
 		}
 
-		return [ $tree, $done ];
+		return [ $tree, $done, $dropped ];
 	}
 }

@@ -104,39 +104,61 @@ class PatternOverride {
 	/**
 	 * Set the alt text one instance gives the pattern's images with this name.
 	 *
-	 * Writes `content[<name>]` in the current shape, keeping its other values
-	 * and dropping a `values` wrapper, whose values never showed. Every other
-	 * name stays as it is, so nothing that did not show starts to.
+	 * Writes `content[<name>]` in the current shape, keeping its other values.
+	 * Values that never showed are dropped, as the editor would otherwise put
+	 * them over what shows: for this name, `overrides[<name>]` and the `values` of
+	 * `content[<name>]`; for another name, `overrides[<other>]` when
+	 * `content[<other>]` exists. Any other `overrides[<other>]` moves to
+	 * `content` still wrapped in `values`, so nothing that did not show starts to.
 	 *
 	 * @param array<string, mixed> $block Parsed core/block.
 	 * @param string               $name  The `metadata.name` in the pattern.
 	 * @param string               $alt   The alt text; empty marks the images as decorative here.
 	 *
-	 * @return array<string, mixed> The block.
+	 * @return array{0: array<string, mixed>, 1: array<string, list<string>>} The block, and the keys dropped per name; the replaced alt is not one.
 	 * @since 1.7.0
 	 */
 	public static function set_alt( array $block, string $name, string $alt ): array {
 		$attributes = (array) ( $block['attrs'] ?? [] );
 		$content    = is_array( $attributes['content'] ?? null ) ? $attributes['content'] : [];
+		$dropped    = [];
 
 		// The editor replaces `content` with `overrides` while that exists, which
 		// would drop this alt. Its items move to `content` still wrapped, so they
 		// keep showing nothing.
 		foreach ( is_array( $attributes['overrides'] ?? null ) ? $attributes['overrides'] : [] as $other => $values ) {
-			if ( ! array_key_exists( $other, $content ) && is_array( $values ) ) {
-				$content[ $other ] = self::wraps( $values ) ? $values : [ 'values' => $values ];
+			if ( ! is_array( $values ) ) {
+				continue;
+			}
+			$values = self::wraps( $values ) ? $values : [ 'values' => $values ];
+			if ( ! array_key_exists( $other, $content ) ) {
+				$content[ $other ] = $values;
+			} else {
+				$dropped[ $other ] = array_keys( $values['values'] );
 			}
 		}
 		unset( $attributes['overrides'] );
 
 		$values = is_array( $content[ $name ] ?? null ) ? $content[ $name ] : [];
+		if ( isset( $values['values'] ) ) {
+			$dropped[ $name ] = [ ...( $dropped[ $name ] ?? [] ), ...( is_array( $values['values'] ) ? array_keys( $values['values'] ) : [ 'values' ] ) ];
+		}
 		unset( $values['values'] );
 		$values['alt']         = $alt;
 		$content[ $name ]      = $values;
 		$attributes['content'] = $content;
 		$block['attrs']        = $attributes;
 
-		return $block;
+		$report = [];
+		foreach ( $dropped as $other => $keys ) {
+			$keys = array_unique( array_map( 'strval', $keys ) );
+			$keys = array_values( (string) $other === $name ? array_diff( $keys, [ 'alt' ] ) : $keys );
+			if ( $keys !== [] ) {
+				$report[ (string) $other ] = $keys;
+			}
+		}
+
+		return [ $block, $report ];
 	}
 
 	/**
