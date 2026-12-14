@@ -585,6 +585,188 @@ class MediaUsageTest extends TestCase {
 	}
 
 	/**
+	 * Each override shape lists the alt text the front end shows for the file, as do_blocks() renders it.
+	 *
+	 * @dataProvider overrideShapes
+	 *
+	 * @param string $pattern  The pattern's blocks; `%1$d` is the file, `%2$d` another one.
+	 * @param string $instance The instance's attributes after "ref"; `%1$d` is the file.
+	 * @param string $alt      The alt text the front end shows.
+	 * @param bool   $listed   Whether the instance is a place of its own.
+	 *
+	 * @return void
+	 */
+	public function test_the_listed_alt_is_what_the_front_end_shows( string $pattern, string $instance, string $alt, bool $listed ): void {
+		$other   = self::factory()->attachment->create( [ 'post_mime_type' => 'image/jpeg' ] );
+		$ref     = self::factory()->post->create(
+			[
+				'post_type'    => 'wp_block',
+				'post_status'  => 'publish',
+				'post_content' => sprintf( $pattern, $this->image, $other ),
+			]
+		);
+		$content = '<!-- wp:block {"ref":' . $ref . ',' . sprintf( $instance, $this->image ) . '} /-->';
+		$post    = self::factory()->post->create( [ 'post_content' => $content ] );
+
+		$this->assertSame( [ $alt ], array_values( array_unique( $this->rendered_alts( do_blocks( $content ) ) ) ), 'The front end.' );
+
+		$places = array_column( MediaUsage::of( $this->image )['placements'], null, 'post_id' );
+		if ( ! $listed ) {
+			$this->assertArrayNotHasKey( $post, $places );
+			$this->assertSame( $alt, $places[ $ref ]['alt'], 'Shown as the pattern has it, so listed in the pattern.' );
+			return;
+		}
+		$this->assertSame( $alt, $places[ $post ]['alt'] );
+		$this->assertSame( 'Hero', $places[ $post ]['override'] );
+	}
+
+	/**
+	 * Current and older override shapes, blocks that share a name, an empty and a null alt.
+	 *
+	 * @return array<string, array{string, string, string, bool}>
+	 */
+	public static function overrideShapes(): array {
+		$image = static fn( string $id, string $alt ): string => '<!-- wp:image {"id":' . $id . ',"metadata":{"name":"Hero","bindings":{"__default":{"source":"core/pattern-overrides"}}}} --><figure class="wp-block-image"><img src="p.jpg" alt="' . $alt . '" class="wp-image-' . $id . '"/></figure><!-- /wp:image -->';
+		$one   = $image( '%1$d', 'Pattern alt' );
+
+		return [
+			'current'            => [ $one, '"content":{"Hero":{"alt":"Here"}}', 'Here', true ],
+			'values'             => [ $one, '"content":{"Hero":{"values":{"alt":"Here"}}}', 'Pattern alt', true ],
+			'overrides'          => [ $one, '"overrides":{"Hero":{"alt":"Here"}}', 'Pattern alt', true ],
+			'overrides + values' => [ $one, '"overrides":{"Hero":{"values":{"alt":"Here"}}}', 'Pattern alt', true ],
+			'empty alt'          => [ $one, '"content":{"Hero":{"alt":""}}', '', true ],
+			'null alt'           => [ $image( '%2$d', 'Pattern alt' ), '"content":{"Hero":{"alt":null,"id":%1$d,"url":"x.jpg"}}', 'Pattern alt', true ],
+			'same name'          => [ '<!-- wp:group {"metadata":{"name":"Hero"}} --><div class="wp-block-group">' . $image( '%2$d', 'First' ) . $one . '</div><!-- /wp:group -->', '"content":{"Hero":{"alt":"Here"}}', 'Here', true ],
+			'caption only'       => [ $one, '"content":{"Hero":{"caption":"Kept"}}', 'Pattern alt', false ],
+		];
+	}
+
+	/**
+	 * Images that share a name in a pattern take one override: each file is listed, saying how many images the alt goes to.
+	 *
+	 * @return void
+	 */
+	public function test_images_that_share_a_name_share_the_override(): void {
+		$other   = self::factory()->attachment->create( [ 'post_mime_type' => 'image/jpeg' ] );
+		$image   = static fn( int $id ): string => '<!-- wp:image {"id":' . $id . ',"metadata":{"name":"Hero","bindings":{"__default":{"source":"core/pattern-overrides"}}}} --><figure class="wp-block-image"><img src="p.jpg" alt="Pattern alt" class="wp-image-' . $id . '"/></figure><!-- /wp:image -->';
+		$pattern = self::factory()->post->create(
+			[
+				'post_type'    => 'wp_block',
+				'post_status'  => 'publish',
+				'post_content' => '<!-- wp:paragraph {"metadata":{"name":"Hero","bindings":{"__default":{"source":"core/pattern-overrides"}}}} --><p>Text</p><!-- /wp:paragraph -->' . $image( $this->image ) . $image( $other ),
+			]
+		);
+		$post    = self::factory()->post->create( [ 'post_content' => '<!-- wp:block {"ref":' . $pattern . ',"content":{"Hero":{"alt":"Both"}}} /-->' ] );
+
+		foreach ( [ $this->image, $other ] as $file ) {
+			$place = array_column( MediaUsage::of( $file )['placements'], null, 'post_id' )[ $post ];
+			$this->assertSame( 'Both', $place['alt'] );
+			$this->assertSame( 2, $place['alt_applies_to'], 'The paragraph of that name takes no alt.' );
+			$this->assertSame( 1, $place['occurrence'] );
+		}
+	}
+
+	/**
+	 * A pattern WordPress does not render, unpublished or with a password, shows no override.
+	 *
+	 * @return void
+	 */
+	public function test_an_unrendered_pattern_shows_no_override(): void {
+		foreach ( [ [ 'post_status' => 'draft' ], [ 'post_password' => 'secret' ] ] as $args ) {
+			$pattern = self::factory()->post->create(
+				$args + [
+					'post_type'    => 'wp_block',
+					'post_status'  => 'publish',
+					'post_content' => '<!-- wp:image {"id":' . $this->image . ',"metadata":{"name":"Hero","bindings":{"__default":{"source":"core/pattern-overrides"}}}} --><figure class="wp-block-image"><img src="p.jpg" alt="Pattern alt" class="wp-image-' . $this->image . '"/></figure><!-- /wp:image -->',
+				]
+			);
+			self::factory()->post->create( [ 'post_content' => '<!-- wp:block {"ref":' . $pattern . ',"content":{"Hero":{"alt":"Here"}}} /-->' ] );
+		}
+
+		$this->assertSame( [], array_column( MediaUsage::of( $this->image )['placements'], 'override' ) );
+	}
+
+	/**
+	 * An instance inside another pattern is shared; an override on the outer instance does not reach it.
+	 *
+	 * @return void
+	 */
+	public function test_an_instance_inside_a_pattern(): void {
+		$inner = $this->pattern( $this->image, 'Hero', '{"__default":{"source":"core/pattern-overrides"}}' );
+		$outer = self::factory()->post->create(
+			[
+				'post_type'    => 'wp_block',
+				'post_status'  => 'publish',
+				'post_content' => '<!-- wp:block {"ref":' . $inner . ',"content":{"Hero":{"alt":"Inside"}}} /-->',
+			]
+		);
+		$post  = self::factory()->post->create( [ 'post_content' => '<!-- wp:block {"ref":' . $outer . ',"content":{"Hero":{"alt":"Outside"}}} /-->' ] );
+
+		$places = array_column( MediaUsage::of( $this->image )['placements'], null, 'post_id' );
+
+		$this->assertSame( 'Inside', $places[ $outer ]['alt'] );
+		$this->assertTrue( $places[ $outer ]['shared'] );
+		$this->assertSame( 'Hero', $places[ $outer ]['override'] );
+		$this->assertArrayNotHasKey( $post, $places );
+		$this->assertSame( [ 'Inside' ], $this->rendered_alts( do_blocks( get_post( $post )->post_content ) ) );
+	}
+
+	/**
+	 * A pattern that binds only the alt takes an alt override; an id override it does not bind changes nothing.
+	 *
+	 * @return void
+	 */
+	public function test_a_per_attribute_alt_binding(): void {
+		$pattern = $this->pattern( $this->image, 'Logo', '{"alt":{"source":"core/pattern-overrides"}}' );
+		$content = '<!-- wp:block {"ref":' . $pattern . ',"content":{"Logo":{"alt":"Our logo","id":99999}}} /-->';
+		$post    = self::factory()->post->create( [ 'post_content' => $content ] );
+
+		$place = array_column( MediaUsage::of( $this->image )['placements'], null, 'post_id' )[ $post ];
+
+		$this->assertSame( 'Our logo', $place['alt'] );
+		$this->assertSame( 1, $place['occurrence'] );
+		$this->assertSame( [ 'Our logo' ], $this->rendered_alts( do_blocks( $content ) ) );
+	}
+
+	/**
+	 * An instance in content the user cannot read is left out.
+	 *
+	 * @return void
+	 */
+	public function test_an_instance_the_user_cannot_read(): void {
+		$pattern = $this->pattern( $this->image, 'Hero', '{"__default":{"source":"core/pattern-overrides"}}' );
+		self::factory()->post->create(
+			[
+				'post_status'  => 'private',
+				'post_author'  => self::factory()->user->create( [ 'role' => 'administrator' ] ),
+				'post_content' => '<!-- wp:block {"ref":' . $pattern . ',"content":{"Hero":{"alt":"Here"}}} /-->',
+			]
+		);
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'author' ] ) );
+
+		$this->assertSame( [ $pattern ], array_column( MediaUsage::of( $this->image )['placements'], 'post_id' ) );
+	}
+
+	/**
+	 * The alt text of each image of one file in rendered HTML.
+	 *
+	 * @param string $html Rendered HTML.
+	 *
+	 * @return list<string>
+	 */
+	private function rendered_alts( string $html ): array {
+		$alts      = [];
+		$processor = new \WP_HTML_Tag_Processor( $html );
+		while ( $processor->next_tag( 'img' ) ) {
+			if ( $processor->has_class( 'wp-image-' . $this->image ) ) {
+				$alts[] = (string) $processor->get_attribute( 'alt' );
+			}
+		}
+
+		return $alts;
+	}
+
+	/**
 	 * A published synced pattern with one Image block named for overrides.
 	 *
 	 * @param int    $image    The file it shows.

@@ -158,7 +158,7 @@ class UpdateImageAlt extends BaseAbility {
 				],
 				'images'    => [
 					'type'        => 'array',
-					'description' => 'Each image as it is now, with the alt text it had before. An empty alt is a decorative image.',
+					'description' => 'Each image as it is now, with the alt text it had before. An empty alt is a decorative image. alt_applies_to: the images in the synced pattern this alt text went to.',
 					'items'       => [ 'type' => 'object' ],
 				],
 				'permalink' => [ 'type' => 'string' ],
@@ -365,6 +365,8 @@ class UpdateImageAlt extends BaseAbility {
 	/**
 	 * Change the alt text one synced pattern instance gives an image of the pattern.
 	 *
+	 * The override goes to every image with that name in the pattern, as on the front end.
+	 *
 	 * @param BlockTreeEditor      $editor     The call's editor.
 	 * @param array<int, mixed>    $tree       Parsed blocks as the earlier images left them.
 	 * @param array<string, mixed> $block      The core/block at `$path`.
@@ -378,9 +380,9 @@ class UpdateImageAlt extends BaseAbility {
 	 * @since 1.7.0
 	 */
 	private function apply_override( BlockTreeEditor $editor, array $tree, array $block, array $path, int $media_id, int $occurrence, string $override, string $alt ): array|WP_Error {
-		$shown = PatternOverride::image( (array) $block['attrs'], $override );
+		$shown = PatternOverride::image( (array) $block['attrs'], $override, $media_id );
 
-		if ( $shown === null || $shown['id'] !== $media_id || $occurrence !== 1 || ( ! $shown['id_overridden'] && ! $shown['alt_overridden'] ) ) {
+		if ( $shown === null || $occurrence !== 1 || ( ! $shown['id_overridden'] && ! $shown['alt_overridden'] && ! $shown['legacy'] ) ) {
 			return new WP_Error(
 				'invalid_path',
 				/* translators: 1: media ID, 2: the override name, 3: the path, e.g. [2,0]. */
@@ -395,11 +397,12 @@ class UpdateImageAlt extends BaseAbility {
 			);
 		}
 
-		if ( $alt === '' && $shown['link'] !== '' && ! $shown['link_named'] ) {
+		// An empty alt goes to every image of that name, so one sole link content is enough to refuse.
+		if ( $alt === '' && $shown['link_only'] !== '' ) {
 			return new WP_Error(
 				'invalid_decorative',
 				/* translators: %s: the link's address. */
-				sprintf( __( 'This image is all there is in a link to %s, so its alt text is the name of that link. Send an "alt" that says where it leads.', 'albert-ai-butler' ), $shown['link'] )
+				sprintf( __( 'This image is all there is in a link to %s, so its alt text is the name of that link. Send an "alt" that says where it leads.', 'albert-ai-butler' ), $shown['link_only'] )
 			);
 		}
 
@@ -412,24 +415,27 @@ class UpdateImageAlt extends BaseAbility {
 			);
 		}
 
-		if ( $shown['alt'] !== $alt ) {
+		// An older shape is rewritten even with the same text, or opening the post in the editor could make it show.
+		if ( $shown['alt'] !== $alt || $shown['legacy'] ) {
 			$tree = $editor->change( $tree, $path, static fn( array $node ): array => PatternOverride::set_alt( $node, $override, $alt ) );
 			if ( $tree instanceof WP_Error ) {
 				return $tree;
 			}
 		}
 
-		return [
-			$tree,
-			[
-				'media_id'     => $media_id,
-				'path'         => $path,
-				'occurrence'   => 1,
-				'override'     => $override,
-				'alt'          => $alt,
-				'decorative'   => $alt === '',
-				'previous_alt' => $shown['alt'],
-			],
+		$done = [
+			'media_id'     => $media_id,
+			'path'         => $path,
+			'occurrence'   => 1,
+			'override'     => $override,
+			'alt'          => $alt,
+			'decorative'   => $alt === '',
+			'previous_alt' => $shown['alt'],
 		];
+		if ( $shown['alt_applies_to'] > 1 ) {
+			$done['alt_applies_to'] = $shown['alt_applies_to'];
+		}
+
+		return [ $tree, $done ];
 	}
 }

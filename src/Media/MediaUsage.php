@@ -66,7 +66,13 @@ class MediaUsage {
 			];
 		}
 
-		$posts = self::unique( [ ...self::candidates( $attachment_id ), ...self::galleries( $attachment_id ) ] );
+		$posts    = self::unique( [ ...self::candidates( $attachment_id ), ...self::galleries( $attachment_id ) ] );
+		$patterns = [];
+		foreach ( $posts as $post ) {
+			if ( $post->post_type === 'wp_block' ) {
+				$patterns[ $post->ID ] = true;
+			}
+		}
 		$posts = self::unique( [ ...$posts, ...self::instances( $posts ) ] );
 
 		$reader = new BlockReader();
@@ -74,7 +80,7 @@ class MediaUsage {
 		foreach ( $posts as $post ) {
 			$parsed  = array_values( parse_blocks( $post->post_content ) );
 			$heading = '';
-			array_push( $placements, ...self::in_blocks( $reader->shape( $parsed ), $attachment_id, $post, $heading, [], $parsed, $editor ) );
+			array_push( $placements, ...self::in_blocks( $reader->shape( $parsed ), $attachment_id, $post, $heading, [], $parsed, $editor, $patterns ) );
 		}
 
 		/**
@@ -132,11 +138,12 @@ class MediaUsage {
 	 * @param list<array{0: array<int, mixed>, 1: int|string}> $ancestors     Each enclosing list with the parent's position in it, nearest last.
 	 * @param array<int, mixed>                                $parsed        The whole post, as `parse_blocks()` returns it.
 	 * @param BlockTreeEditor                                  $editor        Finds a block's own markup in `$parsed`.
+	 * @param array<int, true>                                 $patterns      Synced patterns whose content refers to the file, by ID.
 	 *
 	 * @return list<array<string, mixed>>
 	 * @since 1.7.0
 	 */
-	private static function in_blocks( array $blocks, int $attachment_id, WP_Post $post, string &$heading, array $ancestors, array $parsed, BlockTreeEditor $editor ): array {
+	private static function in_blocks( array $blocks, int $attachment_id, WP_Post $post, string &$heading, array $ancestors, array $parsed, BlockTreeEditor $editor, array $patterns ): array {
 		$found    = [];
 		$editable = self::can_change( $post );
 
@@ -148,7 +155,7 @@ class MediaUsage {
 			}
 
 			if ( $name === 'core/block' ) {
-				array_push( $found, ...self::in_pattern( $block, $attachment_id, $post, $heading, [ ...$ancestors, [ $blocks, $index ] ], $editable ) );
+				array_push( $found, ...self::in_pattern( $block, $attachment_id, $post, $heading, [ ...$ancestors, [ $blocks, $index ] ], $editable, $patterns ) );
 				continue;
 			}
 
@@ -222,7 +229,7 @@ class MediaUsage {
 			}
 
 			if ( $block['innerBlocks'] !== [] ) {
-				array_push( $found, ...self::in_blocks( $block['innerBlocks'], $attachment_id, $post, $heading, [ ...$ancestors, [ $blocks, $index ] ], $parsed, $editor ) );
+				array_push( $found, ...self::in_blocks( $block['innerBlocks'], $attachment_id, $post, $heading, [ ...$ancestors, [ $blocks, $index ] ], $parsed, $editor, $patterns ) );
 			}
 		}
 
@@ -233,7 +240,8 @@ class MediaUsage {
 	 * The images a synced pattern instance shows with an override of its own.
 	 *
 	 * An image the instance shows as the pattern has it is listed once, in the
-	 * pattern itself.
+	 * pattern itself. An override in an older shape is listed with what the
+	 * front end shows, so setting it saves it in the shape that shows.
 	 *
 	 * @param array<string, mixed>                             $block         The shaped core/block.
 	 * @param int                                              $attachment_id The media file.
@@ -241,16 +249,25 @@ class MediaUsage {
 	 * @param string                                           $heading       The last heading so far.
 	 * @param list<array{0: array<int, mixed>, 1: int|string}> $levels        Each block list with a position in it, the instance's own last.
 	 * @param bool                                             $editable      {@see self::can_change()} for the post.
+	 * @param array<int, true>                                 $patterns      Synced patterns whose content refers to the file, by ID.
 	 *
 	 * @return list<array<string, mixed>>
 	 * @since 1.7.0
 	 */
-	private static function in_pattern( array $block, int $attachment_id, WP_Post $post, string $heading, array $levels, bool $editable ): array {
-		$found = [];
+	private static function in_pattern( array $block, int $attachment_id, WP_Post $post, string $heading, array $levels, bool $editable, array $patterns ): array {
+		$attributes = $block['attributes'];
+		$content    = is_array( $attributes['content'] ?? null ) ? $attributes['content'] : [];
+		$named      = array_map( static fn( mixed $values ): int => is_array( $values ) ? (int) ( $values['id'] ?? 0 ) : 0, $content );
 
-		foreach ( array_keys( PatternOverride::overrides( $block['attributes'] ) ) as $override ) {
-			$shown = PatternOverride::image( $block['attributes'], $override );
-			if ( $shown === null || $shown['id'] !== $attachment_id || ( ! $shown['id_overridden'] && ! $shown['alt_overridden'] ) ) {
+		// Shown only by a pattern that has the file, or by an override that names it; this skips parsing the rest.
+		if ( ! isset( $patterns[ (int) ( $attributes['ref'] ?? 0 ) ] ) && ! in_array( $attachment_id, $named, true ) ) {
+			return [];
+		}
+
+		$found = [];
+		foreach ( PatternOverride::names( $attributes ) as $override ) {
+			$shown = PatternOverride::image( $attributes, $override, $attachment_id );
+			if ( $shown === null || ( ! $shown['id_overridden'] && ! $shown['alt_overridden'] && ! $shown['legacy'] ) ) {
 				continue;
 			}
 
@@ -266,8 +283,12 @@ class MediaUsage {
 				// role="none" in the pattern hides the image whatever alt text it gets here.
 				'decorative' => $shown['hidden'] || ( $shown['alt'] === '' && $shown['alt_overridden'] ),
 				'link'       => $shown['link'],
-				'caption'    => $shown['caption'] ?? ( $shown['image'] ? self::first_caption( (string) $shown['block']['innerHTML'] ) : '' ),
+				'caption'    => $shown['caption'] ?? self::first_caption( (string) $shown['block']['innerHTML'] ),
 			];
+
+			if ( $shown['alt_bound'] && $shown['alt_applies_to'] > 1 ) {
+				$place['alt_applies_to'] = $shown['alt_applies_to'];
+			}
 
 			if ( ! $editable ) {
 				$place['note'] = 'Albert cannot save this kind of content, such as a template: the person sets this alt text in the editor.';
