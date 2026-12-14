@@ -15,11 +15,14 @@
 	'use strict';
 
 	const settings = window.albertNotifications;
-	const panel = document.getElementById( 'albert-notifications' );
 
-	if ( ! settings || ! panel || ! window.wp?.i18n ) {
+	if ( ! settings || ! window.wp?.i18n ) {
 		return;
 	}
+
+	// Missing where the tab bar is left out, as on a Dashboard with one tab;
+	// the card's cross still works without it.
+	const panel = document.getElementById( 'albert-notifications' );
 
 	const { __, _n, _x, sprintf } = window.wp.i18n;
 	const speak = ( message, politeness = 'polite' ) =>
@@ -27,8 +30,8 @@
 
 	const card = document.querySelector( '[data-albert-attention-card]' );
 	const bell = document.querySelector( '.albert-bell' );
-	const panelTitle = panel.querySelector( '.albert-notifications__title' );
-	const panelList = panel.querySelector( '.albert-notifications__list' );
+	const panelTitle = panel?.querySelector( '.albert-notifications__title' );
+	const panelList = panel?.querySelector( '.albert-notifications__list' );
 	const dismissed = __(
 		'Dismissed. Albert shows it again only if something changes.',
 		'albert-ai-butler'
@@ -86,11 +89,18 @@
 
 	/* Counts, badge and empty states. */
 
+	// Grouped as number_format_i18n() grouped the counts the page loaded with.
+	const formatCount = ( count ) =>
+		String( count ).replace(
+			/\B(?=(\d{3})+(?!\d))/g,
+			settings.thousandsSeparator ?? ','
+		);
+
 	const countLabel = ( count ) =>
 		sprintf(
 			/* translators: %s: how many things need attention */
 			_n( '%s item', '%s items', count, 'albert-ai-butler' ),
-			String( count )
+			formatCount( count )
 		);
 
 	const bellLabel = ( problems, warnings ) => {
@@ -106,7 +116,7 @@
 						problems,
 						'albert-ai-butler'
 					),
-					String( problems )
+					formatCount( problems )
 				)
 			);
 		}
@@ -121,7 +131,7 @@
 						warnings,
 						'albert-ai-butler'
 					),
-					String( warnings )
+					formatCount( warnings )
 				)
 			);
 		}
@@ -143,7 +153,7 @@
 
 		pill.hidden = count === 0;
 		pill.querySelector( '.albert-attention__count-number' ).textContent =
-			String( count );
+			formatCount( count );
 		pill.querySelector( '.albert-attention__count-text' ).textContent =
 			countLabel( count );
 	};
@@ -173,6 +183,12 @@
 	};
 
 	const sync = () => {
+		syncCard();
+
+		if ( ! panel ) {
+			return;
+		}
+
 		const items = itemsIn( panelList );
 		const problems = items.filter( ( item ) =>
 			item.classList.contains( 'albert-attention__item--urgent' )
@@ -186,7 +202,6 @@
 			panel.querySelector( '.albert-attention__count' ),
 			items.length
 		);
-		syncCard();
 
 		let state = 'none';
 		if ( problems > 0 ) {
@@ -199,7 +214,7 @@
 		if ( badge ) {
 			badge.hidden = state === 'none';
 			badge.className = `albert-bell__badge albert-bell__badge--${ state }`;
-			badge.textContent = String( items.length );
+			badge.textContent = formatCount( items.length );
 		}
 
 		bell?.setAttribute( 'aria-label', bellLabel( problems, warnings ) );
@@ -207,67 +222,71 @@
 
 	/* Open and close. */
 
-	const setExpanded = ( expanded ) =>
-		bell?.setAttribute( 'aria-expanded', String( expanded ) );
+	if ( panel ) {
+		const setExpanded = ( expanded ) =>
+			bell?.setAttribute( 'aria-expanded', String( expanded ) );
 
-	const open = () => {
-		panel.hidden = false;
-		setExpanded( true );
-		panelTitle.focus();
-	};
+		const open = () => {
+			panel.hidden = false;
+			setExpanded( true );
+			panelTitle.focus();
+		};
 
-	const close = ( returnFocus = true ) => {
-		if ( panel.hidden ) {
-			return;
+		const close = ( returnFocus = true ) => {
+			if ( panel.hidden ) {
+				return;
+			}
+
+			panel.hidden = true;
+			setExpanded( false );
+
+			if ( returnFocus ) {
+				bell?.focus();
+			}
+		};
+
+		if ( bell ) {
+			bell.hidden = false;
+			bell.addEventListener( 'click', () =>
+				panel.hidden ? open() : close()
+			);
 		}
 
-		panel.hidden = true;
-		setExpanded( false );
+		panel
+			.querySelector( '.albert-notifications__close' )
+			?.addEventListener( 'click', () => close() );
 
-		if ( returnFocus ) {
-			bell?.focus();
-		}
-	};
+		document.addEventListener( 'keydown', ( event ) => {
+			if ( event.key === 'Escape' && ! panel.hidden ) {
+				close();
+			}
+		} );
 
-	if ( bell ) {
-		bell.hidden = false;
-		bell.addEventListener( 'click', () =>
-			panel.hidden ? open() : close()
-		);
+		document.addEventListener( 'click', ( event ) => {
+			if (
+				panel.hidden ||
+				panel.contains( event.target ) ||
+				bell?.contains( event.target )
+			) {
+				return;
+			}
+
+			// Clicking another control or field moves focus there; leave it be.
+			close(
+				! event.target.closest( 'a, button, input, select, textarea' )
+			);
+		} );
+
+		// Tabbing out closes the panel. No relatedTarget means focus went nowhere,
+		// as when the focused row is replaced, and that must not close it.
+		panel.addEventListener( 'focusout', ( event ) => {
+			const to = event.relatedTarget;
+
+			if ( to && ! panel.contains( to ) && ! bell?.contains( to ) ) {
+				close( false );
+			}
+		} );
 	}
-
-	panel
-		.querySelector( '.albert-notifications__close' )
-		?.addEventListener( 'click', () => close() );
-
-	document.addEventListener( 'keydown', ( event ) => {
-		if ( event.key === 'Escape' && ! panel.hidden ) {
-			close();
-		}
-	} );
-
-	document.addEventListener( 'click', ( event ) => {
-		if (
-			panel.hidden ||
-			panel.contains( event.target ) ||
-			bell?.contains( event.target )
-		) {
-			return;
-		}
-
-		// Clicking another control or field moves focus there; leave it be.
-		close( ! event.target.closest( 'a, button, input, select, textarea' ) );
-	} );
-
-	// Tabbing out closes the panel. No relatedTarget means focus went nowhere,
-	// as when the focused row is replaced, and that must not close it.
-	panel.addEventListener( 'focusout', ( event ) => {
-		const to = event.relatedTarget;
-
-		if ( to && ! panel.contains( to ) && ! bell?.contains( to ) ) {
-			close( false );
-		}
-	} );
 
 	/* Dismiss, and Undo. */
 
@@ -371,7 +390,7 @@
 				lines.forEach( ( line ) => line.remove() );
 				sync();
 				if ( hadFocus ) {
-					( panel.contains( list )
+					( panel?.contains( list )
 						? panelTitle
 						: cardHeading()
 					)?.focus();
@@ -407,9 +426,14 @@
 		button.disabled = true;
 
 		// Undo waits for the dismissal itself, so the two requests cannot cross.
-		const result = ( await entry.request )
-			? await post( settings.undoAction, settings.undoNonce, { id } )
-			: { ok: false };
+		// A dismissal that failed has put the item back and said so already.
+		if ( ! ( await entry.request ) ) {
+			return;
+		}
+
+		const result = await post( settings.undoAction, settings.undoNonce, {
+			id,
+		} );
 
 		if ( ! result.ok ) {
 			button.disabled = false;
