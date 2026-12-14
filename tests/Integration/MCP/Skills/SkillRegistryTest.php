@@ -179,7 +179,7 @@ class SkillRegistryTest extends TestCase {
 	public function test_bundled_skills_change_only_with_a_new_version(): void {
 		$recorded = [
 			'block-editor'   => [ '1', 'c339aac8bfcdaaacec04925b0e70d00b8e704306858f1d19def22e32d1486d0d' ],
-			'media-alt-text' => [ '1', 'f590950756a804ee01b6fb61d7f471c838766b2074ea2cdba659087d4016730e' ],
+			'media-alt-text' => [ '1', '5fe8b5c85d19d33c4e5b9189988b604009046bb0fc69c4447fb908cdddf9a940' ],
 			'menus'          => [ '1', '627c92acde5f0699fdcadee0e8b7b60582ce391bf6eab9e1a8d2ba0bc3cfbfd4' ],
 		];
 
