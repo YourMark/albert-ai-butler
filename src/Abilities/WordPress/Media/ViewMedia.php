@@ -90,7 +90,7 @@ class ViewMedia extends BaseAbility {
 				],
 				'used_in'      => [
 					'type'        => 'array',
-					'description' => 'Only with include_usage true. Each place the file appears, with its own alt. kind: block, classic or featured_image. path and occurrence address it for albert/update-image-alt; path also for the block-edit abilities. decorative: marked so, which only Image blocks and classic content record. before and after: the nearest text; for Media & Text and Cover, after is the text beside or over the image. heading: the nearest one above. A placement with a note cannot be changed with albert/update-image-alt.',
+					'description' => 'Only with include_usage true. Each place the file appears, with its own alt. Searched: the content of posts, pages and other editor content, and featured images, plus places add-ons list; not excerpts, widgets or custom fields. kind: block, classic, featured_image, gallery_shortcode, or an add-on\'s. path, occurrence and override (a synced pattern\'s image with alt text of its own there) address it for albert/update-image-alt; path also for the block-edit abilities. shared: in a synced pattern, so the alt text shows wherever the pattern is used without an override. alt_applies_to: the override sets the alt text of that many images in the synced pattern. decorative: marked so; an empty alt without it may still be on purpose. before and after: the nearest text; for Media & Text and Cover, after is the text beside or over the image. heading: the nearest one above. A placement with a note cannot be changed with albert/update-image-alt.',
 					'items'       => [ 'type' => 'object' ],
 				],
 				'used_in_more' => [
