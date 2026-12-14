@@ -234,6 +234,57 @@ class DeprecationsTest extends TestCase {
 	}
 
 	/**
+	 * An add-on's deprecation, without a WordPress version, shows while its replacement is switched off, so the owner can switch.
+	 *
+	 * @return void
+	 */
+	public function test_an_add_on_deprecation_shows_while_its_replacement_is_off(): void {
+		$this->during(
+			'wp_abilities_api_init',
+			static function (): void {
+				foreach ( [ 'acme/old-thing', 'acme/new-thing' ] as $id ) {
+					wp_register_ability(
+						$id,
+						[
+							'label'               => $id,
+							'description'         => 'Stand-in.',
+							'category'            => 'site',
+							'execute_callback'    => '__return_true',
+							'permission_callback' => '__return_true',
+						]
+					);
+				}
+			}
+		);
+		add_filter(
+			'albert/abilities/deprecated',
+			static function ( array $deprecations ): array {
+				$deprecations['acme/old-thing'] = new Deprecation( 'acme/new-thing', '2.0.0' );
+				return $deprecations;
+			}
+		);
+		AbilitiesState::set_enabled( 'acme/old-thing', true );
+		AbilitiesState::set_enabled( 'acme/new-thing', false );
+
+		$row     = AbilitiesPayload::row( 'acme/old-thing' );
+		$warning = null;
+		foreach ( ( new Attention() )->items() as $item ) {
+			if ( $item['id'] === Attention::DEPRECATED_ID ) {
+				$warning = $item;
+			}
+		}
+		$described = $this->described( 'acme/old-thing' );
+		wp_unregister_ability( 'acme/old-thing' );
+		wp_unregister_ability( 'acme/new-thing' );
+
+		$this->assertSame( 'deprecated', $row['badges'][0]['id'] );
+		$this->assertSame( 'acme/new-thing', $row['switch']['to'] );
+		$this->assertNotNull( $warning );
+		$this->assertContains( 'acme/old-thing', $warning['fingerprint'], 'Not marked ready: the replacement is off.' );
+		$this->assertStringNotContainsString( 'Deprecated', $described, 'The assistant is not pointed to a replacement it cannot use.' );
+	}
+
+	/**
 	 * One warning while it is switched on; none once it is off.
 	 *
 	 * @return void

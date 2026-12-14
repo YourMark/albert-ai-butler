@@ -41,7 +41,7 @@ class DeprecationTest extends TestCase {
 	}
 
 	/**
-	 * Without a WordPress version, it applies only where it steers.
+	 * Without a WordPress version, it needs its replacement registered.
 	 *
 	 * @return void
 	 */
@@ -149,6 +149,26 @@ class DeprecationTest extends TestCase {
 		$this->assertSame( Deprecation::SWITCH_ON, $deprecation->state() );
 		$this->assertTrue( $deprecation->applies() );
 		$this->assertSame( '', $deprecation->advice() );
+	}
+
+	/**
+	 * Without a WordPress version, a switched-off replacement still announces it, so the owner can switch; the assistant is not pointed there.
+	 *
+	 * @return void
+	 */
+	public function test_without_a_version_a_switched_off_replacement_still_applies(): void {
+		$GLOBALS['albert_test_abilities']                         = [ new \WP_Ability( 'acme/new-thing' ) ];
+		$GLOBALS['albert_test_options'][ AbilitiesState::OPTION ] = [ 'acme/new-thing' ];
+		$deprecation = new Deprecation( 'acme/new-thing', '2.0.0' );
+
+		$this->assertSame( Deprecation::SWITCH_ON, $deprecation->state() );
+		$this->assertTrue( $deprecation->applies() );
+		$this->assertTrue( $deprecation->applies( true ) );
+		$this->assertFalse( $deprecation->steers() );
+		$this->assertSame( '', $deprecation->advice() );
+
+		$held_back = new Deprecation( 'acme/new-thing', '2.0.0', static fn(): bool => false );
+		$this->assertFalse( $held_back->applies(), 'A condition that does not hold still keeps it from applying.' );
 	}
 
 	/**

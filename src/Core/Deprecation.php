@@ -17,9 +17,11 @@ use Closure;
  * Which ability replaces a deprecated one, since when, and where.
  *
  * Nothing is deprecated where `$covers` does not hold. Without `$wordpress`
- * it applies only where it steers; with it (such as "7.2") it is also
- * announced before that WordPress version, and on that version wherever the
- * replacement is registered, blocked or not. Removal is never scheduled here:
+ * it applies where the replacement is registered and the condition holds,
+ * switched on or not, so the owner can switch to it; with it (such as "7.2")
+ * it is also announced before that WordPress version, and on that version
+ * wherever the replacement is registered, blocked or not. Either way the
+ * assistant is pointed to the replacement only once it is on ({@see self::steers()}). Removal is never scheduled here:
  * the changelog announces it a minor release ahead.
  *
  * @since 1.7.0
@@ -103,7 +105,7 @@ final class Deprecation {
 	/**
 	 * Whether the ability is announced as deprecated on this site.
 	 *
-	 * @param bool $site Judge for the whole site, leaving out what depends on the current user.
+	 * @param bool $site Judge for the whole site: a `$covers` check that depends on the current user is skipped.
 	 *
 	 * @return bool
 	 * @since 1.7.0
@@ -113,7 +115,7 @@ final class Deprecation {
 			return false;
 		}
 		if ( $this->wordpress === null ) {
-			return $this->state( $site ) === self::USE;
+			return in_array( $this->state( $site ), [ self::USE, self::SWITCH_ON ], true );
 		}
 
 		// From that version on, a replacement the site does not have is no reason to phase anything out.
@@ -123,7 +125,7 @@ final class Deprecation {
 	/**
 	 * Where this site stands: one of {@see self::USE}, {@see self::SWITCH_ON}, {@see self::UPCOMING} or {@see self::NONE}.
 	 *
-	 * @param bool $site Judge for the whole site, leaving out what depends on the current user.
+	 * @param bool $site Judge for the whole site: a `$covers` check that depends on the current user is skipped.
 	 *
 	 * @return string
 	 * @since 1.7.0
