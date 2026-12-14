@@ -91,7 +91,10 @@ final class AbilitySwitch {
 	 *
 	 * @param string $from A deprecated ability.
 	 *
-	 * @return array{to: string, toLabel: string, from: list<array{id: string, label: string}>, items: list<array{id: string, label: string, ability: string, detail: string, copy: bool, checked: bool, manual: list<string>}>, rulesNotCopied: string|null}|null
+	 * `perUser` marks an ability core's replacement shows less to some roles:
+	 * Switch turns it off for everyone, them included.
+	 *
+	 * @return array{to: string, toLabel: string, from: list<array{id: string, label: string, perUser: bool}>, items: list<array{id: string, label: string, ability: string, detail: string, copy: bool, checked: bool, manual: list<string>}>, rulesNotCopied: string|null}|null
 	 * @since 1.7.0
 	 */
 	public static function offer( string $from ): ?array {
@@ -100,15 +103,17 @@ final class AbilitySwitch {
 			return null;
 		}
 
-		$items = self::items( $group['from'], $group['to'] );
+		$items    = self::items( $group['from'], $group['to'] );
+		$declared = Deprecations::declared();
 
 		return [
 			'to'             => $group['to'],
 			'toLabel'        => self::label( $group['to'] ),
 			'from'           => array_map(
 				static fn( string $id ): array => [
-					'id'    => $id,
-					'label' => self::label( $id ),
+					'id'      => $id,
+					'label'   => self::label( $id ),
+					'perUser' => isset( $declared[ $id ] ) && $declared[ $id ]->per_user,
 				],
 				$group['from']
 			),

@@ -254,6 +254,7 @@ class AbilitiesSwitchRouteTest extends TestCase {
 
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( [ 'albert/view-user', 'albert/find-users' ], array_column( $at_load['from'], 'id' ) );
+		$this->assertSame( [ true, true ], array_column( $at_load['from'], 'perUser' ), 'Core shows less to some roles, so the dialog says both go off for everyone.' );
 		$this->assertSame( [ 'albert/view-user' ], array_column( $response->get_data()['from'], 'id' ) );
 		$this->assertSame( 404, $this->post( [ 'from' => 'albert/find-users' ], 'GET' )->get_status(), 'Switched off: nothing to switch.' );
 	}

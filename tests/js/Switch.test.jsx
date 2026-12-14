@@ -272,6 +272,32 @@ test( 'the dialog shows what the server offers now, not the row from page load',
 	expect( dialog().textContent ).not.toContain( 'Carries over' );
 } );
 
+test( 'an ability core shows less to some roles says Switch turns it off for everyone', async () => {
+	await load();
+	await openDialog(
+		offer( {
+			from: [
+				{ id: 'albert/find-users', label: 'Find Users', perUser: true },
+			],
+			items: [],
+		} )
+	);
+	expect( dialog().textContent ).toContain(
+		'Switched off for everyone on this site, including roles'
+	);
+} );
+
+test( 'without such an ability the dialog does not say so', async () => {
+	await load();
+	await openDialog(
+		offer( {
+			from: [ { id: 'albert/find-posts', label: 'Find Posts' } ],
+			items: [],
+		} )
+	);
+	expect( dialog().textContent ).not.toContain( 'Switched off for everyone' );
+} );
+
 test( 'an item with nothing to copy is a note, not a checkbox', async () => {
 	await load();
 	await openDialog(

@@ -130,9 +130,25 @@ function SwitchOffer( {
 				</h2>
 				<ul className="albert-switch-dialog__list">
 					{ offer.from.map( ( ability ) => (
-						<AbilityItem key={ ability.id } { ...ability } />
+						<AbilityItem
+							key={ ability.id }
+							id={ ability.id }
+							label={ ability.label }
+						/>
 					) ) }
 				</ul>
+				{ offer.from.some( ( ability ) => ability.perUser ) && (
+					<p className="albert-switch-dialog__note">
+						{ sprintf(
+							/* translators: %s: label of the ability that replaces the deprecated one */
+							__(
+								'Switched off for everyone on this site, including roles %s shows less to.',
+								'albert-ai-butler'
+							),
+							offer.toLabel
+						) }
+					</p>
+				) }
 			</section>
 
 			{ offer.items.length > 0 && (
