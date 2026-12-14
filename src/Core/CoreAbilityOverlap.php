@@ -26,11 +26,13 @@ defined( 'ABSPATH' ) || exit;
  * registers `core/content-query` only when a post type opts in, and a host can
  * unregister any of them.
  *
- * Reading Albert Premium's rule option and class is a deliberate exception to
- * "core never depends on add-ons", not a pattern to copy: Premium 1.0 and 1.1
- * cannot answer a new filter, and pointing the assistant past their rules
- * would bypass them. Every read is guarded and answers "no rules" when
- * Premium or its option is missing.
+ * Reading Albert Premium's version constant, rule class and rule option is a
+ * deliberate exception to "core never depends on add-ons", not a pattern to
+ * copy: Premium 1.0 and 1.1 cannot answer a new filter, and pointing the
+ * assistant past their rules would bypass them. The three reads are guarded
+ * (`defined()`, `class_exists()`, `is_array()`) and answer "no Premium, no
+ * rules" when Premium or its option is missing; nothing else in Free reads
+ * them.
  *
  * @since 1.7.0
  */
@@ -71,6 +73,8 @@ class CoreAbilityOverlap {
 	/**
 	 * Albert Premium's class that carries rules over to core's ability.
 	 *
+	 * Only ever passed to `class_exists()`: a guarded read of an add-on, see the class docblock.
+	 *
 	 * @since 1.7.0
 	 * @var string
 	 */
@@ -78,6 +82,9 @@ class CoreAbilityOverlap {
 
 	/**
 	 * The option Albert Premium keeps its per-ability rules in, keyed by ability id.
+	 *
+	 * Never written, and read only once {@see self::has_premium_rules()} found an
+	 * entry of the expected shape: a guarded read of an add-on, see the class docblock.
 	 *
 	 * @since 1.7.0
 	 * @var string
@@ -126,6 +133,7 @@ class CoreAbilityOverlap {
 		}
 
 		// Not a filter default: a filter must not be able to bypass the owner's rules.
+		// The guarded add-on reads the class docblock allows; Premium missing means neither is there.
 		$carries_rules = class_exists( self::PREMIUM_SUPERSEDED_RULES );
 		if ( ! self::premium_allows( defined( 'ALBERT_PREMIUM_VERSION' ) ? (string) constant( 'ALBERT_PREMIUM_VERSION' ) : null, $carries_rules, self::has_premium_rules( $albert_id ) ) ) {
 			return false;
