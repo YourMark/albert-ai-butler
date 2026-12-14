@@ -92,7 +92,8 @@ class MediaUsage {
 		 * Lets an add-on list places Albert does not search, such as a product
 		 * gallery. Albert keeps an added place only when its post exists and the
 		 * current user may read it, and it has a `kind` and a non-empty `note`
-		 * that tells the person how to change it. It fills in `post_type`,
+		 * that tells the person how to change it. One of Albert's places that
+		 * the add-on changed counts as added. Albert fills in `post_type`,
 		 * `title`, `status` and `shared` from the post, and removes `occurrence`
 		 * and `override`: albert/update-image-alt changes only places Albert
 		 * found itself.
@@ -106,8 +107,12 @@ class MediaUsage {
 		 *                                                  otherwise a `note`.
 		 * @param int                        $attachment_id The media file.
 		 */
-		$filtered   = apply_filters( 'albert/media/usage', $placements, $attachment_id );
-		$placements = is_array( $filtered ) ? self::sanitize( $filtered, $placements ) : $placements;
+		$filtered = apply_filters( 'albert/media/usage', $placements, $attachment_id );
+		if ( is_array( $filtered ) ) {
+			$placements = self::sanitize( $filtered, $placements );
+		} else {
+			_doing_it_wrong( 'albert/media/usage', esc_html__( 'The filter must return an array of places; Albert\'s own places are used instead.', 'albert-ai-butler' ), '1.7.0' );
+		}
 
 		return [
 			'placements' => array_slice( $placements, 0, self::LIMIT ),
@@ -512,7 +517,8 @@ class MediaUsage {
 	 * @since 1.7.0
 	 */
 	private static function sanitize( array $filtered, array $own ): array {
-		$kept = [];
+		$kept    = [];
+		$invalid = false;
 
 		foreach ( $filtered as $place ) {
 			if ( in_array( $place, $own, true ) ) {
@@ -520,6 +526,7 @@ class MediaUsage {
 				continue;
 			}
 			if ( ! is_array( $place ) || ! is_string( $place['kind'] ?? null ) || $place['kind'] === '' || ! is_string( $place['note'] ?? null ) || trim( $place['note'] ) === '' ) {
+				$invalid = true;
 				continue;
 			}
 
@@ -530,6 +537,11 @@ class MediaUsage {
 
 			unset( $place['occurrence'], $place['override'], $place['shared'] );
 			$kept[] = self::base( $post ) + $place;
+		}
+
+		// A changed place of Albert's lands here too, so the add-on learns why it is gone.
+		if ( $invalid ) {
+			_doing_it_wrong( 'albert/media/usage', esc_html__( 'Each place an add-on adds or changes needs a "kind" and a "note"; places without them were left out.', 'albert-ai-butler' ), '1.7.0' );
 		}
 
 		return $kept;

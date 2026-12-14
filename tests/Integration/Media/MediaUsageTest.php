@@ -237,6 +237,8 @@ class MediaUsageTest extends TestCase {
 	 * @return void
 	 */
 	public function test_an_add_on_can_add_places(): void {
+		$this->setExpectedIncorrectUsage( 'albert/media/usage' );
+
 		$id      = $this->image;
 		$product = self::factory()->post->create( [ 'post_title' => 'Birch kit' ] );
 		$hidden  = self::factory()->post->create(
@@ -616,6 +618,57 @@ class MediaUsageTest extends TestCase {
 		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
 		$this->assertArrayNotHasKey( 'used_in', $result );
 		$this->assertSame( $this->image, $result['media']['id'] );
+	}
+
+	/**
+	 * An add-on's place in a synced pattern is marked shared from the post; on other content Albert drops `shared`.
+	 *
+	 * @return void
+	 */
+	public function test_an_add_on_place_in_a_pattern_is_shared(): void {
+		$pattern = self::factory()->post->create(
+			[
+				'post_type'   => 'wp_block',
+				'post_status' => 'publish',
+			]
+		);
+		$post    = self::factory()->post->create();
+		$add     = static fn( array $placements ): array => [
+			...$placements,
+			[
+				'post_id' => $pattern,
+				'kind'    => 'acme_slider',
+				'note'    => 'Set in the slider settings.',
+			],
+			[
+				'post_id' => $post,
+				'kind'    => 'acme_slider',
+				'shared'  => true,
+				'note'    => 'Set in the slider settings.',
+			],
+		];
+		add_filter( 'albert/media/usage', $add );
+		$places  = array_column( MediaUsage::of( $this->image )['placements'], null, 'post_id' );
+		remove_filter( 'albert/media/usage', $add );
+
+		$this->assertTrue( $places[ $pattern ]['shared'] );
+		$this->assertArrayNotHasKey( 'shared', $places[ $post ] );
+	}
+
+	/**
+	 * A filter that returns something other than a list leaves Albert's places as they are, and says so.
+	 *
+	 * @return void
+	 */
+	public function test_a_filter_that_returns_no_array_is_ignored(): void {
+		$this->setExpectedIncorrectUsage( 'albert/media/usage' );
+		$post = self::factory()->post->create( [ 'post_content' => '<!-- wp:image {"id":' . $this->image . '} --><figure class="wp-block-image"><img src="x.jpg" alt="Here" class="wp-image-' . $this->image . '"/></figure><!-- /wp:image -->' ] );
+
+		add_filter( 'albert/media/usage', '__return_null' );
+		$places = MediaUsage::of( $this->image )['placements'];
+		remove_filter( 'albert/media/usage', '__return_null' );
+
+		$this->assertSame( [ $post ], array_column( $places, 'post_id' ) );
 	}
 
 	/**
