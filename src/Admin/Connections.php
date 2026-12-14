@@ -15,7 +15,6 @@ namespace Albert\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
-use Albert\Admin\Dashboard\Attention;
 use Albert\Admin\Connections\AppIcon;
 use Albert\Admin\Connections\ClientSetupGuides;
 use Albert\Admin\Connections\ConnectDialog;
@@ -1012,7 +1011,7 @@ class Connections implements Hookable {
 	 * connected made the screen rearrange itself between visits.
 	 *
 	 * @param string                              $endpoint       The MCP endpoint URL.
-	 * @param array{state: string, value: string} $external_state External-URL filter state.
+	 * @param array{state: string, value: string, reason: string} $external_state External-URL filter state.
 	 *
 	 * @return void
 	 * @since 1.5.0
@@ -1090,7 +1089,7 @@ class Connections implements Hookable {
 	 * because it answers "why does the address above not match this site's own
 	 * web address" and nothing else on this screen does.
 	 *
-	 * @param array{state: string, value: string} $external_state External-URL filter state.
+	 * @param array{state: string, value: string, reason: string} $external_state External-URL filter state.
 	 *
 	 * @return void
 	 * @since 1.4.0
@@ -1125,7 +1124,7 @@ class Connections implements Hookable {
 	/**
 	 * The hint shown when the external-URL filter returns something unusable.
 	 *
-	 * @param array{state: string, value: string} $state Filter state.
+	 * @param array{state: string, value: string, reason: string} $state Filter state.
 	 *
 	 * @return void
 	 * @since 1.4.0
@@ -1141,14 +1140,14 @@ class Connections implements Hookable {
 				<p>
 					<?php
 					printf(
-						/* translators: 1: opening <code>, 2: closing </code> for the filter name, 3: opening <code>, 4: closing </code> for the invalid value, 5: the invalid value, 6: why Albert can't use it, e.g. "it uses port 3000". */
+						/* translators: 1: opening <code>, 2: closing </code> for the filter name, 3: opening <code>, 4: closing </code> for the invalid value, 5: the invalid value, 6: why Albert can't use it, e.g. "it uses port 3000, which WordPress doesn't allow". */
 						esc_html__( 'The %1$salbert/mcp/external_url%2$s filter returned %3$s%5$s%4$s, which Albert can\'t use: %6$s. Albert is ignoring it and using this site\'s own address instead.', 'albert-ai-butler' ),
 						'<code>',
 						'</code>',
 						'<code>',
 						'</code>',
 						esc_html( (string) $state['value'] ),
-						esc_html( Attention::external_url_problem( (string) $state['value'] ) )
+						esc_html( (string) $state['reason'] )
 					);
 					?>
 				</p>
