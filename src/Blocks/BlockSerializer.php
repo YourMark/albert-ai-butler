@@ -16,6 +16,7 @@
 namespace Albert\Blocks;
 
 use Albert\Utilities\BlockConverter;
+use WP_HTML_Tag_Processor;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -606,7 +607,7 @@ class BlockSerializer {
 
 		// The flag alone changes nothing for a visitor: the alt text in `html` is still read out.
 		if ( ! empty( $attributes['isDecorative'] ) && $this->declares( $name, 'isDecorative' ) ) {
-			$image = new \WP_HTML_Tag_Processor( $html );
+			$image = new WP_HTML_Tag_Processor( $html );
 			if ( $image->next_tag( [ 'tag_name' => 'IMG' ] ) && trim( (string) $image->get_attribute( 'alt' ) ) !== '' ) {
 				$differs  = true;
 				$issues[] = $this->issue(
