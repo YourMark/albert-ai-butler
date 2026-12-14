@@ -193,6 +193,10 @@ class Deprecations implements Hookable {
 				if ( $has_switch ) {
 					return $removal;
 				}
+				if ( AbilitiesState::is_enabled( $deprecation->replacement ) ) {
+					/* translators: %s: the ability to use instead */
+					return $removal . ' ' . sprintf( __( 'Use %s instead once it has this ability\'s permission rules.', 'albert-ai-butler' ), $name );
+				}
 				/* translators: %s: the ability to use instead */
 				return $removal . ' ' . sprintf( __( 'Switch on %s and use it instead.', 'albert-ai-butler' ), $name );
 			case Deprecation::UPCOMING:

@@ -172,6 +172,36 @@ class DeprecationTest extends TestCase {
 	}
 
 	/**
+	 * A replacement switched on but not ready yet waits for the switch, as one switched off does.
+	 *
+	 * @return void
+	 */
+	public function test_a_replacement_not_ready_awaits_the_switch(): void {
+		$GLOBALS['albert_test_abilities'] = [ new \WP_Ability( 'core/users-query' ) ];
+		$ready                            = false;
+		$deprecation                      = new Deprecation(
+			'core/users-query',
+			'1.7.0',
+			null,
+			'7.2',
+			false,
+			null,
+			false,
+			static function () use ( &$ready ): bool {
+				return $ready;
+			}
+		);
+
+		$this->assertSame( Deprecation::SWITCH_ON, $deprecation->state() );
+		$this->assertFalse( $deprecation->steers() );
+		$this->assertTrue( $deprecation->applies() );
+
+		$ready = true;
+		$this->assertSame( Deprecation::USE, $deprecation->state() );
+		$this->assertTrue( $deprecation->steers() );
+	}
+
+	/**
 	 * A replacement that needs Albert's extensions says so in the advice.
 	 *
 	 * @return void

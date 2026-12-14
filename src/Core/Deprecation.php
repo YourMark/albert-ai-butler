@@ -77,6 +77,14 @@ final class Deprecation {
 	private readonly ?Closure $covers;
 
 	/**
+	 * Whether the replacement, once switched on, can take this ability's place here.
+	 *
+	 * @since 1.7.0
+	 * @var Closure|null
+	 */
+	private readonly ?Closure $ready;
+
+	/**
 	 * Declare a deprecation.
 	 *
 	 * @param string        $replacement The ability to use instead.
@@ -86,6 +94,7 @@ final class Deprecation {
 	 * @param bool          $extended    Whether the replacement does the job only as Albert's MCP connection extends it.
 	 * @param callable|null $covers      Whether the replacement does the job here; where not, nothing is deprecated.
 	 * @param bool          $per_user    Whether `$covers` depends on the current user, so a judgement for the whole site leaves it out.
+	 * @param callable|null $ready       Whether the replacement, switched on, can take this ability's place yet; while not, the owner is asked to switch, as when it is off.
 	 *
 	 * @since 1.7.0
 	 */
@@ -96,10 +105,12 @@ final class Deprecation {
 		public readonly ?string $wordpress = null,
 		public readonly bool $extended = false,
 		?callable $covers = null,
-		public readonly bool $per_user = false
+		public readonly bool $per_user = false,
+		?callable $ready = null
 	) {
 		$this->condition = $condition !== null ? Closure::fromCallable( $condition ) : null;
 		$this->covers    = $covers !== null ? Closure::fromCallable( $covers ) : null;
+		$this->ready     = $ready !== null ? Closure::fromCallable( $ready ) : null;
 	}
 
 	/**
@@ -135,10 +146,20 @@ final class Deprecation {
 			return self::NONE;
 		}
 		if ( $this->registered() ) {
-			return AbilitiesState::is_enabled( $this->replacement ) ? self::USE : self::SWITCH_ON;
+			return AbilitiesState::is_enabled( $this->replacement ) && $this->ready() ? self::USE : self::SWITCH_ON;
 		}
 
 		return $this->wordpress !== null && function_exists( 'wp_has_ability' ) && ! is_wp_version_compatible( $this->wordpress ) ? self::UPCOMING : self::NONE;
+	}
+
+	/**
+	 * Whether the replacement can take this ability's place yet, apart from being switched on.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public function ready(): bool {
+		return $this->ready === null || (bool) ( $this->ready )();
 	}
 
 	/**

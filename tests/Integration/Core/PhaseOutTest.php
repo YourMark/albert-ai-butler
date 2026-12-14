@@ -399,6 +399,49 @@ class PhaseOutTest extends TestCase {
 	}
 
 	/**
+	 * With core's user query switched on by hand, Premium rules left on Find Users keep the assistant from being pointed there, while Switch stays on offer.
+	 *
+	 * @return void
+	 */
+	public function test_rules_left_on_find_users_hold_the_pointer_back(): void {
+		$this->with_core();
+		$this->register_albert( 'albert/find-users' );
+		AbilitiesState::set_enabled( 'albert/find-users', true );
+		update_option(
+			CoreAbilityOverlap::PREMIUM_RULES_OPTION,
+			[
+				'albert/find-users' => [
+					'mode'  => 'custom',
+					'rules' => [],
+				],
+			]
+		);
+
+		$deprecation = Deprecations::get( 'albert/find-users' );
+		$this->assertNotNull( $deprecation );
+		$this->assertSame( Deprecation::SWITCH_ON, $deprecation->state() );
+		$this->assertFalse( $deprecation->steers() );
+		$this->assertSame( '', $deprecation->advice() );
+		$this->assertSame( 'core/users-query', AbilitiesPayload::row( 'albert/find-users' )['switch']['to'] ?? null, 'Switch copies the rules.' );
+
+		// Rules on core's query, copied by Switch or set by hand, carry them.
+		update_option(
+			CoreAbilityOverlap::PREMIUM_RULES_OPTION,
+			[
+				'albert/find-users' => [
+					'mode'  => 'custom',
+					'rules' => [],
+				],
+				'core/users-query'  => [
+					'mode'  => 'custom',
+					'rules' => [],
+				],
+			]
+		);
+		$this->assertSame( Deprecation::USE, Deprecations::get( 'albert/find-users' )->state() );
+	}
+
+	/**
 	 * Each keeps working as before.
 	 *
 	 * @return void

@@ -106,9 +106,10 @@ class CoreAbilityOverlap {
 	 * Whether the assistant may be pointed from Albert's ability to core's, apart from core having it.
 	 *
 	 * The blockers a WordPress update does not lift: for a superseded ability,
-	 * a network; the site's own opt-out. Albert Premium rules do not block it:
-	 * core's stays off by default while they exist ({@see self::off_by_default()}),
-	 * and the owner who switches it on chooses whether to copy them.
+	 * a network; the site's own opt-out. Albert Premium rules are not one: core's
+	 * stays off by default while they exist ({@see self::off_by_default()}), and
+	 * once it is on they only hold the pointer back
+	 * ({@see self::premium_rules_stay_behind()}), so Switch stays on offer.
 	 *
 	 * @param string $albert_id Albert's ability id.
 	 *
@@ -141,7 +142,8 @@ class CoreAbilityOverlap {
 	 * The deprecation of an ability in {@see self::PHASED_OUT}.
 	 *
 	 * Announced where core's ability does the job ({@see self::phase_out_covers()}),
-	 * pointing to it only where {@see self::would_prefer_core()} allows.
+	 * pointing to it only where {@see self::would_prefer_core()} allows and no
+	 * Albert Premium rule stays behind ({@see self::premium_rules_stay_behind()}).
 	 *
 	 * @param string $albert_id Albert's ability id.
 	 *
@@ -156,7 +158,8 @@ class CoreAbilityOverlap {
 			wordpress: '7.2',
 			extended: true,
 			covers: static fn(): bool => self::phase_out_covers( $albert_id ),
-			per_user: ( self::PHASED_OUT[ $albert_id ]['type'] ?? null ) === null
+			per_user: ( self::PHASED_OUT[ $albert_id ]['type'] ?? null ) === null,
+			ready: static fn(): bool => ! self::premium_rules_stay_behind( $albert_id )
 		);
 	}
 
@@ -239,6 +242,25 @@ class CoreAbilityOverlap {
 		}
 
 		return $ids;
+	}
+
+	/**
+	 * Whether Albert Premium rules on Albert's ability are not on core's replacement.
+	 *
+	 * Premium copies them to core's ability only through Switch, so until it
+	 * has, or the owner set rules on core's ability, pointing the assistant
+	 * there would bypass them. Switch also switches Albert's ability off, so a
+	 * declined copy ends the question too.
+	 *
+	 * @param string $albert_id Albert's ability id.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function premium_rules_stay_behind( string $albert_id ): bool {
+		$core_id = self::SUPERSEDED[ $albert_id ] ?? self::PHASED_OUT[ $albert_id ]['core'] ?? null;
+
+		return $core_id !== null && self::has_premium_rules( $albert_id ) && ! self::has_premium_rules( $core_id );
 	}
 
 	/**
