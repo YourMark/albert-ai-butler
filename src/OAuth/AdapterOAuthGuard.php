@@ -121,13 +121,16 @@ class AdapterOAuthGuard {
 	/**
 	 * The Site Health note.
 	 *
+	 * Good, not recommended: the switch is what keeps sign-in working, and the
+	 * owner has nothing to do.
+	 *
 	 * @return array<string, mixed>
 	 * @since 1.7.0
 	 */
 	public static function site_health_result(): array {
 		return [
 			'label'       => __( 'Albert has switched off the MCP Adapter plugin&#8217;s sign-in', 'albert-ai-butler' ),
-			'status'      => 'recommended',
+			'status'      => 'good',
 			'badge'       => [
 				'label' => __( 'Albert', 'albert-ai-butler' ),
 				'color' => 'blue',

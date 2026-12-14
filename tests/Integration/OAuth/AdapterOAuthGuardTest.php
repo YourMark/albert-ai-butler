@@ -7,7 +7,9 @@
 
 namespace Albert\Tests\Integration\OAuth;
 
+use Albert\OAuth\AdapterOAuthGuard;
 use Albert\Tests\TestCase;
+use ReflectionProperty;
 
 /**
  * The adapter's OAuth server stays off, and never claims Albert's route.
@@ -18,6 +20,35 @@ use Albert\Tests\TestCase;
  * @covers \Albert\OAuth\AdapterOAuthGuard
  */
 class AdapterOAuthGuardTest extends TestCase {
+
+	/**
+	 * The guard remembers its switch for the request; each test is a new one.
+	 *
+	 * @return void
+	 */
+	public function set_up(): void {
+		parent::set_up();
+		self::forget_switch();
+	}
+
+	/**
+	 * Leave no switch behind for later test classes.
+	 *
+	 * @return void
+	 */
+	public function tear_down(): void {
+		self::forget_switch();
+		parent::tear_down();
+	}
+
+	/**
+	 * Clear the guard's per-request memory.
+	 *
+	 * @return void
+	 */
+	private static function forget_switch(): void {
+		( new ReflectionProperty( AdapterOAuthGuard::class, 'switched_off' ) )->setValue( null, false );
+	}
 
 	/**
 	 * The main plugin file registers the guard, so it is in place before `plugins_loaded`.
@@ -52,13 +83,24 @@ class AdapterOAuthGuardTest extends TestCase {
 		$tests = apply_filters( 'site_status_tests', [ 'direct' => [] ] );
 
 		$this->assertArrayHasKey( 'albert_adapter_oauth_server', $tests['direct'] );
-		$this->assertSame( 'recommended', call_user_func( $tests['direct']['albert_adapter_oauth_server']['test'] )['status'] );
+		$this->assertSame( 'good', call_user_func( $tests['direct']['albert_adapter_oauth_server']['test'] )['status'] );
 
 		add_filter( 'oauth_server_enabled', '__return_true' );
 		apply_filters( 'oauth_server_enabled', true );
 		$tests = apply_filters( 'site_status_tests', [ 'direct' => [] ] );
 
 		$this->assertArrayNotHasKey( 'albert_adapter_oauth_server', $tests['direct'], 'The site turned it back on.' );
+	}
+
+	/**
+	 * A site without the adapter's server never sees the note.
+	 *
+	 * @return void
+	 */
+	public function test_no_site_health_result_when_the_adapter_never_asked(): void {
+		$tests = apply_filters( 'site_status_tests', [ 'direct' => [] ] );
+
+		$this->assertArrayNotHasKey( 'albert_adapter_oauth_server', $tests['direct'] );
 	}
 
 	/**
