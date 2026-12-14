@@ -111,7 +111,7 @@ $items = [
 	'bare'       => [
 		'id'    => 'addon-bare',
 		'tone'  => 'warning',
-		'title' => 'An add-on noticed something, with no date, detail, link or Ignore',
+		'title' => 'An add-on noticed something, with no date, detail, link or cross',
 	],
 ];
 
