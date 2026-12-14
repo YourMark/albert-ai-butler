@@ -9,6 +9,8 @@ namespace Albert\Tests\Integration\MCP;
 
 use Albert\Core\Plugin;
 use Albert\Database\Tables;
+use Albert\Logging\ExecutionObserver;
+use Albert\MCP\DirectTools;
 use Albert\MCP\Server;
 use Albert\OAuth\AllowedUsers;
 use Albert\OAuth\Entities\AccessTokenEntity;
@@ -24,6 +26,7 @@ use DateTimeImmutable;
 use League\OAuth2\Server\CryptKey;
 use WP\MCP\Core\McpAdapter;
 use WP\MCP\Transport\HttpTransport;
+use WP_Error;
 use WP_REST_Request;
 
 /**
@@ -71,6 +74,8 @@ class ViewImageMcpTest extends TestCase {
 
 		ResourceServerFactory::reset();
 		ConnectionContext::reset();
+		ExecutionObserver::reset();
+		DirectTools::take_reported();
 
 		$user_id = self::factory()->user->create( [ 'role' => 'administrator' ] );
 		AllowedUsers::add( $user_id );
@@ -160,6 +165,70 @@ class ViewImageMcpTest extends TestCase {
 		$result = $response['data']['result'] ?? [];
 		$this->assertTrue( $result['isError'] ?? false, $response['json'] );
 		$this->assertStringContainsString( 'Call the albert-view-image tool itself', $result['content'][0]['text'] );
+		$this->assertSame( [ 'warning' ], $this->logged_statuses(), 'Logged once, as blocked.' );
+	}
+
+	/**
+	 * A call the adapter's own permission check denies is logged once, as blocked, as through execute-ability.
+	 *
+	 * @return void
+	 */
+	public function test_a_denied_call_is_logged_once_as_blocked(): void {
+		add_filter(
+			'wp_ability_permission_result',
+			static fn( $permission, string $ability ) => $ability === 'albert/view-image' ? new WP_Error( 'albert_test_refused', 'Not here.' ) : $permission,
+			10,
+			2
+		);
+		$failed = 0;
+		add_action(
+			'albert/logging/ability_failed',
+			static function () use ( &$failed ): void {
+				++$failed;
+			}
+		);
+
+		$response = $this->call(
+			'tools/call',
+			[
+				'name'      => 'albert-view-image',
+				'arguments' => [ 'id' => $this->image ],
+			]
+		);
+
+		$this->assertTrue( $response['data']['result']['isError'] ?? false, $response['json'] );
+		$this->assertSame(
+			[
+				[
+					'status'        => 'warning',
+					'error_code'    => 'albert_test_refused',
+					'failure_stage' => 'permission',
+				],
+			],
+			$this->logged_rows()
+		);
+		$this->assertSame( 0, $failed );
+	}
+
+	/**
+	 * Input the assistant can correct gets no row, as through execute-ability.
+	 *
+	 * @return void
+	 */
+	public function test_an_input_rejection_is_not_logged(): void {
+		foreach ( [ [ 'id' => 'abc' ], new \stdClass() ] as $arguments ) {
+			$response = $this->call(
+				'tools/call',
+				[
+					'name'      => 'albert-view-image',
+					'arguments' => $arguments,
+				]
+			);
+
+			$this->assertTrue( $response['data']['result']['isError'] ?? false, $response['json'] );
+		}
+
+		$this->assertSame( [], $this->logged_statuses() );
 	}
 
 	/**
@@ -216,6 +285,18 @@ class ViewImageMcpTest extends TestCase {
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Reads the test's own rows.
 		return $wpdb->get_col( $wpdb->prepare( 'SELECT status FROM %i WHERE ability_name = %s', Tables::ability_log(), 'albert/view-image' ) );
+	}
+
+	/**
+	 * View Image's log rows: status, error code and failure stage.
+	 *
+	 * @return array<int, array<string, string|null>>
+	 */
+	private function logged_rows(): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Reads the test's own rows.
+		return $wpdb->get_results( $wpdb->prepare( 'SELECT status, error_code, failure_stage FROM %i WHERE ability_name = %s', Tables::ability_log(), 'albert/view-image' ), ARRAY_A );
 	}
 
 	/**

@@ -233,8 +233,9 @@ class Server implements Hookable {
 	 * The adapter lists every registered tool regardless of permission — only
 	 * tools/call enforces it — so a client (e.g. Claude Desktop) sees tools it
 	 * can't actually run. This drops any tool whose permission check fails for the
-	 * connected user. Albert's server lists only the meta-tools, which always pass;
-	 * the abilities behind them are filtered by {@see PermittedAbilities}. It reuses the
+	 * connected user. The meta-tools always pass, and the abilities behind them
+	 * are filtered by {@see PermittedAbilities}; a {@see DirectTools} tool is
+	 * listed only while switched on and permitted. It reuses the
 	 * ability permission pipeline (WP_Ability::check_permissions() via the wrapped
 	 * permission_callback), so it honours both the baseline capability and Albert
 	 * Premium's advanced permission rules without knowing about either.

@@ -24,7 +24,7 @@ use WP\MCP\Infrastructure\Observability\McpObservabilityHelperTrait;
  * Acts only on `mcp.request` errors whose tags name something other than the
  * three meta-tools. A call through a meta-tool is tagged with the meta-tool,
  * and the ability it ran is logged by {@see ExecutionObserver}. So is a
- * {@see DirectTools} call that failed while running or was refused.
+ * {@see DirectTools} call, also one the adapter's own permission check denied.
  *
  * The Repository is instantiated inside `record_event()` because the adapter
  * resolves handler classes by name with no constructor args (mirrors
@@ -100,9 +100,19 @@ class ObservabilityHandler implements McpObservabilityHandlerInterface {
 				return;
 			}
 
-			// A direct tool's failure that has its row already, from the observer or a refusal.
-			if ( isset( $reported[ DirectTools::ability_for( $ability_name ) ?? '' ] ) ) {
-				return;
+			$direct = DirectTools::ability_for( $ability_name );
+			if ( $direct !== null ) {
+				// Invoked or refused: logged where every call is, an input rejection not at all.
+				if ( isset( $reported[ $direct ] ) ) {
+					return;
+				}
+
+				// A tool result, not a protocol error, before the ability ran: the adapter's permission check.
+				if ( ! isset( $tags['error_code'] ) && ExecutionObserver::log_direct_denial( $direct ) ) {
+					DirectTools::take_reported();
+
+					return;
+				}
 			}
 
 			/**
