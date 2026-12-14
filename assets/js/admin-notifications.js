@@ -389,12 +389,25 @@
 	// Per item id: its rows, the lines standing in for them, and the pending request.
 	const pending = new Map();
 
+	// What screens said with `albert:notification`, as `id => resolved`. A
+	// dismissed row is out of the page then, so it learns it when put back.
+	const resolvedIds = new Map();
+	const isResolved = ( itemId ) =>
+		[ ...resolvedIds ].some(
+			( [ id, resolved ] ) =>
+				resolved && ( itemId === id || itemId.startsWith( `${ id }:` ) )
+		);
+
 	// Rows and their lines pair up by index; a row put back stands where its line stood.
 	const putBack = ( rows, lines ) =>
-		lines.forEach(
-			( line, index ) =>
-				line.isConnected && line.replaceWith( rows[ index ] )
-		);
+		lines.forEach( ( line, index ) => {
+			if ( line.isConnected ) {
+				rows[ index ].hidden = isResolved(
+					rows[ index ].dataset.albertItem
+				);
+				line.replaceWith( rows[ index ] );
+			}
+		} );
 
 	const dismiss = ( row, button ) => {
 		const id = button.dataset.albertDismiss;
@@ -490,12 +503,16 @@
 		putBack( entry.rows, entry.lines );
 		sync();
 
-		(
-			entry.rows.find( ( row ) => row.parentNode === list ) ||
-			entry.rows[ 0 ]
-		)
-			.querySelector( '[data-albert-dismiss]' )
-			?.focus();
+		const row =
+			entry.rows.find( ( copy ) => copy.parentNode === list ) ||
+			entry.rows[ 0 ];
+
+		if ( row.hidden ) {
+			// Resolved while it was dismissed: there is nothing to show again.
+			( panel?.contains( list ) ? panelTitle : cardHeading() )?.focus();
+		} else {
+			row.querySelector( '[data-albert-dismiss]' )?.focus();
+		}
 		speak( __( 'Restored.', 'albert-ai-butler' ) );
 	};
 
@@ -524,6 +541,8 @@
 		if ( ! id ) {
 			return;
 		}
+
+		resolvedIds.set( id, !! resolved );
 
 		const rows = [ ...document.querySelectorAll( LIVE ) ].filter(
 			( row ) =>

@@ -438,6 +438,31 @@ const cases = {
 		assert.deepEqual( await spoken( tab ), [ dismissedText, 'Restored.' ] );
 	},
 
+	'Undo of an item resolved meanwhile keeps it hidden': async ( tab ) => {
+		await press( tab, crossIn( card, 'abilities-to-review' ) );
+		await tab.evaluate( () =>
+			document.dispatchEvent(
+				new CustomEvent( 'albert:notification', {
+					detail: { id: 'abilities-to-review' },
+				} )
+			)
+		);
+		await tab.keyboard.press( 'Enter' );
+		await tab
+			.locator( `${ card } ${ line }` )
+			.waitFor( { state: 'detached' } );
+
+		assert.equal(
+			await count(
+				tab,
+				'.albert-attention__item[data-albert-item="abilities-to-review"]:visible'
+			),
+			0
+		);
+		assert.equal( await text( tab, pill( card ) ), '4' );
+		assert.equal( await focused( tab ), 'albert-attention-title' );
+	},
+
 	'lines stay until the next page load': async ( tab ) => {
 		await press( tab, crossIn( card, 'skills-unreachable' ) );
 		await press( tab, crossIn( card, 'abilities-to-review' ) );
