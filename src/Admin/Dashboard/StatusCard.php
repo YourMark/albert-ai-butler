@@ -36,14 +36,16 @@ class StatusCard {
 	 */
 	public function render( array $problems ): void {
 		$single = $problems[0]['title'] ?? null;
-		$title  = count( $problems ) === 1 && is_scalar( $single )
-			? (string) $single
-			: __( 'Assistants can\'t connect', 'albert-ai-butler' );
+		$single = count( $problems ) === 1 && is_scalar( $single ) ? (string) $single : null;
 		?>
 		<section class="albert-setupdone albert-setupdone--problem" aria-labelledby="albert-status-title">
 			<span class="albert-setupdone__icon"><?php Icons::render( 'urgent' ); ?></span>
 			<div class="albert-setupdone__text">
-				<h2 class="albert-setupdone__title" id="albert-status-title"><?php echo esc_html( $title ); ?></h2>
+				<?php if ( $single !== null ) { ?>
+					<h2 class="albert-setupdone__title" id="albert-status-title"><span class="screen-reader-text"><?php echo esc_html( AttentionItem::level_text( 'urgent' ) ); ?></span><?php echo esc_html( $single ); ?></h2>
+				<?php } else { ?>
+					<h2 class="albert-setupdone__title" id="albert-status-title"><?php esc_html_e( 'Assistants can\'t connect', 'albert-ai-butler' ); ?></h2>
+				<?php } ?>
 			</div>
 		</section>
 		<?php

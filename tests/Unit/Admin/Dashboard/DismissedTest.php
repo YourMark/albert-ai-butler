@@ -10,6 +10,8 @@ namespace Albert\Tests\Unit\Admin\Dashboard;
 use Albert\Admin\Dashboard\Dismissed;
 use PHPUnit\Framework\TestCase;
 
+require_once dirname( __DIR__, 2 ) . '/stubs/wordpress.php';
+
 /**
  * Site-wide dismissals, keyed on the item's state fingerprint.
  *
@@ -118,6 +120,69 @@ class DismissedTest extends TestCase {
 			],
 			Dismissed::all()
 		);
+	}
+
+	/**
+	 * A pre-1.7.0 dismissal that lapsed while waiting is dropped, not adopted.
+	 *
+	 * @return void
+	 */
+	public function test_adopt_legacy_drops_a_lapsed_dismissal(): void {
+		$GLOBALS['albert_test_options'][ Dismissed::LEGACY_OPTION ] = [ 'abilities' => time() - 91 * DAY_IN_SECONDS ];
+
+		Dismissed::adopt_legacy( [ $this->item( 'Title', 'Detail.' ) ] );
+
+		$this->assertFalse( Dismissed::is_dismissed( $this->item( 'Title', 'Detail.' ) ) );
+		$this->assertArrayNotHasKey( Dismissed::LEGACY_OPTION, $GLOBALS['albert_test_options'], 'Nothing left to adopt.' );
+	}
+
+	/**
+	 * Only current items are adopted; the rest wait for their item to appear.
+	 *
+	 * @return void
+	 */
+	public function test_adopt_legacy_keeps_what_is_not_current_yet(): void {
+		$waiting = time() - DAY_IN_SECONDS;
+
+		$GLOBALS['albert_test_options'][ Dismissed::LEGACY_OPTION ] = [
+			'abilities' => time() - DAY_IN_SECONDS,
+			'add-on'    => $waiting,
+			'long-gone' => time() - 91 * DAY_IN_SECONDS,
+		];
+
+		Dismissed::adopt_legacy( [ $this->item( 'Title', 'Detail.' ) ] );
+
+		$this->assertTrue( Dismissed::is_dismissed( $this->item( 'Title', 'Detail.' ) ) );
+		$this->assertSame( [ 'add-on' => $waiting ], $GLOBALS['albert_test_options'][ Dismissed::LEGACY_OPTION ] );
+	}
+
+	/**
+	 * The legacy option goes once its last entry is adopted.
+	 *
+	 * @return void
+	 */
+	public function test_adopt_legacy_deletes_the_option_once_empty(): void {
+		$GLOBALS['albert_test_options'][ Dismissed::LEGACY_OPTION ] = [ 'abilities' => time() - DAY_IN_SECONDS ];
+
+		Dismissed::adopt_legacy( [ $this->item( 'Title', 'Detail.' ) ] );
+
+		$this->assertTrue( Dismissed::is_dismissed( $this->item( 'Title', 'Detail.' ) ) );
+		$this->assertArrayNotHasKey( Dismissed::LEGACY_OPTION, $GLOBALS['albert_test_options'] );
+	}
+
+	/**
+	 * With nothing current and nothing lapsed, the legacy option is not rewritten.
+	 *
+	 * @return void
+	 */
+	public function test_adopt_legacy_writes_nothing_when_nothing_changed(): void {
+		$GLOBALS['albert_test_options'][ Dismissed::LEGACY_OPTION ] = [ 'add-on' => time() - DAY_IN_SECONDS ];
+		$GLOBALS['albert_test_option_writes']                       = [];
+
+		Dismissed::adopt_legacy( [ $this->item( 'Title', 'Detail.' ) ] );
+
+		$this->assertArrayNotHasKey( Dismissed::LEGACY_OPTION, $GLOBALS['albert_test_option_writes'] );
+		$this->assertFalse( Dismissed::is_dismissed( $this->item( 'Title', 'Detail.' ) ) );
 	}
 
 	/**

@@ -489,6 +489,25 @@ if ( ! function_exists( 'update_option' ) ) {
 	}
 }
 
+if ( ! function_exists( 'delete_option' ) ) {
+	/**
+	 * Stub delete_option that removes from $GLOBALS['albert_test_options'].
+	 *
+	 * @param string $option Option name.
+	 *
+	 * @return bool Whether the option existed.
+	 */
+	function delete_option( string $option ): bool {
+		if ( ! isset( $GLOBALS['albert_test_options'][ $option ] ) ) {
+			return false;
+		}
+
+		unset( $GLOBALS['albert_test_options'][ $option ] );
+
+		return true;
+	}
+}
+
 if ( ! function_exists( 'set_transient' ) ) {
 	/**
 	 * Stub set_transient that writes to $GLOBALS['albert_test_transients'].
@@ -992,15 +1011,19 @@ if ( ! class_exists( 'WP_Rewrite' ) ) {
 if ( ! function_exists( 'wp_http_validate_url' ) ) {
 	/**
 	 * Stub of core's validator, for an address that is an IPv4 literal only:
-	 * refused when it is not in a global range, as core refuses it.
+	 * refused in the ranges WordPress 7.1 counts as local (0, 10, 127,
+	 * 172.16-31 and 192.168), as core refuses it.
 	 *
 	 * @param string $url Address.
 	 *
 	 * @return string|false
 	 */
 	function wp_http_validate_url( $url ) {
-		$host = (string) parse_url( $url, PHP_URL_HOST );
+		$octets = array_map( 'intval', explode( '.', (string) parse_url( $url, PHP_URL_HOST ) ) );
+		$local  = in_array( $octets[0], [ 0, 10, 127 ], true )
+			|| ( $octets[0] === 172 && ( $octets[1] ?? 0 ) >= 16 && ( $octets[1] ?? 0 ) <= 31 )
+			|| ( $octets[0] === 192 && ( $octets[1] ?? 0 ) === 168 );
 
-		return filter_var( $host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_GLOBAL_RANGE ) ? $url : false;
+		return $local ? false : $url;
 	}
 }

@@ -117,6 +117,16 @@ abstract class AbstractReactPage implements Hookable {
 	}
 
 	/**
+	 * More keys for the script's `window.albert*` global, beside `restBase`.
+	 *
+	 * @return array<string, mixed>
+	 * @since 1.7.0
+	 */
+	protected function script_config(): array {
+		return [];
+	}
+
+	/**
 	 * An unmet environment requirement to show instead of the normal
 	 * build/mount-point flow, or null when there is none.
 	 *
@@ -306,7 +316,7 @@ abstract class AbstractReactPage implements Hookable {
 					// REST root for this controller; the app builds its paths
 					// from here rather than hardcoding the namespace in JS.
 					'restBase' => Plugin::rest_namespace() . '/' . $this->rest_suffix(),
-				]
+				] + $this->script_config()
 			) . ';',
 			'before'
 		);

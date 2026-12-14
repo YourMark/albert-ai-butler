@@ -168,8 +168,10 @@ class AbilityReview {
 	 * Put reviewed abilities back on the list with their original first-seen
 	 * time, to undo a review. Only registered abilities that are still switched
 	 * off, so a listed ability is always off, and never a time in the future.
+	 * A time of 0, as the screen sends for a row whose time it never had, puts
+	 * the ability back as first seen now.
 	 *
-	 * @param array<string, int> $entries Ability ID => Unix time first seen.
+	 * @param array<string, int> $entries Ability ID => Unix time first seen, or 0.
 	 *
 	 * @return int How many went back on the list.
 	 * @since 1.7.0
@@ -183,7 +185,7 @@ class AbilityReview {
 
 		foreach ( $entries as $id => $seen ) {
 			$id   = (string) $id;
-			$seen = (int) $seen;
+			$seen = (int) $seen === 0 ? $now : (int) $seen;
 			if ( isset( $known[ $id ], $disabled[ $id ] ) && ! isset( $pending[ $id ] ) && $seen > 0 && $seen <= $now ) {
 				$pending[ $id ] = $seen;
 				++$restored;

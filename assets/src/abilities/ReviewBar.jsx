@@ -6,32 +6,6 @@
 import { Button } from '@wordpress/components';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
-// The warning triangle the notification center draws (Icons::SHAPES['attention']).
-const WARNING_ICON = (
-	<svg
-		width="20"
-		height="20"
-		viewBox="0 0 20 20"
-		aria-hidden="true"
-		focusable="false"
-	>
-		<path
-			d="M8.7 3.3a1.5 1.5 0 0 1 2.6 0l6.4 11.2a1.5 1.5 0 0 1-1.3 2.25H3.6a1.5 1.5 0 0 1-1.3-2.25Z"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="1.5"
-			strokeLinejoin="round"
-		/>
-		<path
-			d="M10 7.75v3.5"
-			stroke="currentColor"
-			strokeWidth="1.5"
-			strokeLinecap="round"
-		/>
-		<circle cx="10" cy="13.9" r=".9" fill="currentColor" />
-	</svg>
-);
-
 /**
  * @param {Object}   props             Props.
  * @param {number}   props.count       Abilities awaiting review.
@@ -42,9 +16,13 @@ export default function ReviewBar( { count, onReviewAll } ) {
 	return (
 		<div className="albert-bulk-bar">
 			<div className="albert-abilities__review-message">
-				<span className="albert-abilities__review-icon">
-					{ WARNING_ICON }
-				</span>
+				{ /* The notification center's triangle, constant markup from AbilitiesPage. */ }
+				<span
+					className="albert-abilities__review-icon"
+					dangerouslySetInnerHTML={ {
+						__html: window.albertAbilities?.warningIcon ?? '',
+					} }
+				/>
 				<p>
 					<strong>
 						{ sprintf(

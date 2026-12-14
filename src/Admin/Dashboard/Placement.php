@@ -21,8 +21,9 @@ defined( 'ABSPATH' ) || exit;
  *   panel after the connection problems.
  *
  * Any tone but `danger` is a warning, so an item with `info` or no tone, which
- * 1.6.0 showed, still shows. A problem has no cross: it goes when it is
- * fixed. A warning may be dismissed when it says so.
+ * 1.6.0 showed, still shows. An item may be dismissed when it says so. Albert's
+ * own problems never do: they go when fixed. A `danger` item that declares
+ * `dismissible` keeps its cross, as in 1.6.0.
  *
  * @since 1.7.0
  */
@@ -58,7 +59,7 @@ final class Placement {
 	}
 
 	/**
-	 * Whether the item has a cross: a warning, of any tone but `danger`, that declares `dismissible`.
+	 * Whether the item has a cross: any item that declares `dismissible`.
 	 *
 	 * @since 1.7.0
 	 *
@@ -67,7 +68,7 @@ final class Placement {
 	 * @return bool
 	 */
 	public static function is_dismissible( array $item ): bool {
-		return ! self::is_problem( $item ) && ! empty( $item['dismissible'] );
+		return ! empty( $item['dismissible'] );
 	}
 
 	/**

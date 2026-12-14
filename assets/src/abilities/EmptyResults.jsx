@@ -1,6 +1,7 @@
 /**
  * What the Abilities list says when the filters leave nothing: which search
- * and filters hide everything, and a button that clears them.
+ * and filters hide everything, and a button that clears them. On the review
+ * list with nothing left to review, it says so and offers every ability.
  */
 import { Button } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
@@ -46,13 +47,30 @@ export function activeFilters( view, fields ) {
 }
 
 /**
- * @param {Object}   props         Props.
- * @param {Object}   props.view    The view.
- * @param {Array}    props.fields  Field definitions.
- * @param {Function} props.onClear Resets search and filters.
+ * @param {Object}   props                 Props.
+ * @param {Object}   props.view            The view.
+ * @param {Array}    props.fields          Field definitions.
+ * @param {Function} props.onClear         Resets search and filters.
+ * @param {boolean}  props.nothingToReview On the review list, with no ability left to review.
  * @return {Element} The empty state.
  */
-export default function EmptyResults( { view, fields, onClear } ) {
+export default function EmptyResults( {
+	view,
+	fields,
+	onClear,
+	nothingToReview = false,
+} ) {
+	if ( nothingToReview ) {
+		return (
+			<div className="albert-abilities__empty">
+				<p>{ __( 'Nothing left to review.', 'albert-ai-butler' ) }</p>
+				<Button variant="secondary" size="small" onClick={ onClear }>
+					{ __( 'Show all abilities', 'albert-ai-butler' ) }
+				</Button>
+			</div>
+		);
+	}
+
 	const phrases = activeFilters( view, fields );
 
 	if ( phrases.length === 0 ) {

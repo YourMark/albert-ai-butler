@@ -18,7 +18,9 @@ jest.mock( '@wordpress/icons', () => ( {} ) );
 jest.mock( '../../assets/src/abilities/api', () => ( {
 	fetchAbilities: jest.fn(),
 	markAbilitiesReviewed: jest.fn( () => Promise.resolve( {} ) ),
-	restoreUnreviewed: jest.fn( () => Promise.resolve( {} ) ),
+	restoreUnreviewed: jest.fn( ( entries ) =>
+		Promise.resolve( { restored: Object.keys( entries ).length } )
+	),
 	setAbilityEnabled: jest.fn( () => new Promise( () => {} ) ),
 	setAbilitiesEnabledBulk: jest.fn( () => Promise.resolve( {} ) ),
 } ) );
@@ -116,6 +118,11 @@ jest.mock( '@wordpress/components', () => {
 } );
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+// Icons::get( 'attention' ), as AbilitiesPage puts it on the page.
+window.albertAbilities = {
+	warningIcon:
+		'<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"></svg>',
+};
 window.CSS ??= { escape: ( value ) => value };
 // Reduced motion: a review updates at once, without a view transition.
 window.matchMedia = ( query ) => ( {
@@ -281,6 +288,18 @@ test( 'with the list emptied, focus goes to the summary line', async () => {
 	);
 	expect( bars() ).toHaveLength( 0 );
 	expect( document.activeElement ).toBe( summary() );
+
+	// Nothing left to review: the list says so and offers every ability.
+	const empty = container.querySelector( '.albert-abilities__empty' );
+	expect( empty.textContent ).toContain( 'Nothing left to review.' );
+	expect( empty.textContent ).not.toContain( 'No abilities match' );
+
+	click( button( 'Show all abilities' ) );
+	await frame();
+
+	expect( container.querySelector( '.albert-abilities__empty' ) ).toBeNull();
+	expect( current().textContent ).toBe( '4 registered' );
+	expect( window.location.search ).not.toContain( 'review=' );
 } );
 
 test( 'a result without a review is spoken', async () => {
@@ -373,6 +392,16 @@ test( 'an empty list says why and clears its filters', async () => {
 	expect( current().textContent ).toBe( '4 registered' );
 	expect( speak ).toHaveBeenLastCalledWith( '4 abilities found.' );
 	expect( document.activeElement ).toBe( summary() );
+} );
+
+test( 'an empty list names the Status filter as Status, not as its column', async () => {
+	await load( '?page=albert-abilities&status=disabled&s=nothing-matches' );
+
+	expect(
+		container.querySelector( '.albert-abilities__empty' ).textContent
+	).toContain(
+		'No abilities match search “nothing-matches”; Status: Disabled.'
+	);
 } );
 
 test( 'Enable all and Disable all are tertiary', async () => {
@@ -561,6 +590,44 @@ test( 'a switched row stays in the review list until the list changes', async ()
 		);
 	} );
 	expect( container.querySelectorAll( 'tbody tr' ) ).toHaveLength( 0 );
+} );
+
+test( 'a kept new row switched back is new again, to review', async () => {
+	await load( '?page=albert-abilities&review=new' );
+
+	act( () => toggle( 'Find Plugins' ).click() );
+	expect( snackbar().textContent ).toContain( 'switched on' );
+
+	setAbilityEnabled.mockImplementationOnce( () =>
+		Promise.resolve( abilities()[ 0 ] )
+	);
+	await act( async () => toggle( 'Find Plugins' ).click() );
+
+	expect( toggle( 'Find Plugins' ).checked ).toBe( false );
+	expect( snackbar() ).toBeNull();
+	expect( speak ).toHaveBeenCalledWith(
+		'“Find Plugins” is back as it was, and new again, to review.'
+	);
+	expect( restoreUnreviewed ).toHaveBeenCalledWith( {
+		'albert/find-plugins': 1000,
+	} );
+	expect( current().textContent ).toBe( '2 new, to review' );
+} );
+
+test( 'when the server puts back fewer than asked, the rows load again', async () => {
+	await load( '?page=albert-abilities' );
+	restoreUnreviewed.mockImplementationOnce( () =>
+		Promise.resolve( { restored: 0 } )
+	);
+	setAbilityEnabled.mockImplementationOnce( () =>
+		Promise.resolve( { ...abilities()[ 0 ], enabled: true, isNew: false } )
+	);
+	const loads = fetchAbilities.mock.calls.length;
+
+	await act( async () => toggle( 'Find Plugins' ).click() );
+	await act( async () => button( 'Undo' ).click() );
+
+	expect( fetchAbilities.mock.calls.length ).toBe( loads + 1 );
 } );
 
 test( 'Undo waits for the switch it undoes, and a late answer does not win', async () => {

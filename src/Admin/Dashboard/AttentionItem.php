@@ -50,7 +50,7 @@ class AttentionItem {
 		$id          = (string) ( $item['id'] ?? '' );
 		$level       = Placement::level( $item );
 		$title       = is_scalar( $item['title'] ?? null ) ? (string) $item['title'] : '';
-		$detail      = is_string( $item['detail'] ?? null ) ? $item['detail'] : '';
+		$detail      = is_scalar( $item['detail'] ?? null ) ? (string) $item['detail'] : '';
 		$date        = is_numeric( $item['date'] ?? null ) && (int) $item['date'] > 0 ? (int) $item['date'] : null;
 		$action      = $this->action( $item );
 		$dismissible = Placement::is_dismissible( $item );
@@ -59,7 +59,7 @@ class AttentionItem {
 			<span class="albert-attention__icon"><?php Icons::render( $level ); ?></span>
 			<div class="albert-attention__body">
 				<div class="albert-attention__top">
-					<p class="albert-attention__heading"><span class="screen-reader-text"><?php echo esc_html( $this->level_text( $level ) ); ?></span><?php echo esc_html( $title ); ?></p>
+					<p class="albert-attention__heading"><span class="screen-reader-text"><?php echo esc_html( self::level_text( $level ) ); ?></span><?php echo esc_html( $title ); ?></p>
 				</div>
 				<?php if ( $detail !== '' ) { ?>
 					<p class="albert-attention__detail"><?php echo esc_html( $detail ); ?></p>
@@ -107,11 +107,13 @@ class AttentionItem {
 	/**
 	 * Hidden text that says the level, read before the title.
 	 *
+	 * @since 1.7.0
+	 *
 	 * @param string $level urgent|attention.
 	 *
 	 * @return string
 	 */
-	private function level_text( string $level ): string {
+	public static function level_text( string $level ): string {
 		return match ( $level ) {
 			'urgent' => __( 'Problem: ', 'albert-ai-butler' ),
 			default  => __( 'Warning: ', 'albert-ai-butler' ),

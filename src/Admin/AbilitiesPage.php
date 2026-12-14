@@ -18,6 +18,7 @@ namespace Albert\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Admin\Dashboard\Icons;
 use Albert\Core\AbilitiesState;
 
 /**
@@ -93,6 +94,16 @@ class AbilitiesPage extends AbstractReactPage {
 	 */
 	protected function js_global(): string {
 		return 'albertAbilities';
+	}
+
+	/**
+	 * The review bar's warning triangle, the one the notification center draws.
+	 *
+	 * @return array<string, mixed>
+	 * @since 1.7.0
+	 */
+	protected function script_config(): array {
+		return [ 'warningIcon' => Icons::get( 'attention' ) ];
 	}
 
 	/**

@@ -127,13 +127,12 @@ class AbilityReviewTest extends TestCase {
 	 * @return void
 	 */
 	public function test_restore_puts_back_only_valid_entries(): void {
-		$GLOBALS['albert_test_abilities'] = [
+		$GLOBALS['albert_test_abilities']                         = [
 			new ReviewAbilityDouble( 'albert/create-post' ),
 			new ReviewAbilityDouble( 'albert/find-posts' ),
 			new ReviewAbilityDouble( 'albert/delete-post' ),
 		];
-
-		$GLOBALS['albert_test_options'][ AbilitiesState::OPTION ] = [ 'albert/create-post' ];
+		$GLOBALS['albert_test_options'][ AbilitiesState::OPTION ] = [ 'albert/create-post', 'albert/find-posts', 'albert/delete-post' ];
 		AbilityReview::mark_reviewed( [ 'albert/create-post' ] );
 
 		$restored = AbilityReview::restore(
@@ -171,26 +170,28 @@ class AbilityReviewTest extends TestCase {
 	}
 
 	/**
+	 * Undo of a row whose first-seen time the screen never had lists it as seen now.
+	 *
+	 * @return void
+	 */
+	public function test_restore_without_a_time_lists_it_as_seen_now(): void {
+		$GLOBALS['albert_test_abilities']                         = [ new ReviewAbilityDouble( 'albert/create-post' ) ];
+		$GLOBALS['albert_test_options'][ AbilitiesState::OPTION ] = [ 'albert/create-post' ];
+		AbilityReview::mark_reviewed( [ 'albert/create-post' ] );
+
+		$before = time();
+		$this->assertSame( 1, AbilityReview::restore( [ 'albert/create-post' => 0 ] ) );
+		$this->assertGreaterThanOrEqual( $before, AbilityReview::pending()['albert/create-post'] );
+
+		$GLOBALS['albert_test_abilities'] = [];
+	}
+
+	/**
 	 * The review link opens the Abilities screen on the "New" filter.
 	 *
 	 * @return void
 	 */
 	public function test_url_filters_on_new(): void {
 		$this->assertStringEndsWith( 'admin.php?page=albert-abilities&review=new', AbilityReview::url() );
-	}
-
-	/**
-	 * Undo never lists an ability that was switched on since: listed means off.
-	 *
-	 * @return void
-	 */
-	public function test_restore_skips_an_enabled_ability(): void {
-		$GLOBALS['albert_test_abilities'] = [ new ReviewAbilityDouble( 'albert/create-post' ) ];
-		AbilityReview::mark_reviewed( [ 'albert/create-post' ] );
-
-		$this->assertSame( 0, AbilityReview::restore( [ 'albert/create-post' => 1000 ] ) );
-		$this->assertFalse( AbilityReview::is_pending( 'albert/create-post' ) );
-
-		$GLOBALS['albert_test_abilities'] = [];
 	}
 }

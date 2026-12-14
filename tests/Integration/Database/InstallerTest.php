@@ -344,7 +344,8 @@ class InstallerTest extends TestCase {
 
 	/**
 	 * Upgrading from before 1.7.0 keeps every unlapsed per-user dismissal,
-	 * the latest per id, for the site-wide store, and drops the user meta.
+	 * the latest per id, for the site-wide store, and drops the user meta
+	 * except on multisite.
 	 *
 	 * @return void
 	 */
@@ -380,14 +381,16 @@ class InstallerTest extends TestCase {
 				'skills-unreachable' => $now - 5 * DAY_IN_SECONDS,
 				'add-on-thing'       => $now - DAY_IN_SECONDS,
 			],
-			get_option( 'albert_ignored_attention_legacy' )
+			get_option( 'albert_dismissed_attention_legacy' )
 		);
 
+		// On multisite the meta is shared with sites that have not upgraded yet.
 		foreach ( [ $one, $two, $three ] as $user_id ) {
-			$this->assertSame( '', get_user_meta( $user_id, 'albert_dismissed_attention', true ) );
+			$this->assertSame( is_multisite(), get_user_meta( $user_id, 'albert_dismissed_attention', true ) !== '' );
 		}
 
-		delete_option( 'albert_ignored_attention_legacy' );
+		delete_option( 'albert_dismissed_attention_legacy' );
+		delete_metadata( 'user', 0, 'albert_dismissed_attention', '', true );
 	}
 
 	/**

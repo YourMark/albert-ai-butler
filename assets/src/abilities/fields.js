@@ -16,6 +16,7 @@ import { moreVertical } from '@wordpress/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { OPERATION_LABELS, operationTitle } from './constants';
 import { SINGLE_SELECT } from '../shared/ToolbarControls';
+import { reviewValue, statusValue } from './keepInView';
 
 const OPERATION_ELEMENTS = [
 	{ value: 'read', label: OPERATION_LABELS.read },
@@ -348,9 +349,9 @@ export function getFields( { categories, sources, onToggle, onMarkReviewed } ) {
 			render: ( { item } ) => item.sourceLabel,
 		},
 		// The list the summary line opens, such as "New, to review". `isAny`
-		// on an array, so a row can be in more than one list. A row switched
-		// on or off on this page load stays in the "New" list until the page
-		// reloads; one marked as reviewed leaves it.
+		// on an array, so a row can be in more than one list. A kept row (see
+		// keepInView.js) stays in it until the list changes; one marked as
+		// reviewed leaves it.
 		{
 			id: 'review',
 			label: __( 'List', 'albert-ai-butler' ),
@@ -363,8 +364,7 @@ export function getFields( { categories, sources, onToggle, onMarkReviewed } ) {
 				},
 			],
 			filterBy: { operators: [ 'isAny' ] },
-			getValue: ( { item } ) =>
-				item.filterAs?.isNew ?? item.isNew ? [ 'new' ] : [],
+			getValue: ( { item } ) => reviewValue( item.filterAs ?? item ),
 		},
 		{
 			id: 'lastUsed',
@@ -376,13 +376,14 @@ export function getFields( { categories, sources, onToggle, onMarkReviewed } ) {
 		},
 		{
 			id: 'status',
-			label: __( 'Enabled', 'albert-ai-butler' ),
+			// "Status" names the filter, as in "Status: Disabled"; the column says what the switch is.
+			label: __( 'Status', 'albert-ai-butler' ),
+			header: __( 'Enabled', 'albert-ai-butler' ),
 			enableHiding: false,
 			elements: STATUS_ELEMENTS,
 			filterBy: SINGLE_SELECT,
-			// Filters and sorts on the state at page load once a row was switched here.
-			getValue: ( { item } ) =>
-				item.filterAs?.enabled ?? item.enabled ? 'enabled' : 'disabled',
+			// A kept row (see keepInView.js) filters and sorts on its state from before the switch.
+			getValue: ( { item } ) => statusValue( item.filterAs ?? item ),
 			render: ( { item } ) => (
 				<EnabledToggle item={ item } onToggle={ onToggle } />
 			),
