@@ -36,6 +36,46 @@ export function setAbilityEnabled( id, enabled ) {
 }
 
 /**
+ * Take abilities off the review list, leaving them switched off.
+ *
+ * @param {string[]} ids Ability ids.
+ * @return {Promise<Object>} { reviewed }.
+ */
+export function markAbilitiesReviewed( ids ) {
+	return apiFetch( {
+		path: `${ BASE }/reviewed`,
+		method: 'POST',
+		data: { ids },
+	} );
+}
+
+/**
+ * Undo a review: put abilities back on the review list.
+ *
+ * @param {Object<string, number>} abilities Ability id => Unix time first seen.
+ * @return {Promise<Object>} { restored }.
+ */
+export function restoreUnreviewed( abilities ) {
+	return apiFetch( {
+		path: `${ BASE }/unreviewed`,
+		method: 'POST',
+		data: { abilities },
+	} );
+}
+
+/**
+ * Hide the "new abilities" notice for this user until another ability arrives.
+ *
+ * @return {Promise<Object>} { dismissed }.
+ */
+export function dismissReviewNotice() {
+	return apiFetch( {
+		path: `${ BASE }/dismiss-review-notice`,
+		method: 'POST',
+	} );
+}
+
+/**
  * Enable or disable many abilities in one request.
  *
  * @param {string[]} ids     Ability ids.

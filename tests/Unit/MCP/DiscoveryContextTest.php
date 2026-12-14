@@ -118,6 +118,52 @@ class DiscoveryContextTest extends TestCase {
 	}
 
 	/**
+	 * An administrator is told about abilities awaiting review, with the link to them.
+	 *
+	 * @return void
+	 */
+	public function test_an_administrator_hears_about_abilities_to_review(): void {
+		$GLOBALS['albert_test_abilities']                             = [
+			new class() {
+				/**
+				 * Ability id.
+				 *
+				 * @return string
+				 */
+				public function get_name(): string {
+					return 'albert/create-post';
+				}
+
+				/**
+				 * Ability meta.
+				 *
+				 * @return array<string, mixed>
+				 */
+				public function get_meta(): array {
+					return [ 'annotations' => [ 'readonly' => false ] ];
+				}
+			},
+		];
+		$GLOBALS['albert_test_options']['albert_abilities_to_review'] = [
+			'albert/create-post' => 1000,
+			'albert/gone'        => 2000,
+		];
+
+		try {
+			$notice = $this->add_context( [ 'abilities' => [] ], [], 'mcp-adapter/discover-abilities' )['notice'] ?? '';
+			$this->assertStringContainsString( 'found 1 new ability', $notice );
+			$this->assertStringContainsString( 'page=albert-abilities&review=new', $notice );
+
+			$GLOBALS['albert_test_caps'] = [ 'edit_posts' ];
+			$notice                      = $this->add_context( [ 'abilities' => [] ], [], 'mcp-adapter/discover-abilities' )['notice'] ?? '';
+			$this->assertStringNotContainsString( 'new ability', $notice );
+		} finally {
+			unset( $GLOBALS['albert_test_caps'], $GLOBALS['albert_test_options']['albert_abilities_to_review'] );
+			$GLOBALS['albert_test_abilities'] = [];
+		}
+	}
+
+	/**
 	 * Both the raw ability id and the MCP-sanitised tool name are recognised.
 	 *
 	 * The adapter reports one spelling on some paths and the other elsewhere, so
