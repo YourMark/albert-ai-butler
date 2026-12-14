@@ -609,7 +609,10 @@ export default function AbilitiesApp() {
 						fetchAbilities()
 							.then( ( payload ) =>
 								setItems( ( prev ) =>
-									refreshDeprecations( prev, payload.abilities )
+									refreshDeprecations(
+										prev,
+										payload.abilities
+									)
 								)
 							)
 							.catch( () => {} );

@@ -121,8 +121,8 @@
 	min-width: 0;
 }
 
-/* Switch and the review kebab, against the row's end like a table's own actions.
-   They wrap rather than scroll the page on a narrow screen. */
+/* Switch and the review kebab, against the row's end like a table's own
+   actions. They wrap rather than scroll the page on a narrow screen. */
 .albert-row-actions {
 	display: flex;
 	flex-wrap: wrap;
