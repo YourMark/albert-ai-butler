@@ -322,7 +322,7 @@ Your assistant learns how you work: write your own skills, let it look at an ima
 **Security**
 
 * Personal details only show to people who may edit that person: the login, email, first and last name, role and registration date in View User and Find Users, and the address and phone number too in View Customer and Find Customers on a WooCommerce store. Before, the assistant of a shop manager, or of a site administrator on a network, could look up an administrator. The display name, which your site shows under what someone writes, stays. Your own details still show, and so do buyers who do not work on the site.
-* Someone who cannot edit posts or pages gets their content as your site shows it, not as it is stored. The stored text can hold what a membership plugin or a shortcode keeps from visitors.
+* Someone who does not work on the site, such as a customer you let connect, gets posts and pages as your site shows them, not as they are stored. The stored text can hold what a membership plugin or a shortcode keeps from visitors.
 * Searching customers on a WooCommerce store follows your privacy setting like searching users does: part of an email address no longer finds anyone on Balanced or Strict.
 
 **Developer**
@@ -332,7 +332,7 @@ The full list, with every new hook and field, is in [README.md on GitHub](https:
 * `KeyManager::get_private_key()` and `get_public_key()` throw `KeyGenerationFailed` when the keys cannot be created, instead of returning an empty string.
 * `albert/connections/allowed_user_capability` defaults to `''` (every user) instead of `edit_posts`. Return `edit_posts` to keep the 1.6.0 behaviour.
 * For a user the caller may not edit, `albert/view-user` and `albert/find-users` return the login, email, names, roles and registration date empty. `albert/woo-view-customer` returns `customer_permission_denied` for someone who works on the site.
-* For a user who cannot edit posts or pages, the post and page abilities return the rendered content, not the stored markup.
+* For a user who does not work on the site, such as a customer, the post and page abilities return the rendered content, not the stored markup.
 * Validation errors use WordPress's own codes: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it.
 * Deprecated from WordPress 7.2: `albert/view-user`, `albert/find-users`, `albert/find-posts`, `albert/find-pages`, `albert/view-post` and `albert/view-page`. They keep working; no removal date is set. Hooks on these ids do not fire for calls made through `core/users-query` or `core/content-query`.
 * Deprecated: `albert/skills/files` (use `albert/skills/registry`), `ClaudeDesktopBundle::BRIDGE_VERSION`, `Attention::dismiss()`, `Attention::is_dismissible()`, `Attention::DISMISSED_META`, `Attention::DISMISS_ACTION`, `Dashboard::handle_dismiss_attention()`, `AbilitiesManager::render_new_abilities_notice()` and `AdapterNudge::render_screen_notice()`.

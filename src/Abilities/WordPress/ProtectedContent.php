@@ -12,6 +12,7 @@ namespace Albert\Abilities\WordPress;
 defined( 'ABSPATH' ) || exit;
 
 use Albert\Blocks\EditorMode;
+use Albert\Context\SiteContext;
 
 /**
  * Whether a post's content may be shown to the current user.
@@ -41,8 +42,7 @@ final class ProtectedContent {
 	/**
 	 * The post's content as the current user may have it.
 	 *
-	 * The stored markup for whoever can edit this kind of content. Anyone else,
-	 * such as a customer, gets what the site would show them: the stored text can
+	 * The stored markup for whoever works on the site. Anyone else, such as a customer, gets what the site would show them: the stored text can
 	 * hold what a shortcode, a block or a membership plugin keeps from a visitor.
 	 * Core's REST API gives a reader only the rendered content too.
 	 *
@@ -57,13 +57,23 @@ final class ProtectedContent {
 			return '';
 		}
 
-		$type = get_post_type_object( (string) $post->post_type );
+		return self::shows_stored( $post ) ? (string) $post->post_content : self::rendered( $post );
+	}
 
-		if ( ( $type && current_user_can( $type->cap->edit_posts ) ) || current_user_can( 'edit_post', (int) $post->ID ) ) {
-			return (string) $post->post_content;
-		}
-
-		return self::rendered( $post );
+	/**
+	 * Whether the current user may have the post's stored markup, or text taken from it.
+	 *
+	 * Wider than `edit_post`: whoever works on the site could read it in 1.6.0,
+	 * such as an author the pages they cannot edit.
+	 *
+	 * @param object $post The post (a WP_Post).
+	 * @phpstan-param object{ID: int} $post
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function shows_stored( object $post ): bool {
+		return SiteContext::for_editors() || current_user_can( 'edit_post', (int) $post->ID );
 	}
 
 	/**
@@ -111,7 +121,7 @@ final class ProtectedContent {
 	 * The editor signal, without revealing anything about withheld content.
 	 *
 	 * `has_blocks` is read from the content, so it is reported false when the
-	 * content itself is withheld.
+	 * content itself is withheld, or rendered for a reader.
 	 *
 	 * @param object $post The post (a WP_Post).
 	 * @phpstan-param object{ID: int, post_type: string, post_content: string, post_password?: string} $post
@@ -122,7 +132,7 @@ final class ProtectedContent {
 	public static function editor_signal( object $post ): array {
 		$signal = EditorMode::signal( $post );
 
-		if ( self::is_withheld( $post ) ) {
+		if ( self::is_withheld( $post ) || ! self::shows_stored( $post ) ) {
 			$signal['has_blocks'] = false;
 		}
 

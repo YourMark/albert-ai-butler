@@ -12,6 +12,7 @@ use Albert\Abilities\WordPress\Pages\ViewPage;
 use Albert\Abilities\WordPress\Posts\FindPosts;
 use Albert\Abilities\WordPress\Posts\ViewPost;
 use Albert\MCP\CoreExtensions\ContentQueryFields;
+use Albert\Media\MediaUsage;
 use Albert\Tests\TestCase;
 
 /**
@@ -91,10 +92,38 @@ class ReaderContentTest extends TestCase {
 			}
 		}
 
-		wp_set_current_user( $owner );
-		foreach ( $all() as $index => $result ) {
-			$this->assertStringContainsString( 'Members only', (string) wp_json_encode( $result ), "Result {$index}" );
+		// An author cannot edit that page, but works on the site and could read it in 1.6.0.
+		foreach ( [ $owner, self::factory()->user->create( [ 'role' => 'author' ] ) ] as $staff ) {
+			wp_set_current_user( $staff );
+			foreach ( $all() as $index => $result ) {
+				$json = (string) wp_json_encode( $result );
+				$this->assertStringContainsString( 'Members only', $json, "Result {$index}" );
+				$this->assertStringContainsString( 'wp:paragraph', $json, "Result {$index}" );
+			}
 		}
+	}
+
+	/**
+	 * Where an image is used quotes stored text, so someone who may only upload files does not get it.
+	 *
+	 * @return void
+	 */
+	public function test_media_usage_quotes_nothing_to_someone_who_only_uploads(): void {
+		$image = self::factory()->attachment->create( [ 'post_mime_type' => 'image/jpeg' ] );
+		self::factory()->post->create(
+			[
+				'post_author'  => self::factory()->user->create( [ 'role' => 'editor' ] ),
+				'post_content' => "<!-- wp:paragraph --><p>Text beside it</p><!-- /wp:paragraph -->\n<!-- wp:image {\"id\":{$image}} -->\n<figure class=\"wp-block-image\"><img src=\"x.jpg\" alt=\"A\" class=\"wp-image-{$image}\"/></figure>\n<!-- /wp:image -->",
+			]
+		);
+
+		$customer = self::factory()->user->create( [ 'role' => 'subscriber' ] );
+		get_userdata( $customer )->add_cap( 'upload_files' );
+		wp_set_current_user( $customer );
+		$this->assertStringNotContainsString( 'Text beside it', (string) wp_json_encode( MediaUsage::of( $image ) ) );
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'author' ] ) );
+		$this->assertStringContainsString( 'Text beside it', (string) wp_json_encode( MediaUsage::of( $image ) ) );
 	}
 
 	/**

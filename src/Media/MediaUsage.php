@@ -11,6 +11,7 @@ namespace Albert\Media;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Abilities\WordPress\ProtectedContent;
 use Albert\Blocks\BlockReader;
 use Albert\Blocks\BlockTreeEditor;
 use WP_Post;
@@ -761,7 +762,7 @@ class MediaUsage {
 	}
 
 	/**
-	 * The posts the current user may read, skipping password-protected ones they cannot edit.
+	 * The posts whose stored content the current user may read, skipping password-protected ones they cannot edit.
 	 *
 	 * @param array<int, mixed> $ids Post ids.
 	 *
@@ -777,6 +778,10 @@ class MediaUsage {
 			}
 			// read_post allows a password-protected post without the password.
 			if ( $post->post_password !== '' && ! current_user_can( 'edit_post', $post->ID ) ) {
+				continue;
+			}
+			// A placement quotes the stored text around the image.
+			if ( ! ProtectedContent::shows_stored( $post ) ) {
 				continue;
 			}
 			$posts[] = $post;

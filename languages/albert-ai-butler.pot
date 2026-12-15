@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-15T22:32:03+00:00\n"
+"POT-Creation-Date: 2026-12-15T22:38:37+00:00\n"
 "Project-Id-Version: Albert - The AI Butler 1.7.0-beta1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/albert-ai-butler\n"
 "X-Domain: albert-ai-butler\n"
@@ -5338,11 +5338,11 @@ msgstr ""
 msgid "This file type is not accepted."
 msgstr ""
 
-#: src/Media/MediaUsage.php:114
+#: src/Media/MediaUsage.php:115
 msgid "The filter must return an array of places; Albert's own places are used instead."
 msgstr ""
 
-#: src/Media/MediaUsage.php:544
+#: src/Media/MediaUsage.php:545
 msgid "Each place an add-on adds or changes needs a \"kind\" and a \"note\"; places without them were left out."
 msgstr ""
 

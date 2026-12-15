@@ -257,12 +257,12 @@ Your assistant learns how you work: write your own skills, let it look at an ima
 **Security**
 
 - Personal details only show to people who may edit that person: the login, email, first and last name, role and registration date in View User and Find Users, and the address and phone number too in View Customer and Find Customers on a WooCommerce store. Before, the assistant of a shop manager, or of a site administrator on a network, could look up an administrator. The display name, which your site shows under what someone writes, stays. Your own details still show, and so do buyers who do not work on the site.
-- Someone who cannot edit posts or pages gets their content as your site shows it, not as it is stored. The stored text can hold what a membership plugin or a shortcode keeps from visitors.
+- Someone who does not work on the site, such as a customer you let connect, gets posts and pages as your site shows them, not as they are stored. The stored text can hold what a membership plugin or a shortcode keeps from visitors.
 - Searching customers on a WooCommerce store follows your privacy setting like searching users does: part of an email address no longer finds anyone on Balanced or Strict.
 
 **Developer**
 
-- For a user who can edit neither the post type nor the post, `albert/view-post`, `albert/view-page`, `albert/find-posts`, `albert/find-pages` and the content `include` adds to `core/content-query` hold the content through `the_content`, not the stored markup (`ProtectedContent::for_reader()`).
+- For a user who does not work on the site (`SiteContext::for_editors()`) and cannot edit the post, `albert/view-post`, `albert/view-page`, `albert/find-posts`, `albert/find-pages` and the content `include` adds to `core/content-query` hold the content through `the_content`, not the stored markup (`ProtectedContent::for_reader()`).
 - `KeyManager::get_private_key()` and `get_public_key()` throw `Albert\OAuth\Server\KeyGenerationFailed` when the keys cannot be created, instead of returning an empty string. Albert's own callers catch it. Code that calls them directly should catch it too.
 - Restoring a revision says up front what comes back (the title, content, excerpt and any fields the site keeps in revisions) and what stays as it is, so your assistant does not promise more.
 - `albert/safe_mode/held` passes the stored hold, a `PendingAction` or null, as a second argument. Listeners that take one argument are unaffected.
