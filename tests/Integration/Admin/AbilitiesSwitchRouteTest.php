@@ -508,6 +508,26 @@ class AbilitiesSwitchRouteTest extends TestCase {
 	}
 
 	/**
+	 * On a site that never saved its switches, a failed switch leaves them following the defaults.
+	 *
+	 * @return void
+	 */
+	public function test_a_listener_that_throws_leaves_unsaved_switches_unsaved(): void {
+		delete_option( AbilitiesState::OPTION );
+		delete_option( AbilitiesState::SAVED_OPTION );
+		add_action(
+			'albert/abilities/switched',
+			static function (): void {
+				throw new \RuntimeException( 'Copy failed.' );
+			}
+		);
+
+		$this->assertSame( 'switch_failed', $this->post( [ 'from' => 'albert/view-user' ] )->get_data()['code'] );
+		$this->assertFalse( get_option( AbilitiesState::OPTION ) );
+		$this->assertFalse( get_option( AbilitiesState::SAVED_OPTION ) );
+	}
+
+	/**
 	 * An unticked skill is not linked.
 	 *
 	 * @return void

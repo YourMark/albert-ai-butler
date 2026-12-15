@@ -223,7 +223,12 @@ beforeEach( () => {
 	root = createRoot( container );
 } );
 
-afterEach( () => {
+afterEach( async () => {
+	// Focus moves one or two frames later; let it, or it lands in the next test.
+	await act( async () => {
+		await new Promise( window.requestAnimationFrame );
+		await new Promise( window.requestAnimationFrame );
+	} );
 	act( () => root.unmount() );
 	container.remove();
 } );
@@ -568,6 +573,24 @@ test( 'what did not carry over is named, and Undo stays', async () => {
 	expect(
 		button( 'Undo', container.querySelector( '.snackbar' ) )
 	).toBeTruthy();
+	await act( () => new Promise( window.requestAnimationFrame ) );
+	expect( document.activeElement.textContent ).toContain(
+		'did not carry over'
+	);
+
+	await act( async () =>
+		button( 'Undo', container.querySelector( '.snackbar' ) ).click()
+	);
+	expect( container.textContent ).not.toContain( 'did not carry over' );
+} );
+
+test( 'a switch whose offer fails to load leaves focus on the reason', async () => {
+	await load();
+	fetchSwitchOffer.mockRejectedValueOnce( new Error( 'No offer.' ) );
+	await openDialog();
+
+	expect( dialog() ).toBeNull();
+	expect( document.activeElement.textContent ).toContain( 'No offer.' );
 } );
 
 test( 'a switch that fails shows what the server has now', async () => {

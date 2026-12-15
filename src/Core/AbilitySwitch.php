@@ -169,6 +169,8 @@ final class AbilitySwitch {
 		}
 
 		$disabled = AbilitiesState::disabled();
+		$stored   = get_option( AbilitiesState::OPTION, null );
+		$saved    = get_option( AbilitiesState::SAVED_OPTION );
 		$pending  = array_intersect_key( AbilityReview::pending(), array_flip( [ $group['to'], ...$group['from'] ] ) );
 
 		// Saving the toggles is what outranks a default-off replacement (CoreAbilityOverlap::off_by_default()).
@@ -187,8 +189,20 @@ final class AbilitySwitch {
 			do_action( 'albert/abilities/switched', $group['from'], $group['to'], $chosen );
 		} catch ( \Throwable $error ) {
 			// Rules may be missing on the replacement, so it must not stay on.
-			update_option( AbilitiesState::OPTION, $disabled );
+			if ( $stored === null ) {
+				delete_option( AbilitiesState::OPTION );
+			} else {
+				update_option( AbilitiesState::OPTION, $stored );
+			}
+			// Never saved before: the switches go back to following the defaults.
+			if ( ! $saved ) {
+				delete_option( AbilitiesState::SAVED_OPTION );
+			}
 			AbilityReview::restore( $pending );
+
+			error_log( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- intentional error trail for addon authors.
+				sprintf( '[Albert Switch] a listener of albert/abilities/switched threw %s: %s', $error::class, $error->getMessage() )
+			);
 
 			return new WP_Error(
 				'switch_failed',

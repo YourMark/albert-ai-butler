@@ -732,11 +732,7 @@ export default function AbilitiesApp() {
 				setSwitchFrom( null );
 				setError( err.message || String( err ) );
 				fetchAbilities()
-					.then( ( payload ) => {
-						setItems( payload.abilities );
-						// The reload may take away the button that had focus.
-						focusItem( item.id );
-					} )
+					.then( ( payload ) => setItems( payload.abilities ) )
 					.catch( () => {} );
 			} );
 	}, [] );
@@ -798,6 +794,8 @@ export default function AbilitiesApp() {
 					closeSwitch();
 					setPanelCloseRequest( ( count ) => count + 1 );
 					const revert = () => {
+						// What did not carry over no longer matters.
+						setError( null );
 						releaseFromView( before.map( ( row ) => row.id ) );
 						setItems( ( prev ) =>
 							prev.map( ( row ) => {
@@ -885,6 +883,8 @@ export default function AbilitiesApp() {
 								notCarried.join( '; ' )
 							)
 						);
+						// The banner takes focus.
+						return;
 					}
 					// The replacement's row, or where it is not listed, the row switched from.
 					window.requestAnimationFrame( () =>
