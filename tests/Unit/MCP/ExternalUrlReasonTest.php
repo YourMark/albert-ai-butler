@@ -100,7 +100,8 @@ class ExternalUrlReasonTest extends TestCase {
 	}
 
 	/**
-	 * The answer is kept, so the DNS lookup is not repeated on every load.
+	 * The answer is kept as a code, so the DNS lookup is not repeated on every
+	 * load and each reader gets the reason in their own language.
 	 *
 	 * @return void
 	 */
@@ -108,5 +109,6 @@ class ExternalUrlReasonTest extends TestCase {
 		Server::external_url_reason( 'http://10.0.0.5' );
 
 		$this->assertSame( [ 'albert_external_url_reason_' . md5( 'http://10.0.0.5' ) ], array_keys( $GLOBALS['albert_test_transients'] ) );
+		$this->assertSame( [ 'private' ], array_values( $GLOBALS['albert_test_transients'] ) );
 	}
 }

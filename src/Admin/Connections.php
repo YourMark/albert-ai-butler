@@ -1010,8 +1010,8 @@ class Connections implements Hookable {
 	 * The same in every state. Moving it below the lists once something is
 	 * connected made the screen rearrange itself between visits.
 	 *
-	 * @param string                                              $endpoint       The MCP endpoint URL.
-	 * @param array{state: string, value: string, reason: string} $external_state External-URL filter state.
+	 * @param string                              $endpoint       The MCP endpoint URL.
+	 * @param array{state: string, value: string} $external_state External-URL filter state.
 	 *
 	 * @return void
 	 * @since 1.5.0
@@ -1089,7 +1089,7 @@ class Connections implements Hookable {
 	 * because it answers "why does the address above not match this site's own
 	 * web address" and nothing else on this screen does.
 	 *
-	 * @param array{state: string, value: string, reason: string} $external_state External-URL filter state.
+	 * @param array{state: string, value: string} $external_state External-URL filter state.
 	 *
 	 * @return void
 	 * @since 1.4.0
@@ -1124,7 +1124,7 @@ class Connections implements Hookable {
 	/**
 	 * The hint shown when the external-URL filter returns something unusable.
 	 *
-	 * @param array{state: string, value: string, reason: string} $state Filter state.
+	 * @param array{state: string, value: string} $state Filter state.
 	 *
 	 * @return void
 	 * @since 1.4.0
@@ -1147,7 +1147,7 @@ class Connections implements Hookable {
 						'<code>',
 						'</code>',
 						esc_html( (string) $state['value'] ),
-						esc_html( (string) $state['reason'] )
+						esc_html( McpServer::external_url_reason( $state['value'] ) )
 					);
 					?>
 				</p>

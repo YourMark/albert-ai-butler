@@ -922,7 +922,7 @@ class Dashboard implements Hookable {
 						esc_html__( 'The %1$salbert/mcp/external_url%2$s filter returned an address Albert can\'t use: %3$s. This is your site\'s own address instead.', 'albert-ai-butler' ),
 						'<code>',
 						'</code>',
-						esc_html( $override['reason'] )
+						esc_html( McpServer::external_url_reason( $override['value'] ) )
 					);
 				} else {
 					printf(
