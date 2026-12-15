@@ -286,7 +286,7 @@ class PhaseOutTest extends TestCase {
 	}
 
 	/**
-	 * Before WordPress 7.2 it is announced to the owner with what brings the replacement, and the assistant hears nothing; on 7.2 without core's query nothing is deprecated.
+	 * Without core's query, as before WordPress 7.2, nothing is deprecated and the assistant hears nothing.
 	 *
 	 * @dataProvider abilities
 	 *
@@ -294,7 +294,7 @@ class PhaseOutTest extends TestCase {
 	 *
 	 * @return void
 	 */
-	public function test_says_what_brings_the_replacement_before_core_has_it( string $id ): void {
+	public function test_nothing_is_deprecated_before_core_has_the_replacement( string $id ): void {
 		foreach ( [ 'core/users-query', 'core/content-query' ] as $core ) {
 			if ( wp_has_ability( $core ) ) {
 				wp_unregister_ability( $core );
@@ -302,15 +302,7 @@ class PhaseOutTest extends TestCase {
 		}
 		$this->register_albert( $id );
 
-		if ( is_wp_version_compatible( '7.2' ) ) {
-			$this->assertNull( Deprecations::get( $id ) );
-			return;
-		}
-
-		$deprecation = Deprecations::get( $id );
-		$this->assertNotNull( $deprecation );
-		$this->assertSame( Deprecation::UPCOMING, $deprecation->state() );
-		$this->assertStringContainsString( 'Once the site runs WordPress 7.2 or later', Deprecations::owner_message( $deprecation ) );
+		$this->assertNull( Deprecations::get( $id ) );
 		$this->assertStringNotContainsString( 'Deprecated', $this->described( $id ) );
 		ConnectionContext::set( 'client-71' );
 		$this->assertArrayNotHasKey( 'notice', $this->call( $id ) );

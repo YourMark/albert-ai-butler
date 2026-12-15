@@ -1008,19 +1008,6 @@ if ( ! class_exists( 'WP_Rewrite' ) ) {
 	}
 }
 
-if ( ! function_exists( 'is_wp_version_compatible' ) ) {
-	/**
-	 * Stub is_wp_version_compatible that compares with $GLOBALS['albert_test_wp_version'] (default 7.1).
-	 *
-	 * @param string $required The version required.
-	 *
-	 * @return bool
-	 */
-	function is_wp_version_compatible( $required ): bool {
-		return version_compare( (string) ( $GLOBALS['albert_test_wp_version'] ?? '7.1' ), (string) $required, '>=' );
-	}
-}
-
 if ( ! function_exists( 'wp_http_validate_url' ) ) {
 	/**
 	 * Stub of core's validator, for an address that is an IPv4 literal only:

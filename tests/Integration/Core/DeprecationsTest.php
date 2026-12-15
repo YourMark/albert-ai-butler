@@ -91,53 +91,22 @@ class DeprecationsTest extends TestCase {
 	}
 
 	/**
-	 * Without core's user query, as before WordPress 7.2, it is announced and says what brings the replacement.
+	 * Without core's user query, as before WordPress 7.2, nothing is deprecated: there is nothing to move to.
 	 *
 	 * @return void
 	 */
-	public function test_says_what_brings_the_replacement_before_core_has_it(): void {
+	public function test_nothing_is_deprecated_before_core_has_the_replacement(): void {
 		$this->remove_core();
 
-		if ( is_wp_version_compatible( '7.2' ) ) {
-			$this->assertNull( Deprecations::get( 'albert/view-user' ), 'On 7.2 without core\'s query nothing is deprecated.' );
-			return;
-		}
+		$this->assertNull( Deprecations::get( 'albert/view-user' ) );
+		$this->assertArrayNotHasKey( 'albert/view-user', Deprecations::active( true ) );
+		$row = AbilitiesPayload::row( 'albert/view-user' );
+		$this->assertNotContains( 'deprecated', array_column( $row['badges'], 'id' ) );
+		$this->assertNull( $row['deprecated'] );
 
-		$deprecation = Deprecations::get( 'albert/view-user' );
-		$this->assertNotNull( $deprecation );
-		$this->assertSame( Deprecation::UPCOMING, $deprecation->state() );
-
-		$this->assertSame( 'deprecated', AbilitiesPayload::row( 'albert/view-user' )['badges'][0]['id'] );
-		$this->assertStringContainsString( 'WordPress 7.2', AbilitiesPayload::row( 'albert/view-user' )['deprecated']['message'] );
-		$this->only_view_user();
-		$this->assertSame( '1 ability is deprecated', $this->warning()['title'] );
-		$this->assertSame( 'It keeps working, and will be removed in a future release. WordPress 7.2 will have a replacement for it.', $this->warning()['detail'] );
-
-		// The assistant hears nothing: there is nothing to switch to yet.
 		$this->assertStringNotContainsString( 'Deprecated', $this->described( 'albert/view-user' ) );
 		ConnectionContext::set( 'client-1' );
 		$this->assertArrayNotHasKey( 'notice', $this->call() );
-	}
-
-	/**
-	 * Without core's query, the site's opt-out, which a WordPress update does not lift, gets the plain message.
-	 *
-	 * @return void
-	 */
-	public function test_promises_nothing_the_opt_out_would_break(): void {
-		add_filter( 'albert/core_overlap/prefer_core', '__return_false' );
-		$this->remove_core();
-
-		if ( is_wp_version_compatible( '7.2' ) ) {
-			$this->assertNull( Deprecations::get( 'albert/view-user' ), 'On 7.2 without core\'s query nothing is deprecated.' );
-			return;
-		}
-
-		$deprecation = Deprecations::get( 'albert/view-user' );
-		$this->assertNotNull( $deprecation );
-		$this->assertSame( Deprecation::NONE, $deprecation->state() );
-		$this->assertSame( 'It keeps working, and will be removed in a future release.', Deprecations::owner_message( $deprecation ) );
-		$this->assertStringNotContainsString( 'WordPress 7.2', $this->warning()['detail'] );
 	}
 
 	/**

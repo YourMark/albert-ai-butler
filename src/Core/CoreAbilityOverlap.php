@@ -155,7 +155,7 @@ class CoreAbilityOverlap {
 			replacement: self::PHASED_OUT[ $albert_id ]['core'] ?? '',
 			since: '1.7.0',
 			condition: static fn(): bool => self::would_prefer_core( $albert_id ),
-			wordpress: '7.2',
+			announce_blocked: true,
 			extended: true,
 			covers: static fn(): bool => self::phase_out_covers( $albert_id ),
 			per_user: ( self::PHASED_OUT[ $albert_id ]['type'] ?? null ) === null,

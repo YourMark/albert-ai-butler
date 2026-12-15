@@ -65,7 +65,7 @@ class ViewUser extends BaseAbility {
 			replacement: 'core/users-query',
 			since: '1.7.0',
 			condition: static fn(): bool => CoreAbilityOverlap::would_prefer_core( 'albert/view-user' ),
-			wordpress: '7.2',
+			announce_blocked: true,
 			covers: static fn(): bool => CoreAbilityOverlap::phase_out_covers( 'albert/view-user' ),
 			per_user: true,
 			ready: static fn(): bool => ! CoreAbilityOverlap::premium_rules_stay_behind( 'albert/view-user' )

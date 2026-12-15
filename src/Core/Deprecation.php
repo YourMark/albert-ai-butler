@@ -16,13 +16,13 @@ use Closure;
 /**
  * Which ability replaces a deprecated one, since when, and where.
  *
- * Nothing is deprecated where `$covers` does not hold. Without `$wordpress`
- * it applies where the replacement is registered and the condition holds,
- * switched on or not, so the owner can switch to it; with it (such as "7.2")
- * it is also announced before that WordPress version, and on that version
- * wherever the replacement is registered, blocked or not. Either way the
- * assistant is pointed to the replacement only once it is on ({@see self::steers()}). Removal is never scheduled here:
- * the changelog announces it a minor release ahead.
+ * Nothing is deprecated where the replacement is not registered, as before the
+ * WordPress version that brings it, or where `$covers` does not hold. Otherwise
+ * it applies where the condition holds, switched on or not, so the owner can
+ * switch to it; with `$announce_blocked` also where the condition does not.
+ * The assistant is pointed to the replacement only once it is on
+ * ({@see self::steers()}). Removal is never scheduled here: the changelog
+ * announces it a minor release ahead.
  *
  * @since 1.7.0
  */
@@ -45,15 +45,7 @@ final class Deprecation {
 	public const SWITCH_ON = 'switch_on';
 
 	/**
-	 * The replacement comes with a WordPress update.
-	 *
-	 * @since 1.7.0
-	 * @var string
-	 */
-	public const UPCOMING = 'upcoming';
-
-	/**
-	 * Announced, with nothing to point to.
+	 * Nothing to point to.
 	 *
 	 * @since 1.7.0
 	 * @var string
@@ -87,14 +79,14 @@ final class Deprecation {
 	/**
 	 * Declare a deprecation.
 	 *
-	 * @param string        $replacement The ability to use instead.
-	 * @param string        $since       The Albert version that deprecated it.
-	 * @param callable|null $condition   Whether to steer to the replacement here, apart from it being registered and switched on.
-	 * @param string|null   $wordpress   The WordPress version that brings the replacement, such as "7.2"; set it to announce the deprecation before then.
-	 * @param bool          $extended    Whether the replacement does the job only as Albert's MCP connection extends it.
-	 * @param callable|null $covers      Whether the replacement does the job here; where not, nothing is deprecated.
-	 * @param bool          $per_user    Whether `$covers` depends on the current user, so a judgement for the whole site leaves it out.
-	 * @param callable|null $ready       Whether the replacement, switched on, can take this ability's place yet; while not, the owner is asked to switch, as when it is off.
+	 * @param string        $replacement      The ability to use instead.
+	 * @param string        $since            The Albert version that deprecated it.
+	 * @param callable|null $condition        Whether to steer to the replacement here, apart from it being registered and switched on.
+	 * @param bool          $announce_blocked Whether to tell the owner even where `$condition` does not hold.
+	 * @param bool          $extended         Whether the replacement does the job only as Albert's MCP connection extends it.
+	 * @param callable|null $covers           Whether the replacement does the job here; where not, nothing is deprecated.
+	 * @param bool          $per_user         Whether `$covers` depends on the current user, so a judgement for the whole site leaves it out.
+	 * @param callable|null $ready            Whether the replacement, switched on, can take this ability's place yet; while not, the owner is asked to switch, as when it is off.
 	 *
 	 * @since 1.7.0
 	 */
@@ -102,7 +94,7 @@ final class Deprecation {
 		public readonly string $replacement,
 		public readonly string $since,
 		?callable $condition = null,
-		public readonly ?string $wordpress = null,
+		public readonly bool $announce_blocked = false,
 		public readonly bool $extended = false,
 		?callable $covers = null,
 		public readonly bool $per_user = false,
@@ -122,19 +114,11 @@ final class Deprecation {
 	 * @since 1.7.0
 	 */
 	public function applies( bool $site = false ): bool {
-		if ( ! $this->covers( $site ) ) {
-			return false;
-		}
-		if ( $this->wordpress === null ) {
-			return in_array( $this->state( $site ), [ self::USE, self::SWITCH_ON ], true );
-		}
-
-		// From that version on, a replacement the site does not have is no reason to phase anything out.
-		return $this->registered() || ! is_wp_version_compatible( $this->wordpress );
+		return $this->registered() && ( $this->announce_blocked ? $this->covers( $site ) : $this->holds( $site ) );
 	}
 
 	/**
-	 * Where this site stands: one of {@see self::USE}, {@see self::SWITCH_ON}, {@see self::UPCOMING} or {@see self::NONE}.
+	 * Where this site stands: one of {@see self::USE}, {@see self::SWITCH_ON} or {@see self::NONE}.
 	 *
 	 * @param bool $site Judge for the whole site: a `$covers` check that depends on the current user is skipped.
 	 *
@@ -142,14 +126,11 @@ final class Deprecation {
 	 * @since 1.7.0
 	 */
 	public function state( bool $site = false ): string {
-		if ( ! $this->holds( $site ) ) {
+		if ( ! $this->registered() || ! $this->holds( $site ) ) {
 			return self::NONE;
 		}
-		if ( $this->registered() ) {
-			return AbilitiesState::is_enabled( $this->replacement ) && $this->ready() ? self::USE : self::SWITCH_ON;
-		}
 
-		return $this->wordpress !== null && function_exists( 'wp_has_ability' ) && ! is_wp_version_compatible( $this->wordpress ) ? self::UPCOMING : self::NONE;
+		return AbilitiesState::is_enabled( $this->replacement ) && $this->ready() ? self::USE : self::SWITCH_ON;
 	}
 
 	/**

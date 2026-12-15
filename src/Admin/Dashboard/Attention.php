@@ -361,12 +361,6 @@ class Attention {
 			return $removal . ' ' . _n( 'WordPress has a replacement for it.', 'WordPress has replacements for them.', $count, 'albert-ai-butler' );
 		}
 
-		$versions = array_unique( array_map( static fn( Deprecation $deprecation ): string => (string) $deprecation->wordpress, $deprecations ) );
-		if ( $states === [ Deprecation::UPCOMING ] && count( $versions ) === 1 ) {
-			/* translators: %s: WordPress version, such as 7.2 */
-			return $removal . ' ' . sprintf( _n( 'WordPress %s will have a replacement for it.', 'WordPress %s will have replacements for them.', $count, 'albert-ai-butler' ), reset( $versions ) );
-		}
-
 		return $removal;
 	}
 

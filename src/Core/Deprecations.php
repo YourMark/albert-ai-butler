@@ -199,9 +199,6 @@ class Deprecations implements Hookable {
 				}
 				/* translators: %s: the ability to use instead */
 				return $removal . ' ' . sprintf( __( 'Switch on %s and use it instead.', 'albert-ai-butler' ), $name );
-			case Deprecation::UPCOMING:
-				/* translators: 1: WordPress version, such as 7.2, 2: the ability to use instead */
-				return $removal . ' ' . sprintf( __( 'Once the site runs WordPress %1$s or later, use %2$s instead.', 'albert-ai-butler' ), (string) $deprecation->wordpress, $name );
 			default:
 				return $removal;
 		}

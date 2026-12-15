@@ -58,7 +58,7 @@ class DeprecatedWarningTest extends TestCase {
 		add_filter(
 			'albert/abilities/deprecated',
 			static function ( array $deprecations ): array {
-				$deprecations['acme/old-thing'] = new Deprecation( 'acme/new-thing', '2.0.0', null, null, false, static fn(): bool => is_super_admin(), true );
+				$deprecations['acme/old-thing'] = new Deprecation( 'acme/new-thing', '2.0.0', null, false, false, static fn(): bool => is_super_admin(), true );
 				return $deprecations;
 			}
 		);
