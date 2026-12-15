@@ -16,6 +16,7 @@
 namespace Albert\Blocks;
 
 use Albert\Utilities\BlockConverter;
+use WP_HTML_Tag_Processor;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -600,6 +601,20 @@ class BlockSerializer {
 				$issues[] = $this->issue(
 					self::SEVERITY_ERROR,
 					"{$path}.attributes.{$attribute} differs from the block's 'html', where the editor reads it from. Make the change inside 'html', or leave 'html' out to build the block from its attributes."
+				);
+			}
+		}
+
+		// The flag alone changes nothing for a visitor: the alt text in `html` is still read out.
+		if ( ! empty( $attributes['isDecorative'] ) && $this->declares( $name, 'isDecorative' ) ) {
+			$image = new WP_HTML_Tag_Processor( $html );
+			$alt   = $image->next_tag( [ 'tag_name' => 'IMG' ] ) ? $image->get_attribute( 'alt' ) : null;
+			// A valueless `alt` is true here, and as empty as alt="".
+			if ( is_string( $alt ) && trim( $alt ) !== '' ) {
+				$differs  = true;
+				$issues[] = $this->issue(
+					self::SEVERITY_ERROR,
+					"{$path}.attributes.isDecorative is true, but the image in 'html' still has alt text. Use albert/update-image-alt, or in 'html' set alt=\"\" and role=\"none\" to make it decorative."
 				);
 			}
 		}

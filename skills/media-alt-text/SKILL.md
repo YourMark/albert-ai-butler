@@ -1,57 +1,39 @@
 ---
 name: media-alt-text
-description: How to set alt text for each place an image is used, which ability changes which placement, and what to do when you have not seen the image. Read this before setting alt text on any image.
+description: How to write alt text for each place an image is used, based on what the image does there, and what to do when you have not seen it. Read this before setting alt text on any image.
 metadata:
   version: "1"
   title: "Image descriptions"
   used_when: "When it adds or changes the description of an image."
-  abilities: "albert/update-media"
+  abilities: "albert/update-image-alt albert/update-media"
 ---
 
-# Alt text through Albert
+# Alt text, one place at a time
 
-Alt text is for people who cannot see the image. It depends on the place, not the file. The
-same photo can be decorative on the home page, carry information in an article and be the
-only label of a link in a menu. Write it per placement.
+Give each place its own alt text, never one text for all.
 
-## Start with where the image is used
+1. Call `albert/view-media` with `include_usage: true`. `used_in_more: true`: say there are more.
+2. For each place, the first that fits:
+   - A `link`: say where it leads.
+   - It tells something `heading`, `before`, `after` and `caption` do not: say that, in the
+     language of the page.
+   - Otherwise: `decorative: true`.
+3. Keep alt text that already does this. An empty alt may be on purpose even without
+   `decorative: true`.
+4. Save with `albert/update-image-alt`, the images of one post in one call.
 
-Call `albert/view-media` with `include_usage: true`. It then returns `used_in`: the places
-that show the file, at most 20. When
-`used_in_more` is true, not every placement is listed. Say so, and do not report the list as
-complete.
+- `kind: featured_image` or `gallery_shortcode`: these show the media library alt; set it with
+  `albert/update-media`. It is one text for all such places, so describe the image itself; step 2's
+  link and decorative rules do not apply. It changes no image already in a post.
+- Any other place with a `note` cannot be changed with `albert/update-image-alt`: tell the person
+  what the note says.
+- `shared: true`: the text shows in more than one place; write one that fits each.
+- `alt_applies_to`: one text goes to that many images. If they are different images, tell the
+  person to give the pattern's images different names.
+- `missing_alt_text` in `albert/find-media` checks only the media library: judge the places.
+- Many images: small batches. Say what changed per page; list what you left and why.
 
-Each placement has a `kind`:
+## If you have not seen the image
 
-- `block`: an image block, with its `path`, the `alt` there, `decorative`, whether it is a
-  `link`, its `caption`, the text `before` and `after` it and the nearest `heading`. Change
-  it with `albert/edit-post-block` or `albert/edit-page-block`: read the post first, send the
-  same block back at its `path` and change only `alt` (or `isDecorative`).
-- `classic`: an image in classic content, which has no block of its own. Change the `alt` of
-  its `<img>` (class `wp-image-<id>`) in the post content with `albert/update-post` or
-  `albert/update-page`, and leave the rest of the content as it was.
-- `featured_image`: themes show the media library alt text, so set that with
-  `albert/update-media`.
-
-A placement with `decorative: true` is already correct with an empty alt. Leave it. To make a
-block image decorative, set `isDecorative` on the block and leave `alt` empty.
-
-The alt text in a placement is what visitors get. The media library's alt text is only the
-default for new placements and for featured images. A placement in a template part or a
-theme cannot be edited from here: tell the person where it is.
-
-## You have probably not seen the image
-
-Unless the person shared the picture with you, you have only its file name, title, caption
-and the text around each placement. That is not enough to describe what it shows.
-
-- Say so before you write anything: "I can't see this image. From the page it looks like ...".
-- Ask the person what the image shows, or offer drafts marked as guesses for them to check.
-- Never invent details such as colours, people or text you cannot know.
-
-## Sweeps
-
-`albert/find-media` with `missing_alt_text` lists files whose library alt is empty. That
-includes decorative images, which are correct as they are, so check each placement before
-counting it as missing. Work in small batches, say what you changed per page, and list the
-images you left for the person because you could not tell what they show.
+Say you cannot see it. Ask what it shows, or offer drafts marked as guesses. Save only what the
+person confirmed. Never make up people, colours or text.
