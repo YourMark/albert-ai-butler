@@ -44,7 +44,7 @@ class UpdateMedia extends BaseAbility {
 	public function __construct() {
 		$this->id          = 'albert/update-media';
 		$this->label       = __( 'Update Media', 'albert-ai-butler' );
-		$this->description = __( 'Set the alt text, title, caption or description of a media file.', 'albert-ai-butler' );
+		$this->description = __( 'Set the title, caption, description or default alt text of a media file; for an image already in a post or page use albert/update-image-alt.', 'albert-ai-butler' );
 		$this->category    = 'content';
 		$this->group       = 'media';
 
@@ -59,8 +59,8 @@ class UpdateMedia extends BaseAbility {
 				'Send only the fields you want to change; an empty string clears one. Alt text describes what the '
 				. 'image shows for someone who cannot see it, in one short sentence, without "image of". Read the '
 				. 'current values with view-media first, and find images without alt text with find-media\'s '
-				. '`missing_alt_text`. An image block already in a post keeps its own `alt`; this changes the '
-				. 'library\'s, which new blocks start from.'
+				. '`missing_alt_text`. This alt text is what featured images show and new places start from. An image '
+				. 'already in a post keeps its own: change that with `albert/update-image-alt`.'
 			),
 		];
 
@@ -85,7 +85,7 @@ class UpdateMedia extends BaseAbility {
 				],
 				'alt_text'    => [
 					'type'        => 'string',
-					'description' => 'Alternative text for screen readers and search engines. Omit to leave unchanged.',
+					'description' => 'The default alt text: shown for a featured image, copied to new places. Omit to leave unchanged.',
 				],
 				'title'       => [
 					'type'        => 'string',

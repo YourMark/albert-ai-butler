@@ -185,16 +185,19 @@ Website: https://yourmark.nl
 - Albert's skills have a version number. When an update of Albert changes a skill whose text you edited, a warning says which skill and what changed, so you can keep your text or take Albert's. A skill you did not edit follows the update without a notification. A skill you edited says who edited it and when, and Compare shows your text beside Albert's with the differences marked.
 - Switch any skill on or off from the Skills list, and see a short reason when a skill cannot be used now. Each skill keeps a history of the versions you saved.
 - The Abilities screen shows the skills sent along with each ability, and lets you link or unlink your own skills there.
-- Skills reach your assistant right before it uses the abilities they are about: a short guide comes in full, a longer one, such as the menus and block editor guides, as a pointer to read it first.
+- Skills reach your assistant right before it uses the abilities they are about: a short guide comes in full, a longer one, such as the block editor guide, as a pointer to read it first.
 - **Native skills.** Assistants that support MCP skills, such as Claude Code, now list and load Albert's skills as their own. Every other assistant gets the same skills as before.
 - When a skill from your site contradicts a skill your assistant already has, it is told to do what you asked, or to ask you when the difference matters.
-- A skill on changing a live site safely: which deletes go to the trash and which are permanent, not working around a change held for approval, and never writing a masked value back.
-- A skill on alt text: set it for each place an image is used, with the right tool for each, and sweep the media library without inventing descriptions for images the assistant has not seen.
+- A skill's page shows which of its abilities are switched off or not on this site, so you see why a skill is not offered.
+- **Alt text for each place.** The same image can be decoration on one page, information on another and a link on a third. Your assistant now sees what surrounds the image in each place and gives each its own alt text, or marks it as decorative, without touching the rest of the page. That includes an image that has its own alt text in one use of a synced pattern. Where a place shows the media library's alt text, such as a featured image or a [gallery] shortcode, your assistant says so. A skill tells it how to choose, and to ask you what an image shows when it cannot look at it.
+- **Your assistant can look at an image.** With View Image switched on, it sees the picture itself, so alt text describes what is really in it instead of what the file name suggests. The picture goes to your assistant's provider as it is, people in it included, so it is off until you switch it on. Camera data such as the location is removed first.
 
 **Improvements**
 
 - Updating a user, term or pattern without changing anything no longer reports a success: the result says nothing changed. For these and for posts and pages, your assistant is told up front which fields count as a change.
 - Every skill your assistant can read as a prompt is also in its skills list, and a skill about abilities that are all switched off is no longer offered.
+- When a change is held for your approval, your assistant is also told not to reach the same result another way, and to wait with the steps that depend on it.
+- The block editor and menus guides are much shorter, so your assistant has more room for your question. The block editor guide now also says how to centre text, which assistants often got wrong.
 - Context comes before Skills in the Albert menu: first what your assistant always knows, then the guides it reads for a task.
 - Site Health > Info lists what each connected assistant reports about itself: its app and version, the protocol version it speaks and whether it supports skills.
 - The connection guides match how each app connects today. ChatGPT now uses Add custom MCP server instead of Developer mode, which ChatGPT removed, and says which plans can add one. Claude uses its new Customize menu and warns when the site's address has its own port number.
@@ -227,6 +230,7 @@ Website: https://yourmark.nl
 
 **Fixes**
 
+- A block sent with an alignment it does not offer, such as a centred paragraph through `align`, is refused with the right way to centre text, instead of being saved as a block the editor reports as broken.
 - Assistants can connect on servers whose OpenSSL has no default configuration file, such as Local and many Windows setups. Before, sign-in failed with "Invalid key supplied".
 - Another plugin's ability that declares its options in a common shorthand no longer stops Albert from working on the Balanced privacy setting.
 - On the Abilities screen the toolbar, the selection bar, the rows and the footer start on one line, in every layout.
@@ -234,6 +238,8 @@ Website: https://yourmark.nl
 - When the server cannot create the keys that sign sign-ins at all, administrators see why on Albert's screens and the Plugins screen, and the sign-in window says so instead of showing a library error.
 - Assistants can connect to a site in a subdirectory, such as example.com/shop/, when the main site on that domain also runs Albert. Update Albert on the main site, then connect the assistant again.
 - Every i-button looks and works the same on all of Albert's screens: the same light box, size and place. On phones the box stays on the screen.
+- Marking an image as decorative while it still had alt text reported success, but screen readers kept reading the old text. The change is now refused with an error that points your assistant to `albert/update-image-alt`.
+- The instructions for uploading media by link named a field that does not exist, so an assistant that followed them got an error.
 - Safe mode is ready for the settings writer WordPress is planning: when it arrives, a change to your site's settings through it waits for your approval.
 - After the first admin page you opened, nothing said which new abilities still needed a decision. Albert now keeps track until each one is reviewed.
 - View Post and View Page gave the blocks of a window past the first block the wrong addresses, so editing one by its address could change another block. Addresses now count from the start of the post.
@@ -244,7 +250,10 @@ Website: https://yourmark.nl
 - `KeyManager::get_private_key()` and `get_public_key()` throw `Albert\OAuth\Server\KeyGenerationFailed` when the keys cannot be created, instead of returning an empty string. Albert's own callers catch it. Code that calls them directly should catch it too.
 - Restoring a revision says up front what comes back (the title, content, excerpt and any fields the site keeps in revisions) and what stays as it is, so your assistant does not promise more.
 - `albert/safe_mode/held` passes the stored hold, a `PendingAction` or null, as a second argument. Listeners that take one argument are unaffected.
-- When your assistant looks at a media file, it can now also ask where the file is used: each post or page, the alt text there, whether the image is a link, its caption and the text around it. Good alt text depends on that place, not on the file alone.
+- New ability `albert/update-image-alt` sets the alt text of one or more images in a post, each by `path` and `occurrence`, or marks them as decorative. It also covers Cover, Media & Text and classic content. `albert/view-media` with `include_usage` returns those places, each with its alt text, link, caption, heading and the text around it.
+- New ability `albert/view-image` returns the image itself as an MCP image block, at most 1024 pixels on its longest side. It is its own tool, `albert-view-image`, beside the three meta-tools: through `execute-ability` an image would arrive as text, so that call is refused with the tool to use. It starts from an uncropped size WordPress already made when the original is larger, turns the picture upright, and always sends a new copy without camera data such as a location, as JPEG, PNG, GIF or WebP; an image kept only as AVIF or HEIC that the site cannot convert is refused by name. An environment policy does not switch it on.
+- `albert/update-image-alt` also sets the alt text an image has in one use of a synced pattern (pattern overrides), addressed by `path` and the new `override` field. `albert/view-media` lists those places with `override`, places inside a synced pattern with `shared: true`, and `[gallery]` shortcodes as `gallery_shortcode`.
+- New filter `albert/media/usage` lets an add-on add places to the `used_in` of `albert/view-media`, such as a product gallery. Albert keeps an added place only when it has a `note` and its post is one the user may read, and removes `occurrence` and `override`: `albert/update-image-alt` changes only places Albert found itself.
 - Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
 - Skills are Agent Skills folders, `skills/<name>/SKILL.md`, with Albert's own keys under `metadata`: `requires`, `abilities` (the abilities a skill belongs to), `priority`, and for people `title`, `used_when`, `changed` and `version`. `albert/skills/registry` takes the same keys. `SkillCheck::problems()` checks a skill file in an add-on's tests.
 - New filter `albert/skills/conditions` lets an add-on add preconditions a skill can require.
