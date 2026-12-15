@@ -54,7 +54,7 @@ class AdapterNudgeTest extends TestCase {
 	public function set_up(): void {
 		parent::set_up();
 
-		$this->admin_id = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		$this->admin_id = self::create_full_administrator();
 
 		$file = WP_PLUGIN_DIR . '/' . AdapterSource::PLUGIN_FILE;
 		if ( is_readable( $file ) && str_contains( (string) file_get_contents( $file ), self::STAND_IN ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Test fixture.
@@ -127,7 +127,7 @@ class AdapterNudgeTest extends TestCase {
 		$this->assertFalse( $item['dismissible'], 'It clears itself once the plugin is active.' );
 		$this->assertSame( 'Install and activate MCP Adapter', $item['action']['label'] );
 		$this->assertStringContainsString( 'update.php?action=install-plugin&plugin=mcp-adapter', html_entity_decode( $item['action']['url'] ) );
-		$this->assertSame( [ 'data-albert-adapter-install' => 'install' ], $item['action']['attributes'] );
+		$this->assertSame( is_multisite() ? [] : [ 'data-albert-adapter-install' => 'install' ], $item['action']['attributes'] );
 	}
 
 	/**
@@ -141,7 +141,7 @@ class AdapterNudgeTest extends TestCase {
 		$item = ( new AdapterNudge() )->add_attention_item( [] )[0];
 
 		$this->assertNull( $item['action'] );
-		$this->assertStringContainsString( 'Only a site administrator can install it, so please let them know.', $item['detail'] );
+		$this->assertStringContainsString( sprintf( 'Only a %s administrator can install it, so please let them know.', is_multisite() ? 'network' : 'site' ), $item['detail'] );
 	}
 
 	/**
@@ -177,7 +177,7 @@ class AdapterNudgeTest extends TestCase {
 
 		$this->assertNull( $item['action'] );
 		$this->assertStringContainsString( 'Plugin installs are switched off on this site', $item['detail'] );
-		$this->assertStringContainsString( 'a site administrator needs to look at it', $item['detail'] );
+		$this->assertStringContainsString( sprintf( 'a %s administrator needs to look at it', is_multisite() ? 'network' : 'site' ), $item['detail'] );
 	}
 
 	/**
@@ -197,7 +197,7 @@ class AdapterNudgeTest extends TestCase {
 		remove_filter( 'file_mod_allowed', '__return_false' );
 
 		$this->assertSame( 'Activate MCP Adapter', $item['action']['label'] );
-		$this->assertSame( [ 'data-albert-adapter-install' => 'activate' ], $item['action']['attributes'] );
+		$this->assertSame( is_multisite() ? [] : [ 'data-albert-adapter-install' => 'activate' ], $item['action']['attributes'] );
 		$this->assertStringContainsString( 'plugins.php?action=activate&plugin=' . rawurlencode( AdapterSource::PLUGIN_FILE ), html_entity_decode( $item['action']['url'] ) );
 		$this->assertStringContainsString( 'It is installed on this site but not active.', $item['detail'] );
 	}

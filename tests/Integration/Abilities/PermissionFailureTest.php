@@ -59,7 +59,7 @@ class PermissionFailureTest extends TestCase {
 	 */
 	private function requires_only_read_cap( BaseAbility $ability ): bool {
 		// Temporarily switch to an admin to check, then back to subscriber.
-		$admin_id = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		$admin_id = self::create_full_administrator();
 		$current  = get_current_user_id();
 
 		// Check with subscriber — if it passes, it only needs 'read'.
@@ -116,7 +116,7 @@ class PermissionFailureTest extends TestCase {
 	public function test_administrator_is_granted( string $ability_class ): void {
 		$this->skip_if_woocommerce_required( $ability_class );
 
-		$admin_id = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		$admin_id = self::create_full_administrator();
 
 		// WC custom caps (edit_products, edit_shop_orders) are defined by WC
 		// on its custom post types. WC_Install::create_roles() maps them to

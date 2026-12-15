@@ -111,7 +111,7 @@ class ExecuteSchemaTest extends TestCase {
 	public function set_up(): void {
 		parent::set_up();
 
-		$this->admin_id = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		$this->admin_id = self::create_full_administrator();
 		wp_set_current_user( $this->admin_id );
 
 		delete_option( 'albert_disabled_abilities' );
@@ -510,6 +510,10 @@ class ExecuteSchemaTest extends TestCase {
 	 * @return void
 	 */
 	public function test_delete_user_output_matches_schema(): void {
+		if ( is_multisite() ) {
+			$this->markTestSkipped( 'WordPress does not delete users over REST on a network.' );
+		}
+
 		$victim = self::factory()->user->create( [ 'role' => 'subscriber' ] );
 
 		$this->assert_execute_matches_schema(
@@ -1379,6 +1383,11 @@ class ExecuteSchemaTest extends TestCase {
 					'WooCommerce\\ViewProduct',
 				]
 			);
+		}
+
+		// WordPress does not delete users over REST on a network.
+		if ( is_multisite() ) {
+			$known_uncovered[] = 'WordPress\\Users\\Delete';
 		}
 
 		$uncovered = [];
