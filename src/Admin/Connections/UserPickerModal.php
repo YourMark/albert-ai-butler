@@ -48,30 +48,45 @@ final class UserPickerModal {
 	public const ACTION = 'albert_add_allowed_users';
 
 	/**
-	 * The capability a user must have to be offered in the picker.
+	 * The capability a user must have to be found in the picker.
 	 *
-	 * A user who cannot edit content could authorise an assistant that then has
-	 * nothing it may do, so offering them is noise, and on a shop it is twenty
-	 * thousand rows of noise.
+	 * None by default: an assistant only sees the abilities its user may run,
+	 * and several need no `edit_posts`, such as reading orders.
 	 *
-	 * @return string A capability name, or '' to offer every user.
+	 * @return string A capability name, or '' for every user.
 	 * @since 1.4.0
+	 * @since 1.7.0 Every user by default, instead of `edit_posts`.
 	 */
 	public static function candidate_capability(): string {
 		/**
 		 * Filters the capability a user needs to appear in the allowed-users picker.
 		 *
-		 * Return an empty string to offer every user, or another capability to
-		 * widen or narrow the candidate list. Since 1.6.0 it is also who may be
-		 * added, on the screen and through WP-CLI. The authorisation gate itself
-		 * stays the stored allowed-users list.
+		 * Return a capability to narrow the list. Since 1.6.0 it is also who may
+		 * be added, on the screen and through WP-CLI. The authorisation gate
+		 * itself stays the stored allowed-users list.
 		 *
 		 * @since 1.4.0
 		 * @since 1.6.0 Also limits who may be added.
+		 * @since 1.7.0 The default is every user, instead of `edit_posts`.
 		 *
-		 * @param string $capability Default `edit_posts`.
+		 * @param string $capability A capability name, or '' for every user. Default ''.
 		 */
-		return (string) apply_filters( 'albert/connections/allowed_user_capability', 'edit_posts' );
+		return (string) apply_filters( 'albert/connections/allowed_user_capability', '' );
+	}
+
+	/**
+	 * The capability a user must have to be suggested before anybody has typed.
+	 *
+	 * Narrower than the search: on a shop, suggestions by name would otherwise
+	 * be customers.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	private static function suggestion_capability(): string {
+		$capability = self::candidate_capability();
+
+		return $capability !== '' ? $capability : 'edit_posts';
 	}
 
 	/**
@@ -110,13 +125,14 @@ final class UserPickerModal {
 				// require `list_users`; these screens are manage_options, so an
 				// administrator is fine. If a narrower capability is ever allowed
 				// to manage connections, the picker degrades and needs revisiting.
-				'usersUrl'   => rest_url( 'wp/v2/users' ),
-				'nonce'      => wp_create_nonce( 'wp_rest' ),
-				'capability' => self::candidate_capability(),
-				'roles'      => self::role_names(),
-				'allowed'    => self::allowed_user_ids(),
-				'returnTo'   => $return_to,
-				'i18n'       => [
+				'usersUrl'          => rest_url( 'wp/v2/users' ),
+				'nonce'             => wp_create_nonce( 'wp_rest' ),
+				'capability'        => self::candidate_capability(),
+				'suggestCapability' => self::suggestion_capability(),
+				'roles'             => self::role_names(),
+				'allowed'           => self::allowed_user_ids(),
+				'returnTo'          => $return_to,
+				'i18n'              => [
 					// The connected-assistants list shares this object: it is
 					// the same screen, the same script file, and one localised
 					// blob is one thing to keep translated.
@@ -140,13 +156,15 @@ final class UserPickerModal {
 					// Both plural forms, chosen in the browser: the count is only
 					// known there, and _n() cannot be called after the page renders.
 					/* translators: %s: the search term. */
-					'matchesOne'              => __( 'One match for “%s”, among users who can edit content.', 'albert-ai-butler' ),
+					'matchesOne'              => __( 'One match for “%s”.', 'albert-ai-butler' ),
 					/* translators: 1: number of matches, 2: the search term. */
-					'matchesMany'             => __( '%1$d matches for “%2$s”, among users who can edit content.', 'albert-ai-butler' ),
+					'matchesMany'             => __( '%1$d matches for “%2$s”.', 'albert-ai-butler' ),
+					/* translators: 1: number of people shown, 2: number of matches, 3: the search term. */
+					'matchesFirst'            => __( 'The first %1$d of %2$d matches for “%3$s”. Type more to narrow it down.', 'albert-ai-butler' ),
 					'defaultSuggestionOne'    => __( 'One person you can add. Search to find someone else.', 'albert-ai-butler' ),
 					/* translators: %d: number of suggested people. */
 					'defaultSuggestionsMany'  => __( '%d people you can add. Search to find someone else.', 'albert-ai-butler' ),
-					'defaultSuggestionsEmpty' => __( 'Everyone on this site can already approve an assistant. Search to find someone else.', 'albert-ai-butler' ),
+					'defaultSuggestionsEmpty' => __( 'Nobody to suggest. Search to find someone by name, email or ID.', 'albert-ai-butler' ),
 					'alreadyAllowed'          => __( 'Already allowed', 'albert-ai-butler' ),
 					/* translators: %s: the person's name. */
 					'removeChip'              => __( 'Remove %s from the selection', 'albert-ai-butler' ),

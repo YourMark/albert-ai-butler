@@ -15,6 +15,7 @@ namespace Albert\Tests\Integration\Admin;
 use Albert\Admin\Connections;
 use Albert\Database\Installer;
 use Albert\Database\Tables;
+use Albert\Admin\Connections\UserPickerModal;
 use Albert\OAuth\AllowedUsers;
 use Albert\OAuth\Repositories\ClientRepository;
 use Albert\Tests\TestCase;
@@ -584,11 +585,33 @@ class ConnectionsTest extends TestCase {
 	}
 
 	/**
-	 * Someone without the picker's capability is not added, even by a crafted request.
+	 * Someone with a read-only role is searched for and added like anyone else.
+	 *
+	 * @return void
+	 */
+	public function test_the_picker_adds_a_user_who_cannot_edit_content(): void {
+		add_role( 'albert_reader', 'Reader', [ 'read' => true ] );
+		$reader = self::factory()->user->create( [ 'role' => 'albert_reader' ] );
+
+		UserPickerModal::enqueue( 'connections' );
+		$config = (string) wp_scripts()->get_data( 'albert-connections', 'data' );
+
+		$this->submit_picker( (string) $reader );
+		remove_role( 'albert_reader' );
+
+		$this->assertSame( [ $reader ], AllowedUsers::ids() );
+		$this->assertStringContainsString( '"capability":""', $config );
+		$this->assertStringContainsString( '"suggestCapability":"edit_posts"', $config, 'Suggestions leave out people such as a shop\'s customers.' );
+	}
+
+	/**
+	 * Where a site narrows the picker, someone it does not offer is not added, even by a crafted request.
 	 *
 	 * @return void
 	 */
 	public function test_the_picker_does_not_add_a_user_it_would_not_offer(): void {
+		add_filter( 'albert/connections/allowed_user_capability', static fn(): string => 'edit_posts' );
+
 		$editor     = self::factory()->user->create( [ 'role' => 'editor' ] );
 		$subscriber = self::factory()->user->create( [ 'role' => 'subscriber' ] );
 

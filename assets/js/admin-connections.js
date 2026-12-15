@@ -772,8 +772,8 @@
 		 * searches login and ID only), so the same person is found or not found
 		 * depending on how you typed their name.
 		 *
-		 * @param {Object} params search/orderby/order/roles/per_page.
-		 * @return {Promise<Array>} The matching users, or [] on failure.
+		 * @param {Object} params search/orderby/order/roles/capability/per_page.
+		 * @return {Promise<{users: Array, total: number}>} One page of users, and how many match in all.
 		 */
 		async fetchUsers( params ) {
 			const query = new URLSearchParams();
@@ -802,8 +802,10 @@
 				query.append( 'roles[]', role );
 			} );
 
-			if ( config.capability ) {
-				query.append( 'capabilities[]', config.capability );
+			const capability = params.capability || config.capability;
+
+			if ( capability ) {
+				query.append( 'capabilities[]', capability );
 			}
 
 			const response = await fetch(
@@ -823,9 +825,16 @@
 				throw error;
 			}
 
-			const users = await response.json();
+			const body = await response.json();
+			const users = Array.isArray( body ) ? body : [];
 
-			return Array.isArray( users ) ? users : [];
+			return {
+				users,
+				total: Math.max(
+					Number( response.headers.get( 'X-WP-Total' ) ) || 0,
+					users.length
+				),
+			};
 		},
 
 		/**
@@ -872,9 +881,13 @@
 		async query( term ) {
 			const id = ++this.requestId;
 			let users;
+			let total;
 
 			try {
-				users = await this.fetchUsers( { search: term, per_page: 20 } );
+				( { users, total } = await this.fetchUsers( {
+					search: term,
+					per_page: 20,
+				} ) );
 			} catch ( error ) {
 				if ( id === this.requestId ) {
 					this.renderResults( [] );
@@ -895,6 +908,10 @@
 				this.setCount( i18n.noResults || '' );
 			} else if ( users.length === 1 ) {
 				this.setCount( format( i18n.matchesOne || '', term ) );
+			} else if ( total > users.length ) {
+				this.setCount(
+					format( i18n.matchesFirst || '', users.length, total, term )
+				);
 			} else {
 				this.setCount( format( i18n.matchesMany || '', users.length, term ) );
 			}
@@ -904,7 +921,8 @@
 		 * Suggest some people before anybody has typed anything.
 		 *
 		 * Administrators first (the likeliest people to approve an assistant),
-		 * then alphabetically, with anyone already allowed left out: showing
+		 * then alphabetically among people who can edit content, so a shop does
+		 * not suggest its customers. Anyone already allowed is left out: showing
 		 * them here would just be "Already allowed" badges crowding out the
 		 * people actually worth suggesting.
 		 */
@@ -932,6 +950,7 @@
 						order: 'asc',
 					} ),
 					this.fetchUsers( {
+						capability: config.suggestCapability,
 						per_page: DEFAULT_SUGGESTION_COUNT,
 						orderby: 'name',
 						order: 'asc',
@@ -950,10 +969,12 @@
 				return;
 			}
 
-			const seenIds = new Set( admins.map( ( user ) => Number( user.id ) ) );
-			const suggestions = admins
+			const seenIds = new Set(
+				admins.users.map( ( user ) => Number( user.id ) )
+			);
+			const suggestions = admins.users
 				.concat(
-					rest.filter( ( user ) => ! seenIds.has( Number( user.id ) ) )
+					rest.users.filter( ( user ) => ! seenIds.has( Number( user.id ) ) )
 				)
 				.filter( ( user ) => ! this.allowed.has( Number( user.id ) ) )
 				.slice( 0, DEFAULT_SUGGESTION_COUNT );

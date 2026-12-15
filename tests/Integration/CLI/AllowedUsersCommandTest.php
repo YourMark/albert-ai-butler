@@ -178,7 +178,7 @@ class AllowedUsersCommandTest extends TestCase {
 	}
 
 	/**
-	 * Add takes several users; an unknown user or one the picker would not offer changes nothing; list shows status.
+	 * Add takes several users; an unknown user, or one a site's filter leaves out, changes nothing; list shows status.
 	 *
 	 * @return void
 	 */
@@ -203,6 +203,9 @@ class AllowedUsersCommandTest extends TestCase {
 			]
 		);
 
+		$narrow = static fn(): string => 'edit_posts';
+		add_filter( 'albert/connections/allowed_user_capability', $narrow );
+
 		foreach ( [ [ 'jan', 'nobody' ], [ 'jan', 'sub' ] ] as $users ) {
 			try {
 				$command->add( $users );
@@ -211,6 +214,8 @@ class AllowedUsersCommandTest extends TestCase {
 				$this->assertSame( [], AllowedUsers::ids() );
 			}
 		}
+
+		remove_filter( 'albert/connections/allowed_user_capability', $narrow );
 
 		$command->add( [ 'jan', 'maria@example.test', (string) $jan ] );
 		AllowedUsers::mark_authorised( $maria );
@@ -227,6 +232,26 @@ class AllowedUsersCommandTest extends TestCase {
 		$this->assertSame( 'invited', $rows[ $jan ]['status'] );
 		$this->assertSame( (string) wp_date( 'Y-m-d H:i', (int) AllowedUsers::expires_at( $jan ) ), $rows[ $jan ]['expires'] );
 		$this->assertSame( 'authorised', $rows[ $maria ]['status'] );
+	}
+
+	/**
+	 * Someone who cannot edit content can be added.
+	 *
+	 * @return void
+	 */
+	public function test_add_takes_a_user_who_cannot_edit_content(): void {
+		add_role( 'albert_reader', 'Reader', [ 'read' => true ] );
+		$reader = self::factory()->user->create(
+			[
+				'user_login' => 'reader',
+				'role'       => 'albert_reader',
+			]
+		);
+
+		( new AllowedUsersCommand() )->add( [ 'reader' ] );
+		remove_role( 'albert_reader' );
+
+		$this->assertSame( [ $reader ], AllowedUsers::ids() );
 	}
 
 	/**
