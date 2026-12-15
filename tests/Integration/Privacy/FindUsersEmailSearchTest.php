@@ -7,6 +7,7 @@
 
 namespace Albert\Tests\Integration\Privacy;
 
+use Albert\Core\UserDetails;
 use Albert\Logging\UnloggedInput;
 use Albert\OAuth\Server\ConnectionContext;
 use Albert\Privacy\UserSearch;
@@ -304,7 +305,7 @@ class FindUsersEmailSearchTest extends TestCase {
 		update_option( 'albert_privacy_mode', 'balanced' );
 		ConnectionContext::set( 'client-1' );
 
-		foreach ( [ null, UserSearch::PUBLIC_COLUMNS ] as $limited ) {
+		foreach ( [ null, UserDetails::SEARCH_COLUMNS ] as $limited ) {
 			$plan = UserSearch::plan( '@gmail.com', $limited, 'albert/find-users' );
 			$this->assertStringNotContainsString( '*', $plan['search'] );
 		}
@@ -312,7 +313,7 @@ class FindUsersEmailSearchTest extends TestCase {
 		ConnectionContext::reset();
 		update_option( 'albert_privacy_mode', 'strict' );
 		ConnectionContext::set( 'client-1' );
-		$plan = UserSearch::plan( 'anna@', UserSearch::PUBLIC_COLUMNS, 'albert/find-users' );
+		$plan = UserSearch::plan( 'anna@', UserDetails::SEARCH_COLUMNS, 'albert/find-users' );
 		$this->assertTrue( $plan['none'] );
 		$this->assertNotSame( '', $plan['notice'] );
 	}

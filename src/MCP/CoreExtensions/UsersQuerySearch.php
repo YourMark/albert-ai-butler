@@ -11,6 +11,7 @@ namespace Albert\MCP\CoreExtensions;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Core\UserDetails;
 use Albert\Privacy\UserSearch;
 use Closure;
 use WP_Error;
@@ -21,9 +22,8 @@ use WP_User_Query;
  *
  * The search is set on the one WP_User_Query core runs, so core's own filters,
  * visibility rules, paging and field checks all still apply. A caller who may
- * not list users searches only what REST lets them: display name and slug.
- * On a network, only a network administrator may match email addresses:
- * core shows a site administrator nobody else's address there either.
+ * not edit everyone ({@see UserDetails::all_visible()}) searches display names
+ * and IDs only: a match on a login or address would confirm it.
  *
  * @since 1.7.0
  */
@@ -66,7 +66,7 @@ final class UsersQuerySearch extends BaseCoreAbilityExtension {
 					'type'        => 'string',
 					'minLength'   => 1,
 					'maxLength'   => 200,
-					'description' => 'Match users whose display name, username or slug contains this text. An email address matches as the site\'s privacy mode allows: in full only (Balanced) or not at all (Strict); `search_notice` then says so.',
+					'description' => 'Match users whose display name, username or slug contains this text; for an account that may not edit every user, display names and IDs only. An email address matches as the site\'s privacy mode allows: in full only (Balanced) or not at all (Strict); `search_notice` then says so.',
 				],
 			],
 		];
@@ -175,9 +175,8 @@ final class UsersQuerySearch extends BaseCoreAbilityExtension {
 			return static function (): void {};
 		}
 
-		$may_match_email = current_user_can( 'list_users' ) && ( ! is_multisite() || current_user_can( 'manage_network_users' ) );
-		$plan            = UserSearch::plan( $term, $may_match_email ? null : UserSearch::PUBLIC_COLUMNS, $this->ability() );
-		$this->notice    = $plan['notice'];
+		$plan         = UserSearch::plan( $term, UserDetails::all_visible() ? null : UserDetails::SEARCH_COLUMNS, $this->ability() );
+		$this->notice = $plan['notice'];
 
 		$this->searched = null;
 		$page           = max( 1, (int) ( $input['pagination']['page'] ?? 1 ) );

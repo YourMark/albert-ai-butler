@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 use Albert\Abstracts\BaseAbility;
 use Albert\Core\Annotations;
+use Albert\Core\UserDetails;
 use Albert\Core\CoreAbilityOverlap;
 use Albert\Core\Deprecation;
 use Albert\Privacy\UserSearch;
@@ -126,7 +127,7 @@ class FindUsers extends BaseAbility {
 							'id'          => [ 'type' => 'integer' ],
 							'username'    => [
 								'type'        => 'string',
-								'description' => 'The login for people you may edit, otherwise their public slug, with an empty email and no roles.',
+								'description' => 'Empty, as are the email and roles, for people you may not edit.',
 							],
 							'name'        => [ 'type' => 'string' ],
 							'email'       => [ 'type' => 'string' ],
@@ -143,7 +144,7 @@ class FindUsers extends BaseAbility {
 				'total_pages' => [ 'type' => 'integer' ],
 				'notice'      => [
 					'type'        => 'string',
-					'description' => 'Why the search did not look at email addresses, when the privacy mode kept it from them.',
+					'description' => 'Why the search did not look at everything, such as email addresses.',
 				],
 			],
 			'required'   => [ 'users', 'total' ],
@@ -178,7 +179,8 @@ class FindUsers extends BaseAbility {
 	 * @since 1.0.0
 	 */
 	public function execute( array $args ): array|WP_Error {
-		$request = new WP_REST_Request( 'GET', '/wp/v2/users' );
+		$all_visible = UserDetails::all_visible();
+		$request     = new WP_REST_Request( 'GET', '/wp/v2/users' );
 
 		// The collection with `include`, not /users/{id}: that route returns one object, not a list.
 		if ( isset( $args['id'] ) ) {
@@ -194,18 +196,26 @@ class FindUsers extends BaseAbility {
 		if ( ! empty( $args['search'] ) ) {
 			$search = sanitize_text_field( $args['search'] );
 			$request->set_param( 'search', $search );
-			// REST limits a caller without list_users to these columns itself.
-			$plan = UserSearch::plan( $search, current_user_can( 'list_users' ) ? null : UserSearch::PUBLIC_COLUMNS, $this->id );
+			$plan = UserSearch::plan( $search, $all_visible ? null : UserDetails::SEARCH_COLUMNS, $this->id );
 		}
 
 		// Set role filter if provided.
 		if ( ! empty( $args['role'] ) ) {
+			// The list would be the answer, although the role of each is withheld.
+			if ( ! $all_visible && in_array( sanitize_key( $args['role'] ), UserDetails::staff_roles(), true ) ) {
+				return new WP_Error(
+					'role_permission_denied',
+					__( 'Your account may not see who has this role, because it may not edit every user.', 'albert-ai-butler' ),
+					[ 'status' => 403 ]
+				);
+			}
+
 			$request->set_param( 'roles', sanitize_key( $args['role'] ) );
 		}
 
-		// The privacy mode's columns replace those REST chose, for this request's searches only.
+		// The plan's columns replace those REST chose, for this request's searches only.
 		$restrict = null;
-		if ( $plan !== null && $plan['restricted'] ) {
+		if ( $plan !== null && ( $plan['restricted'] || ! $all_visible ) ) {
 			// Both REST's listing and the count it runs for an empty page, or the total would tell.
 			$restrict = static function ( \WP_User_Query $query ) use ( $plan ): void {
 				if ( (string) $query->get( 'search' ) !== '' ) {
@@ -244,11 +254,12 @@ class FindUsers extends BaseAbility {
 		$users = [];
 		foreach ( $data as $user_data ) {
 			$detail = $details[ $user_data['id'] ] ?? [];
+			$user   = get_userdata( (int) $user_data['id'] );
 
 			$users[] = [
 				'id'          => $user_data['id'],
-				'username'    => $detail['username'] ?? $user_data['slug'] ?? '',
-				'name'        => $user_data['name'] ?? '',
+				'username'    => $detail['username'] ?? '',
+				'name'        => $detail['name'] ?? ( $user ? UserDetails::public_name( $user ) : '' ),
 				'email'       => $detail['email'] ?? '',
 				'roles'       => $detail['roles'] ?? [],
 				'url'         => $user_data['url'] ?? '',

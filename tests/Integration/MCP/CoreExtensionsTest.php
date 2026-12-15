@@ -337,6 +337,30 @@ class CoreExtensionsTest extends TestCase {
 	}
 
 	/**
+	 * Someone who may not edit every user finds them by display name, not by what is withheld.
+	 *
+	 * @return void
+	 */
+	public function test_a_limited_caller_searches_names_only(): void {
+		add_role( 'albert_lister', 'Lister', [ 'list_users' => true ] );
+
+		try {
+			wp_set_current_user( self::factory()->user->create( [ 'role' => 'albert_lister' ] ) );
+
+			$found = $this->call( 'core/users-query', $this->users_input( 'Jane Doe' ), Server::SERVER_ID );
+			$this->assertSame( [ $this->jane ], array_column( $found['data']['items'], 'id' ) );
+			$this->assertStringContainsString( 'Only display names and IDs', $found['data']['search_notice'] );
+
+			foreach ( [ 'jane_login', 'jane@', 'Jane@Albert.test' ] as $guess ) {
+				$result = $this->call( 'core/users-query', $this->users_input( $guess ), Server::SERVER_ID );
+				$this->assertSame( 0, $result['data']['pagination']['total'], $guess );
+			}
+		} finally {
+			remove_role( 'albert_lister' );
+		}
+	}
+
+	/**
 	 * Where a username is an email address, a domain or its nicename form does not list it.
 	 *
 	 * @dataProvider addressLoginCases

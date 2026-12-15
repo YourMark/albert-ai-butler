@@ -44,14 +44,6 @@ final class UserSearch {
 	public const NAME_COLUMNS = [ 'user_login', 'user_nicename', 'display_name' ];
 
 	/**
-	 * The columns WordPress's REST users search allows a caller without `list_users`.
-	 *
-	 * @since 1.7.0
-	 * @var list<string>
-	 */
-	public const PUBLIC_COLUMNS = [ 'ID', 'user_nicename', 'display_name' ];
-
-	/**
 	 * The privacy mode a search follows: the site's on a connected call, else off.
 	 *
 	 * @return PrivacyMode
@@ -68,13 +60,15 @@ final class UserSearch {
 	 * @param list<string>|null $limited Columns the caller may search, or null for all.
 	 * @param string            $ability The ability searching, passed to the filter.
 	 *
-	 * @return array{search: string, search_columns: list<string>, notice: string, restricted: bool, none: bool}
+	 * @return array{search: string, search_columns: list<string>, notice: string, restricted: bool, none: bool, public_names: bool}
 	 * @since 1.7.0
 	 */
 	public static function plan( string $term, ?array $limited, string $ability ): array {
 		// WP_User_Query reads a leading or trailing `*` as a wildcard, which would turn an exact match partial.
 		$term = trim( $term, "* \t\n\r\0\x0B" );
 		$mode = self::mode();
+
+		$names_only = $limited === null ? '' : 'Only display names and IDs were searched, because this account may not edit every user. Someone whose display name is their login or an email address is only found by ID.';
 
 		/**
 		 * Filters whether a user search may match email addresses partially, as in Albert 1.6.0.
@@ -95,9 +89,10 @@ final class UserSearch {
 			return [
 				'search'         => '*' . $term . '*',
 				'search_columns' => $limited ?? [],
-				'notice'         => '',
+				'notice'         => $names_only,
 				'restricted'     => false,
 				'none'           => false,
+				'public_names'   => $limited !== null,
 			];
 		}
 
@@ -112,6 +107,7 @@ final class UserSearch {
 				'notice'         => is_email( $term ) ? '' : 'Email addresses only match when complete under this site\'s privacy mode.',
 				'restricted'     => true,
 				'none'           => false,
+				'public_names'   => false,
 			];
 		}
 
@@ -123,6 +119,7 @@ final class UserSearch {
 				'notice'         => 'Email search is off under this site\'s strict privacy mode, so nobody was searched for by an address.',
 				'restricted'     => true,
 				'none'           => true,
+				'public_names'   => $limited !== null,
 			];
 		}
 
@@ -137,17 +134,18 @@ final class UserSearch {
 			// Without one, apply() keeps the fragment from matching a value that holds an address.
 			'search'         => $has_at ? $term : '*' . $term . '*',
 			'search_columns' => $columns,
-			'notice'         => '',
+			'notice'         => $names_only,
 			'restricted'     => true,
 			'none'           => false,
+			'public_names'   => $limited !== null,
 		];
 	}
 
 	/**
 	 * Apply a plan to a user query.
 	 *
-	 * @param WP_User_Query                                                                                     $query The query, from `pre_get_users`.
-	 * @param array{search: string, search_columns: list<string>, notice: string, restricted: bool, none: bool} $plan  From {@see self::plan()}.
+	 * @param WP_User_Query                                                                                                         $query The query, from `pre_get_users`.
+	 * @param array{search: string, search_columns: list<string>, notice: string, restricted: bool, none: bool, public_names: bool} $plan  From {@see self::plan()}.
 	 *
 	 * @return void
 	 * @since 1.7.0
@@ -159,9 +157,37 @@ final class UserSearch {
 			// No user has ID 0.
 			$query->set( 'include', [ 0 ] );
 		}
+		if ( $plan['public_names'] ) {
+			self::skip_hidden_names( $query, trim( $plan['search'], '*' ) );
+		}
 		if ( $plan['restricted'] && str_starts_with( $plan['search'], '*' ) ) {
 			self::guard_partial_matches( $query, trim( $plan['search'], '*' ), $plan['search_columns'] );
 		}
+	}
+
+	/**
+	 * Keep a name that is not shown from being confirmed by a search.
+	 *
+	 * The display names {@see \Albert\Core\UserDetails::public_name()} replaces:
+	 * the login, or one holding an address. Finding the person by ID stays.
+	 *
+	 * @param WP_User_Query $query The query being prepared.
+	 * @param string        $term  The search term, without wildcards.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	private static function skip_hidden_names( WP_User_Query $query, string $term ): void {
+		$skip = static function ( WP_User_Query $prepared ) use ( $query, $term, &$skip ): void {
+			global $wpdb;
+
+			if ( $prepared !== $query ) {
+				return;
+			}
+			remove_action( 'pre_user_query', $skip );
+			$prepared->query_where .= $wpdb->prepare( " AND ({$wpdb->users}.ID = %s OR ({$wpdb->users}.display_name <> {$wpdb->users}.user_login AND {$wpdb->users}.display_name NOT LIKE %s))", $term, '%@%' );
+		};
+		add_action( 'pre_user_query', $skip );
 	}
 
 	/**

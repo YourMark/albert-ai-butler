@@ -160,6 +160,7 @@ class UsersAbilityTest extends TestCase {
 			[
 				'user_login'    => 'thecolleague',
 				'user_nicename' => 'another-slug',
+				'display_name'  => 'Jo Colleague',
 				'user_email'    => 'colleague@albert.test',
 				'role'          => 'editor',
 			]
@@ -174,7 +175,7 @@ class UsersAbilityTest extends TestCase {
 				$result = ( new FindUsers() )->execute( [ 'id' => $editor ] );
 				$this->assertSame( 1, $result['total'], $role );
 				$this->assertSame( [ $editor ], array_column( $result['users'], 'id' ), $role );
-				$this->assertSame( 'another-slug', $result['users'][0]['username'], 'Not the login.' );
+				$this->assertSame( '', $result['users'][0]['username'], 'Not the login, nor the slug made of it.' );
 				$this->assertSame( '', $result['users'][0]['email'] );
 				$this->assertSame( [], $result['users'][0]['roles'] );
 
@@ -183,8 +184,14 @@ class UsersAbilityTest extends TestCase {
 				$this->assertSame( [ $role ], $rows[ $caller ]['roles'] );
 				$this->assertSame( '', $rows[ $editor ]['email'] );
 
-				$found = ( new FindUsers() )->execute( [ 'search' => 'another-slug' ] );
+				$found = ( new FindUsers() )->execute( [ 'search' => 'Jo Colleague' ] );
 				$this->assertSame( [ $editor ], array_column( $found['users'], 'id' ) );
+
+				foreach ( [ 'thecolleague', 'another-slug', 'colleague@albert.test', 'colleague@' ] as $secret ) {
+					$guess = ( new FindUsers() )->execute( [ 'search' => $secret ] );
+					$this->assertSame( 0, $guess['total'], "A search for {$secret} would confirm what is withheld." );
+					$this->assertNotEmpty( $guess['notice'] );
+				}
 			}
 		} finally {
 			remove_role( 'albert_lister' );
