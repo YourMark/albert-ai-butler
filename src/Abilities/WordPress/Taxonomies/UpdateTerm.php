@@ -33,6 +33,7 @@ class UpdateTerm extends BaseAbility {
 	private const CHANGE_FIELDS = [ 'name', 'slug', 'description', 'parent' ];
 
 	use ResolvesTaxonomyRoute;
+	use SavesTermDescription;
 
 	/**
 	 * Constructor.
@@ -90,7 +91,7 @@ class UpdateTerm extends BaseAbility {
 				],
 				'description' => [
 					'type'        => 'string',
-					'description' => 'The term description',
+					'description' => 'The term description. HTML is allowed, with the tags post content allows; scripts are removed.',
 				],
 				'parent'      => [
 					'type'        => 'integer',
@@ -188,7 +189,11 @@ class UpdateTerm extends BaseAbility {
 		}
 
 		if ( isset( $args['description'] ) ) {
-			$request->set_param( 'description', sanitize_textarea_field( $args['description'] ) );
+			$description = self::clean_description( $args['description'] );
+			$request->set_param( 'description', $description );
+		} else {
+			$stored      = get_term( $term_id );
+			$description = $stored instanceof \WP_Term ? $stored->description : '';
 		}
 
 		if ( isset( $args['parent'] ) ) {
@@ -196,7 +201,7 @@ class UpdateTerm extends BaseAbility {
 		}
 
 		// Execute the request.
-		$response = rest_do_request( $request );
+		$response = $this->save_term( $request, $description );
 		$server   = rest_get_server();
 		$data     = $server->response_to_data( $response, false );
 
