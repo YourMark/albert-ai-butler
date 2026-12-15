@@ -37,6 +37,7 @@ function load( config ) {
 	window.albertConnections = {
 		usersUrl: 'https://example.test/wp-json/wp/v2/users',
 		i18n: {
+			noRole: 'No role',
 			matchesMany: '%1$d for %2$s',
 			matchesFirst: 'first %1$d of %2$d for %3$s',
 		},
@@ -77,6 +78,7 @@ test( 'a search asks for everyone', async () => {
 	await search( 'user' );
 
 	expect( requests ).toHaveLength( 1 );
+	// Not the narrower one suggestions use.
 	expect( requests[ 0 ].has( 'capabilities[]' ) ).toBe( false );
 	expect( count() ).toBe( '2 for user' );
 } );
@@ -86,6 +88,35 @@ test( 'a search with more matches than it shows says so', async () => {
 	await search( 'user' );
 
 	expect( count() ).toBe( 'first 2 of 340 for user' );
+} );
+
+test( 'an ID search puts the person with that ID first', async () => {
+	respondWith( [ user( 1 ), user( 42 ) ], 613 );
+	const everyone = window.fetch;
+	window.fetch = jest.fn( ( url ) =>
+		new URL( url ).searchParams.has( 'include[]' )
+			? Promise.resolve( {
+					ok: true,
+					headers: { get: () => '1' },
+					json: () => Promise.resolve( [ user( 42 ) ] ),
+			  } )
+			: everyone( url )
+	);
+	await search( '42' );
+
+	const rows = document.querySelectorAll( '.albert-picker__result' );
+	expect( rows ).toHaveLength( 2 );
+	expect( rows[ 0 ].textContent ).toContain( '#42' );
+	expect( count() ).toBe( 'first 2 of 613 for 42' );
+} );
+
+test( 'someone whose roles are not shown is not called a person without a role', async () => {
+	respondWith( [ { id: 7, name: 'Kim' } ], 1 );
+	await search( 'kim' );
+
+	expect(
+		document.querySelector( '.albert-picker__result' ).textContent
+	).toBe( 'Kim · #7' );
 } );
 
 test( 'suggestions are administrators and people who can edit content', async () => {

@@ -18,6 +18,7 @@ use Albert\Admin\Connections\SiteLocation;
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\MCP\Server as McpServer;
 use Albert\OAuth\Repositories\ClientRepository;
+use Albert\SafeMode\ApprovalUrl;
 
 /**
  * How to connect, and your own assistants: nothing else.
@@ -57,6 +58,32 @@ class ConnectPage implements Hookable {
 		add_action( 'admin_menu', [ $this, 'add_menu_page' ], Menu::POSITION_CONNECTIONS );
 		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_assets' ] );
 		add_action( 'admin_post_' . self::REVOKE_ACTION, [ $this, 'handle_revoke' ] );
+		add_filter( 'woocommerce_prevent_admin_access', [ $this, 'let_through_woocommerce' ] );
+	}
+
+	/**
+	 * Keep WooCommerce from sending an allowed person away from Albert's own pages.
+	 *
+	 * It sends everyone who cannot edit posts, such as a customer, from wp-admin
+	 * to My Account, so a setup or approval link would never arrive. The rest of
+	 * wp-admin stays closed to them.
+	 *
+	 * @param mixed $prevent Whether WooCommerce keeps this person out.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public function let_through_woocommerce( mixed $prevent ): bool {
+		global $pagenow;
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only reads which page is asked for.
+		$page = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_key( $_GET['page'] ) : '';
+
+		if ( $pagenow === 'admin.php' && in_array( $page, [ self::PAGE_SLUG, ApprovalUrl::PAGE_SLUG ], true ) && current_user_can( ConnectCapability::CAPABILITY ) ) {
+			return false;
+		}
+
+		return (bool) $prevent;
 	}
 
 	/**

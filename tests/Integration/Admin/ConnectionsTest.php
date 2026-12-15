@@ -605,12 +605,36 @@ class ConnectionsTest extends TestCase {
 	}
 
 	/**
+	 * On a network, someone who is not on this site is not added; a network administrator is.
+	 *
+	 * @return void
+	 */
+	public function test_the_picker_refuses_a_network_user_who_is_not_on_this_site(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Needs a network.' );
+		}
+
+		$stranger = self::factory()->user->create();
+		$network  = self::factory()->user->create();
+		grant_super_admin( $network );
+		remove_user_from_blog( $stranger );
+		remove_user_from_blog( $network );
+
+		$this->submit_picker( $stranger . ',' . $network );
+
+		$this->assertSame( [ $network ], AllowedUsers::ids() );
+	}
+
+	/**
 	 * Where a site narrows the picker, someone it does not offer is not added, even by a crafted request.
 	 *
 	 * @return void
 	 */
 	public function test_the_picker_does_not_add_a_user_it_would_not_offer(): void {
-		add_filter( 'albert/connections/allowed_user_capability', static fn(): string => 'edit_posts' );
+		add_filter( 'albert/connections/allowed_user_capability', static fn(): string => 'publish_posts' );
+
+		UserPickerModal::enqueue( 'connections' );
+		$this->assertStringContainsString( '"suggestCapability":"publish_posts"', (string) wp_scripts()->get_data( 'albert-connections', 'data' ) );
 
 		$editor     = self::factory()->user->create( [ 'role' => 'editor' ] );
 		$subscriber = self::factory()->user->create( [ 'role' => 'subscriber' ] );

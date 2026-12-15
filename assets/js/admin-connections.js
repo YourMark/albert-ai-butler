@@ -772,14 +772,14 @@
 		 * searches login and ID only), so the same person is found or not found
 		 * depending on how you typed their name.
 		 *
-		 * @param {Object} params search/orderby/order/roles/capability/per_page.
+		 * @param {Object} params search/include/orderby/order/roles/capability/per_page.
 		 * @return {Promise<{users: Array, total: number}>} One page of users, and how many match in all.
 		 */
 		async fetchUsers( params ) {
 			const query = new URLSearchParams();
 
 			query.set( 'per_page', String( params.per_page || 20 ) );
-			query.set( 'context', 'edit' );
+			query.set( 'context', config.context || 'edit' );
 			query.set( '_fields', 'id,name,email,roles' );
 
 			if ( params.search ) {
@@ -788,6 +788,10 @@
 				[ 'name', 'username', 'email', 'id' ].forEach( ( column ) => {
 					query.append( 'search_columns[]', column );
 				} );
+			}
+
+			if ( params.include ) {
+				query.append( 'include[]', params.include );
 			}
 
 			if ( params.orderby ) {
@@ -884,10 +888,31 @@
 			let total;
 
 			try {
-				( { users, total } = await this.fetchUsers( {
-					search: term,
-					per_page: 20,
-				} ) );
+				const searches = [
+					this.fetchUsers( { search: term, per_page: 20 } ),
+				];
+
+				// A short number also matches many names and addresses, so the
+				// person with that ID could fall outside the page.
+				if ( /^[1-9]\d*$/.test( term ) ) {
+					searches.push(
+						this.fetchUsers( { include: term, per_page: 1 } )
+					);
+				}
+
+				const [ matches, byId ] = await Promise.all( searches );
+
+				total = matches.total;
+				users = matches.users;
+
+				if ( byId && byId.users.length ) {
+					const found = byId.users[ 0 ];
+
+					users = [
+						found,
+						...users.filter( ( user ) => user.id !== found.id ),
+					].slice( 0, 20 );
+				}
 			} catch ( error ) {
 				if ( id === this.requestId ) {
 					this.renderResults( [] );
@@ -910,7 +935,12 @@
 				this.setCount( format( i18n.matchesOne || '', term ) );
 			} else if ( total > users.length ) {
 				this.setCount(
-					format( i18n.matchesFirst || '', users.length, total, term )
+					format(
+						i18n.matchesFirst || '',
+						users.length,
+						total.toLocaleString(),
+						term
+					)
 				);
 			} else {
 				this.setCount( format( i18n.matchesMany || '', users.length, term ) );
@@ -1006,11 +1036,14 @@
 				parts.push( user.email );
 			}
 
-			parts.push(
-				( config.roles && config.roles[ role ] ) ||
-					i18n.noRole ||
-					''
-			);
+			// REST leaves the roles out for someone the viewer may not edit.
+			if ( user.roles ) {
+				parts.push(
+					( config.roles && config.roles[ role ] ) ||
+						i18n.noRole ||
+						''
+				);
+			}
 
 			// The id rides along so somebody who searched by it can see which
 			// row answered, and so two people sharing a display name stay

@@ -123,13 +123,12 @@ class AllowedUsersCommand {
 
 		foreach ( $users as $user ) {
 			if ( ! Connections::can_be_allowed( $user ) ) {
+				$capability = Connections::allowed_user_capability();
+
 				WP_CLI::error(
-					sprintf(
-						'%s (ID %d) lacks the "%s" capability needed to approve an assistant. Nothing changed.',
-						$user->user_login,
-						$user->ID,
-						Connections::allowed_user_capability()
-					)
+					$capability === ''
+						? sprintf( '%s (ID %d) is not a user of this site. Nothing changed.', $user->user_login, $user->ID )
+						: sprintf( '%s (ID %d) lacks the "%s" capability needed to approve an assistant. Nothing changed.', $user->user_login, $user->ID, $capability )
 				);
 			}
 		}

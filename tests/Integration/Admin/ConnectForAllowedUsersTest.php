@@ -7,12 +7,14 @@
 
 namespace Albert\Tests\Integration\Admin;
 
+use Albert\Admin\ConnectPage;
 use Albert\Admin\Connections\ConnectCapability;
 use Albert\Admin\Connections\SiteLocation;
 use Albert\Database\Installer;
 use Albert\Database\Tables;
 use Albert\OAuth\AllowedUsers;
 use Albert\OAuth\Repositories\ClientRepository;
+use Albert\SafeMode\ApprovalUrl;
 use Albert\Tests\TestCase;
 use WP_REST_Request;
 
@@ -52,6 +54,45 @@ class ConnectForAllowedUsersTest extends TestCase {
 		delete_option( SiteLocation::OPTION );
 
 		$this->editor = self::factory()->user->create( [ 'role' => 'editor' ] );
+	}
+
+	/**
+	 * WooCommerce lets an allowed customer through to Albert's pages, and nowhere else in wp-admin.
+	 *
+	 * @return void
+	 */
+	public function test_woocommerce_lets_an_allowed_customer_reach_the_connect_page(): void {
+		global $pagenow;
+
+		$before   = $pagenow;
+		$customer = self::factory()->user->create( [ 'role' => 'subscriber' ] );
+		$page     = new ConnectPage();
+		wp_set_current_user( $customer );
+		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Stands in for the request.
+		$pagenow      = 'admin.php';
+		$_GET['page'] = ConnectPage::PAGE_SLUG;
+
+		try {
+			$this->assertTrue( $page->let_through_woocommerce( true ), 'Not on the list.' );
+
+			AllowedUsers::add( $customer );
+			$this->assertFalse( $page->let_through_woocommerce( true ) );
+
+			$_GET['page'] = ApprovalUrl::PAGE_SLUG;
+			$this->assertFalse( $page->let_through_woocommerce( true ) );
+
+			$_GET['page'] = 'wc-orders';
+			$this->assertTrue( $page->let_through_woocommerce( true ) );
+
+			$_GET['page'] = ConnectPage::PAGE_SLUG;
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Stands in for the request.
+			$pagenow = 'profile.php';
+			$this->assertTrue( $page->let_through_woocommerce( true ) );
+		} finally {
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restored.
+			$pagenow = $before;
+			unset( $_GET['page'] );
+		}
 	}
 
 	/**
