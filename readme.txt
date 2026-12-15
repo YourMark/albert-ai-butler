@@ -296,6 +296,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * Assistants can connect on servers whose OpenSSL has no default configuration file, such as Local and many Windows setups. Before, sign-in failed with "Invalid key supplied".
 * Another plugin's ability that declares its options in a common shorthand no longer stops Albert from working on the Balanced privacy setting.
 * On the Abilities screen the toolbar, the selection bar, the rows and the footer start on one line, in every layout.
+* On a WooCommerce store, an order note that WooCommerce emails to the customer now waits for your approval in safe mode, because an email cannot be unsent. The approval shows the note and the order. A private note still goes through.
 * On a network, a site administrator now finds the site's users when choosing who may connect an assistant. Before, the search came up empty for anyone but a network administrator.
 * On a WooCommerce store, someone you allowed who cannot edit content, such as a customer, can now open Albert's setup and approval links. Before, WooCommerce sent them to My Account.
 * Searching users by the administrator role no longer waits for approval in safe mode. A search only finds people; it gives nobody a role.

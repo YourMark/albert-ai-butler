@@ -67,6 +67,25 @@ class RiskPolicyTest extends TestCase {
 	}
 
 	/**
+	 * WooCommerce's order note is held only when it emails the customer.
+	 *
+	 * @return void
+	 */
+	public function test_holds_an_order_note_only_when_it_emails_the_customer(): void {
+		$note = $this->ability( 'woocommerce/order-add-note' );
+
+		foreach ( [ true, 1, '1', 'true', 'false' ] as $flag ) {
+			$this->assertTrue( $this->risk->must_hold( $note, [ 'customer_note' => $flag ] ), 'WooCommerce reads this as a customer note on WordPress 7.1: ' . wp_json_encode( $flag ) );
+		}
+
+		foreach ( [ [], [ 'customer_note' => false ], [ 'customer_note' => 0 ], [ 'customer_note' => '0' ] ] as $input ) {
+			$this->assertFalse( $this->risk->must_hold( $note, $input ) );
+		}
+
+		$this->assertFalse( $this->risk->must_hold( $this->ability( 'thirdparty/add-note' ), [ 'customer_note' => true ] ) );
+	}
+
+	/**
 	 * Albert's own privilege abilities are held by name, despite destructive:false.
 	 *
 	 * @return void
