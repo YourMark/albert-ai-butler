@@ -73,6 +73,7 @@ const answer = ( respond ) => {
  * @param {string}                       options.dir     'rtl' for right to left.
  * @param {string}                       options.current The current tab's label.
  * @param {number}                       options.delay   Milliseconds before the endpoint answers.
+ * @param {boolean}                      options.script  False to load the page without JavaScript.
  */
 const open = async (
 	browser,
@@ -84,9 +85,11 @@ const open = async (
 		dir = '',
 		current = 'Dashboard',
 		delay = 0,
+		script = true,
 	} = {}
 ) => {
 	const context = await browser.newContext( {
+		javaScriptEnabled: script,
 		reducedMotion: motion,
 		viewport: { width, height: 900 },
 	} );
@@ -835,6 +838,18 @@ try {
 			assert.ok( box.bell.right <= box.viewport, 'bell in view' );
 			assert.ok( box.panel.left >= 12, 'panel inset on the start' );
 			assert.equal( box.panel.right, box.viewport - 12 );
+		}
+	);
+
+	await run(
+		'without the script there is no dead bell',
+		{ script: false },
+		async ( tab ) => {
+			assert.equal( await count( tab, '.albert-bell' ), 1 );
+			assert.equal(
+				await tab.locator( '.albert-bell' ).isVisible(),
+				false
+			);
 		}
 	);
 
