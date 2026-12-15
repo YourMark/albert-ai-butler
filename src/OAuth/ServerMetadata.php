@@ -133,8 +133,7 @@ class ServerMetadata {
 	 * The base URL for OAuth endpoints.
 	 *
 	 * The external URL override when one is set and valid, otherwise the address
-	 * `rest_url()` is built on.
-	 * Delegates so the override filter is read, cached and diagnosed in one place.
+	 * `rest_url()` is built on. Delegates so the override filter is read, cached and diagnosed in one place.
 	 *
 	 * @return string The base URL.
 	 * @since 1.4.0

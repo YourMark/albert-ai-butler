@@ -312,6 +312,51 @@ class ServerMetadataTest extends TestCase {
 	}
 
 	/**
+	 * A language folder and index permalinks together: `index.php` appears once, the folder not at all.
+	 *
+	 * @return void
+	 */
+	public function test_language_folder_with_index_permalinks(): void {
+		$this->use_permalinks( '/index.php/%postname%/' );
+		$GLOBALS['albert_test_home_url']  = 'https://example.test/pt/';
+		$GLOBALS['albert_test_rest_home'] = 'https://example.test';
+
+		$metadata = ServerMetadata::authorization_server();
+
+		$this->assertSame( 'https://example.test/index.php/wp-json/albert/v1/oauth', $metadata['issuer'] );
+		$this->assertSame( 'https://example.test/index.php/oauth/authorize', $metadata['authorization_endpoint'] );
+		$this->assertSame( Server::get_endpoint_url(), ServerMetadata::protected_resource()['resource'] );
+	}
+
+	/**
+	 * A plugin that gives only REST URLs another domain gets the metadata on that domain.
+	 *
+	 * @return void
+	 */
+	public function test_metadata_follows_rest_urls_to_another_domain(): void {
+		$this->use_permalinks( '/%postname%/' );
+		$GLOBALS['albert_test_rest_home'] = 'https://example.nl';
+
+		$metadata = ServerMetadata::authorization_server();
+
+		$this->assertSame( 'https://example.nl/wp-json/albert/v1/oauth', $metadata['issuer'] );
+		$this->assertSame( 'https://example.nl/oauth/authorize', $metadata['authorization_endpoint'] );
+		$this->assertSame( Server::get_endpoint_url(), ServerMetadata::protected_resource()['resource'] );
+	}
+
+	/**
+	 * Before WordPress sets up its rewrite rules the base is `home_url()`, without a trailing slash.
+	 *
+	 * @return void
+	 */
+	public function test_without_rewrite_rules_the_base_is_home_url(): void {
+		$GLOBALS['albert_test_home_url']  = 'https://example.test/pt/';
+		$GLOBALS['albert_test_rest_home'] = 'https://example.nl';
+
+		$this->assertSame( 'https://example.test/pt', Server::get_base_url() );
+	}
+
+	/**
 	 * Install a `$wp_rewrite` for the given permalink structure.
 	 *
 	 * @param string $structure The permalink structure.

@@ -590,6 +590,7 @@ class Server implements Hookable {
 	 *
 	 * @return string The base URL, without a trailing slash.
 	 * @since 1.0.0
+	 * @since 1.7.0 Built on rest_url() instead of home_url(), without a trailing slash.
 	 */
 	public static function get_base_url(): string {
 		global $wp_rewrite;
@@ -600,10 +601,10 @@ class Server implements Hookable {
 			return $state['value'];
 		}
 
-		// rest_url() is fatal before $wp_rewrite exists, and under plain permalinks it
-		// has no path to take the base from.
 		$pattern = '#^([^?\#]+?)(?:/index\.php)?/' . preg_quote( rest_get_url_prefix(), '#' ) . '/?(?:[?\#].*)?$#';
 
+		// rest_url() is fatal before $wp_rewrite exists, and under plain permalinks it
+		// has no path to take the base from.
 		$base = $wp_rewrite instanceof \WP_Rewrite && preg_match( $pattern, rest_url(), $matches ) === 1
 			? $matches[1]
 			: home_url();
