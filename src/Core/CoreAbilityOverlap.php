@@ -105,11 +105,10 @@ class CoreAbilityOverlap {
 	/**
 	 * Whether the assistant may be pointed from Albert's ability to core's, apart from core having it.
 	 *
-	 * The blockers a WordPress update does not lift: for a superseded ability,
-	 * a network; the site's own opt-out. Albert Premium rules are not one: core's
-	 * stays off by default while they exist ({@see self::off_by_default()}), and
-	 * once it is on they only hold the pointer back
-	 * ({@see self::premium_rules_stay_behind()}), so Switch stays on offer.
+	 * Not for a superseded ability on a network, or where the site opted out.
+	 * Albert Premium rules do not count: core's stays off by default while they
+	 * exist ({@see self::off_by_default()}), and once it is on they only hold the
+	 * pointer back ({@see self::premium_rules_stay_behind()}), so Switch stays on offer.
 	 *
 	 * @param string $albert_id Albert's ability id.
 	 *
@@ -171,8 +170,7 @@ class CoreAbilityOverlap {
 	 * email and roles of a user the caller cannot edit, and on a network
 	 * matches email only for a network administrator. Asked on every lookup
 	 * for that request's user, so without one (cron, WP-CLI) neither is
-	 * deprecated. Content: only where core's query exposes the post type,
-	 * judged once core's ability is registered.
+	 * deprecated. Content: only where core's query exposes the post type.
 	 *
 	 * @param string $albert_id Albert's ability id.
 	 *
@@ -190,11 +188,7 @@ class CoreAbilityOverlap {
 			return current_user_can( 'list_users' ) && current_user_can( 'edit_users' ) && ( ! is_multisite() || current_user_can( 'manage_network_users' ) );
 		}
 
-		if ( ! function_exists( 'wp_has_ability' ) || ! wp_has_ability( $core_id ) ) {
-			return true;
-		}
-
-		$ability = wp_get_ability( $core_id );
+		$ability = function_exists( 'wp_has_ability' ) && wp_has_ability( $core_id ) ? wp_get_ability( $core_id ) : null;
 		$types   = $ability !== null ? ( $ability->get_input_schema()['properties']['where']['properties']['type']['enum'] ?? [] ) : [];
 
 		return is_array( $types ) && in_array( $type, $types, true );

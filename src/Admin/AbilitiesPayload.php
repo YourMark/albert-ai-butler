@@ -43,7 +43,7 @@ class AbilitiesPayload {
 	 *     categories: array<int, array{value: string, label: string}>,
 	 *     sources: array<int, array{value: string, label: string}>,
 	 *     counts: array{total: int, enabled: int, new: int},
-	 *     policy: array{environment: string, policy: string, source: string}|null,
+	 *     policy: array{environment: string, policy: string, source: string, missesRules: list<string>}|null,
 	 *     ownSkills: list<array{slug: string, title: string}>
 	 * }
 	 * @since 1.3.0

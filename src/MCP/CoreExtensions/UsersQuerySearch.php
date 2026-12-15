@@ -125,7 +125,8 @@ final class UsersQuerySearch extends BaseCoreAbilityExtension {
 	 * {@inheritDoc}
 	 *
 	 * Nothing found stands: core may answer without a query. Another total than
-	 * the searched query's means that query was not core's.
+	 * the searched query's means that query was not core's. Equal totals by chance
+	 * pass, and show no more than the caller may list without a search.
 	 *
 	 * @param array<string, mixed> $result Core's result.
 	 *

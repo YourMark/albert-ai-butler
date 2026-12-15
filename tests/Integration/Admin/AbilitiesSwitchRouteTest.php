@@ -13,6 +13,7 @@ use Albert\Core\AbilityReview;
 use Albert\Core\AbilitySwitch;
 use Albert\Core\CoreAbilityOverlap;
 use Albert\Core\Deprecation;
+use Albert\Core\EnvironmentPolicy;
 use Albert\MCP\Skills\OwnerSkills;
 use Albert\MCP\Skills\SkillRegistry;
 use Albert\OAuth\Server\ConnectionContext;
@@ -525,6 +526,19 @@ class AbilitiesSwitchRouteTest extends TestCase {
 		$this->assertSame( 'switch_failed', $this->post( [ 'from' => 'albert/view-user' ] )->get_data()['code'] );
 		$this->assertFalse( get_option( AbilitiesState::OPTION ) );
 		$this->assertFalse( get_option( AbilitiesState::SAVED_OPTION ) );
+	}
+
+	/**
+	 * Under an environment policy the screen is told which core queries the policy leaves off for Premium rules.
+	 *
+	 * @return void
+	 */
+	public function test_the_policy_names_what_misses_premium_rules(): void {
+		add_filter( 'albert/abilities/environment_policy', static fn(): string => EnvironmentPolicy::ALL );
+		update_option( CoreAbilityOverlap::PREMIUM_RULES_OPTION, [ 'albert/view-user' => [ 'mode' => 'custom' ] ] );
+
+		$this->assertSame( [ wp_get_ability( 'core/users-query' )->get_label() ], AbilitiesPayload::build()['policy']['missesRules'] );
+		$this->assertFalse( AbilitiesState::is_enabled( 'core/users-query' ) );
 	}
 
 	/**
