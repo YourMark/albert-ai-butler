@@ -438,7 +438,7 @@ class Attention {
 					/* translators: 1: the address the filter returned, 2: why Albert can't use it, e.g. "it uses port 3000, which WordPress doesn't allow". */
 					__( 'The albert/mcp/external_url filter returns %1$s, which Albert can\'t use: %2$s. Albert needs a public http or https address that WordPress accepts as safe. Until the filter is fixed, assistants that can only reach that address, through a tunnel for example, can\'t connect.', 'albert-ai-butler' ),
 					$state['value'],
-					$state['reason']
+					McpServer::external_url_reason( $state['value'] )
 				),
 				'action'      => [
 					'label' => __( 'See address on Connections', 'albert-ai-butler' ),
