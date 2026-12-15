@@ -247,7 +247,7 @@ class BlockSupports {
 			}
 
 			$support = self::SUPPORT_ATTRIBUTES[ $key ] ?? null;
-			if ( $support !== null && $this->serializes( $supports, $support[0], $support[1] ) ) {
+			if ( $support !== null && $this->serializes( $supports, $support[0], $support[1] ) && $this->allows_align( $supports, $key, $value ) ) {
 				continue;
 			}
 
@@ -255,6 +255,41 @@ class BlockSupports {
 		}
 
 		return $unwritten;
+	}
+
+	/**
+	 * Whether an `align` value is one the block lists, if it lists them.
+	 *
+	 * The editor only writes `align{value}` for a listed value, so another one
+	 * (`center` on a paragraph, which lists `wide` and `full`) would not match.
+	 *
+	 * @param array<string, mixed> $supports The block's supports.
+	 * @param string               $key      Attribute name.
+	 * @param mixed                $value    Attribute value.
+	 * @return bool True for any attribute other than `align`.
+	 *
+	 * @since 1.7.0
+	 */
+	private function allows_align( array $supports, string $key, mixed $value ): bool {
+		if ( $key !== 'align' || ! is_array( $supports['align'] ?? null ) ) {
+			return true;
+		}
+
+		return in_array( $value, $supports['align'], true );
+	}
+
+	/**
+	 * Whether the block aligns its text through `style.typography.textAlign`.
+	 *
+	 * @param string $name Block name.
+	 * @return bool
+	 *
+	 * @since 1.7.0
+	 */
+	public function aligns_text( string $name ): bool {
+		$supports = $this->supports_of( $name );
+
+		return ! empty( $supports['typography']['textAlign'] ) && $this->serializes( $supports, 'typography', 'textAlign' );
 	}
 
 	/**

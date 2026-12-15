@@ -154,6 +154,20 @@ class BlockTreeEditor {
 	}
 
 	/**
+	 * Change the block at a path in place, inner blocks and all.
+	 *
+	 * @param array<int, mixed>                                               $tree  Parsed block tree.
+	 * @param array<int, int>                                                 $path  Logical path of the target block.
+	 * @param callable(array<string, mixed>): (array<string, mixed>|WP_Error) $apply Returns the changed block, or an error.
+	 * @return array<int, mixed>|WP_Error New tree, or an error.
+	 *
+	 * @since 1.7.0
+	 */
+	public function change( array $tree, array $path, callable $apply ): array|WP_Error {
+		return $this->mutate_node( $tree, $path, null, $apply );
+	}
+
+	/**
 	 * Remove the block at a path.
 	 *
 	 * @param array<int, array<string, mixed>> $tree   Parsed block tree.
@@ -533,10 +547,10 @@ class BlockTreeEditor {
 	 * `</div>`) and rebuild the markers between them so serialize_blocks() emits
 	 * each child in order. A node with no inner blocks keeps a flat innerContent.
 	 *
-	 * Assumption: the wrapper carries at most one leading and one trailing literal
-	 * chunk in innerContent — true for every core layout block. Literal HTML placed
-	 * *between* children (a non-standard custom block) is not preserved; such blocks
-	 * should be edited via whole-content update rather than child-level inserts.
+	 * A node whose child count did not change is returned as it is. Otherwise the
+	 * wrapper is assumed to carry at most one leading and one trailing literal
+	 * chunk, true for every core layout block: literal HTML *between* children (a
+	 * non-standard custom block) is lost when a child is added or removed there.
 	 *
 	 * @param array<string, mixed> $node Parsed block whose innerBlocks just changed.
 	 * @return array<string, mixed> Node with innerHTML/innerContent in sync.
@@ -556,6 +570,12 @@ class BlockTreeEditor {
 		$existing = isset( $node['innerContent'] ) && is_array( $node['innerContent'] )
 			? $node['innerContent']
 			: [];
+
+		// Same number of children (an ancestor of a changed block, a move, an edit):
+		// the markers still line up, and rebuilding would drop markup between them.
+		if ( count( array_filter( $existing, 'is_null' ) ) === count( $inner ) ) {
+			return $node;
+		}
 
 		$strings = [];
 		foreach ( $existing as $chunk ) {

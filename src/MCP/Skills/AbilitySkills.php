@@ -205,7 +205,7 @@ class AbilitySkills {
 				continue;
 			}
 
-			$pointer = "Read the `{$skill->slug()}` skill with " . SkillIndex::FETCH_ABILITY . ' before calling this.';
+			$pointer = "Read the `{$skill->slug()}` skill with " . SkillIndex::FETCH_ABILITY . " before calling this: {\"slug\": \"{$skill->slug()}\"}.";
 			if ( $fetchable && $names === [] && $used + mb_strlen( $pointer ) <= self::BUDGET ) {
 				$parts[] = $pointer;
 				$used   += mb_strlen( $pointer );

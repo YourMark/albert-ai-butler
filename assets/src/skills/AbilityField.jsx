@@ -13,7 +13,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
  *
  * @param {Object}   props           Props.
  * @param {Array}    props.abilities Every linkable ability (`{ id, label, category }`), by category.
- * @param {Array}    props.linked    The skill's abilities now (`{ id, label }`): may hold one whose plugin is away.
+ * @param {Array}    props.linked    The skill's abilities now (`{ id, label, registered, enabled }`): may hold one whose plugin is away.
  * @param {Array}    props.value     Chosen ability ids.
  * @param {Function} props.onChange  Called with the new list of ids.
  * @return {Element} The field.

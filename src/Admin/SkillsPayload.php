@@ -192,10 +192,17 @@ class SkillsPayload {
 			'editable'  => OwnerSkills::editable( $skill ),
 			'conflict'  => $is_own ? SkillRegistry::shadowed_by( $slug ) : null,
 			'abilities' => array_map(
-				static fn( string $id ): array => [
-					'id'    => $id,
-					'label' => AbilitiesRegistry::label_for( $id ),
-				],
+				static function ( string $id ): array {
+					// Not on this site, such as a WooCommerce ability without WooCommerce: not "switched off".
+					$registered = function_exists( 'wp_has_ability' ) && wp_has_ability( $id );
+
+					return [
+						'id'         => $id,
+						'label'      => AbilitiesRegistry::label_for( $id ),
+						'registered' => $registered,
+						'enabled'    => $registered && AbilitiesState::is_enabled( $id ),
+					];
+				},
 				$skill->abilities()
 			),
 		];

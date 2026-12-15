@@ -213,6 +213,7 @@ class Installer {
 			self::migrate_new_abilities_transient();
 
 			self::migrate_attention_dismissals();
+			self::switch_off_on_unreconciled_sites();
 		}
 
 		self::stamp_version();
@@ -276,6 +277,33 @@ class Installer {
 		if ( ! is_multisite() ) {
 			delete_metadata( 'user', 0, 'albert_dismissed_attention', '', true );
 		}
+	}
+
+	/**
+	 * Switch off the abilities that start off, on a site whose saved toggles were never reconciled.
+	 *
+	 * Toggles saved before 1.2.0 have no `albert_known_abilities`, so the first
+	 * reconcile takes every registered ability as the baseline and leaves it on.
+	 * Gated on the version, not done in that baseline: it also follows the first
+	 * save on a new site, where the owner may have switched such an ability on.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	private static function switch_off_on_unreconciled_sites(): void {
+		if ( ! get_option( AbilitiesState::SAVED_OPTION ) || get_option( 'albert_known_abilities', null ) !== null ) {
+			return;
+		}
+
+		$saved = array_map( 'strval', (array) get_option( AbilitiesState::OPTION, [] ) );
+		$new   = array_values( array_diff( AbilitiesRegistry::READ_ONLY_BUT_OFF, $saved ) );
+
+		if ( $new === [] ) {
+			return;
+		}
+
+		update_option( AbilitiesState::OPTION, array_values( array_merge( $saved, $new ) ) );
+		AbilityReview::add( $new );
 	}
 
 	/**
