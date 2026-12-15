@@ -25,6 +25,7 @@ use WP_REST_Request;
  */
 class CreateTerm extends BaseAbility {
 	use ResolvesTaxonomyRoute;
+	use SavesTermDescription;
 
 	/**
 	 * Constructor.
@@ -77,7 +78,7 @@ class CreateTerm extends BaseAbility {
 				],
 				'description' => [
 					'type'        => 'string',
-					'description' => 'The term description',
+					'description' => 'The term description. HTML is allowed, with the tags post content allows; scripts are removed.',
 					'default'     => '',
 				],
 				'parent'      => [
@@ -155,8 +156,9 @@ class CreateTerm extends BaseAbility {
 			$request->set_param( 'slug', sanitize_title( $args['slug'] ) );
 		}
 
-		if ( ! empty( $args['description'] ) ) {
-			$request->set_param( 'description', sanitize_textarea_field( $args['description'] ) );
+		$description = self::clean_description( $args['description'] ?? '' );
+		if ( $description !== '' ) {
+			$request->set_param( 'description', $description );
 		}
 
 		if ( ! empty( $args['parent'] ) ) {
@@ -164,7 +166,7 @@ class CreateTerm extends BaseAbility {
 		}
 
 		// Execute the request.
-		$response = rest_do_request( $request );
+		$response = $this->save_term( $request, $description );
 		$server   = rest_get_server();
 		$data     = $server->response_to_data( $response, false );
 

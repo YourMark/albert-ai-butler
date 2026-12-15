@@ -18,6 +18,7 @@ use Albert\SafeMode\Approver;
 use Albert\SafeMode\InputPresenter;
 use Albert\SafeMode\PendingAction;
 use Albert\SafeMode\Repository;
+use Albert\SafeMode\RiskPolicy;
 use Albert\SafeMode\TargetResolver;
 
 /**
@@ -358,6 +359,8 @@ class Approvals implements Hookable {
 	private function render_decision_dialog( PendingAction $action, array $state, string $dialog_id ): void {
 		$title_id       = $dialog_id . '-title';
 		$consequence_id = $dialog_id . '-consequence';
+		$email_id       = $dialog_id . '-email';
+		$emails         = RiskPolicy::emails_customer( $action->ability_name, $action->input );
 
 		// Evaluated for the viewer, now. One rule decides the whole row: a viewer
 		// who cannot decide it (not theirs, capability changed since staging, or
@@ -365,7 +368,7 @@ class Approvals implements Hookable {
 		// clears when it expires, or when an administrator decides it.
 		$blocked_reason = $this->policy->decide_blocked_reason( $action );
 
-		echo '<dialog id="' . esc_attr( $dialog_id ) . '" class="albert-dialog albert-approvals__dialog" aria-labelledby="' . esc_attr( $title_id ) . '" aria-describedby="' . esc_attr( $consequence_id ) . '">';
+		echo '<dialog id="' . esc_attr( $dialog_id ) . '" class="albert-dialog albert-approvals__dialog" aria-labelledby="' . esc_attr( $title_id ) . '" aria-describedby="' . esc_attr( $emails ? $consequence_id . ' ' . $email_id : $consequence_id ) . '">';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="albert-approvals__decide">';
 		wp_nonce_field( 'albert_decide_' . $action->action_id );
 		echo '<input type="hidden" name="action_id" value="' . esc_attr( $action->action_id ) . '">';
@@ -381,6 +384,10 @@ class Approvals implements Hookable {
 		echo '<div class="albert-dialog__body">';
 
 		echo '<p class="albert-approvals__consequence" id="' . esc_attr( $consequence_id ) . '"><strong>' . esc_html( $this->consequence_line( $action, $state ) ) . '</strong></p>';
+
+		if ( $emails ) {
+			$this->render_customer_email( $action, $email_id );
+		}
 
 		if ( $state['gone'] ) {
 			$this->render_hint(
@@ -433,6 +440,29 @@ class Approvals implements Hookable {
 
 		echo '</form>';
 		echo '</dialog>';
+	}
+
+	/**
+	 * Say that approving emails the customer, and show what they will read.
+	 *
+	 * The note is printed as it was written, markup included, so a link's address is visible.
+	 *
+	 * @param PendingAction $action  The staged order note.
+	 * @param string        $text_id The id of the warning, which describes the dialog.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	private function render_customer_email( PendingAction $action, string $text_id ): void {
+		$input = InputPresenter::for_display( $action->input, $action->ability_name );
+		$note  = is_string( $input['note'] ?? null ) ? trim( $input['note'] ) : '';
+
+		// Only the warning: a screen reader would otherwise read out the whole note on opening.
+		echo '<p id="' . esc_attr( $text_id ) . '">' . esc_html__( 'Approving emails this note to the customer straight away. It cannot be unsent.', 'albert-ai-butler' ) . '</p>';
+
+		if ( $note !== '' ) {
+			echo '<blockquote class="albert-approvals__note">' . esc_html( $note ) . '</blockquote>';
+		}
 	}
 
 	/**

@@ -39,6 +39,16 @@ use Albert\Context\Readers\Environment;
 class SiteContext {
 
 	/**
+	 * Any of these makes someone a person who works on the site ({@see self::for_editors()}).
+	 *
+	 * Not `upload_files`: some shops let customers upload a photo.
+	 *
+	 * @since 1.7.0
+	 * @var list<string>
+	 */
+	private const EDITOR_CAPABILITIES = [ 'edit_posts', 'edit_pages', 'edit_products', 'edit_shop_orders', 'manage_categories', 'moderate_comments', 'manage_options' ];
+
+	/**
 	 * Per-request memo of the detected sections.
 	 *
 	 * The readers touch the theme JSON resolver, the post-type registry and
@@ -114,9 +124,13 @@ class SiteContext {
 			$context[ $section ] = $detected[ $section ];
 		}
 
-		$instructions = ContextSettings::instructions();
-		if ( $instructions !== '' ) {
-			$context['instructions'] = $instructions;
+		if ( self::for_editors() ) {
+			$instructions = ContextSettings::instructions();
+			if ( $instructions !== '' ) {
+				$context['instructions'] = $instructions;
+			}
+		} else {
+			$context = self::without_internals( $context );
 		}
 
 		/**
@@ -135,11 +149,54 @@ class SiteContext {
 		 * @since 1.4.0
 		 *
 		 * @param array<string, mixed> $context  The assembled context, switches already applied.
-		 * @param array<string, mixed> $detected Every detected section, before switches.
+		 * @param array<string, mixed> $detected Every detected section, before switches and whoever is connected.
 		 */
 		$filtered = apply_filters( 'albert/context/site', $context, $detected );
 
 		return is_array( $filtered ) ? $filtered : $context;
+	}
+
+	/**
+	 * Whether the current user gets what is written for the people who work on the site.
+	 *
+	 * Anyone can be allowed to connect, a shop's customer too. The owner's
+	 * instructions, the skills and the versions the site runs are not for them.
+	 * Whoever can change something does need them: the instructions say what an
+	 * assistant must never touch.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function for_editors(): bool {
+		foreach ( self::EDITOR_CAPABILITIES as $capability ) {
+			if ( current_user_can( $capability ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * The context without software versions, the theme and the editor.
+	 *
+	 * Keeps only what is listed, so a detail added to these sections later stays out.
+	 *
+	 * @param array<string, mixed> $context The assembled sections.
+	 *
+	 * @return array<string, mixed>
+	 * @since 1.7.0
+	 */
+	private static function without_internals( array $context ): array {
+		if ( is_array( $context['environment'] ?? null ) ) {
+			$context['environment'] = array_intersect_key( $context['environment'], array_flip( [ 'locale', 'timezone', 'multilingual' ] ) );
+		}
+
+		if ( is_array( $context['commerce'] ?? null ) ) {
+			$context['commerce'] = array_intersect_key( $context['commerce'], array_flip( [ 'plugin', 'currency', 'prices_include_tax', 'products', 'order_statuses' ] ) );
+		}
+
+		return $context;
 	}
 
 	/**
