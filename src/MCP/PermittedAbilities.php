@@ -11,6 +11,7 @@ namespace Albert\MCP;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Context\SiteContext;
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\Core\AbilitiesRegistry;
 use Albert\Core\AbilitiesState;
@@ -210,7 +211,7 @@ class PermittedAbilities implements Hookable {
 	 * Unobserved: this is a question, not a call, so it must not be logged or
 	 * replace the denial a real call left for the logger. Core turns a callback
 	 * that throws into `ability_callback_exception`; a filter that throws is
-	 * caught here. Neither is a no.
+	 * caught here. Neither is a no, and nor is a refusal that {@see self::undecided()}.
 	 *
 	 * @param WP_Ability $ability The ability.
 	 *
@@ -231,6 +232,62 @@ class PermittedAbilities implements Hookable {
 
 			if ( $result === true || ( is_wp_error( $result ) && $result->get_error_code() === 'ability_callback_exception' ) ) {
 				return true;
+			}
+
+			if ( self::undecided( $ability, $result ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether a refusal may only mean that the check had no input to judge.
+	 *
+	 * Another plugin's check often looks at one item: WooCommerce refuses to
+	 * update a product when asked without its ID, an administrator too. Such an
+	 * ability stays listed, as in 1.6.0, and execute asks again with the ID.
+	 * Only for people who work on the site, so a customer is not shown a shop's
+	 * order tools. Albert's own abilities answer without input, and so does a
+	 * rule of Albert Premium.
+	 *
+	 * @param WP_Ability $ability The ability.
+	 * @param mixed      $result  What its check returned: false or an error.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	private static function undecided( WP_Ability $ability, mixed $result ): bool {
+		if ( $ability->get_name() === self::CONTENT_QUERY || preg_match( '#^albert(-[a-z]+)*/#', $ability->get_name() ) === 1 ) {
+			return false;
+		}
+
+		if ( is_wp_error( $result ) && $result->get_error_code() === 'albert_permission_denied' ) {
+			return false;
+		}
+
+		return SiteContext::for_editors() && self::requires_input( $ability->get_input_schema() );
+	}
+
+	/**
+	 * Whether an input schema requires a property, itself or in one of its alternatives.
+	 *
+	 * @param array<string, mixed> $schema The ability's input schema.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	private static function requires_input( array $schema ): bool {
+		if ( ! empty( $schema['required'] ) ) {
+			return true;
+		}
+
+		foreach ( [ 'anyOf', 'oneOf', 'allOf' ] as $key ) {
+			foreach ( is_array( $schema[ $key ] ?? null ) ? $schema[ $key ] : [] as $part ) {
+				if ( is_array( $part ) && ! empty( $part['required'] ) ) {
+					return true;
+				}
 			}
 		}
 
