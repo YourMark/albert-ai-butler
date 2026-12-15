@@ -545,7 +545,7 @@ class BlockSerializer {
 		$written = self::TEMPLATE_ATTRIBUTES[ $name ] ?? [];
 
 		foreach ( self::DECLARED_TEMPLATE_ATTRIBUTES[ $name ] ?? [] as $attribute ) {
-			if ( $this->declares( $name, $attribute ) ) {
+			if ( $this->declares( $name, $attribute ) && ! $this->is_support_align( $name, $attribute ) ) {
 				$written[] = $attribute;
 			}
 		}
@@ -724,6 +724,11 @@ class BlockSerializer {
 		// Explicit, registered core/html is legitimate: emit it as-is, no issue.
 		if ( $name === 'core/html' ) {
 			$raw = $this->raw_html_from_spec( $spec );
+
+			// The block's own attribute for its text is `content`.
+			if ( $raw === '' && is_string( $attributes['content'] ?? null ) ) {
+				$raw = $attributes['content'];
+			}
 
 			return $this->make_block( 'core/html', [], $raw, [] );
 		}
@@ -1597,13 +1602,29 @@ class BlockSerializer {
 			return [];
 		}
 
-		// Paragraph `align` is text alignment only where no align support exists.
-		$type = $this->schema->block_type( $name );
-		if ( $attribute === 'align' && is_object( $type ) && ! empty( $type->supports['align'] ) ) {
+		if ( $this->is_support_align( $name, $attribute ) ) {
 			return [];
 		}
 
 		return [ 'has-text-align-' . $align ];
+	}
+
+	/**
+	 * Whether `align` is the block's align support, not its text alignment.
+	 *
+	 * WordPress declares the attribute on every block with that support, so the
+	 * declaration alone does not tell them apart.
+	 *
+	 * @param string $name      Block name.
+	 * @param string $attribute Attribute name.
+	 * @return bool
+	 *
+	 * @since 1.7.0
+	 */
+	private function is_support_align( string $name, string $attribute ): bool {
+		$type = $this->schema->block_type( $name );
+
+		return $attribute === 'align' && is_object( $type ) && ! empty( $type->supports['align'] );
 	}
 
 	/**
