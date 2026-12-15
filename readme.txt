@@ -246,7 +246,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * Albert's skills have a version number. When an update of Albert changes one, Needs your attention says which skill and what changed. A skill you edited says who edited it and when, and Compare shows your text beside Albert's with the differences marked.
 * Switch any skill on or off from the Skills list, and see a short reason when a skill cannot be used now. Each skill keeps a history of the versions you saved.
 * The Abilities screen shows the skills sent along with each ability, and lets you link or unlink your own skills there.
-* Skills reach your assistant right before it uses the abilities they are about: a short guide comes in full, a longer one, such as the menus and block editor guides, as a pointer to read it first.
+* Skills reach your assistant right before it uses the abilities they are about: a short guide comes in full, a longer one, such as the block editor guide, as a pointer to read it first.
 * **Native skills.** Assistants that support MCP skills, such as Claude Code, now list and load Albert's skills as their own. Every other assistant gets the same skills as before.
 * When a skill from your site contradicts a skill your assistant already has, it is told to do what you asked, or to ask you when the difference matters.
 * **Alt text for each place.** The same image can be decoration on one page, information on another and a link on a third. Your assistant now sees what surrounds the image in each place and gives each its own alt text, or marks it as decorative, without touching the rest of the page. That includes an image that has its own alt text in one use of a synced pattern. Where a place shows the media library's alt text, such as a featured image or a [gallery] shortcode, your assistant says so. A skill tells it how to choose, and to ask you when it has not seen the image.
@@ -257,6 +257,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * Privacy mode covers the user and content searches WordPress 7.2 adds: people's names, usernames, email addresses and websites are masked just as in Albert's own user search, and a post's author is masked too. WordPress's own "Get User Information" ability now masks the connected user's profile in the same way.
 * Every skill your assistant can read as a prompt is also in its skills list, and a skill about abilities that are all switched off is no longer offered.
 * When a change is held for your approval, your assistant is also told not to reach the same result another way, and to wait with the steps that depend on it.
+* The block editor and menus guides are much shorter, so your assistant has more room for your question. The block editor guide now also says how to centre text, which assistants often got wrong.
 * Context comes before Skills in the Albert menu: first what your assistant always knows, then the guides it reads for a task.
 * Site Health > Info lists what each connected assistant reports about itself: its app and version, the protocol version it speaks and whether it supports skills.
 * The connection guides match how each app connects today. ChatGPT now uses Add custom MCP server instead of Developer mode, which ChatGPT removed, and says which plans can add one. Claude uses its new Customize menu and warns when the site's address has its own port number.
@@ -268,6 +269,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 **Fixes**
 
+* A block sent with an alignment it does not offer, such as a centred paragraph through `align`, is refused with the right way to centre text, instead of being saved as a block the editor reports as broken.
 * Assistants can connect on servers whose OpenSSL has no default configuration file, such as Local and many Windows setups. Before, sign-in failed with "Invalid key supplied".
 * Another plugin's ability that declares its options in a common shorthand no longer stops Albert from working on the Balanced privacy setting.
 * On the Abilities screen the toolbar, the selection bar, the rows and the footer start on one line, in every layout.

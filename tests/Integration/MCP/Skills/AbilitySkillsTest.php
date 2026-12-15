@@ -149,7 +149,7 @@ class AbilitySkillsTest extends TestCase {
 		$expected = [
 			'block-editor'   => 'pointer',
 			'media-alt-text' => 'inline',
-			'menus'          => 'pointer',
+			'menus'          => 'inline',
 		];
 
 		foreach ( $expected as $slug => $mode ) {
