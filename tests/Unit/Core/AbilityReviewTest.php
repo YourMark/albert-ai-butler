@@ -170,18 +170,21 @@ class AbilityReviewTest extends TestCase {
 	}
 
 	/**
-	 * Undo of a row whose first-seen time the screen never had lists it as seen now.
+	 * Undo of a row whose first-seen time the screen never had counts as no new
+	 * arrival, so a dismissed review notice stays dismissed.
 	 *
 	 * @return void
 	 */
-	public function test_restore_without_a_time_lists_it_as_seen_now(): void {
+	public function test_restore_without_a_time_is_no_new_arrival(): void {
 		$GLOBALS['albert_test_abilities']                         = [ new ReviewAbilityDouble( 'albert/create-post' ) ];
 		$GLOBALS['albert_test_options'][ AbilitiesState::OPTION ] = [ 'albert/create-post' ];
+		$latest = AbilityReview::latest_arrival();
 		AbilityReview::mark_reviewed( [ 'albert/create-post' ] );
 
-		$before = time();
+		$this->assertGreaterThan( 0, $latest );
 		$this->assertSame( 1, AbilityReview::restore( [ 'albert/create-post' => 0 ] ) );
-		$this->assertGreaterThanOrEqual( $before, AbilityReview::pending()['albert/create-post'] );
+		$this->assertSame( $latest, AbilityReview::pending()['albert/create-post'] );
+		$this->assertSame( $latest, AbilityReview::latest_arrival() );
 
 		$GLOBALS['albert_test_abilities'] = [];
 	}
