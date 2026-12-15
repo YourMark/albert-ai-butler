@@ -2,9 +2,10 @@
 /**
  * Abilities Admin Page
  *
- * Mounts the Albert → Abilities screen: a React app built on Albert's data views
- * (assets/src/shared/data-views/) that lists every registered ability in a flat, filterable list with per-row
- * enable/disable, bulk actions, and a detail fly-in. The PHP side only renders
+ * Mounts the Albert → Abilities screen: a React app built on Albert's data
+ * views (assets/src/shared/data-views/) that lists every registered ability in
+ * a flat, filterable list with per-row enable/disable, bulk actions, and a
+ * detail fly-in. The PHP side only renders
  * the mount point and enqueues the compiled bundle; all data flows over REST
  * (see Admin\Rest\AbilitiesController).
  *
@@ -17,6 +18,7 @@ namespace Albert\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Admin\Dashboard\Icons;
 use Albert\Core\AbilitiesState;
 
 /**
@@ -92,6 +94,16 @@ class AbilitiesPage extends AbstractReactPage {
 	 */
 	protected function js_global(): string {
 		return 'albertAbilities';
+	}
+
+	/**
+	 * The review bar's warning triangle, the one the notification center draws.
+	 *
+	 * @return array<string, mixed>
+	 * @since 1.7.0
+	 */
+	protected function script_config(): array {
+		return [ 'warningIcon' => Icons::get( 'attention' ) ];
 	}
 
 	/**

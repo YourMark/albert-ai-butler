@@ -110,7 +110,9 @@ export function FilterSelect( { label, field, options, view, onChangeView } ) {
 			label={ label }
 			value={ filterValue( view, field ) }
 			options={ options }
-			onChange={ ( value ) => setFilter( view, onChangeView, field, value ) }
+			onChange={ ( value ) =>
+				setFilter( view, onChangeView, field, value )
+			}
 		/>
 	);
 }

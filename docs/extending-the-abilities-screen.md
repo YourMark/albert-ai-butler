@@ -134,8 +134,8 @@ every row, on **both** paths that build payload data: the bulk build (`Abilities
 and the single-row rebuild returned after a toggle (`AbilitiesPayload::row()`).
 
 Use it to **append** a `badges` entry — a generic, branding-free way to flag a row in the overview
-cell and the fly-in header. The screen also builds a "Filter by badge" toolbar dropdown from the
-deduped union of every badge present.
+cell and the fly-in header. Badges only label rows: there is no badge filter, and a `badges=`
+query arg on the screen's URL is ignored.
 
 ```php
 add_filter(
@@ -143,7 +143,7 @@ add_filter(
 	function ( array $row, \WP_Ability $ability ): array {
 		// Append — never remove or overwrite Core keys.
 		$row['badges'][] = [
-			'id'    => 'custom-access',                                   // Required, stable; the filter value.
+			'id'    => 'custom-access',                                   // Required, stable.
 			'label' => __( 'Custom access', 'albert-premium' ),          // Required; the pill text.
 			'tone'  => 'info',                                           // Required; info | warning | neutral.
 			'title' => __( 'This ability has a custom access rule.', 'albert-premium' ), // Optional; tooltip.
@@ -158,7 +158,8 @@ add_filter(
 - **`$row`** — `{ id, label, description, category, categoryLabel, source, sourceLabel,
   operation, enabled, isNew, newSince, capability, capabilityRoles, lastUsed, badges, skills, inputs, output, annotations }`.
   `isNew` (since 1.7.0) is true for an ability added after the toggles were saved that the owner
-  has not reviewed yet; the screen shows it as a "New" pill ahead of the row's `badges`.
+  has not reviewed yet; the screen lists it from the summary line's "new, to review" count and
+  offers "Mark as reviewed" in the row menu and the ability's panel.
   `newSince` is the Unix time it was first seen, or `null`.
   `skills` (since 1.7.0) lists the skills sent along with the ability: `{ slug, title, source, enabled, own }`,
   where `own` marks the owner's skills, which the fly-in can link and unlink.

@@ -11,7 +11,6 @@
 
 namespace Albert\Admin;
 
-use Albert\Admin\Dashboard\Attention;
 use Albert\Core\AbilitiesRegistry;
 use Albert\Core\AbilitiesState;
 use Albert\Core\AbilityReview;
@@ -41,7 +40,6 @@ class AbilitiesPayload {
 	 *     categories: array<int, array{value: string, label: string}>,
 	 *     sources: array<int, array{value: string, label: string}>,
 	 *     counts: array{total: int, enabled: int, new: int},
-	 *     reviewNoticeDismissed: bool,
 	 *     policy: array{environment: string, policy: string, source: string}|null,
 	 *     ownSkills: list<array{slug: string, title: string}>
 	 * }
@@ -114,19 +112,17 @@ class AbilitiesPayload {
 		asort( $source_opts, SORT_NATURAL | SORT_FLAG_CASE );
 
 		return [
-			'abilities'             => $abilities,
-			'categories'            => self::to_options( $category_opts ),
-			'sources'               => self::to_options( $source_opts ),
-			'roles'                 => self::role_options( $roles ),
-			'counts'                => [
+			'abilities'  => $abilities,
+			'categories' => self::to_options( $category_opts ),
+			'sources'    => self::to_options( $source_opts ),
+			'roles'      => self::role_options( $roles ),
+			'counts'     => [
 				'total'   => count( $abilities ),
 				'enabled' => $enabled_count,
 				'new'     => $new_count,
 			],
-			'policy'                => EnvironmentPolicy::is_active() ? EnvironmentPolicy::current() : null,
-			// Whether this user hid the "new abilities" notice since the latest arrival.
-			'reviewNoticeDismissed' => $new_count > 0 && Attention::is_dismissed( AbilityReview::notice_id( 'screen' ), get_current_user_id() ),
-			'ownSkills'             => SkillsPayload::own_skills(),
+			'policy'     => EnvironmentPolicy::is_active() ? EnvironmentPolicy::current() : null,
+			'ownSkills'  => SkillsPayload::own_skills(),
 		];
 	}
 

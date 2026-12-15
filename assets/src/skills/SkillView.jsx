@@ -11,6 +11,7 @@ import InfoPopover from '../shared/InfoPopover';
 import Markdown from './Markdown';
 import { errorMessage, notOffered } from './parts';
 import { keepEdit, restoreSkill } from './api';
+import { notifyNotification } from '../shared/notifications';
 
 /**
  * Who edited the skill on this site, and when.
@@ -75,6 +76,9 @@ export default function SkillView( {
 		request
 			.then( ( row ) => {
 				onChanged( row );
+				if ( skill.updated && ! row.updated ) {
+					notifyNotification( `skill-updated:${ skill.slug }` );
+				}
 				setStatus( done );
 				speak( done );
 				window.requestAnimationFrame( () => editRef.current?.focus() );

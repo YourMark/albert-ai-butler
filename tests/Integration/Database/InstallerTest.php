@@ -11,6 +11,7 @@
 
 namespace Albert\Tests\Integration\Database;
 
+use Albert\Admin\Dashboard\FirstSeen;
 use Albert\Core\AbilityReview;
 use Albert\Database\Installer;
 use Albert\Database\Tables;
@@ -342,6 +343,57 @@ class InstallerTest extends TestCase {
 	}
 
 	/**
+	 * Upgrading from before 1.7.0 keeps every unlapsed per-user dismissal,
+	 * the latest per id, for the site-wide store, and drops the user meta
+	 * except on multisite.
+	 *
+	 * @return void
+	 */
+	public function test_maybe_upgrade_keeps_unlapsed_attention_dismissals(): void {
+		$now   = time();
+		$one   = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		$two   = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		$three = self::factory()->user->create( [ 'role' => 'administrator' ] );
+
+		update_user_meta(
+			$one,
+			'albert_dismissed_attention',
+			[
+				'skills-unreachable' => $now - 10 * DAY_IN_SECONDS,
+				'long-ago'           => $now - 100 * DAY_IN_SECONDS,
+			]
+		);
+		update_user_meta(
+			$two,
+			'albert_dismissed_attention',
+			[
+				'skills-unreachable' => $now - 5 * DAY_IN_SECONDS,
+				'add-on-thing'       => $now - DAY_IN_SECONDS,
+			]
+		);
+		update_user_meta( $three, 'albert_dismissed_attention', [ 'from-before-timestamps' ] );
+		update_option( Installer::VERSION_OPTION, '1.5.0' );
+
+		Installer::maybe_upgrade();
+
+		$this->assertSame(
+			[
+				'skills-unreachable' => $now - 5 * DAY_IN_SECONDS,
+				'add-on-thing'       => $now - DAY_IN_SECONDS,
+			],
+			get_option( 'albert_dismissed_attention_legacy' )
+		);
+
+		// On multisite the meta is shared with sites that have not upgraded yet.
+		foreach ( [ $one, $two, $three ] as $user_id ) {
+			$this->assertSame( is_multisite(), get_user_meta( $user_id, 'albert_dismissed_attention', true ) !== '' );
+		}
+
+		delete_option( 'albert_dismissed_attention_legacy' );
+		delete_metadata( 'user', 0, 'albert_dismissed_attention', '', true );
+	}
+
+	/**
 	 * A site whose toggles were saved before 1.2.0 has no known abilities, so
 	 * the update switches off what starts off and lists it for review. A site
 	 * with a known set is left to the reconcile, and one never saved to the default.
@@ -647,6 +699,21 @@ class InstallerTest extends TestCase {
 
 		$this->assertFalse( get_option( 'albert_site_location' ) );
 		$this->assertFalse( get_transient( 'albert_discovery_reachable' ) );
+
+		Installer::install();
+	}
+
+	/**
+	 * Uninstall removes the notification center's first-seen times.
+	 *
+	 * @return void
+	 */
+	public function test_uninstall_removes_first_seen_times(): void {
+		update_option( FirstSeen::OPTION, [ 'skills-unreachable' => time() ], false );
+
+		Installer::uninstall();
+
+		$this->assertFalse( get_option( FirstSeen::OPTION ) );
 
 		Installer::install();
 	}

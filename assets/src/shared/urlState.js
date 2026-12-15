@@ -112,13 +112,18 @@ export function viewFromUrl( defaultView, { filters } ) {
  * @param {Object}      config.defaultSort The view's default `{ field, direction }`,
  *                                         omitted from the URL when unchanged.
  * @param {string|null} config.openId      Which detail panel is open, if any.
+ * @param {string[]}    config.ownedKeys   Other query keys the screen owns, such
+ *                                         as retired ones; cleared, never written.
  * @return {void}
  */
-export function syncViewToUrl( view, { filters, defaultSort, openId = null } ) {
+export function syncViewToUrl(
+	view,
+	{ filters, defaultSort, openId = null, ownedKeys = [] }
+) {
 	const params = new URLSearchParams( window.location.search );
 
-	[ ...BASE_OWNED_KEYS, ...Object.keys( filters ) ].forEach( ( key ) =>
-		params.delete( key )
+	[ ...BASE_OWNED_KEYS, ...Object.keys( filters ), ...ownedKeys ].forEach(
+		( key ) => params.delete( key )
 	);
 
 	if ( view.search ) {

@@ -62,7 +62,13 @@ class ConnectionGuard implements Hookable {
 		'albert_abilities_saved',
 		'albert_known_abilities',
 		'albert_abilities_to_review',
+		// Rewinding it brings a dismissed notice about new abilities back.
 		'albert_abilities_review_latest',
+		// A dismissal silences a warning for the whole site; legacy ones become dismissals.
+		'albert_dismissed_attention_site',
+		'albert_dismissed_attention_legacy',
+		// When each notification appeared; the owner's record, not the assistant's.
+		'albert_attention_first_seen',
 		'albert_context',
 		'albert_allowed_user_expiry_days',
 		'albert_connection_never_used_days',

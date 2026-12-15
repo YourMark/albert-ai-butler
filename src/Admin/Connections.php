@@ -1140,13 +1140,14 @@ class Connections implements Hookable {
 				<p>
 					<?php
 					printf(
-						/* translators: 1: opening <code>, 2: closing </code> for the filter name, 3: opening <code>, 4: closing </code> for the invalid value, 5: the invalid value. */
-						esc_html__( 'The %1$salbert/mcp/external_url%2$s filter returned %3$s%5$s%4$s, which is not a valid web address. Albert is ignoring it and using this site\'s own address instead.', 'albert-ai-butler' ),
+						/* translators: 1: opening <code>, 2: closing </code> for the filter name, 3: opening <code>, 4: closing </code> for the invalid value, 5: the invalid value, 6: why Albert can't use it, e.g. "it uses port 3000, which WordPress doesn't allow". */
+						esc_html__( 'The %1$salbert/mcp/external_url%2$s filter returned %3$s%5$s%4$s, which Albert can\'t use: %6$s. Albert is ignoring it and using this site\'s own address instead.', 'albert-ai-butler' ),
 						'<code>',
 						'</code>',
 						'<code>',
 						'</code>',
-						esc_html( (string) $state['value'] )
+						esc_html( (string) $state['value'] ),
+						esc_html( McpServer::external_url_reason( $state['value'] ) )
 					);
 					?>
 				</p>

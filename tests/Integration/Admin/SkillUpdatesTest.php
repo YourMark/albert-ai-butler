@@ -48,24 +48,18 @@ class SkillUpdatesTest extends TestCase {
 	}
 
 	/**
-	 * The first load only records; a later version of one skill is one item.
+	 * A plain update raises nothing: the skill already follows it.
 	 *
 	 * @return void
 	 */
-	public function test_an_updated_skill_is_reported_once_recorded(): void {
+	public function test_an_unedited_update_raises_nothing(): void {
 		$this->assertSame( [], $this->items(), 'Nothing recorded yet.' );
 
 		( new SkillUpdates() )->record();
 		$this->assertSame( [], $this->items(), 'The first versions are no update.' );
 
 		$this->play_update( 'menus' );
-		$items = $this->items();
-
-		$this->assertCount( 1, $items );
-		$this->assertSame( 'skill-updated:menus:' . $this->version( 'menus' ), $items[0]['id'] );
-		$this->assertStringContainsString( 'Albert updated the Menus skill to version', $items[0]['title'] );
-		$this->assertStringContainsString( 'skill=menus', $items[0]['action']['url'] );
-		$this->assertTrue( $items[0]['dismissible'] );
+		$this->assertSame( [], $this->items() );
 	}
 
 	/**
@@ -75,6 +69,7 @@ class SkillUpdatesTest extends TestCase {
 	 */
 	public function test_recording_again_hides_no_update(): void {
 		( new SkillUpdates() )->record();
+		$this->edit( 'menus' );
 		$this->play_update( 'menus' );
 		$stored = get_option( SkillUpdates::OPTION );
 		unset( $stored['skills']['media-alt-text'] );
@@ -93,18 +88,16 @@ class SkillUpdatesTest extends TestCase {
 	 */
 	public function test_an_edited_skill_asks_to_choose(): void {
 		( new SkillUpdates() )->record();
-		OwnerSkills::save(
-			'customised',
-			'menus',
-			[
-				'title'    => '',
-				'body'     => 'Mine.',
-				'original' => OwnerSkills::digest( 'An older text of Albert.' ),
-			]
-		);
-		SkillRegistry::reset_cache();
+		$this->edit( 'menus' );
 		$this->play_update( 'menus' );
+		$items = $this->items();
 
+		$this->assertCount( 1, $items );
+		$this->assertSame( 'skill-updated:menus:' . $this->version( 'menus' ), $items[0]['id'] );
+		$this->assertSame( 'warning', $items[0]['tone'] );
+		$this->assertSame( 'Choose version', $items[0]['action']['label'] );
+		$this->assertStringContainsString( 'skill=menus', $items[0]['action']['url'] );
+		$this->assertTrue( $items[0]['dismissible'] );
 		$this->assertStringContainsString( 'of the Menus skill is available', $this->items()[0]['title'] );
 		$this->assertStringContainsString( 'that text until you choose', $this->items()[0]['detail'] );
 
@@ -144,13 +137,36 @@ class SkillUpdatesTest extends TestCase {
 	 */
 	public function test_a_switched_off_skill_is_not_reported(): void {
 		( new SkillUpdates() )->record();
+		$this->edit( 'menus' );
 		$this->play_update( 'menus' );
+		$this->assertCount( 1, $this->items(), 'Reported while it is on.' );
 		update_option( SkillSwitch::OPTION, [ 'menus' ] );
 		$this->assertSame( [], $this->items() );
 
 		delete_option( SkillSwitch::OPTION );
 		update_option( AbilitiesState::OPTION, SkillRegistry::original( 'menus' )->abilities() );
 		$this->assertSame( [], $this->items(), 'Nor one whose abilities are all off.' );
+	}
+
+	/**
+	 * Edit a skill's text, starting from an older text of Albert's.
+	 *
+	 * @param string $slug The skill.
+	 *
+	 * @return void
+	 */
+	private function edit( string $slug ): void {
+		OwnerSkills::save(
+			'customised',
+			$slug,
+			[
+				'title'     => '',
+				'body'      => 'Mine.',
+				'abilities' => OwnerSkills::SAME_ABILITIES,
+				'original'  => OwnerSkills::digest( 'An older text of Albert.' ),
+			]
+		);
+		SkillRegistry::reset_cache();
 	}
 
 	/**

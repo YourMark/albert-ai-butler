@@ -13,10 +13,17 @@ jest.mock( '@wordpress/a11y', () => ( { speak: jest.fn() } ) );
 jest.mock( '@wordpress/components', () => {
 	const { createElement } = jest.requireActual( 'react' );
 	const Nothing = () => null;
-	const Button = ( { children, label, onClick, className } ) =>
+	const Button = ( { children, label, onClick, className, variant, size } ) =>
 		createElement(
 			'button',
-			{ type: 'button', onClick, className, 'aria-label': label },
+			{
+				type: 'button',
+				onClick,
+				className,
+				'aria-label': label,
+				'data-variant': variant,
+				'data-size': size,
+			},
 			children
 		);
 	return new Proxy(
@@ -102,6 +109,12 @@ afterEach( () => {
 const click = ( element ) => act( () => element.click() );
 const checkbox = ( name ) =>
 	container.querySelector( `input[aria-label="${ name }"]` );
+const bar = () =>
+	container.querySelector( '[role="group"][aria-label="Bulk actions"]' );
+const buttonNamed = ( name ) =>
+	[ ...container.querySelectorAll( 'button' ) ].find(
+		( button ) => button.textContent === name
+	);
 
 test( 'only the sorted column carries aria-sort', () => {
 	const headers = [ ...container.querySelectorAll( 'th[scope="col"]' ) ];
@@ -113,7 +126,7 @@ test( 'only the sorted column carries aria-sort', () => {
 	expect( sorted[ 0 ].getAttribute( 'aria-sort' ) ).toBe( 'descending' );
 } );
 
-test( 'the open button is named by the item name only', () => {
+test( 'the open button is named by the item name, not the whole cell', () => {
 	const buttons = container.querySelectorAll(
 		'th[scope="row"] .albert-data-views__title-button'
 	);
@@ -127,29 +140,52 @@ test( 'the open button is named by the item name only', () => {
 test( 'selecting rows is spoken and sets the mixed state on Select all', () => {
 	click( checkbox( 'Select Alpha' ) );
 	expect( speak ).toHaveBeenLastCalledWith(
-		'1 item selected. Bulk actions are above the list.'
+		'1 of 3 selected. Bulk actions are above the list.'
 	);
 	expect( checkbox( 'Select all' ).indeterminate ).toBe( true );
-	expect(
-		container.querySelector( '[role="group"][aria-label="Bulk actions"]' )
-	).not.toBeNull();
+	expect( bar() ).not.toBeNull();
 
 	click( checkbox( 'Select Bravo' ) );
-	expect( speak ).toHaveBeenLastCalledWith( '2 items selected.' );
+	expect( speak ).toHaveBeenLastCalledWith( '2 of 3 selected.' );
 
 	click( checkbox( 'Select Charlie' ) );
 	expect( checkbox( 'Deselect all' ).checked ).toBe( true );
 	expect( checkbox( 'Deselect all' ).indeterminate ).toBe( false );
 } );
 
+test( 'the bulk bar: x of y selected, secondary actions, Clear selection', () => {
+	expect( bar() ).toBeNull();
+	click( checkbox( 'Select Alpha' ) );
+
+	expect( bar().querySelector( 'input' ) ).toBeNull();
+	expect( bar().querySelector( '.albert-bulk-bar__count' ).textContent ).toBe(
+		'1 of 3 selected'
+	);
+	expect( buttonNamed( 'Archive' ).dataset ).toMatchObject( {
+		variant: 'secondary',
+		size: 'small',
+	} );
+	expect( buttonNamed( 'Clear selection' ) ).toBeDefined();
+	expect( bar().querySelector( 'button[aria-label="Cancel"]' ) ).toBeNull();
+	expect(
+		container.querySelector( '.albert-data-views__count' ).textContent
+	).toBe( '3 items' );
+
+	click( checkbox( 'Select all' ) );
+	expect( bar().querySelector( '.albert-bulk-bar__count' ).textContent ).toBe(
+		'3 of 3 selected'
+	);
+
+	click( buttonNamed( 'Clear selection' ) );
+	expect( bar() ).toBeNull();
+} );
+
 test( 'a bulk action hands focus to Select all', async () => {
 	click( checkbox( 'Select Alpha' ) );
-	const archive = [ ...container.querySelectorAll( 'button' ) ].find(
-		( button ) => button.textContent === 'Archive'
-	);
+	const archive = buttonNamed( 'Archive' );
 	archive.focus();
 	click( archive );
-	expect( bulk ).toHaveBeenCalledWith( [ rows[ 0 ] ], expect.any( Object ) );
+	expect( bulk ).toHaveBeenCalledWith( [ rows[ 0 ] ] );
 
 	await act(
 		() => new Promise( ( resolve ) => requestAnimationFrame( resolve ) )

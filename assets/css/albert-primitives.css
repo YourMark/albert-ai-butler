@@ -701,9 +701,19 @@
 .albert-nav__inner {
 	display: flex;
 	align-items: stretch;
-	gap: var(--albert-space-400);
-	flex-wrap: wrap;
+
+	/* One row at every width: the tabs scroll and the bell stays at their end,
+	   instead of taking a row of its own on a phone. */
+	flex-wrap: nowrap;
 	padding-inline-end: var(--albert-space-500);
+}
+
+/* The tabs' landmark. The notification bell sits beside it in the bar. */
+.albert-nav__menu {
+	display: flex;
+	align-items: stretch;
+	gap: var(--albert-space-400);
+	min-inline-size: 0;
 }
 
 .albert-nav__brand {
@@ -718,6 +728,7 @@
 
 .albert-nav__list {
 	display: flex;
+	min-inline-size: 0;
 	align-items: stretch;
 	gap: var(--albert-space-100);
 	margin: 0;
@@ -732,14 +743,29 @@
 
 .albert-nav__link {
 	display: flex;
-	align-items: center;
-	padding: 14px var(--albert-space-300) 12px;
+	flex-direction: column;
+	justify-content: center;
+
+	/* Tall enough that the notification bell's badge, which overhangs the
+	   bell's top corner by 9px, stays inside the bar: above it, WordPress's
+	   admin bar would cover it. */
+	padding: 20px var(--albert-space-300) 18px;
 	font-size: var(--albert-font-size-body);
 	line-height: 1;
 	color: var(--albert-color-text-muted);
 	text-decoration: none;
 	white-space: nowrap;
 	border-bottom: 3px solid transparent;
+}
+
+/* Reserves the current tab's semibold width on every tab, so the row, and the
+   bell after it, sit at the same place on every screen. */
+.albert-nav__link::after {
+	content: attr(data-label);
+	block-size: 0;
+	overflow: hidden;
+	visibility: hidden;
+	font-weight: var(--albert-font-weight-semibold);
 }
 
 .albert-nav__link:hover,
@@ -1156,11 +1182,19 @@
 	border-bottom: 1px solid var(--albert-color-border);
 }
 
+/* The title, then its badges on the same line: inline, so they follow the
+   last word when the title wraps. */
+.albert-flyin__title-line {
+	margin: 0 0 2px;
+}
+
 .albert-flyin__title {
-	margin: 10px 0 2px;
+	display: inline;
+	margin: 0;
 	padding: 0;
 	font-size: 19px;
 	font-weight: 600;
+	line-height: 1.4;
 	color: var(--albert-color-text);
 }
 
@@ -1917,6 +1951,61 @@ input.albert-endpoint__field {
 .albert-endpoint__field:focus-visible {
 	outline: var(--albert-focus-width) solid var(--albert-focus-color);
 	outline-offset: var(--albert-focus-offset);
+}
+
+/**
+ * Tertiary button: an action repeated per row of a list, such as Copy beside
+ * each prompt or the action of each notification. The PHP-rendered twin of
+ * `@wordpress/components`' Button variant="tertiary", so both kinds of screen
+ * say "a quieter action" the same way: theme-colour text, no border, a light
+ * tint on hover, a small button's height and the focus outline every control
+ * has.
+ */
+.albert-button-tertiary {
+	display: inline-flex;
+	align-items: center;
+	box-sizing: border-box;
+	max-inline-size: 100%;
+	min-block-size: 28px;
+	margin: 0;
+	padding: 4px var(--albert-space-200);
+	border: 0;
+	border-radius: var(--albert-radius-sm);
+	background: transparent;
+	box-shadow: none;
+	color: var(--albert-color-accent);
+	font-family: inherit;
+	font-size: var(--albert-font-size-base);
+	font-weight: var(--albert-font-weight-medium);
+	line-height: 20px;
+	text-align: start;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.albert-button-tertiary:hover,
+.albert-button-tertiary:focus {
+	background: var(--albert-color-accent-tint-8);
+	box-shadow: none;
+	color: var(--albert-color-accent-hover);
+}
+
+.albert-button-tertiary:focus {
+	outline: none;
+}
+
+.albert-button-tertiary:focus-visible {
+	outline: var(--albert-focus-width) solid var(--albert-focus-color);
+	outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+
+	.albert-button-tertiary {
+		transition:
+			background-color var(--albert-duration-fast)
+			var(--albert-easing-fast);
+	}
 }
 
 /* ==========================================================================

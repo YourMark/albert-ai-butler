@@ -43,7 +43,9 @@
 
 .albert-abilities__summary {
 	display: flex;
-	gap: 18px;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--albert-space-100) 18px;
 	margin: 0;
 	font-size: var(--albert-font-size-sm);
 	color: var(--albert-color-text-muted);
@@ -54,21 +56,44 @@
 	color: var(--albert-color-text);
 }
 
+/* Every count is a way into its list: the summary's own size and line, in the
+   text colour with an underline, its number included. The accent is under
+   4.5:1 on the admin's grey in most colour schemes. Inline-block, so it is a
+   24px target also when the line wraps (WCAG 2.5.8). */
+.albert-abilities__summary-link,
+.albert-abilities__summary-link:hover {
+	display: inline-block;
+	line-height: 24px;
+	color: var(--albert-color-text);
+	text-underline-offset: 2px;
+}
+
+/* The list showing now: a link without href, so plain text. */
+.albert-abilities__summary-current {
+	line-height: 24px;
+	color: inherit;
+}
+
+/* Nothing matches: which filters hide everything, then Clear filters. */
+.albert-abilities__empty {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--albert-space-300);
+}
+
+.albert-abilities__empty p {
+	margin: 0;
+}
+
 .albert-abilities__bulk-all {
 	display: flex;
 	gap: 8px;
 }
 
 .albert-abilities__error,
-.albert-abilities__policy,
-.albert-abilities__review {
+.albert-abilities__policy {
 	margin: 0 0 12px;
-}
-
-.albert-abilities__review-actions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--albert-space-200);
 }
 
 .albert-abilities__loading {
@@ -170,7 +195,7 @@
 /* Operation badge: read (green), write (amber), destructive (red), not declared (grey). */
 .albert-op-badge {
 	display: inline-flex;
-	align-items: center;
+	align-items: baseline;
 	gap: 5px;
 	padding: 2px 9px 2px 7px;
 	border-radius: 11px;
@@ -180,7 +205,9 @@
 	white-space: nowrap;
 }
 
+/* The text carries the pill's baseline; the dot stays centred on it. */
 .albert-op-badge__dot {
+	align-self: center;
 	width: 6px;
 	height: 6px;
 	border-radius: 50%;
@@ -208,13 +235,17 @@
 }
 
 /* Generic add-on badges — appended to rows via the
-   `albert/abilities/payload_row` PHP filter. Shown in the overview cell and the
-   fly-in header. Tones: info (blue) / warning (amber) / neutral (grey). */
+   `albert/abilities/payload_row` PHP filter. Shown after the title in the
+   overview cell and the fly-in header, on the title's line: they follow its
+   last word when it wraps, on the text's baseline.
+   Tones: info (blue) / warning (amber) / neutral (grey). */
 .albert-badges {
 	display: inline-flex;
 	flex-wrap: wrap;
 	gap: 4px;
+	vertical-align: baseline;
 }
+
 
 /* The badge is a primitive. Its base, tones and sizing live in
    albert-primitives.css — this sheet depends on that one and therefore cascades
@@ -577,12 +608,46 @@ code.albert-flyin__card-value {
 	font-weight: 600;
 }
 
-/* Selection bulk bar, moved to the top (below the toolbar). Only styled when it
-   actually has content, so there's no empty bar when nothing is selected. */
-.albert-abilities__bulkbar {
-	background: var(--albert-color-accent-surface);
-	border-bottom: 1px solid var(--albert-color-border);
-	padding: 6px var(--albert-card-padding);
+/* The one bar between the filters and the column headers: the review state or
+   the bulk actions, never both. Neutral, so the warning icon and the selected
+   rows' tint are the only colour in it. */
+.albert-abilities__bar {
+	padding: 10px var(--albert-card-padding);
+	border-block-end: 1px solid var(--albert-color-border-subtle);
+	background: var(--albert-color-surface-sunken);
+}
+
+.albert-abilities__review-message {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--albert-space-200);
+	min-inline-size: 0;
+}
+
+.albert-abilities__review-message p {
+	margin: 0;
+	color: var(--albert-color-text);
+	line-height: 20px;
+}
+
+.albert-abilities__review-message strong {
+	font-weight: var(--albert-font-weight-semibold);
+}
+
+.albert-abilities__review-icon {
+	display: flex;
+	flex: none;
+	color: var(--albert-color-warning);
+}
+
+/* The admin theme's 2px outline, 2px off the control, in place of the
+   components' own 1.5px ring, as on every other Albert control. */
+.albert-abilities__bar .components-button:focus-visible,
+.albert-abilities__summary-row .components-button:focus-visible,
+.albert-abilities__summary-link:focus-visible {
+	outline: var(--albert-focus-width) solid var(--albert-focus-color);
+	outline-offset: 2px;
+	box-shadow: none;
 }
 
 /* Permissions section — Free default. Mirrors Premium's Capability/Custom
@@ -791,17 +856,8 @@ code.albert-flyin__card-value {
 	text-align: center;
 }
 
-/* ---------------------------------------------------------------------------
-   List layout, Abilities-only parts. The generic shape lives in
-   admin-data-views.css, because Skills renders the same layout.
-   --------------------------------------------------------------------------- */
-
-/* Enabled is a control, not a value. It goes to the far end, away from the
-   metadata.
-
-   Scoped to this screen on purpose. Skills' last field is Source, an ordinary
-   value that belongs beside the others, so this cannot sit in the primitives
-   with the rest of the list styling. */
+/* List layout. Enabled is a control, not a value: it goes to the far end,
+   away from the metadata. */
 .albert-abilities__card .albert-data-list__field:last-child {
 	margin-inline-start: auto;
 }
@@ -900,4 +956,79 @@ code.albert-flyin__card-value {
 .albert-linked-skills__body:focus-visible {
 	outline: var(--albert-focus-width) solid var(--albert-focus-color);
 	outline-offset: var(--albert-focus-offset);
+}
+
+/*
+ * A row marked as reviewed leaves the review list with a View Transition (see
+ * rowTransition.js), in two steps so nothing slides through it: first the row
+ * slips out to the side and fades, then the rows below close the gap. Rows
+ * that only move are not cross-faded, and the page itself does not animate.
+ * Scoped to the class the script sets on <html> for that transition only, so
+ * WordPress's own page transitions are left alone. The overlay lets clicks
+ * through to the page underneath.
+ */
+html.albert-row-transition::view-transition {
+	pointer-events: none;
+}
+
+html.albert-row-transition::view-transition-group(root),
+html.albert-row-transition::view-transition-old(root),
+html.albert-row-transition::view-transition-new(root),
+html.albert-row-transition::view-transition-old(*),
+html.albert-row-transition::view-transition-new(*) {
+	animation: none;
+}
+
+/* The rows below wait until the leaving row is nearly gone. */
+html.albert-row-transition::view-transition-group(*) {
+	animation-delay: 140ms;
+	animation-duration: 260ms;
+	animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+	animation-fill-mode: both;
+}
+
+html.albert-row-transition::view-transition-old(*):only-child {
+	animation: albert-row-leave 180ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+/* Captured after the rows, so they stay on top of them. The snackbar's
+   previous message is not drawn under the new one. */
+html.albert-row-transition #wpadminbar {
+	view-transition-name: albert-adminbar;
+}
+
+html.albert-row-transition .albert-abilities__snackbar {
+	view-transition-name: albert-snackbar;
+}
+
+html.albert-row-transition::view-transition-group(albert-adminbar),
+html.albert-row-transition::view-transition-group(albert-snackbar) {
+	animation: none;
+}
+
+html.albert-row-transition::view-transition-old(albert-snackbar) {
+	display: none;
+}
+
+/* Towards the start of the line, which is the right in right-to-left. */
+@keyframes albert-row-leave {
+
+	to {
+		opacity: 0;
+		transform: translateX(var(--albert-row-leave-shift, -24px));
+	}
+}
+
+html[dir="rtl"] {
+	--albert-row-leave-shift: 24px;
+}
+
+/* The script skips the transition under reduced motion; a second guard. */
+@media (prefers-reduced-motion: reduce) {
+
+	html.albert-row-transition::view-transition-group(*),
+	html.albert-row-transition::view-transition-old(*),
+	html.albert-row-transition::view-transition-new(*) {
+		animation: none !important;
+	}
 }

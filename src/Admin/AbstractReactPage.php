@@ -38,8 +38,8 @@ abstract class AbstractReactPage implements Hookable {
 	protected const PAGE_SLUG = '';
 
 	/**
-	 * Plugin-relative path of the data views stylesheet: the table, grid,
-	 * list, toolbar controls and pagination Abilities and Skills share.
+	 * Plugin-relative path of the data views stylesheet: the table, grid and
+	 * list on Abilities, and the toolbar controls and pagination both screens share.
 	 *
 	 * @var string
 	 */
@@ -114,6 +114,16 @@ abstract class AbstractReactPage implements Hookable {
 	 */
 	protected function needs_dataviews_css(): bool {
 		return false;
+	}
+
+	/**
+	 * More keys for the script's `window.albert*` global, beside `restBase`.
+	 *
+	 * @return array<string, mixed>
+	 * @since 1.7.0
+	 */
+	protected function script_config(): array {
+		return [];
 	}
 
 	/**
@@ -266,6 +276,8 @@ abstract class AbstractReactPage implements Hookable {
 		if ( $this->needs_dataviews_css() ) {
 			if ( $this->register_chunk( Assets::DATAVIEWS_HANDLE, 'dataviews', [ Assets::RUNTIME_HANDLE ] ) !== null ) {
 				$dependencies[] = Assets::DATAVIEWS_HANDLE;
+				// The shared UI's strings are compiled into this chunk, not the screen script.
+				wp_set_script_translations( Assets::DATAVIEWS_HANDLE, 'albert-ai-butler' );
 			}
 
 			wp_enqueue_style(
@@ -304,7 +316,7 @@ abstract class AbstractReactPage implements Hookable {
 					// REST root for this controller; the app builds its paths
 					// from here rather than hardcoding the namespace in JS.
 					'restBase' => Plugin::rest_namespace() . '/' . $this->rest_suffix(),
-				]
+				] + $this->script_config()
 			) . ';',
 			'before'
 		);

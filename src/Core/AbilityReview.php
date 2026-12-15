@@ -36,10 +36,10 @@ class AbilityReview {
 	public const OPTION = 'albert_abilities_to_review';
 
 	/**
-	 * Option holding the Unix time of the latest arrival on the list.
+	 * Option holding the latest first-seen time ever put on the list.
 	 *
-	 * Kept apart from the list so it does not fall back when the newest entry
-	 * is reviewed, which would bring back a dismissed notice.
+	 * Only moves forward, so reviewing the newest ability does not make an
+	 * older arrival look like the latest one.
 	 *
 	 * @since 1.7.0
 	 * @var string
@@ -105,30 +105,6 @@ class AbilityReview {
 	}
 
 	/**
-	 * A key for "these abilities, as of the latest arrival", for dismissing a notice about them.
-	 *
-	 * Changes only when another ability arrives, so a dismissed notice comes back
-	 * for a new arrival but not while the owner works through the list.
-	 *
-	 * @param string $place Where the notice is, so each place is dismissed on its own.
-	 *
-	 * @return string Empty when nothing awaits review.
-	 * @since 1.7.0
-	 */
-	public static function notice_id( string $place ): string {
-		$pending = self::registered();
-
-		if ( $pending === [] ) {
-			return '';
-		}
-
-		// A list written before this option existed falls back to its own times.
-		$latest = (int) get_option( self::LATEST_OPTION, 0 );
-
-		return 'abilities-to-review-' . $place . ':' . ( $latest > 0 ? $latest : max( $pending ) );
-	}
-
-	/**
 	 * Whether an ability awaits review.
 	 *
 	 * @param string $ability_id Ability ID.
@@ -138,6 +114,27 @@ class AbilityReview {
 	 */
 	public static function is_pending( string $ability_id ): bool {
 		return isset( self::pending()[ $ability_id ] );
+	}
+
+	/**
+	 * The latest arrival on the list, ever: a Unix time, or 0 when nothing arrived.
+	 *
+	 * Recorded on the way, so entries written without {@see self::add()}, such
+	 * as by the 1.7.0 upgrade, count too.
+	 *
+	 * @return int
+	 * @since 1.7.0
+	 */
+	public static function latest_arrival(): int {
+		$stored  = (int) get_option( self::LATEST_OPTION, 0 );
+		$pending = self::pending();
+		$latest  = max( $stored, $pending === [] ? 0 : max( $pending ) );
+
+		if ( $latest > $stored ) {
+			update_option( self::LATEST_OPTION, $latest, false );
+		}
+
+		return $latest;
 	}
 
 	/**
@@ -171,8 +168,10 @@ class AbilityReview {
 	 * Put reviewed abilities back on the list with their original first-seen
 	 * time, to undo a review. Only registered abilities that are still switched
 	 * off, so a listed ability is always off, and never a time in the future.
+	 * A time of 0, as the screen sends for a row whose time it never had, becomes
+	 * the latest arrival: "now" would bring a dismissed review notice back.
 	 *
-	 * @param array<string, int> $entries Ability ID => Unix time first seen.
+	 * @param array<string, int> $entries Ability ID => Unix time first seen, or 0.
 	 *
 	 * @return int How many went back on the list.
 	 * @since 1.7.0
@@ -182,11 +181,13 @@ class AbilityReview {
 		$known    = AbilitiesRegistry::get_all_raw();
 		$disabled = array_flip( AbilitiesState::disabled() );
 		$now      = time();
+		$unknown  = self::latest_arrival();
+		$unknown  = $unknown > 0 ? min( $unknown, $now ) : $now;
 		$restored = 0;
 
 		foreach ( $entries as $id => $seen ) {
 			$id   = (string) $id;
-			$seen = (int) $seen;
+			$seen = (int) $seen === 0 ? $unknown : (int) $seen;
 			if ( isset( $known[ $id ], $disabled[ $id ] ) && ! isset( $pending[ $id ] ) && $seen > 0 && $seen <= $now ) {
 				$pending[ $id ] = $seen;
 				++$restored;

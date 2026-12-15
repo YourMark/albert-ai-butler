@@ -88,7 +88,7 @@ class Assets implements Hookable {
 
 	/**
 	 * Script and stylesheet handle for Albert's shared data views: the table,
-	 * grid and list component behind Abilities and Skills.
+	 * grid and list behind Abilities, and the search and paging on Skills.
 	 *
 	 * Named for @wordpress/dataviews, which it replaced and whose contract it
 	 * keeps. The script is a chunk of Albert's own webpack build, not a global

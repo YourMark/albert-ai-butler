@@ -69,12 +69,12 @@ export function normalizeSearchInput( input = '' ) {
 		.trim()
 		.toLowerCase()
 		.normalize( 'NFD' )
-		.replace( /[̀-ͯ]/g, '' );
+		.replace( /[\u0300-\u036f]/g, '' );
 }
 
 // The operators these screens use, with DataViews' matching rules. A filter on
 // any other operator is ignored, as DataViews ignores one a field cannot handle.
-const OPERATORS = {
+export const OPERATORS = {
 	is: ( value, filterValue ) =>
 		filterValue === undefined || filterValue === value,
 	isNot: ( value, filterValue ) => filterValue !== value,

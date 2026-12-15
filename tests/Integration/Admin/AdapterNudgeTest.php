@@ -145,39 +145,21 @@ class AdapterNudgeTest extends TestCase {
 	}
 
 	/**
-	 * The notice shows on Albert's screens but not on the Dashboard, which has its card.
+	 * No separate notice on Albert's screens: the notification panel lists the item there.
 	 *
 	 * @return void
 	 */
-	public function test_screen_notice_skips_the_dashboard(): void {
+	public function test_no_screen_notice_beside_the_notification_panel(): void {
 		wp_set_current_user( $this->admin_id );
-		$nudge = new AdapterNudge();
-
 		set_current_screen( 'albert_page_albert-settings' );
-		$on_settings = get_echo( [ $nudge, 'render_screen_notice' ] );
+		( new AdapterNudge() )->register_hooks();
 
-		set_current_screen( 'toplevel_page_albert' );
-		$on_dashboard = get_echo( [ $nudge, 'render_screen_notice' ] );
+		ob_start();
+		do_action( 'admin_notices' );
+		$notices = (string) ob_get_clean();
 
-		set_current_screen( 'edit-post' );
-		$elsewhere = get_echo( [ $nudge, 'render_screen_notice' ] );
-
-		$this->assertStringContainsString( 'Install the MCP Adapter plugin', $on_settings );
-		$this->assertStringContainsString( 'data-albert-adapter-install="install"', $on_settings );
-		$this->assertSame( '', $on_dashboard );
-		$this->assertSame( '', $elsewhere );
-	}
-
-	/**
-	 * Someone who is not an administrator sees no notice they cannot act on.
-	 *
-	 * @return void
-	 */
-	public function test_screen_notice_is_for_administrators_only(): void {
-		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
-		set_current_screen( 'albert_page_albert-connect' );
-
-		$this->assertSame( '', get_echo( [ new AdapterNudge(), 'render_screen_notice' ] ) );
+		$this->assertStringNotContainsString( 'Install the MCP Adapter plugin', $notices );
+		$this->assertSame( 'mcp-adapter-plugin', apply_filters( 'albert/dashboard/attention', [], $this->admin_id )[0]['id'] ?? '' );
 	}
 
 	/**
@@ -190,15 +172,12 @@ class AdapterNudgeTest extends TestCase {
 		add_filter( 'file_mod_allowed', '__return_false' );
 
 		$item = ( new AdapterNudge() )->add_attention_item( [] )[0];
-		set_current_screen( 'albert_page_albert-settings' );
-		$notice = get_echo( [ new AdapterNudge(), 'render_screen_notice' ] );
 
 		remove_filter( 'file_mod_allowed', '__return_false' );
 
 		$this->assertNull( $item['action'] );
 		$this->assertStringContainsString( 'Plugin installs are switched off on this site', $item['detail'] );
-		$this->assertStringContainsString( 'a site administrator needs to look at it', $notice );
-		$this->assertStringNotContainsString( 'data-albert-adapter-install', $notice );
+		$this->assertStringContainsString( 'a site administrator needs to look at it', $item['detail'] );
 	}
 
 	/**

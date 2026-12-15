@@ -73,6 +73,21 @@ class AbilityReviewTest extends TestCase {
 	}
 
 	/**
+	 * The latest arrival only moves forward: reviewing the newest keeps it.
+	 *
+	 * @return void
+	 */
+	public function test_latest_arrival_only_moves_forward(): void {
+		$this->assertSame( 2000, AbilityReview::latest_arrival() );
+
+		AbilityReview::mark_reviewed( [ 'albert/delete-post' ] );
+		$this->assertSame( 2000, AbilityReview::latest_arrival(), 'Reviewing the newest does not rewind it.' );
+
+		AbilityReview::add( [ 'albert/update-post' ] );
+		$this->assertGreaterThan( 2000, AbilityReview::latest_arrival(), 'Another arrival moves it on.' );
+	}
+
+	/**
 	 * Nothing pending among the ids means no write.
 	 *
 	 * @return void
@@ -112,12 +127,12 @@ class AbilityReviewTest extends TestCase {
 	 * @return void
 	 */
 	public function test_restore_puts_back_only_valid_entries(): void {
-		$GLOBALS['albert_test_abilities']                            = [
+		$GLOBALS['albert_test_abilities']                         = [
 			new ReviewAbilityDouble( 'albert/create-post' ),
 			new ReviewAbilityDouble( 'albert/find-posts' ),
 			new ReviewAbilityDouble( 'albert/delete-post' ),
 		];
-		$GLOBALS['albert_test_options']['albert_disabled_abilities'] = [ 'albert/create-post', 'albert/find-posts', 'albert/delete-post' ];
+		$GLOBALS['albert_test_options'][ AbilitiesState::OPTION ] = [ 'albert/create-post', 'albert/find-posts', 'albert/delete-post' ];
 		AbilityReview::mark_reviewed( [ 'albert/create-post' ] );
 
 		$restored = AbilityReview::restore(
@@ -139,22 +154,14 @@ class AbilityReviewTest extends TestCase {
 	}
 
 	/**
-	 * The review link opens the Abilities screen on the "New" filter.
+	 * A stale Undo cannot list an ability that is switched on: on the review
+	 * list means switched off.
 	 *
 	 * @return void
 	 */
-	public function test_url_filters_on_new(): void {
-		$this->assertStringEndsWith( 'admin.php?page=albert-abilities&review=new', AbilityReview::url() );
-	}
-
-	/**
-	 * Undo never lists an ability that was switched on since: listed means off.
-	 *
-	 * @return void
-	 */
-	public function test_restore_skips_an_enabled_ability(): void {
+	public function test_restore_skips_an_ability_switched_on(): void {
 		$GLOBALS['albert_test_abilities'] = [ new ReviewAbilityDouble( 'albert/create-post' ) ];
-		AbilityReview::mark_reviewed( [ 'albert/create-post' ] );
+		AbilitiesState::set_enabled( 'albert/create-post', true );
 
 		$this->assertSame( 0, AbilityReview::restore( [ 'albert/create-post' => 1000 ] ) );
 		$this->assertFalse( AbilityReview::is_pending( 'albert/create-post' ) );
@@ -163,42 +170,31 @@ class AbilityReviewTest extends TestCase {
 	}
 
 	/**
-	 * Reviewing the newest entry keeps the notice id, so a dismissed notice
-	 * stays dismissed; a new arrival changes it.
+	 * Undo of a row whose first-seen time the screen never had counts as no new
+	 * arrival, so a dismissed review notice stays dismissed.
 	 *
 	 * @return void
 	 */
-	public function test_notice_id_follows_arrivals_not_reviews(): void {
-		$GLOBALS['albert_test_abilities']                               = [
-			new ReviewAbilityDouble( 'albert/create-post' ),
-			new ReviewAbilityDouble( 'albert/delete-post' ),
-			new ReviewAbilityDouble( 'albert/find-posts' ),
-		];
-		$GLOBALS['albert_test_options'][ AbilityReview::LATEST_OPTION ] = 2000;
-		$dismissed = AbilityReview::notice_id( 'dashboard' );
+	public function test_restore_without_a_time_is_no_new_arrival(): void {
+		$GLOBALS['albert_test_abilities']                         = [ new ReviewAbilityDouble( 'albert/create-post' ) ];
+		$GLOBALS['albert_test_options'][ AbilitiesState::OPTION ] = [ 'albert/create-post' ];
+		$latest = AbilityReview::latest_arrival();
+		AbilityReview::mark_reviewed( [ 'albert/create-post' ] );
 
-		AbilityReview::mark_reviewed( [ 'albert/delete-post' ] );
-		$this->assertSame( $dismissed, AbilityReview::notice_id( 'dashboard' ) );
-
-		AbilityReview::add( [ 'albert/find-posts' ] );
-		$this->assertNotSame( $dismissed, AbilityReview::notice_id( 'dashboard' ) );
+		$this->assertGreaterThan( 0, $latest );
+		$this->assertSame( 1, AbilityReview::restore( [ 'albert/create-post' => 0 ] ) );
+		$this->assertSame( $latest, AbilityReview::pending()['albert/create-post'] );
+		$this->assertSame( $latest, AbilityReview::latest_arrival() );
 
 		$GLOBALS['albert_test_abilities'] = [];
 	}
 
 	/**
-	 * A list stored before the latest-arrival option existed still gets an id.
+	 * The review link opens the Abilities screen on the "New" filter.
 	 *
 	 * @return void
 	 */
-	public function test_notice_id_falls_back_to_the_list(): void {
-		$GLOBALS['albert_test_abilities'] = [
-			new ReviewAbilityDouble( 'albert/create-post' ),
-			new ReviewAbilityDouble( 'albert/delete-post' ),
-		];
-
-		$this->assertSame( 'abilities-to-review-dashboard:2000', AbilityReview::notice_id( 'dashboard' ) );
-
-		$GLOBALS['albert_test_abilities'] = [];
+	public function test_url_filters_on_new(): void {
+		$this->assertStringEndsWith( 'admin.php?page=albert-abilities&review=new', AbilityReview::url() );
 	}
 }

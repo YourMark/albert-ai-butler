@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
 	getActionsForSelection,
+	getEligibleItems,
 	getSelectableItems,
 	getSelectAllState,
 	getSelectedItems,
@@ -70,6 +71,17 @@ test( 'only actions eligible for a selected row are offered', () => {
 			( a ) => a.id
 		),
 		[ 'enable', 'disable' ]
+	);
+} );
+
+test( 'a bulk action gets only the selected rows it applies to', () => {
+	assert.deepEqual(
+		getEligibleItems( actions[ 0 ], rows ).map( ( row ) => row.id ),
+		[ 'b' ]
+	);
+	assert.deepEqual(
+		getEligibleItems( { id: 'any' }, rows ).map( ( row ) => row.id ),
+		[ 'a', 'b', 'c' ]
 	);
 } );
 
