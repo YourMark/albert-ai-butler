@@ -99,6 +99,9 @@ class CustomerNoteHoldTest extends TestCase {
 		$this->assertInstanceOf( WP_Error::class, $result );
 		$this->assertSame( Outcome::HELD_CODE, $result->get_error_code() );
 		$this->assertSame( [], $this->emailed );
+		$this->assertStringContainsString( 'This note was not sent yet.', $result->get_error_message() );
+		$this->assertStringContainsString( $result->get_error_data()['approval_url'], $result->get_error_message() );
+		$this->assertStringNotContainsString( 'destructive', $result->get_error_message() );
 
 		$repository = new Repository();
 		ob_start();
