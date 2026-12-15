@@ -145,6 +145,9 @@ class Outcome {
 	 *     ViewPage ("You do not have permission to view this post.").
 	 *   - `permission_denied`: the bare form of the suffix rule, raised by the
 	 *     permission wrapper and safe mode.
+	 *   - `albert_direct_tool`: {@see \Albert\MCP\DirectTools} refusing, through
+	 *     execute-ability, an ability served as its own tool. Nothing broke; the
+	 *     refusal names the tool to call.
 	 *
 	 * Deliberately *not* here: `ability_invalid_input` and `rest_invalid_param`
 	 * are malformed requests rather than policy; `link_expired` and
@@ -153,6 +156,7 @@ class Outcome {
 	 * otherwise have allowed.
 	 *
 	 * @since 1.4.0
+	 * @since 1.7.0 Adds `albert_direct_tool`.
 	 * @var array<int, string>
 	 */
 	const POLICY_CODES = [
@@ -162,6 +166,7 @@ class Outcome {
 		'rest_forbidden',
 		'forbidden',
 		'permission_denied',
+		'albert_direct_tool',
 	];
 
 	/**

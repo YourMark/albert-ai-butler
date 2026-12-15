@@ -72,7 +72,7 @@ class AbilitySkillsTest extends TestCase {
 		$text = AbilitySkills::render( self::ABILITY );
 
 		$this->assertStringContainsString( "## Skill: short-guide\n\n" . str_repeat( 'a', 100 ), $text );
-		$this->assertStringContainsString( 'Read the `long-guide` skill with albert/get-skill before calling this.', $text );
+		$this->assertStringContainsString( 'Read the `long-guide` skill with albert/get-skill before calling this: {"slug": "long-guide"}.', $text );
 		$this->assertStringNotContainsString( 'bbbb', $text );
 	}
 
@@ -147,8 +147,9 @@ class AbilitySkillsTest extends TestCase {
 	 */
 	public function test_bundled_skills_inline_or_pointer(): void {
 		$expected = [
-			'block-editor' => 'pointer',
-			'menus'        => 'pointer',
+			'block-editor'   => 'pointer',
+			'media-alt-text' => 'inline',
+			'menus'          => 'inline',
 		];
 
 		foreach ( $expected as $slug => $mode ) {

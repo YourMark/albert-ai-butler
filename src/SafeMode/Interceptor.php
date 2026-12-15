@@ -255,7 +255,7 @@ class Interceptor implements Hookable {
 
 		$message = sprintf(
 			/* translators: 1: wp-admin approval URL, 2: action reference. */
-			__( 'This action was not performed. For safety, this site holds destructive changes for a person to approve first. It is queued for approval (reference %2$s). Ask the site owner to approve or reject it in wp-admin: %1$s Retrying will not run it; it runs only once a person approves.', 'albert-ai-butler' ),
+			__( 'This action was not performed. For safety, this site holds destructive changes for a person to approve first. It is queued for approval (reference %2$s). Ask the site owner to approve or reject it in wp-admin: %1$s Retrying will not run it; it runs only once a person approves. Do not reach the same result another way, and leave the steps that depend on it until it is approved.', 'albert-ai-butler' ),
 			$url,
 			$pending->action_id
 		);

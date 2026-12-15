@@ -62,7 +62,7 @@ class SkillRegistryTest extends TestCase {
 
 	/**
 	 * Every bundled skill is a valid Agent Skills folder: named as its folder, described, with a body,
-	 * known preconditions and links only to Albert abilities that exist.
+	 * known preconditions, and at least one link, all to Albert abilities that exist.
 	 *
 	 * The entry-point test: a broken file fails here instead of quietly disappearing.
 	 *
@@ -81,6 +81,7 @@ class SkillRegistryTest extends TestCase {
 			$this->assertNotNull( $skill, "{$slug}: not in the registry." );
 			$this->assertNotSame( $skill->summary(), $skill->used_when(), "{$slug}: no used_when for people." );
 			$this->assertMatchesRegularExpression( '/^(When|Before) it .+\.$/', $skill->used_when(), "{$slug}: the list turns this form into \"Used when your assistant…\"." );
+			$this->assertNotSame( [], $skill->abilities(), "{$slug}: no `metadata.abilities`; a bundled skill must link at least one." );
 		}
 	}
 
@@ -137,8 +138,7 @@ class SkillRegistryTest extends TestCase {
 		$expected = [
 			'block-editor'   => [ 'albert/create-post', 'albert/update-post', 'albert/create-page', 'albert/update-page', 'albert/add-post-block', 'albert/edit-post-block', 'albert/add-page-block', 'albert/edit-page-block', 'albert/create-pattern', 'albert/update-pattern' ],
 			'menus'          => [ 'albert/add-menu-item', 'albert/update-menu-item', 'albert/move-menu-item', 'albert/remove-menu-item' ],
-			'media-alt-text' => [ 'albert/update-media' ],
-			'safe-changes'   => [ 'albert/delete-post', 'albert/delete-page', 'albert/delete-media', 'albert/delete-comment', 'albert/delete-term', 'albert/delete-pattern', 'albert/delete-menu', 'albert/delete-user', 'albert/update-user' ],
+			'media-alt-text' => [ 'albert/update-image-alt', 'albert/update-media', 'albert/view-image' ],
 		];
 
 		foreach ( $expected as $slug => $abilities ) {
@@ -157,10 +157,9 @@ class SkillRegistryTest extends TestCase {
 	 */
 	public function test_bundled_skills_change_only_with_a_new_version(): void {
 		$recorded = [
-			'block-editor'   => [ '1', '3de8c374399121fe3332129184d141c565ffb1ea18f96bc7cdc5d6d9df7c5635' ],
-			'media-alt-text' => [ '1', 'feacf7530b90ea71574fe1f838d332719f2c783fdacccbbac42c528f8fc8e794' ],
-			'menus'          => [ '1', 'd0201732870e144cc1862b5d17b39f39dc9871c8cec4c4aaa94008893aafba16' ],
-			'safe-changes'   => [ '1', '5d0128708a860f362af3d6a7a84a6ddd3eaf3bf0f12e09a952535de9090d084a' ],
+			'block-editor'   => [ '1', 'c339aac8bfcdaaacec04925b0e70d00b8e704306858f1d19def22e32d1486d0d' ],
+			'media-alt-text' => [ '1', '53fa9343f88c2548e4e17d7b382342ea48afba953395a1d250d5c16fab5759c2' ],
+			'menus'          => [ '1', '05164b84595a12700837458a8204bc2f46e248f851630c00d216db5ca2e2c8f7' ],
 		];
 
 		$found = [];

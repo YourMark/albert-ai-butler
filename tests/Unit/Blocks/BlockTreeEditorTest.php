@@ -246,6 +246,43 @@ class BlockTreeEditorTest extends TestCase {
 		$this->assertStringNotContainsString( '<p>Deep</p>', $out );
 	}
 
+	public function test_change_deep_in_a_plugin_container_keeps_its_markup_between_children(): void {
+		$markup = '<!-- wp:acme/tabs --><div class="tabs"><h3>Tab one</h3>'
+			. '<!-- wp:group --><div class="wp-block-group"><span>Before</span>'
+			. '<!-- wp:paragraph --><p>Old</p><!-- /wp:paragraph -->'
+			. '<hr class="inner"/>'
+			. '<!-- wp:paragraph --><p>Other</p><!-- /wp:paragraph -->'
+			. '</div><!-- /wp:group -->'
+			. '<hr class="sep"/><h3>Tab two</h3>'
+			. '<!-- wp:paragraph --><p>Second tab</p><!-- /wp:paragraph -->'
+			. '</div><!-- /wp:acme/tabs -->';
+
+		$result = $this->editor->change(
+			parse_blocks( $markup ),
+			[ 0, 0, 0 ],
+			static function ( array $node ): array {
+				$node['innerHTML']    = '<p>New</p>';
+				$node['innerContent'] = [ '<p>New</p>' ];
+
+				return $node;
+			}
+		);
+
+		$this->assertIsArray( $result );
+		$this->assertSame( str_replace( '<p>Old</p>', '<p>New</p>', $markup ), serialize_blocks( $result ) );
+	}
+
+	public function test_change_that_changes_nothing_inside_columns_leaves_the_markup_as_it_was(): void {
+		$markup = "<!-- wp:columns -->\n<div class=\"wp-block-columns\"><!-- wp:column -->\n<div class=\"wp-block-column\">"
+			. "<!-- wp:paragraph -->\n<p>A</p>\n<!-- /wp:paragraph --></div>\n<!-- /wp:column -->\n\n"
+			. "<!-- wp:column -->\n<div class=\"wp-block-column\"><!-- wp:paragraph -->\n<p>B</p>\n<!-- /wp:paragraph --></div>\n<!-- /wp:column --></div>\n<!-- /wp:columns -->";
+
+		$result = $this->editor->change( parse_blocks( $markup ), [ 0, 0, 0 ], static fn( array $node ): array => $node );
+
+		$this->assertIsArray( $result );
+		$this->assertSame( $markup, serialize_blocks( $result ) );
+	}
+
 	// =====================================================================
 	// add
 	// =====================================================================

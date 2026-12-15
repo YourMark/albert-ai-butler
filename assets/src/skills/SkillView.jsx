@@ -239,9 +239,26 @@ export default function SkillView( {
 					) }
 				>
 					<ul className="albert-skill-view__abilities">
-						{ skill.abilities.map( ( ability ) => (
-							<li key={ ability.id }>{ ability.label }</li>
-						) ) }
+						{ skill.abilities.map( ( ability ) => {
+							let note = null;
+							if ( ability.registered === false ) {
+								note = __( '(not on this site)', 'albert-ai-butler' );
+							} else if ( ability.enabled === false ) {
+								note = __( '(switched off)', 'albert-ai-butler' );
+							}
+
+							return (
+								<li key={ ability.id }>
+									{ ability.label }
+									{ note && (
+										<span className="albert-skill-view__off">
+											{ ' ' }
+											{ note }
+										</span>
+									) }
+								</li>
+							);
+						} ) }
 					</ul>
 				</Section>
 			) }

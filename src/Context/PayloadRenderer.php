@@ -222,7 +222,7 @@ class PayloadRenderer {
 		array_unshift(
 			$lines,
 			sprintf(
-				'Task guides for this site. Read one with the %s ability before starting that kind of work.',
+				'Task guides for this site. Read one with the %s ability, its name as "slug", before starting that kind of work.',
 				SkillIndex::FETCH_ABILITY
 			),
 			SkillIndex::CONFLICT_RULE

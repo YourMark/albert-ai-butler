@@ -17,7 +17,8 @@ defined( 'ABSPATH' ) || exit;
  * The toggles live in the database, so a staging copy refreshed from production
  * inherits production's locked-down set. A policy set in code survives that, and
  * removing it brings the site's own toggles back. It only ever widens what is
- * switched on; safe mode still holds what it would hold.
+ * switched on; safe mode still holds what it would hold. Abilities that start
+ * off for privacy ({@see AbilitiesRegistry::starts_off()}) follow their toggle.
  *
  * Resolution: `ALBERT_ENVIRONMENT_ABILITIES` (an array of environment type to
  * policy) wins when it names this environment with a known policy; otherwise
@@ -50,7 +51,7 @@ class EnvironmentPolicy {
 	public const READ_WRITE = 'read-write';
 
 	/**
-	 * Switch on every ability.
+	 * Switch on every ability, except those that start off for privacy.
 	 *
 	 * @since 1.6.0
 	 * @var string
@@ -148,24 +149,30 @@ class EnvironmentPolicy {
 	 *
 	 * @return array<int, string>
 	 * @since 1.6.0
+	 * @since 1.7.0 Leaves {@see AbilitiesRegistry::starts_off()} abilities to their toggle.
 	 */
 	public static function apply( array $disabled ): array {
 		$policy = self::current()['policy'];
 
-		if ( $policy === self::ALL ) {
-			return [];
-		}
-
-		if ( $policy !== self::READ_WRITE ) {
+		if ( $policy !== self::ALL && $policy !== self::READ_WRITE ) {
 			return $disabled;
 		}
 
-		$registered = AbilitiesRegistry::get_all_raw();
+		$registered = $policy === self::READ_WRITE ? AbilitiesRegistry::get_all_raw() : [];
 
 		return array_values(
 			array_filter(
 				$disabled,
-				static function ( string $id ) use ( $registered ): bool {
+				static function ( string $id ) use ( $policy, $registered ): bool {
+					// Privacy mode cannot mask what these send, so only the owner switches them on.
+					if ( AbilitiesRegistry::starts_off( $id ) ) {
+						return true;
+					}
+
+					if ( $policy === self::ALL ) {
+						return false;
+					}
+
 					$ability = $registered[ $id ] ?? null;
 					if ( ! $ability instanceof \WP_Ability ) {
 						return true;
