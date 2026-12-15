@@ -5,7 +5,7 @@ metadata:
   version: "1"
   title: "Image descriptions"
   used_when: "When it adds or changes the description of an image."
-  abilities: "albert/update-image-alt albert/update-media"
+  abilities: "albert/update-image-alt albert/update-media albert/view-image"
 ---
 
 # Alt text, one place at a time
@@ -33,7 +33,8 @@ Give each place its own alt text, never one text for all.
 - `missing_alt_text` in `albert/find-media` checks only the media library: judge the places.
 - Many images: small batches. Say what changed per page; list what you left and why.
 
-## If you have not seen the image
+## Look before you describe
 
-Say you cannot see it. Ask what it shows, or offer drafts marked as guesses. Save only what the
-person confirmed. Never make up people, colours or text.
+Look at each image with the `albert-view-image` tool, called as a tool of its own, and
+describe only what you see. No picture came back, or the tool is not there: say so, ask what
+it shows, and save only what the person confirmed. Never make up people, colours or text.

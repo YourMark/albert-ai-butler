@@ -40,6 +40,7 @@ use Albert\Abilities\WordPress\Users\Create as CreateUser;
 use Albert\Abilities\WordPress\Users\Update as UpdateUser;
 use Albert\Abilities\WordPress\Users\Delete as DeleteUser;
 use Albert\Abilities\WordPress\Media\FindMedia;
+use Albert\Abilities\WordPress\Media\ViewImage;
 use Albert\Abilities\WordPress\Media\ViewMedia;
 use Albert\Abilities\WordPress\Media\SetFeaturedImage;
 use Albert\Abilities\WordPress\Media\UploadMedia;
@@ -491,6 +492,7 @@ class Plugin {
 		// Media abilities.
 		$this->abilities_manager->add_ability( new FindMedia() );
 		$this->abilities_manager->add_ability( new ViewMedia() );
+		$this->abilities_manager->add_ability( new ViewImage() );
 		$this->abilities_manager->add_ability( new UploadMedia() );
 		$this->abilities_manager->add_ability( new UpdateMedia() );
 		$this->abilities_manager->add_ability( new UpdateImageAlt() );

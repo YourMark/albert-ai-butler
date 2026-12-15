@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\Core\AbilitiesRegistry;
+use Albert\Core\AbilitiesState;
 use Albert\Core\Plugin;
 use Albert\Core\RestRequest;
 use Albert\Logging\ObservabilityHandler;
@@ -107,6 +108,9 @@ class Server implements Hookable {
 
 		// Switched-off abilities: hidden from discovery, refused on call.
 		( new DisabledAbilities() )->register_hooks();
+
+		// Abilities that are their own tool: refused through execute-ability.
+		( new DirectTools() )->register_hooks();
 
 		// Abilities the user may not run: left out of discovery and suggestions.
 		( new PermittedAbilities() )->register_hooks();
@@ -229,8 +233,9 @@ class Server implements Hookable {
 	 * The adapter lists every registered tool regardless of permission — only
 	 * tools/call enforces it — so a client (e.g. Claude Desktop) sees tools it
 	 * can't actually run. This drops any tool whose permission check fails for the
-	 * connected user. Albert's server lists only the meta-tools, which always pass;
-	 * the abilities behind them are filtered by {@see PermittedAbilities}. It reuses the
+	 * connected user. The meta-tools always pass, and the abilities behind them
+	 * are filtered by {@see PermittedAbilities}; a {@see DirectTools} tool is
+	 * listed only while switched on and permitted. It reuses the
 	 * ability permission pipeline (WP_Ability::check_permissions() via the wrapped
 	 * permission_callback), so it honours both the baseline capability and Albert
 	 * Premium's advanced permission rules without knowing about either.
@@ -249,6 +254,18 @@ class Server implements Hookable {
 		if ( ! self::is_albert_server( $server ) ) {
 			return $tools;
 		}
+
+		// A switched-off ability is never listed, as discovery leaves it out; only permission is optional below.
+		$tools = array_values(
+			array_filter(
+				$tools,
+				static function ( $tool ): bool {
+					$direct = is_object( $tool ) && method_exists( $tool, 'getName' ) ? DirectTools::ability_for( (string) $tool->getName() ) : null;
+
+					return $direct === null || AbilitiesState::is_enabled( $direct );
+				}
+			)
+		);
 
 		/**
 		 * Filters whether tools the connected user can't execute are hidden from
@@ -284,6 +301,11 @@ class Server implements Hookable {
 				// to slip through the gate.
 				if ( AbilitiesRegistry::is_transport_ability( $name ) ) {
 					return true;
+				}
+
+				$direct = DirectTools::ability_for( $name );
+				if ( $direct !== null ) {
+					return DirectTools::is_listed( $direct );
 				}
 
 				$mcp_tool = $server->get_mcp_tool( $name );
@@ -471,13 +493,14 @@ class Server implements Hookable {
 	/**
 	 * Get the tools to register for this server.
 	 *
-	 * Uses the same core abilities as the default MCP server.
+	 * The adapter's meta-tools, plus the abilities that must be their own tool.
 	 *
 	 * @return list<string> The tool names.
 	 * @since 1.0.0
+	 * @since 1.7.0 Adds {@see DirectTools}.
 	 */
 	private function get_tools(): array {
-		return self::CORE_TOOL_ABILITIES;
+		return [ ...self::CORE_TOOL_ABILITIES, ...DirectTools::registered() ];
 	}
 
 	/**
