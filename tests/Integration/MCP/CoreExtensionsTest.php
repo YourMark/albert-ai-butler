@@ -40,6 +40,13 @@ class CoreExtensionsTest extends TestCase {
 	private array $registered = [];
 
 	/**
+	 * What each core class registered here: trunk's classes register more than one ability.
+	 *
+	 * @var array<string, list<string>>
+	 */
+	private array $by_class = [];
+
+	/**
 	 * The user searched for.
 	 *
 	 * @var int
@@ -934,7 +941,7 @@ class CoreExtensionsTest extends TestCase {
 	}
 
 	/**
-	 * Register one of core's classes afresh.
+	 * Register one of core's classes afresh, removing every ability it registered before.
 	 *
 	 * @param string $id         The ability it registers.
 	 * @param string $core_class The core class.
@@ -942,8 +949,10 @@ class CoreExtensionsTest extends TestCase {
 	 * @return void
 	 */
 	private function reregister( string $id, string $core_class ): void {
-		if ( wp_has_ability( $id ) ) {
-			wp_unregister_ability( $id );
+		foreach ( array_unique( array_merge( $this->by_class[ $core_class ] ?? [], [ $id ] ) ) as $previous ) {
+			if ( wp_has_ability( $previous ) ) {
+				wp_unregister_ability( $previous );
+			}
 		}
 
 		$this->during(
@@ -951,7 +960,9 @@ class CoreExtensionsTest extends TestCase {
 			function () use ( $id, $core_class ): void {
 				$before = array_keys( wp_get_abilities() );
 				( new $core_class() )->register();
-				$this->registered = array_values( array_unique( array_merge( $this->registered, array_diff( array_keys( wp_get_abilities() ), $before ), [ $id ] ) ) );
+				$added                         = array_values( array_diff( array_keys( wp_get_abilities() ), $before ) );
+				$this->by_class[ $core_class ] = array_values( array_unique( array_merge( $this->by_class[ $core_class ] ?? [], $added ) ) );
+				$this->registered              = array_values( array_unique( array_merge( $this->registered, $added, [ $id ] ) ) );
 			}
 		);
 	}
