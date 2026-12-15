@@ -40,11 +40,26 @@ trait SavesTermDescription {
 	 * @since 1.7.0
 	 */
 	private static function clean_description( mixed $description ): string {
-		return is_string( $description ) ? wp_kses_post( force_balance_tags( wp_check_invalid_utf8( $description ) ) ) : '';
+		if ( ! is_string( $description ) ) {
+			return '';
+		}
+
+		// Cleaned first, because the balancer misreads what kses would repair, such as unquoted attributes.
+		$clean = wp_kses_post( wp_check_invalid_utf8( $description ) );
+
+		// The balancer also counts tags inside comments. A comment without tags, such as a block's, stays.
+		$clean = (string) preg_replace_callback(
+			'/<!--.*?-->/s',
+			static fn( array $comment ): string => str_contains( substr( $comment[0], 4 ), '<' ) ? '' : $comment[0],
+			$clean
+		);
+
+		// And cleaned last, so nothing the balancer makes is saved unchecked.
+		return wp_kses_post( force_balance_tags( $clean ) );
 	}
 
 	/**
-	 * Save a term, letting exactly one text past core's filter.
+	 * Save a term, letting exactly one value past core's filter.
 	 *
 	 * The filter is never off: any other description saved meanwhile, such as
 	 * another plugin's on `created_term`, is still filtered by core's rules. So is

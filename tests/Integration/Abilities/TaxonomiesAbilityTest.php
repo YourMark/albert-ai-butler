@@ -1085,19 +1085,72 @@ class TaxonomiesAbilityTest extends TestCase {
 	}
 
 	/**
-	 * An open tag is closed, so it cannot swallow the page the description is on.
+	 * Whatever follows a description on the page stays outside it.
+	 *
+	 * Checked with an HTML parser: WordPress versions write the same safe HTML differently.
+	 *
+	 * @dataProvider open_tags
+	 *
+	 * @param string $html The description as sent.
 	 *
 	 * @return void
 	 */
-	public function test_open_tags_are_closed(): void {
+	public function test_open_tags_do_not_swallow_the_page( string $html ): void {
 		$result = ( new CreateTerm() )->execute(
 			[
 				'name'        => 'Open',
-				'description' => '<div><p>Text</p><textarea>Rest',
+				'description' => $html,
 			]
 		);
+		$saved  = get_term( $result['id'] )->description;
 
-		$this->assertSame( '<div><p>Text</p><textarea>Rest</textarea></div>', get_term( $result['id'] )->description );
+		$page = \WP_HTML_Processor::create_fragment( '<section>' . $saved . '<b class="inside"></b></section><i class="after"></i>' );
+		$this->assertTrue( $page->next_tag( [ 'class_name' => 'inside' ] ), $saved );
+		$this->assertSame( [ 'HTML', 'BODY', 'SECTION', 'B' ], $page->get_breadcrumbs(), $saved );
+		$this->assertTrue( $page->next_tag( [ 'class_name' => 'after' ] ), $saved );
+		$this->assertSame( [ 'HTML', 'BODY', 'I' ], $page->get_breadcrumbs(), $saved );
+	}
+
+	/**
+	 * Markup that leaves a tag open, or that only looks closed.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function open_tags(): array {
+		return [
+			'open tags'             => [ '<div><p>Text</p><textarea>Rest' ],
+			'unfinished tag'        => [ '<p>Text</p><textarea' ],
+			'space before the name' => [ '<p>Text</p>< textarea>Rest' ],
+			'null byte in the name' => [ "<p>Text</p><textarea\0>Rest" ],
+			'odd custom element'    => [ '<p>Text</p><a-' . str_repeat( 'a', 40 ) . '!><textarea>Rest' ],
+			'closed in a comment'   => [ '<div><!-- </div> -->Text</div>' ],
+			'opened in a comment'   => [ '<!-- <div><div> --><p>Text</p>' ],
+			'extra closing tags'    => [ '</div></section><p>Text</p></div>' ],
+		];
+	}
+
+	/**
+	 * Closing tags leaves ordinary markup alone.
+	 *
+	 * @return void
+	 */
+	public function test_closing_tags_does_not_damage_markup(): void {
+		$markup = [
+			'<!-- wp:paragraph {"a":1} --><p>Text</p><!-- /wp:paragraph -->' => '<!-- wp:paragraph {"a":1} --><p>Text</p><!-- /wp:paragraph -->',
+			'<img src=photo.jpg>'                        => '<img src="photo.jpg">',
+			'<table><tbody><tr><td>1 &lt; 2</td></tr></tbody></table>' => '<table><tbody><tr><td>1 &lt; 2</td></tr></tbody></table>',
+			'<ul><li>One<ul><li>Two</li></ul></li></ul>' => '<ul><li>One<ul><li>Two</li></ul></li></ul>',
+		];
+
+		foreach ( $markup as $html => $expected ) {
+			$result = ( new CreateTerm() )->execute(
+				[
+					'name'        => uniqid( 'Markup ' ),
+					'description' => $html,
+				]
+			);
+			$this->assertSame( $expected, str_replace( ' />', '>', get_term( $result['id'] )->description ) );
+		}
 	}
 
 	/**
