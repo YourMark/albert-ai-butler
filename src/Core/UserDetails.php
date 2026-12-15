@@ -72,17 +72,36 @@ final class UserDetails {
 	/**
 	 * Whether the current user may see the details of everyone on the site.
 	 *
-	 * WooCommerce gives a shop manager `edit_users` for customers alone, but not `promote_users`.
+	 * WooCommerce gives a shop manager `edit_users` for customers alone, and keeps
+	 * administrators from anyone else whatever their capabilities. So this also
+	 * asks about a real administrator.
 	 *
 	 * @return bool
 	 * @since 1.7.0
 	 */
 	public static function all_visible(): bool {
-		return current_user_can( 'list_users' ) && (
-			is_multisite()
-				? current_user_can( 'manage_network_users' )
-				: current_user_can( 'edit_users' ) && current_user_can( 'promote_users' )
+		if ( ! current_user_can( 'list_users' ) ) {
+			return false;
+		}
+
+		if ( is_multisite() ) {
+			return current_user_can( 'manage_network_users' );
+		}
+
+		if ( ! current_user_can( 'edit_users' ) || ! current_user_can( 'promote_users' ) ) {
+			return false;
+		}
+
+		$others = get_users(
+			[
+				'role'    => 'administrator',
+				'exclude' => [ get_current_user_id() ],
+				'number'  => 1,
+				'fields'  => 'ID',
+			]
 		);
+
+		return $others === [] || current_user_can( 'edit_user', (int) $others[0] );
 	}
 
 	/**

@@ -158,6 +158,10 @@ class FindCustomers extends BaseAbility {
 		// Left out of the query, not only blanked: a search or the order would tell what is withheld.
 		if ( ! UserDetails::all_visible() ) {
 			$query_args['role__not_in'] = UserDetails::staff_roles();
+			if ( is_multisite() ) {
+				$admins                = array_filter( array_map( static fn( string $login ): int => (int) ( get_user_by( 'login', $login )->ID ?? 0 ), get_super_admins() ) );
+				$query_args['exclude'] = array_values( array_diff( $admins, [ get_current_user_id() ] ) );
+			}
 		}
 
 		if ( ! empty( $args['search'] ) ) {

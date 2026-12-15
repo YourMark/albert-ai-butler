@@ -22,9 +22,8 @@ use WP_User_Query;
  *
  * The search is set on the one WP_User_Query core runs, so core's own filters,
  * visibility rules, paging and field checks all still apply. A caller who may
- * not list users searches only what REST lets them: display name and slug.
- * On a network, only a network administrator may match email addresses:
- * core shows a site administrator nobody else's address there either.
+ * not edit everyone ({@see UserDetails::all_visible()}) searches display names
+ * and IDs only: a match on a login or address would confirm it.
  *
  * @since 1.7.0
  */
@@ -67,7 +66,7 @@ final class UsersQuerySearch extends BaseCoreAbilityExtension {
 					'type'        => 'string',
 					'minLength'   => 1,
 					'maxLength'   => 200,
-					'description' => 'Match users whose display name, username or slug contains this text. An email address matches as the site\'s privacy mode allows: in full only (Balanced) or not at all (Strict); `search_notice` then says so.',
+					'description' => 'Match users whose display name, username or slug contains this text; for an account that may not edit every user, display names and IDs only. An email address matches as the site\'s privacy mode allows: in full only (Balanced) or not at all (Strict); `search_notice` then says so.',
 				],
 			],
 		];

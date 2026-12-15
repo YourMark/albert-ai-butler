@@ -141,6 +141,64 @@ class UserDetailsTest extends TestCase {
 	}
 
 	/**
+	 * A role that manages users, but not administrators, cannot find those by what it may not see.
+	 *
+	 * @return void
+	 */
+	public function test_a_user_manager_cannot_search_what_they_may_not_see(): void {
+		if ( is_multisite() ) {
+			$this->markTestSkipped( 'On a network nobody but a network administrator edits users.' );
+		}
+
+		add_role( 'albert_people', 'People', array_fill_keys( [ 'list_users', 'edit_users', 'promote_users' ], true ) );
+		// As WooCommerce does, and role plugins.
+		$protect = fn( array $caps, string $cap, int $user_id, array $args ): array => $cap === 'edit_user' && $user_id !== $this->boss && (int) ( $args[0] ?? 0 ) === $this->boss ? [ 'do_not_allow' ] : $caps;
+		// The site's first user is an administrator too; only the boss is protected here.
+		wp_delete_user( 1 );
+		add_filter( 'map_meta_cap', $protect, 10, 4 );
+
+		try {
+			wp_set_current_user( self::factory()->user->create( [ 'role' => 'albert_people' ] ) );
+			$this->assertFalse( UserDetails::all_visible() );
+			$this->assertSame( 0, ( new FindUsers() )->execute( [ 'search' => 'boss@' ] )['total'] );
+		} finally {
+			remove_filter( 'map_meta_cap', $protect, 10 );
+			remove_role( 'albert_people' );
+		}
+	}
+
+	/**
+	 * Filtering on a role of staff would tell who has it; someone with a hidden name is still found by ID.
+	 *
+	 * @return void
+	 */
+	public function test_a_role_filter_does_not_reveal_staff(): void {
+		add_role( 'albert_lister', 'Lister', [ 'list_users' => true ] );
+
+		try {
+			wp_set_current_user( self::factory()->user->create( [ 'role' => 'albert_lister' ] ) );
+
+			$refused = ( new FindUsers() )->execute( [ 'role' => 'administrator' ] );
+			$this->assertWPError( $refused );
+			$this->assertSame( 'role_permission_denied', $refused->get_error_code() );
+			$this->assertIsArray( ( new FindUsers() )->execute( [ 'role' => 'subscriber' ] ) );
+
+			wp_update_user(
+				[
+					'ID'           => $this->boss,
+					'display_name' => 'boss@albert.test',
+				]
+			);
+			$this->assertSame( 0, ( new FindUsers() )->execute( [ 'search' => 'albert.test' ] )['total'], 'A name that is an address stays hidden.' );
+			$by_id = ( new FindUsers() )->execute( [ 'search' => (string) $this->boss ] );
+			$this->assertContains( $this->boss, array_column( $by_id['users'], 'id' ) );
+			$this->assert_no_secrets( $by_id );
+		} finally {
+			remove_role( 'albert_lister' );
+		}
+	}
+
+	/**
 	 * Every kind of staff counts as working on the site.
 	 *
 	 * @return void

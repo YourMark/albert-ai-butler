@@ -179,7 +179,8 @@ class FindUsers extends BaseAbility {
 	 * @since 1.0.0
 	 */
 	public function execute( array $args ): array|WP_Error {
-		$request = new WP_REST_Request( 'GET', '/wp/v2/users' );
+		$all_visible = UserDetails::all_visible();
+		$request     = new WP_REST_Request( 'GET', '/wp/v2/users' );
 
 		// The collection with `include`, not /users/{id}: that route returns one object, not a list.
 		if ( isset( $args['id'] ) ) {
@@ -195,17 +196,26 @@ class FindUsers extends BaseAbility {
 		if ( ! empty( $args['search'] ) ) {
 			$search = sanitize_text_field( $args['search'] );
 			$request->set_param( 'search', $search );
-			$plan = UserSearch::plan( $search, UserDetails::all_visible() ? null : UserDetails::SEARCH_COLUMNS, $this->id );
+			$plan = UserSearch::plan( $search, $all_visible ? null : UserDetails::SEARCH_COLUMNS, $this->id );
 		}
 
 		// Set role filter if provided.
 		if ( ! empty( $args['role'] ) ) {
+			// The list would be the answer, although the role of each is withheld.
+			if ( ! $all_visible && in_array( sanitize_key( $args['role'] ), UserDetails::staff_roles(), true ) ) {
+				return new WP_Error(
+					'role_permission_denied',
+					__( 'Your account may not see who has this role, because it may not edit every user.', 'albert-ai-butler' ),
+					[ 'status' => 403 ]
+				);
+			}
+
 			$request->set_param( 'roles', sanitize_key( $args['role'] ) );
 		}
 
 		// The plan's columns replace those REST chose, for this request's searches only.
 		$restrict = null;
-		if ( $plan !== null && ( $plan['restricted'] || ! UserDetails::all_visible() ) ) {
+		if ( $plan !== null && ( $plan['restricted'] || ! $all_visible ) ) {
 			// Both REST's listing and the count it runs for an empty page, or the total would tell.
 			$restrict = static function ( \WP_User_Query $query ) use ( $plan ): void {
 				if ( (string) $query->get( 'search' ) !== '' ) {
@@ -268,13 +278,8 @@ class FindUsers extends BaseAbility {
 			'total_pages' => $total_pages,
 		];
 
-		$notices = [ $plan['notice'] ?? '' ];
-		if ( $plan !== null && ! UserDetails::all_visible() ) {
-			$notices[] = 'Only display names and IDs were searched, because this account may not edit every user.';
-		}
-		$notices = array_filter( $notices );
-		if ( $notices !== [] ) {
-			$output['notice'] = implode( ' ', $notices );
+		if ( $plan !== null && $plan['notice'] !== '' ) {
+			$output['notice'] = $plan['notice'];
 		}
 
 		return $output;
