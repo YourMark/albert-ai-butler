@@ -118,7 +118,7 @@ class SkillsControllerTest extends TestCase {
 	 *
 	 * @return void
 	 */
-	public function test_a_linked_ability_not_on_this_site_is_marked_apart(): void {
+	public function test_a_linked_ability_is_marked_on_switched_off_or_not_on_this_site(): void {
 		update_option( 'albert_abilities_saved', true );
 		update_option( 'albert_disabled_abilities', [ 'albert/update-post' ] );
 		$linked = static function ( array $skills ): array {
@@ -137,6 +137,7 @@ class SkillsControllerTest extends TestCase {
 			$abilities = array_column( SkillsPayload::row_for( 'linked-guide' )['abilities'] ?? [], null, 'id' );
 		} finally {
 			remove_filter( 'albert/skills/registry', $linked );
+			$this->fresh();
 		}
 
 		$this->assertTrue( $abilities['albert/create-post']['registered'] );
