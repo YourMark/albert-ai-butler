@@ -183,6 +183,40 @@ class DirectToolsTest extends TestCase {
 	}
 
 	/**
+	 * Discovery and ability info tell the assistant to call the tool itself; other abilities and servers are left alone.
+	 *
+	 * @return void
+	 */
+	public function test_discovery_names_the_tool(): void {
+		$tools = new DirectTools();
+		$hint  = 'Call it as its own tool, albert-view-image, not through execute-ability.';
+		$found = [
+			'abilities' => [
+				[
+					'name'        => 'albert/view-image',
+					'label'       => 'View Image',
+					'description' => 'See an image.',
+				],
+				[
+					'name'        => 'albert/list-posts',
+					'label'       => 'List Posts',
+					'description' => 'List posts.',
+				],
+			],
+		];
+
+		$listed = $tools->name_the_tool( $found, [], 'mcp-adapter-discover-abilities', null, $this->server() );
+		$this->assertSame( 'See an image. ' . $hint, $listed['abilities'][0]['description'] );
+		$this->assertSame( 'List posts.', $listed['abilities'][1]['description'] );
+
+		$info = $tools->name_the_tool( $found['abilities'][0], [], 'mcp-adapter/get-ability-info', null, $this->server() );
+		$this->assertSame( 'See an image. ' . $hint, $info['description'] );
+
+		$this->assertSame( $found, $tools->name_the_tool( $found, [], 'mcp-adapter-discover-abilities', null, $this->server( 'other-server' ) ) );
+		$this->assertSame( $found, $tools->name_the_tool( $found, [], 'mcp-adapter-execute-ability', null, $this->server() ) );
+	}
+
+	/**
 	 * A tool as the adapter lists it.
 	 *
 	 * @param string $name Tool name.

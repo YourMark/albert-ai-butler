@@ -448,12 +448,12 @@ class ViewImageTest extends TestCase {
 	}
 
 	/**
-	 * The description points assistants to the tool that can carry an image.
+	 * The description owners read on the Abilities screen holds no instruction for assistants.
 	 *
 	 * @return void
 	 */
-	public function test_the_description_names_its_own_tool(): void {
-		$this->assertStringContainsString( 'albert-view-image, not through execute-ability', ( new ViewImage() )->get_description() );
+	public function test_the_description_owners_read_names_no_tool(): void {
+		$this->assertStringNotContainsString( 'execute-ability', ( new ViewImage() )->get_description() );
 	}
 
 	/**
