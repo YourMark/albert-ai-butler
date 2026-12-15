@@ -93,10 +93,10 @@ final class AbilitySwitch {
 	/**
 	 * What the Switch dialog shows for an ability, or null when there is nothing to switch to.
 	 *
-	 * @param string $from A deprecated ability.
-	 *
 	 * `perUser` marks an ability core's replacement shows less to some roles:
 	 * Switch turns it off for everyone, them included.
+	 *
+	 * @param string $from A deprecated ability.
 	 *
 	 * @return array{to: string, toLabel: string, from: list<array{id: string, label: string, perUser: bool}>, items: list<array{id: string, label: string, ability: string, detail: string, copy: bool, checked: bool, manual: list<string>}>, rulesNotCopied: string|null}|null
 	 * @since 1.7.0
@@ -148,7 +148,7 @@ final class AbilitySwitch {
 	 * @param string              $from    A deprecated ability.
 	 * @param array<mixed, mixed> $choices The dialog's checkboxes, by item id; an item left out is unticked, so nothing copies that the owner did not see.
 	 *
-	 * @return array{to: string, from: list<string>}|WP_Error The switched group.
+	 * @return array{to: string, from: list<string>, wasOn: bool, notCarried: list<string>}|WP_Error The switched group, whether the replacement was on before, and the labels of ticked items that did not carry over. An error when a listener threw: the switches are back as they were.
 	 * @since 1.7.0
 	 */
 	public static function apply( string $from, array $choices = [] ): array|WP_Error {
@@ -162,25 +162,61 @@ final class AbilitySwitch {
 		}
 
 		$chosen = [];
+		$labels = [];
 		foreach ( self::items( $group['from'], $group['to'] ) as $item ) {
 			$chosen[ $item['id'] ] = $item['copy'] && ! empty( $choices[ $item['id'] ] );
+			$labels[ $item['id'] ] = $item['label'];
 		}
+
+		$disabled = AbilitiesState::disabled();
+		$pending  = array_intersect_key( AbilityReview::pending(), array_flip( [ $group['to'], ...$group['from'] ] ) );
 
 		// Saving the toggles is what outranks a default-off replacement (CoreAbilityOverlap::off_by_default()).
 		AbilitiesState::set_switches( [ $group['to'] ], $group['from'] );
 
+		try {
+			/**
+			 * Fires after the owner switched from deprecated abilities to their replacement.
+			 *
+			 * @since 1.7.0
+			 *
+			 * @param list<string>        $from_ids The abilities switched off.
+			 * @param string              $to_id    The replacement, switched on.
+			 * @param array<string, bool> $choices  The dialog's checkboxes, by the id each `albert/abilities/switch_items` item gave.
+			 */
+			do_action( 'albert/abilities/switched', $group['from'], $group['to'], $chosen );
+		} catch ( \Throwable $error ) {
+			// Rules may be missing on the replacement, so it must not stay on.
+			update_option( AbilitiesState::OPTION, $disabled );
+			AbilityReview::restore( $pending );
+
+			return new WP_Error(
+				'switch_failed',
+				__( 'Switching failed while carrying over your rules and skills, so your switches are back as they were. What already carried over stays.', 'albert-ai-butler' ),
+				[ 'status' => 500 ]
+			);
+		}
+
 		/**
-		 * Fires after the owner switched from deprecated abilities to their replacement.
+		 * Filters which ticked items of a switch did not carry over.
+		 *
+		 * Asked right after `albert/abilities/switched`. Add the `id` of each
+		 * item that failed: the owner is told which to set by hand.
 		 *
 		 * @since 1.7.0
 		 *
+		 * @param list<string>        $failed   Item ids.
 		 * @param list<string>        $from_ids The abilities switched off.
 		 * @param string              $to_id    The replacement, switched on.
-		 * @param array<string, bool> $choices  The dialog's checkboxes, by the id each `albert/abilities/switch_items` item gave.
+		 * @param array<string, bool> $choices  The dialog's checkboxes, by item id.
 		 */
-		do_action( 'albert/abilities/switched', $group['from'], $group['to'], $chosen );
+		$failed = apply_filters( 'albert/abilities/switch_failures', [], $group['from'], $group['to'], $chosen );
+		$failed = array_flip( array_filter( is_array( $failed ) ? $failed : [], 'is_string' ) );
 
-		return $group;
+		return $group + [
+			'wasOn'      => ! in_array( $group['to'], $disabled, true ),
+			'notCarried' => array_values( array_intersect_key( $labels, array_filter( $chosen ), $failed ) ),
+		];
 	}
 
 	/**

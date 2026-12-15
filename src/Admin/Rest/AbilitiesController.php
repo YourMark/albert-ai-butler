@@ -273,7 +273,7 @@ class AbilitiesController implements Hookable {
 	}
 
 	/**
-	 * GET /abilities/switch — what the Switch dialog shows, as it stands now.
+	 * GET /abilities/switch: what the Switch dialog shows, as it stands now.
 	 *
 	 * The row's copy is from page load; rules or switches may have changed since.
 	 *
@@ -301,7 +301,7 @@ class AbilitiesController implements Hookable {
 	}
 
 	/**
-	 * POST /abilities/switch — switch a deprecated ability's replacement on and every ability it takes over off.
+	 * POST /abilities/switch: switch a deprecated ability's replacement on and every ability it takes over off.
 	 *
 	 * The server works out the replacement and the group, so a client can only
 	 * ever switch to what a declared deprecation names. Refused over a
@@ -310,7 +310,7 @@ class AbilitiesController implements Hookable {
 	 *
 	 * @param WP_REST_Request $request The request.
 	 *
-	 * @return WP_REST_Response|WP_Error The rows of the replacement and the abilities switched off.
+	 * @return WP_REST_Response|WP_Error `abilities` (the rows of the replacement and the abilities switched off), `wasOn` and `notCarried`, see {@see AbilitySwitch::apply()}.
 	 * @since 1.7.0
 	 */
 	public function switch_to_replacement( WP_REST_Request $request ): WP_REST_Response|WP_Error {
@@ -325,7 +325,11 @@ class AbilitiesController implements Hookable {
 		}
 
 		return rest_ensure_response(
-			array_values( array_filter( array_map( [ AbilitiesPayload::class, 'row' ], [ $group['to'], ...$group['from'] ] ) ) )
+			[
+				'abilities'  => array_values( array_filter( array_map( [ AbilitiesPayload::class, 'row' ], [ $group['to'], ...$group['from'] ] ) ) ),
+				'wasOn'      => $group['wasOn'],
+				'notCarried' => $group['notCarried'],
+			]
 		);
 	}
 

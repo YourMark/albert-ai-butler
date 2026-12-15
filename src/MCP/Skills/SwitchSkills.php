@@ -34,6 +34,14 @@ class SwitchSkills implements Hookable {
 	public const ITEM_PREFIX = 'albert/skill:';
 
 	/**
+	 * Items the last switch could not link.
+	 *
+	 * @since 1.7.0
+	 * @var list<string>
+	 */
+	private array $failed = [];
+
+	/**
 	 * Register the hooks.
 	 *
 	 * Early, so the skills come before the items add-ons add.
@@ -44,6 +52,19 @@ class SwitchSkills implements Hookable {
 	public function register_hooks(): void {
 		add_filter( 'albert/abilities/switch_items', [ $this, 'switch_items' ], 5, 3 );
 		add_action( 'albert/abilities/switched', [ $this, 'switched' ], 10, 3 );
+		add_filter( 'albert/abilities/switch_failures', [ $this, 'failures' ] );
+	}
+
+	/**
+	 * Add the skills the last switch could not link.
+	 *
+	 * @param mixed $failed Item ids so far.
+	 *
+	 * @return array<int, mixed>
+	 * @since 1.7.0
+	 */
+	public function failures( mixed $failed ): array {
+		return array_merge( is_array( $failed ) ? array_values( $failed ) : [], $this->failed );
 	}
 
 	/**
@@ -116,9 +137,14 @@ class SwitchSkills implements Hookable {
 	 * @since 1.7.0
 	 */
 	public function switched( array $from_ids, string $to_id, array $choices ): void {
+		$this->failed = [];
+
 		foreach ( self::affected( $from_ids, $to_id ) as $slug => $skill ) {
-			if ( ! empty( $choices[ self::ITEM_PREFIX . $slug ] ) && self::relinkable( $skill ) ) {
-				OwnerSkills::link( $slug, $to_id, true );
+			if ( empty( $choices[ self::ITEM_PREFIX . $slug ] ) ) {
+				continue;
+			}
+			if ( ! self::relinkable( $skill ) || ! OwnerSkills::link( $slug, $to_id, true ) ) {
+				$this->failed[] = self::ITEM_PREFIX . $slug;
 			}
 		}
 	}

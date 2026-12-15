@@ -9,6 +9,7 @@ import {
 	fetchAbilities,
 	fetchSwitchOffer,
 	restoreUnreviewed,
+	setAbilityEnabled,
 	setAbilitiesEnabledBulk,
 	switchToReplacement,
 } from '../../assets/src/abilities/api';
@@ -164,6 +165,14 @@ const abilities = () => [
 	row( 'albert/view-user', 'View User', { deprecated: true } ),
 	row( 'core/users-query', 'Query Users', { enabled: false } ),
 ];
+
+// What the server answers a switch with.
+const switched = ( rows, extra = {} ) => ( {
+	abilities: rows,
+	wasOn: false,
+	notCarried: [],
+	...extra,
+} );
 
 let container;
 let root;
@@ -365,9 +374,9 @@ test( 'copyable items come before notes', async () => {
 
 test( 'skills and rules carry over under one heading, each ticked by default and sent by id', async () => {
 	await load();
-	switchToReplacement.mockResolvedValue( [
-		{ ...row( 'core/users-query', 'Query Users' ) },
-	] );
+	switchToReplacement.mockResolvedValue(
+		switched( [ { ...row( 'core/users-query', 'Query Users' ) } ] )
+	);
 	await openDialog(
 		offer( {
 			items: [
@@ -402,9 +411,9 @@ test( 'skills and rules carry over under one heading, each ticked by default and
 		} )
 	);
 
-	expect(
-		dialog().querySelector( 'fieldset legend' ).textContent
-	).toBe( 'Carries over' );
+	expect( dialog().querySelector( 'fieldset legend' ).textContent ).toBe(
+		'Carries over'
+	);
 	const boxes = [ ...dialog().querySelectorAll( 'input[type="checkbox"]' ) ];
 	expect( boxes.map( ( box ) => box.checked ) ).toEqual( [ true, true ] );
 	expect( dialog().textContent ).toContain(
@@ -438,11 +447,13 @@ test( 'an older or inactive Albert Premium is named when its rules are not copie
 
 test( 'Switch sends the choices, shows the result, and Undo puts the switches back', async () => {
 	await load();
-	switchToReplacement.mockResolvedValue( [
-		{ ...row( 'core/users-query', 'Query Users' ) },
-		{ ...row( 'albert/find-users', 'Find Users', { enabled: false } ) },
-		{ ...row( 'albert/view-user', 'View User', { enabled: false } ) },
-	] );
+	switchToReplacement.mockResolvedValue(
+		switched( [
+			{ ...row( 'core/users-query', 'Query Users' ) },
+			{ ...row( 'albert/find-users', 'Find Users', { enabled: false } ) },
+			{ ...row( 'albert/view-user', 'View User', { enabled: false } ) },
+		] )
+	);
 
 	await openDialog();
 	act( () => dialog().querySelector( 'input' ).click() );
@@ -480,10 +491,12 @@ test( 'Undo switches on only what the server switched off, and puts a new replac
 	rows[ 2 ] = { ...rows[ 2 ], isNew: true, newSince: 1700000000 };
 	await load( rows );
 	// View User was switched off since page load: the server leaves it out.
-	switchToReplacement.mockResolvedValue( [
-		{ ...row( 'core/users-query', 'Query Users' ) },
-		{ ...row( 'albert/find-users', 'Find Users', { enabled: false } ) },
-	] );
+	switchToReplacement.mockResolvedValue(
+		switched( [
+			{ ...row( 'core/users-query', 'Query Users' ) },
+			{ ...row( 'albert/find-users', 'Find Users', { enabled: false } ) },
+		] )
+	);
 
 	await openDialog();
 	await act( async () => button( 'Switch', dialog() ).click() );
@@ -504,11 +517,24 @@ test( 'with the replacement already on, the message says copied rules stay', asy
 	const rows = abilities();
 	rows[ 2 ] = { ...rows[ 2 ], enabled: true };
 	await load( rows );
-	switchToReplacement.mockResolvedValue( [
-		{ ...row( 'core/users-query', 'Query Users' ) },
-		{ ...row( 'albert/find-users', 'Find Users', { enabled: false } ) },
-		{ ...row( 'albert/view-user', 'View User', { enabled: false } ) },
-	] );
+	switchToReplacement.mockResolvedValue(
+		switched(
+			[
+				{ ...row( 'core/users-query', 'Query Users' ) },
+				{
+					...row( 'albert/find-users', 'Find Users', {
+						enabled: false,
+					} ),
+				},
+				{
+					...row( 'albert/view-user', 'View User', {
+						enabled: false,
+					} ),
+				},
+			],
+			{ wasOn: true }
+		)
+	);
 
 	await openDialog();
 	expect( dialog().textContent ).toContain( 'Stays on' );
@@ -523,4 +549,80 @@ test( 'with the replacement already on, the message says copied rules stay', asy
 	expect( setAbilitiesEnabledBulk.mock.calls ).toEqual( [
 		[ [ 'albert/find-users', 'albert/view-user' ], true ],
 	] );
+} );
+
+test( 'what did not carry over is named, and Undo stays', async () => {
+	await load();
+	switchToReplacement.mockResolvedValue(
+		switched( [ row( 'core/users-query', 'Query Users' ) ], {
+			notCarried: [ 'Copy the rules of Find Users to Query Users' ],
+		} )
+	);
+
+	await openDialog();
+	await act( async () => button( 'Switch', dialog() ).click() );
+
+	expect( container.textContent ).toContain(
+		'Switched to Query Users, but this did not carry over: Copy the rules of Find Users to Query Users. Set it by hand, or use Undo.'
+	);
+	expect(
+		button( 'Undo', container.querySelector( '.snackbar' ) )
+	).toBeTruthy();
+} );
+
+test( 'a switch that fails shows what the server has now', async () => {
+	await load();
+	const changed = jest.fn();
+	document.addEventListener( 'albert:notifications-changed', changed );
+	await openDialog();
+	fetchAbilities.mockClear();
+	fetchAbilities.mockResolvedValue( {
+		abilities: [
+			row( 'albert/find-users', 'Find Users', { enabled: false } ),
+			row( 'core/users-query', 'Query Users' ),
+		],
+	} );
+	switchToReplacement.mockRejectedValue( new Error( 'Timed out.' ) );
+	await act( async () => button( 'Switch', dialog() ).click() );
+	document.removeEventListener( 'albert:notifications-changed', changed );
+
+	expect( dialog() ).toBeNull();
+	expect( container.textContent ).toContain( 'Timed out.' );
+	expect( fetchAbilities ).toHaveBeenCalledTimes( 1 );
+	expect( changed ).toHaveBeenCalledTimes( 1 );
+	expect( container.querySelectorAll( '.albert-row-actions' ) ).toHaveLength(
+		0
+	);
+} );
+
+test( 'an Undo during the refresh after a toggle is not overwritten', async () => {
+	const rows = abilities();
+	rows[ 2 ] = {
+		...rows[ 2 ],
+		isNew: true,
+		newSince: 1700000000,
+	};
+	await load( rows );
+	let answer;
+	setAbilityEnabled.mockResolvedValueOnce(
+		row( 'core/users-query', 'Query Users' )
+	);
+	fetchAbilities.mockReturnValueOnce(
+		new Promise( ( resolve ) => {
+			answer = resolve;
+		} )
+	);
+	const toggle = () =>
+		container.querySelector(
+			'[data-item-id="core/users-query"] input[role="switch"]'
+		);
+	await act( async () => toggle().click() );
+	await act( async () =>
+		button( 'Undo', container.querySelector( '.snackbar' ) ).click()
+	);
+	await act( async () =>
+		answer( { abilities: [ row( 'core/users-query', 'Query Users' ) ] } )
+	);
+
+	expect( toggle().checked ).toBe( false );
 } );

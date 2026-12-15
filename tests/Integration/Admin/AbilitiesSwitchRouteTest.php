@@ -9,6 +9,7 @@ namespace Albert\Tests\Integration\Admin;
 
 use Albert\Admin\AbilitiesPayload;
 use Albert\Core\AbilitiesState;
+use Albert\Core\AbilityReview;
 use Albert\Core\AbilitySwitch;
 use Albert\Core\CoreAbilityOverlap;
 use Albert\Core\Deprecation;
@@ -170,8 +171,10 @@ class AbilitiesSwitchRouteTest extends TestCase {
 		$this->assertFalse( AbilitiesState::is_enabled( 'albert/find-users' ) );
 		$this->assertTrue( AbilitiesState::is_enabled( 'albert/find-posts' ), 'Another replacement\'s group is left alone.' );
 
-		$this->assertSame( [ 'core/users-query', 'albert/view-user', 'albert/find-users' ], array_column( $response->get_data(), 'id' ) );
-		$this->assertSame( [ true, false, false ], array_column( $response->get_data(), 'enabled' ) );
+		$this->assertSame( [ 'core/users-query', 'albert/view-user', 'albert/find-users' ], array_column( $response->get_data()['abilities'], 'id' ) );
+		$this->assertSame( [ true, false, false ], array_column( $response->get_data()['abilities'], 'enabled' ) );
+		$this->assertFalse( $response->get_data()['wasOn'] );
+		$this->assertSame( [], $response->get_data()['notCarried'] );
 		$this->assertSame( [ [ [ 'albert/view-user', 'albert/find-users' ], 'core/users-query', [] ] ], $this->switched );
 	}
 
@@ -418,6 +421,90 @@ class AbilitiesSwitchRouteTest extends TestCase {
 			remove_filter( 'albert/skills/registry', $addon );
 			SkillRegistry::reset_cache();
 		}
+	}
+
+	/**
+	 * Ticked items that did not carry over are named; unticked and unknown ones are not.
+	 *
+	 * @return void
+	 */
+	public function test_names_what_did_not_carry_over(): void {
+		add_filter(
+			'albert/abilities/switch_items',
+			static fn( array $items ): array => [
+				...$items,
+				[
+					'id'    => 'rules',
+					'label' => 'Copy the rules',
+				],
+				[
+					'id'    => 'other',
+					'label' => 'Copy something else',
+				],
+			]
+		);
+		add_filter( 'albert/abilities/switch_failures', static fn( array $failed ): array => [ ...$failed, 'rules', 'other', 'unknown' ] );
+
+		$response = $this->post(
+			[
+				'from'    => 'albert/view-user',
+				'choices' => [ 'rules' => true ],
+			]
+		);
+
+		$this->assertSame( [ 'Copy the rules' ], $response->get_data()['notCarried'] );
+	}
+
+	/**
+	 * A skill that could not be linked is named.
+	 *
+	 * @return void
+	 */
+	public function test_names_a_skill_that_was_not_linked(): void {
+		OwnerSkills::save(
+			'owner',
+			'house-style',
+			[
+				'title'     => 'House style',
+				'body'      => 'Short sentences.',
+				'abilities' => [ 'albert/find-users' ],
+			]
+		);
+		SkillRegistry::reset_cache();
+		add_filter( 'update_post_metadata', static fn( $check, int $post_id, string $key ) => $key === OwnerSkills::META_ABILITIES ? false : $check, 10, 3 );
+
+		$response = $this->post(
+			[
+				'from'    => 'albert/view-user',
+				'choices' => [ 'albert/skill:house-style' => true ],
+			]
+		);
+
+		$this->assertCount( 1, $response->get_data()['notCarried'] );
+		$this->assertStringContainsString( 'House style', $response->get_data()['notCarried'][0] );
+	}
+
+	/**
+	 * A listener that throws leaves nothing switched: the replacement could be on without its rules.
+	 *
+	 * @return void
+	 */
+	public function test_a_listener_that_throws_puts_the_switches_back(): void {
+		update_option( AbilityReview::OPTION, [ 'core/users-query' => 1000 ] );
+		$before = AbilitiesState::disabled();
+		add_action(
+			'albert/abilities/switched',
+			static function (): void {
+				throw new \RuntimeException( 'Copy failed.' );
+			}
+		);
+
+		$response = $this->post( [ 'from' => 'albert/view-user' ] );
+
+		$this->assertSame( 500, $response->get_status() );
+		$this->assertSame( 'switch_failed', $response->get_data()['code'] );
+		$this->assertEqualsCanonicalizing( $before, AbilitiesState::disabled() );
+		$this->assertSame( [ 'core/users-query' => 1000 ], AbilityReview::pending() );
 	}
 
 	/**

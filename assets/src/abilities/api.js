@@ -112,7 +112,7 @@ export function fetchSwitchOffer( from ) {
  *
  * @param {string}                  from    The deprecated ability.
  * @param {Object<string, boolean>} choices The dialog's checkboxes, by item id; one left out counts as unticked.
- * @return {Promise<Object[]>} The rows of the replacement and the abilities switched off.
+ * @return {Promise<Object>} `abilities` (the rows of the replacement and the abilities switched off), `wasOn` (the replacement, before) and `notCarried` (labels of ticked items that failed).
  */
 export function switchToReplacement( from, choices ) {
 	return change( {

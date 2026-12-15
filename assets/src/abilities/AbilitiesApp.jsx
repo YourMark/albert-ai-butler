@@ -495,9 +495,17 @@ export default function AbilitiesApp() {
 						)
 					) {
 						fetchAbilities()
-							.then( ( payload ) =>
-								setItems( payload.abilities )
-							)
+							.then( ( payload ) => {
+								// Only what follows from the switch: an Undo meanwhile keeps its rows.
+								if ( ! entry.undone ) {
+									setItems( ( prev ) =>
+										refreshDeprecations(
+											prev,
+											payload.abilities
+										)
+									);
+								}
+							} )
 							.catch( () => {} );
 					}
 				} )
@@ -724,7 +732,11 @@ export default function AbilitiesApp() {
 				setSwitchFrom( null );
 				setError( err.message || String( err ) );
 				fetchAbilities()
-					.then( ( payload ) => setItems( payload.abilities ) )
+					.then( ( payload ) => {
+						setItems( payload.abilities );
+						// The reload may take away the button that had focus.
+						focusItem( item.id );
+					} )
 					.catch( () => {} );
 			} );
 	}, [] );
@@ -738,8 +750,9 @@ export default function AbilitiesApp() {
 	/*
 	 * Undo puts back the switches the server reported, the replacement first:
 	 * should the second request fail, less is on than before, not more. What
-	 * carried over (rules, skill links) stays. On a replacement switched off again that changes
-	 * nothing; on one that stays on it does, so the message says so.
+	 * carried over (rules, skill links) stays. On a replacement switched off
+	 * again that changes nothing; on one that stays on it does, so the message
+	 * says so.
 	 */
 	const confirmSwitch = useCallback(
 		( choices ) => {
@@ -750,13 +763,10 @@ export default function AbilitiesApp() {
 			setError( null );
 			setIsSwitching( true );
 			switchToReplacement( switchFrom.id, choices )
-				.then( ( rows ) => {
+				.then( ( { abilities: rows, wasOn, notCarried } ) => {
 					const before = itemsRef.current.filter( ( row ) =>
 						rows.some( ( next ) => next.id === row.id )
 					);
-					const wasOn = !! before.find(
-						( row ) => row.id === offer.to
-					)?.enabled;
 					const switchedOff = rows
 						.filter(
 							( row ) => row.id !== offer.to && ! row.enabled
@@ -863,6 +873,19 @@ export default function AbilitiesApp() {
 								  ),
 						revert,
 					} );
+					if ( notCarried.length ) {
+						setError(
+							sprintf(
+								/* translators: 1: label of the ability switched to, 2: the dialog's items that failed, as "Link the skill House style to Query Users" */
+								__(
+									'Switched to %1$s, but this did not carry over: %2$s. Set it by hand, or use Undo.',
+									'albert-ai-butler'
+								),
+								offer.toLabel,
+								notCarried.join( '; ' )
+							)
+						);
+					}
 					// The replacement's row, or where it is not listed, the row switched from.
 					window.requestAnimationFrame( () =>
 						focusItem(
@@ -879,6 +902,13 @@ export default function AbilitiesApp() {
 				.catch( ( err ) => {
 					closeSwitch();
 					setError( err.message || String( err ) );
+					// The server may have switched before it failed: show what it has now.
+					document.dispatchEvent(
+						new window.CustomEvent( 'albert:notifications-changed' )
+					);
+					fetchAbilities()
+						.then( ( payload ) => setItems( payload.abilities ) )
+						.catch( () => {} );
 				} )
 				.finally( () => setIsSwitching( false ) );
 		},
