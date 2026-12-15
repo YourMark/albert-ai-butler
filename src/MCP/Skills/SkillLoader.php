@@ -11,6 +11,7 @@ namespace Albert\MCP\Skills;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Context\SiteContext;
 use WP\MCP\Domain\Prompts\McpPrompt;
 
 /**
@@ -68,7 +69,7 @@ class SkillLoader {
 	}
 
 	/**
-	 * Keep the prompt records whose skill is available to the current user and connection.
+	 * Keep the prompt records whose skill is available to the current user and connection. None for someone who may not read skills.
 	 *
 	 * @param array<int, mixed> $prompts Prompt records about to be listed.
 	 *
@@ -76,7 +77,7 @@ class SkillLoader {
 	 * @since 1.7.0
 	 */
 	public static function visible( array $prompts ): array {
-		$available = SkillRegistry::available();
+		$available = SiteContext::for_editors() ? SkillRegistry::available() : [];
 
 		return array_values(
 			array_filter(
@@ -147,7 +148,7 @@ class SkillLoader {
 				];
 			},
 			// The transport's OAuth gate authenticates; this only asks whether the skill is offered to this user now.
-			'permission'  => static fn(): bool => isset( SkillRegistry::available()[ $slug ] ),
+			'permission'  => static fn(): bool => SiteContext::for_editors() && isset( SkillRegistry::available()[ $slug ] ),
 		];
 
 		if ( $skill->arguments() !== [] ) {
