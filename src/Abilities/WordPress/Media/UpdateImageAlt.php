@@ -282,7 +282,7 @@ class UpdateImageAlt extends BaseAbility {
 			/* translators: %s: per override, the keys removed, e.g. "Hero" at path [2]: id, url. */
 			$notices[] = sprintf( __( 'Older pattern overrides that never showed on the front end were removed, so opening the post in the editor does not bring them back: %s.', 'albert-ai-butler' ), implode( '; ', $dropped ) );
 		}
-		if ( $changed && get_post( $post_id )?->post_content !== $content ) {
+		if ( $changed && ! self::same_html( (string) get_post( $post_id )?->post_content, $content ) ) {
 			$notices[] = __( 'WordPress changed the content while saving it, for example by removing HTML this account may not post. Read it again before the next edit.', 'albert-ai-butler' );
 		}
 		if ( $notices !== [] ) {
@@ -290,6 +290,51 @@ class UpdateImageAlt extends BaseAbility {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Whether two pieces of HTML hold the same tags, attributes and text.
+	 *
+	 * KSES rewrites tags it changes nothing in: WordPress 7.2 sorts the attributes.
+	 *
+	 * @param string $a HTML.
+	 * @param string $b HTML.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	private static function same_html( string $a, string $b ): bool {
+		return $a === $b || self::html_tokens( $a ) === self::html_tokens( $b );
+	}
+
+	/**
+	 * The tags with their attributes, and the texts, in a piece of HTML.
+	 *
+	 * @param string $html HTML.
+	 *
+	 * @return list<array{0: string|null, 1: bool, 2: array<string, string|true|null>, 3: string}>
+	 * @since 1.7.0
+	 */
+	private static function html_tokens( string $html ): array {
+		$tokens    = [];
+		$processor = new \WP_HTML_Tag_Processor( $html );
+
+		while ( $processor->next_token() ) {
+			$attributes = [];
+			foreach ( $processor->get_attribute_names_with_prefix( '' ) ?? [] as $name ) {
+				$attributes[ $name ] = $processor->get_attribute( $name );
+			}
+			ksort( $attributes );
+
+			$tokens[] = [ $processor->get_token_name(), $processor->is_tag_closer(), $attributes, $processor->get_modifiable_text() ];
+		}
+
+		// The processor stops at a tag or comment that never closes; the rest only counts as equal when it is.
+		if ( $processor->paused_at_incomplete_token() ) {
+			$tokens[] = [ null, false, [], $html ];
+		}
+
+		return $tokens;
 	}
 
 	/**

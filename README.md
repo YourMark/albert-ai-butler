@@ -235,6 +235,8 @@ Website: https://yourmark.nl
 - Assistants can connect on servers whose OpenSSL has no default configuration file, such as Local and many Windows setups. Before, sign-in failed with "Invalid key supplied".
 - Another plugin's ability that declares its options in a common shorthand no longer stops Albert from working on the Balanced privacy setting.
 - On the Abilities screen the toolbar, the selection bar, the rows and the footer start on one line, in every layout.
+- On a network, a user your assistant creates no longer also gets an email that their password was changed.
+- Your assistant now finds every user your account may list. Before, Find Users left out people you may see but not edit, without saying so: a shop manager missed administrators and other staff, and a site administrator on a network saw only their own account. In that list the username, email and role only show for people you may edit.
 - On a WooCommerce store, an order note that WooCommerce emails to the customer now waits for your approval in safe mode, because an email cannot be unsent. The approval shows the note and the order. A private note still goes through.
 - On a network, a site administrator now finds the site's users when choosing who may connect an assistant. Before, the search came up empty for anyone but a network administrator.
 - On a WooCommerce store, someone you allowed who cannot edit content, such as a customer, can now open Albert's setup and approval links. Before, WooCommerce sent them to My Account.

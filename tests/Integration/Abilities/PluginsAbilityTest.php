@@ -30,7 +30,7 @@ class PluginsAbilityTest extends TestCase {
 	public function set_up(): void {
 		parent::set_up();
 
-		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		wp_set_current_user( self::create_full_administrator() );
 		delete_option( 'albert_disabled_abilities' );
 		update_option( 'albert_abilities_saved', true );
 

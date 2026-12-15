@@ -49,7 +49,7 @@ class CoreExtensionsOutputTest extends TestCase {
 
 		$this->register_core();
 		AbilitiesState::set_enabled( 'core/content-query', true );
-		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		wp_set_current_user( self::create_full_administrator() );
 		update_option( 'albert_privacy_mode', 'off' );
 	}
 
