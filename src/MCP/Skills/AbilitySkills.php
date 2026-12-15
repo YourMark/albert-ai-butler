@@ -12,6 +12,7 @@ namespace Albert\MCP\Skills;
 defined( 'ABSPATH' ) || exit;
 
 use Albert\Context\SkillIndex;
+use Albert\Context\SiteContext;
 use Albert\Core\AbilitiesState;
 use Albert\MCP\Server;
 use Albert\OAuth\Server\ConnectionContext;
@@ -83,6 +84,11 @@ class AbilitySkills {
 	 */
 	public function add_skills( $result, $args, string $tool_name, $mcp_tool = null, $server = null ): mixed { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- Hook signature.
 		if ( ! Server::is_albert_server( $server ) || str_replace( '/', '-', $tool_name ) !== str_replace( '/', '-', self::INFO_ABILITY ) ) {
+			return $result;
+		}
+
+		// As albert/get-skill, which this stands in for.
+		if ( ! SiteContext::for_editors() ) {
 			return $result;
 		}
 
