@@ -340,7 +340,7 @@ export default function SkillsApp() {
 					<h1 className="albert-page__title">
 						{ __( 'Skills', 'albert-ai-butler' ) }
 					</h1>
-					<p className="albert-page__description">
+					<div className="albert-page__description">
 						{ __(
 							'Teach your AI assistant how you want a task done, like writing a product page.',
 							'albert-ai-butler'
@@ -375,7 +375,7 @@ export default function SkillsApp() {
 								) }
 							</p>
 						</InfoPopover>
-					</p>
+					</div>
 				</div>
 			</div>
 
