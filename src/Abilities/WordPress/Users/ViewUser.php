@@ -13,6 +13,8 @@ defined( 'ABSPATH' ) || exit;
 
 use Albert\Abstracts\BaseAbility;
 use Albert\Core\Annotations;
+use Albert\Core\CoreAbilityOverlap;
+use Albert\Core\Deprecation;
 use WP_Error;
 
 /**
@@ -46,6 +48,24 @@ class ViewUser extends BaseAbility {
 		];
 
 		parent::__construct();
+	}
+
+	/**
+	 * Phased out for WordPress's user query, which returns every field this does.
+	 *
+	 * Points there only where {@see CoreAbilityOverlap::would_prefer_core()} allows.
+	 *
+	 * @return Deprecation
+	 * @since 1.7.0
+	 */
+	public function deprecation(): Deprecation {
+		return new Deprecation(
+			'core/users-query',
+			'1.7.0',
+			null,
+			static fn(): bool => CoreAbilityOverlap::would_prefer_core( 'albert/view-user' ),
+			'WordPress 7.2'
+		);
 	}
 
 	/**

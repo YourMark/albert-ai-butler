@@ -156,7 +156,7 @@ add_filter(
 ```
 
 - **`$row`** — `{ id, label, description, category, categoryLabel, source, sourceLabel,
-  operation, enabled, isNew, newSince, capability, capabilityRoles, lastUsed, badges, skills, inputs, output, annotations }`.
+  operation, enabled, isNew, newSince, capability, capabilityRoles, lastUsed, badges, deprecated, skills, inputs, output, annotations }`.
   `isNew` (since 1.7.0) is true for an ability added after the toggles were saved that the owner
   has not reviewed yet; the screen lists it from the summary line's "new, to review" count and
   offers "Mark as reviewed" in the row menu and the ability's panel.
@@ -166,7 +166,10 @@ add_filter(
   `capability` and `capabilityRoles` are always `''` and `[]` since 1.6.0: a permission check is
   code, so no capability can be read from it. Both keys are deprecated and will be removed.
   `operation` is `read`, `write` or `destructive` (`delete` before 1.6.0).
-  Free always sets `badges` to `[]`. `supplier`/`supplierLabel` are still present too, holding the
+  Free sets `badges` to `[]`, or (since 1.7.0) to one `deprecated` badge for an ability
+  deprecated on this site. `deprecated` is then `{ since, replacement, removal, message }` (`removal` is `null` while none
+  is scheduled), else `null`;
+  declare a deprecation with the `albert/abilities/deprecated` filter. `supplier`/`supplierLabel` are still present too, holding the
   same values as `source`/`sourceLabel` — deprecated since 1.4.0 in favour of the latter, kept for
   any add-on already reading them, and scheduled for removal in a future major version.
 - **`operation`**: `read`, `write` or `destructive` (`delete` before 1.6.0), or (since 1.6.0) `undeclared` for an ability

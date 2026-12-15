@@ -296,7 +296,8 @@ class AbilitiesRegistry {
 	 * Get the default set of disabled abilities.
 	 *
 	 * On fresh install only abilities declared read-only start on; writes,
-	 * deletes, undeclared abilities and {@see self::READ_ONLY_BUT_OFF} start off.
+	 * deletes, undeclared abilities and {@see self::READ_ONLY_BUT_OFF} start off,
+	 * and so do the core reads {@see CoreAbilityOverlap::off_by_default()} names.
 	 *
 	 * Reads the raw registry: the default state must describe every ability the
 	 * site really has, not a filtered view of it.
@@ -315,7 +316,7 @@ class AbilitiesRegistry {
 			$id = $ability->get_name();
 
 			// The transport tools are never off, so they never enter the list a save persists.
-			$starts_on = ( $annotations['readonly'] ?? null ) === true && ! self::starts_off( $id );
+			$starts_on = ( $annotations['readonly'] ?? null ) === true && ! self::starts_off( $id ) && ! CoreAbilityOverlap::off_by_default( $id );
 			if ( ! $starts_on && ! self::is_transport_ability( $id ) ) {
 				$disabled[] = $id;
 			}

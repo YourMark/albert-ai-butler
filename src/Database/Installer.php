@@ -92,6 +92,8 @@ class Installer {
 		'albert_dismissed_attention_legacy',
 		// When each notification first appeared.
 		'albert_attention_first_seen',
+		// When each connection was last told about a deprecated ability.
+		'albert_deprecation_notices',
 		// Legacy options retired in earlier releases, cleared here for completeness.
 		'albert_logging_db_version',
 		'albert_oauth_db_version',

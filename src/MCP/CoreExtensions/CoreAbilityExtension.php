@@ -1,0 +1,94 @@
+<?php
+/**
+ * An extension to one of WordPress's core abilities
+ *
+ * @package Albert
+ * @subpackage MCP\CoreExtensions
+ * @since      1.7.0
+ */
+
+namespace Albert\MCP\CoreExtensions;
+
+defined( 'ABSPATH' ) || exit;
+
+use Closure;
+use WP_Error;
+
+/**
+ * Optional input and output a core ability gets on MCP calls Albert extends.
+ *
+ * Core runs with core's own input; the extension only shapes the query core
+ * makes while its callback runs, and adds optional output afterwards. A
+ * property core (or another plugin) already declares is left to them.
+ *
+ * @since 1.7.0
+ */
+interface CoreAbilityExtension {
+
+	/**
+	 * The core ability extended.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	public function ability(): string;
+
+	/**
+	 * Extra input properties, keyed by the input object they go in: `''` for the top level, or `where`.
+	 *
+	 * @return array<string, array<string, array<string, mixed>>>
+	 * @since 1.7.0
+	 */
+	public function input_properties(): array;
+
+	/**
+	 * Extra top-level output properties.
+	 *
+	 * @return array<string, array<string, mixed>>
+	 * @since 1.7.0
+	 */
+	public function output_properties(): array;
+
+	/**
+	 * The line added to the description, naming only the properties offered.
+	 *
+	 * @param list<string> $properties The extra input properties offered.
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	public function description( array $properties ): string;
+
+	/**
+	 * Refuse extra input that cannot be honoured, before anything runs.
+	 *
+	 * @param array<string, mixed> $extra The extra input, valid against its schema.
+	 * @param array<string, mixed> $input Core's own input.
+	 *
+	 * @return WP_Error|null
+	 * @since 1.7.0
+	 */
+	public function check( array $extra, array $input ): ?WP_Error;
+
+	/**
+	 * Start shaping core's query; runs after core's permission check passed.
+	 *
+	 * @param array<string, mixed> $extra The extra input.
+	 * @param array<string, mixed> $input Core's own input.
+	 *
+	 * @return Closure Stops it again; safe to call more than once.
+	 * @since 1.7.0
+	 */
+	public function start( array $extra, array $input ): Closure;
+
+	/**
+	 * Add the extra output to core's result.
+	 *
+	 * @param array<string, mixed> $extra  The extra input.
+	 * @param array<string, mixed> $result Core's result, already masked by privacy mode.
+	 *
+	 * @return array<string, mixed>
+	 * @since 1.7.0
+	 */
+	public function apply( array $extra, array $result ): array;
+}

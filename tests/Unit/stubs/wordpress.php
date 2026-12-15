@@ -134,7 +134,7 @@ if ( ! function_exists( 'apply_filters' ) ) {
 
 if ( ! function_exists( 'has_filter' ) ) {
 	/**
-	 * Stub has_filter: a hook has a callback when a test set a return or callback for it.
+	 * Stub has_filter: a hook counts as filtered when a test set a return value or callback for it.
 	 *
 	 * @param string $hook_name Hook name.
 	 *

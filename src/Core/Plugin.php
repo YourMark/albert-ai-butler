@@ -437,6 +437,9 @@ class Plugin {
 		$this->abilities_manager = new AbilitiesManager();
 		$this->abilities_manager->register_hooks();
 
+		// Abilities being phased out: badge, notification, description and a note to the assistant.
+		( new Deprecations() )->register_hooks();
+
 		// Something read the registry earlier in `init`. WordPress no longer
 		// accepts registrations, but the manager still needs its instances
 		// for labels and counts.

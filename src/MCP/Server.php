@@ -132,6 +132,10 @@ class Server implements Hookable {
 		// Skills as the MCP skills extension, for clients that declare it.
 		( new NativeSkills() )->register_hooks();
 
+		// Search, ordering and term filters on core's user and content queries,
+		// on the MCP calls Albert serves only; the registry keeps core's as shipped.
+		CoreExtensions\Extensions::create()->register_hooks();
+
 		// CORE_TOOL_ABILITIES otherwise only exist while the adapter's default
 		// server is on, which any plugin can switch off for the whole site.
 		( new AdapterAbilities() )->register_hooks();

@@ -24,6 +24,19 @@ use Albert\OAuth\Server\ConnectionContext;
  * @since 1.0.0
  */
 class AbilitiesManager implements Hookable {
+
+	/**
+	 * Other Albert abilities whose job a superseded ability's replacement does too.
+	 *
+	 * The replacement inherits an "on" only when these are on as well; otherwise
+	 * it starts off and is listed for review, as any new ability.
+	 *
+	 * @since 1.7.0
+	 * @var array<string, list<string>>
+	 */
+	private const ALSO_COVERED = [
+		'core/users-query' => [ 'albert/find-users' ],
+	];
 	/**
 	 * Registered abilities.
 	 *
@@ -193,9 +206,15 @@ class AbilitiesManager implements Hookable {
 	 *
 	 * @return void
 	 * @since 1.0.0
+	 * @since 1.7.0 Records the ability's deprecation, if it declares one.
 	 */
 	public function add_ability( BaseAbility $ability ): void {
 		$this->abilities[ $ability->get_id() ] = $ability;
+
+		$deprecation = $ability->deprecation();
+		if ( $deprecation !== null ) {
+			Deprecations::declare( $ability->get_id(), $deprecation );
+		}
 	}
 
 	/**
@@ -350,7 +369,9 @@ class AbilitiesManager implements Hookable {
 	 *  4. Compute the newly-seen IDs. None → return (no option writes in the
 	 *     steady state).
 	 *  5. Disable ALL the new IDs by merging them into the persisted disabled
-	 *     option, and put them on the review list ({@see AbilityReview}).
+	 *     option, and put them on the review list ({@see AbilityReview}). A core
+	 *     ability replacing one of Albert's takes that ability's switch instead
+	 *     ({@see self::carry_over_superseded()}).
 	 *  6. Fold the new IDs into the known set.
 	 *
 	 * Hooked on `wp_abilities_api_init` at `PHP_INT_MAX - 1`.
@@ -392,6 +413,10 @@ class AbilitiesManager implements Hookable {
 		}
 
 		$known = array_values( array_unique( array_map( 'strval', (array) $known ) ) );
+
+		// Before the new ones are switched off, so a replacement first seen now is
+		// not switched off and announced as new.
+		$known = array_values( array_unique( array_merge( $known, $this->carry_over_superseded( $known ) ) ) );
 		$new   = array_values( array_diff( $registered, $known ) );
 
 		// The MCP transport meta-tools must always stay enabled, so they are never
@@ -419,6 +444,51 @@ class AbilitiesManager implements Hookable {
 		AbilityReview::add( $new );
 
 		update_option( 'albert_known_abilities', array_values( array_unique( array_merge( $known, $new ) ) ), false );
+	}
+
+	/**
+	 * Give a core ability preferred over one of Albert's that ability's switch.
+	 *
+	 * The owner already decided about that job, so an update must not take the
+	 * tool away or hand out one they had switched off. Only for a core ability
+	 * the site has not seen yet: once known, the owner has seen its switch (a
+	 * site on WordPress 7.2 before this Albert had it switched off and
+	 * announced), so that choice stands. Writes the known set itself, as the
+	 * caller only writes when other abilities are new.
+	 *
+	 * @param list<string> $known Ability ids the site has accounted for.
+	 *
+	 * @return list<string> The core abilities whose switch was set, now known.
+	 * @since 1.7.0
+	 */
+	private function carry_over_superseded( array $known ): array {
+		$set = [];
+
+		foreach ( CoreAbilityOverlap::SUPERSEDED as $albert_id => $core_id ) {
+			if ( in_array( $core_id, $known, true ) || ! in_array( $albert_id, $known, true ) || CoreAbilityOverlap::replacement( $albert_id ) === null ) {
+				continue;
+			}
+
+			$disabled = array_map( 'strval', (array) get_option( AbilitiesPage::DISABLED_ABILITIES_OPTION, [] ) );
+
+			// Core's query also does Find Users' job: carried on only where the owner handed out both.
+			if ( ! in_array( $albert_id, $disabled, true ) && array_intersect( self::ALSO_COVERED[ $core_id ], $disabled ) !== [] ) {
+				continue;
+			}
+
+			$disabled = in_array( $albert_id, $disabled, true )
+				? array_values( array_unique( array_merge( $disabled, [ $core_id ] ) ) )
+				: array_values( array_diff( $disabled, [ $core_id ] ) );
+			update_option( AbilitiesPage::DISABLED_ABILITIES_OPTION, $disabled );
+
+			$set[] = $core_id;
+		}
+
+		if ( $set !== [] ) {
+			update_option( 'albert_known_abilities', array_values( array_unique( array_merge( $known, $set ) ) ), false );
+		}
+
+		return $set;
 	}
 
 	/**

@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 use Albert\Abstracts\BaseAbility;
 use Albert\Core\Annotations;
+use Albert\Privacy\UserSearch;
 use WP_Error;
 use WP_REST_Request;
 
@@ -83,7 +84,7 @@ class FindUsers extends BaseAbility {
 				],
 				'search'   => [
 					'type'        => 'string',
-					'description' => 'Search users by name or email',
+					'description' => 'Search users by name or email. Under the site\'s privacy mode an email address may only match whole (Balanced) or not at all (Strict); the result\'s notice then says so.',
 					'default'     => '',
 				],
 				'role'     => [
@@ -125,6 +126,10 @@ class FindUsers extends BaseAbility {
 				],
 				'total'       => [ 'type' => 'integer' ],
 				'total_pages' => [ 'type' => 'integer' ],
+				'notice'      => [
+					'type'        => 'string',
+					'description' => 'Why the search did not look at email addresses, when the privacy mode kept it from them.',
+				],
 			],
 			'required'   => [ 'users', 'total' ],
 		];
@@ -175,8 +180,12 @@ class FindUsers extends BaseAbility {
 		$request->set_param( 'per_page', absint( $args['per_page'] ?? 10 ) );
 
 		// Set search parameter if provided.
+		$plan = null;
 		if ( ! empty( $args['search'] ) ) {
-			$request->set_param( 'search', sanitize_text_field( $args['search'] ) );
+			$search = sanitize_text_field( $args['search'] );
+			$request->set_param( 'search', $search );
+			// REST limits a caller without list_users to these columns itself.
+			$plan = UserSearch::plan( $search, current_user_can( 'list_users' ) ? null : UserSearch::PUBLIC_COLUMNS, $this->id );
 		}
 
 		// Set role filter if provided.
@@ -184,10 +193,27 @@ class FindUsers extends BaseAbility {
 			$request->set_param( 'roles', sanitize_key( $args['role'] ) );
 		}
 
-		// Execute the request.
-		$response = rest_do_request( $request );
-		$server   = rest_get_server();
-		$data     = $server->response_to_data( $response, false );
+		// The privacy mode's columns replace those REST chose, for this request's searches only.
+		$restrict = null;
+		if ( $plan !== null && $plan['restricted'] ) {
+			// Both REST's listing and the count it runs for an empty page, or the total would tell.
+			$restrict = static function ( \WP_User_Query $query ) use ( $plan ): void {
+				if ( (string) $query->get( 'search' ) !== '' ) {
+					UserSearch::apply( $query, $plan );
+				}
+			};
+			add_action( 'pre_get_users', $restrict, PHP_INT_MAX );
+		}
+
+		try {
+			$response = rest_do_request( $request );
+		} finally {
+			if ( $restrict !== null ) {
+				remove_action( 'pre_get_users', $restrict, PHP_INT_MAX );
+			}
+		}
+		$server = rest_get_server();
+		$data   = $server->response_to_data( $response, false );
 
 		// Check for errors.
 		if ( is_wp_error( $data ) ) {
@@ -221,10 +247,16 @@ class FindUsers extends BaseAbility {
 		$total       = isset( $headers['X-WP-Total'] ) ? (int) $headers['X-WP-Total'] : count( $users );
 		$total_pages = isset( $headers['X-WP-TotalPages'] ) ? (int) $headers['X-WP-TotalPages'] : 1;
 
-		return [
+		$output = [
 			'users'       => $users,
 			'total'       => $total,
 			'total_pages' => $total_pages,
 		];
+
+		if ( $plan !== null && $plan['notice'] !== '' ) {
+			$output['notice'] = $plan['notice'];
+		}
+
+		return $output;
 	}
 }

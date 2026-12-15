@@ -38,6 +38,7 @@ class PermittedAbilities implements Hookable {
 	private const DISCOVER_TOOL = 'mcp-adapter/discover-abilities';
 	private const GET_INFO_TOOL = 'mcp-adapter/get-ability-info';
 	private const EXECUTE_TOOL  = 'mcp-adapter/execute-ability';
+	private const CONTENT_QUERY = 'core/content-query';
 
 	/**
 	 * Whether the last discovery result had abilities removed for this user.
@@ -194,13 +195,45 @@ class PermittedAbilities implements Hookable {
 			? AbilityArgumentNormalizer::normalize( $ability, null )
 			: null;
 
-		try {
-			$result = ExecutionObserver::unobserved( static fn() => $ability->check_permissions( $input ) );
-		} catch ( Throwable ) {
-			return true;
+		foreach ( self::probes( $ability->get_name(), $input ) as $probe ) {
+			try {
+				$result = ExecutionObserver::unobserved( static fn() => $ability->check_permissions( $probe ) );
+			} catch ( Throwable ) {
+				return true;
+			}
+
+			if ( $result === true || ( is_wp_error( $result ) && $result->get_error_code() === 'ability_callback_exception' ) ) {
+				return true;
+			}
 		}
 
-		return $result === true || ( is_wp_error( $result ) && $result->get_error_code() === 'ability_callback_exception' );
+		return false;
+	}
+
+	/**
+	 * The inputs to ask an ability's permission check with.
+	 *
+	 * Core's content query answers no without `where.type`, whoever asks, so it
+	 * is asked once per post type it exposes: a user who may query any of them
+	 * may use it.
+	 *
+	 * @param string $ability_name The ability name.
+	 * @param mixed  $input        The input an MCP call with no arguments would pass.
+	 *
+	 * @return list<mixed>
+	 * @since 1.7.0
+	 */
+	private static function probes( string $ability_name, mixed $input ): array {
+		if ( $ability_name !== self::CONTENT_QUERY ) {
+			return [ $input ];
+		}
+
+		$probes = [];
+		foreach ( get_post_types( [ 'show_in_abilities' => true ] ) as $type ) {
+			$probes[] = [ 'where' => [ 'type' => $type ] ];
+		}
+
+		return $probes !== [] ? $probes : [ $input ];
 	}
 
 	/**

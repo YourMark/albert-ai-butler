@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\Core\AbilitiesState;
+use Albert\Logging\UnloggedInput;
 use WP_Error;
 
 /**
@@ -89,7 +90,7 @@ class DisabledAbilities implements Hookable {
 			$parameters = $args['parameters'] ?? [];
 
 			/** This action is documented in src/Abstracts/BaseAbility.php */
-			do_action( 'albert/abilities/after_execute', $ability_name, is_array( $parameters ) ? $parameters : [], $error, get_current_user_id() );
+			do_action( 'albert/abilities/after_execute', $ability_name, UnloggedInput::mask( $ability_name, is_array( $parameters ) ? $parameters : [] ), $error, get_current_user_id() );
 		}
 
 		return $error;
