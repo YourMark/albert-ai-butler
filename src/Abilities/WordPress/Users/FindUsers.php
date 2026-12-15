@@ -124,7 +124,10 @@ class FindUsers extends BaseAbility {
 						'type'       => 'object',
 						'properties' => [
 							'id'          => [ 'type' => 'integer' ],
-							'username'    => [ 'type' => 'string' ],
+							'username'    => [
+								'type'        => 'string',
+								'description' => 'The login for people you may edit, otherwise their public slug, with an empty email and no roles.',
+							],
 							'name'        => [ 'type' => 'string' ],
 							'email'       => [ 'type' => 'string' ],
 							'roles'       => [
@@ -275,9 +278,7 @@ class FindUsers extends BaseAbility {
 	 * The login, email and roles of the listed users this caller may edit.
 	 *
 	 * A second request: these are only in REST's edit context, which leaves out
-	 * everyone the caller may not edit. Used for the listing itself, it hid
-	 * administrators from a shop manager, and everyone from a site administrator
-	 * on a network.
+	 * everyone the caller may not edit, such as administrators for a shop manager.
 	 *
 	 * @param list<int> $user_ids The listed users.
 	 *

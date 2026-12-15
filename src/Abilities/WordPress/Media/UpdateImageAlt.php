@@ -329,6 +329,11 @@ class UpdateImageAlt extends BaseAbility {
 			$tokens[] = [ $processor->get_token_name(), $processor->is_tag_closer(), $attributes, $processor->get_modifiable_text() ];
 		}
 
+		// The processor stops at a tag or comment that never closes; the rest only counts as equal when it is.
+		if ( $processor->paused_at_incomplete_token() ) {
+			$tokens[] = [ null, false, [], $html ];
+		}
+
 		return $tokens;
 	}
 

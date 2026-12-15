@@ -201,11 +201,13 @@ class Create extends BaseAbility {
 
 		// On a network REST sets the password in a second step, for which WordPress mails
 		// the new user that their password changed.
-		add_filter( 'send_password_change_email', '__return_false' );
+		// A closure, so a site's own filter by a shared name is not removed afterwards.
+		$mute = static fn(): bool => false;
+		add_filter( 'send_password_change_email', $mute );
 		try {
 			$response = rest_do_request( $request );
 		} finally {
-			remove_filter( 'send_password_change_email', '__return_false' );
+			remove_filter( 'send_password_change_email', $mute );
 		}
 		$server = rest_get_server();
 		$data   = $server->response_to_data( $response, false );

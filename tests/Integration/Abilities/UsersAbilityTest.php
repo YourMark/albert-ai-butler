@@ -178,8 +178,13 @@ class UsersAbilityTest extends TestCase {
 				$this->assertSame( '', $result['users'][0]['email'] );
 				$this->assertSame( [], $result['users'][0]['roles'] );
 
-				$own = ( new FindUsers() )->execute( [ 'id' => $caller ] );
-				$this->assertSame( [ $role ], $own['users'][0]['roles'], 'Their own details stay.' );
+				// Both on one page: their own details stay.
+				$rows = array_column( ( new FindUsers() )->execute( [ 'per_page' => 100 ] )['users'], null, 'id' );
+				$this->assertSame( [ $role ], $rows[ $caller ]['roles'] );
+				$this->assertSame( '', $rows[ $editor ]['email'] );
+
+				$found = ( new FindUsers() )->execute( [ 'search' => 'another-slug' ] );
+				$this->assertSame( [ $editor ], array_column( $found['users'], 'id' ) );
 			}
 		} finally {
 			remove_role( 'albert_lister' );

@@ -296,7 +296,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * Another plugin's ability that declares its options in a common shorthand no longer stops Albert from working on the Balanced privacy setting.
 * On the Abilities screen the toolbar, the selection bar, the rows and the footer start on one line, in every layout.
 * On a network, a user your assistant creates no longer also gets an email that their password was changed.
-* Your assistant now finds every user your account may list. Before, Find Users left out people you may see but not edit, without saying so: a shop manager missed administrators and other staff, and a site administrator on a network saw only their own account. The username, email and role still only show for people you may edit.
+* Your assistant now finds every user your account may list. Before, Find Users left out people you may see but not edit, without saying so: a shop manager missed administrators and other staff, and a site administrator on a network saw only their own account. In that list the username, email and role only show for people you may edit.
 * Searching users by the administrator role no longer waits for approval in safe mode. A search only finds people; it gives nobody a role.
 * When the server cannot create the keys that sign sign-ins at all, administrators see why on Albert's screens and the Plugins screen, and the sign-in window says so instead of showing a library error.
 * Assistants can connect to a site in a subdirectory, such as example.com/shop/, when the main site on that domain also runs Albert. Update Albert on the main site, then connect the assistant again.

@@ -166,7 +166,7 @@ class CoreAbilityOverlap {
 	 * Whether core's ability, as Albert's MCP layer extends it, returns what Albert's does here.
 	 *
 	 * Users (Find Users and View User): only for a caller who may see every
-	 * field of every user listed, as Albert's do; core leaves out the login,
+	 * field of every user listed, as View User shows them; core leaves out the login,
 	 * email and roles of a user the caller cannot edit, and on a network
 	 * matches email only for a network administrator. Asked on every lookup
 	 * for that request's user, so without one (cron, WP-CLI) neither is
