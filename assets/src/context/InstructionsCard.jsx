@@ -82,7 +82,7 @@ export default function InstructionsCard( {
 					</h2>
 					<p className="albert-card__description">
 						{ __(
-							'Your voice and your boundaries: language, tone, words you do and do not use, and anything an assistant must never touch. Only sent for people who can edit content.',
+							'Your voice and your boundaries: language, tone, words you do and do not use, and anything an assistant must never touch. Only sent for people who work on the site, not for a customer you let connect.',
 							'albert-ai-butler'
 						) }
 					</p>

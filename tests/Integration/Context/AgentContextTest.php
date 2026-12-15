@@ -180,6 +180,18 @@ class AgentContextTest extends TestCase {
 				}
 			}
 
+			$records = [];
+			foreach ( [ 'team-guide', 'media-alt-text' ] as $name ) {
+				$records[] = new class( $name ) {
+					public function __construct( private string $name ) {}
+					// phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid -- The adapter's own method.
+					public function getName(): string {
+						return $this->name;
+					}
+				};
+			}
+			$this->assertSame( $role === 'subscriber', SkillLoader::visible( $records ) === [] );
+
 			$sent[ $role ] = [
 				'discovery' => ( new DiscoveryContext() )->add_context( [ 'abilities' => [ [ 'name' => 'albert/find-posts' ] ] ], [], 'mcp-adapter/discover-abilities', null, $this->server() ),
 				'info'      => ( new AbilitySkills() )->add_skills( [ 'name' => 'albert/find-posts' ], [ 'ability_name' => 'albert/find-posts' ], 'mcp-adapter/get-ability-info', null, $this->server() ),
@@ -202,6 +214,32 @@ class AgentContextTest extends TestCase {
 
 		$this->assertStringContainsString( 'Name: ' . get_bloginfo( 'name' ), $sent['subscriber']['discovery']['site'] );
 		$this->assertStringContainsString( 'Language: ', $sent['subscriber']['discovery']['site'], 'What helps anyone stays.' );
+	}
+
+	/**
+	 * Someone who manages only products, orders or categories does get the owner's boundaries and the skills.
+	 *
+	 * @return void
+	 */
+	public function test_anyone_who_can_change_something_gets_the_instructions(): void {
+		update_option( ContextSettings::OPTION, [ 'instructions' => 'Never touch the prices.' ] );
+		ContextSettings::reset_cache();
+
+		$expected = [
+			'edit_products'     => true,
+			'edit_shop_orders'  => true,
+			'manage_categories' => true,
+			'upload_files'      => false,
+			'read'              => false,
+		];
+		foreach ( $expected as $capability => $sent ) {
+			$user_id = self::factory()->user->create( [ 'role' => 'subscriber' ] );
+			get_userdata( $user_id )->add_cap( $capability );
+			wp_set_current_user( $user_id );
+
+			$this->assertSame( $sent, str_contains( Payload::site(), 'Never touch the prices.' ), $capability );
+			$this->assertSame( $sent, ( new GetSkill() )->check_permission() === true, $capability );
+		}
 	}
 
 	/**
@@ -346,6 +384,8 @@ class AgentContextTest extends TestCase {
 	 * @return void
 	 */
 	public function test_a_skill_lists_only_when_its_preconditions_hold(): void {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+
 		add_filter(
 			'albert/skills/registry',
 			static function ( array $skills ): array {
@@ -403,6 +443,8 @@ class AgentContextTest extends TestCase {
 	 * @return void
 	 */
 	public function test_the_screen_preview_matches_the_wire_payload(): void {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+
 		ContextSettings::save( [ 'instructions' => 'Write in Dutch.' ] );
 		SiteContext::reset_cache();
 
