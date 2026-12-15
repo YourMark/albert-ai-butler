@@ -490,7 +490,7 @@ class ClientRepository implements ClientRepositoryInterface {
 	 * @param string $client_id The client.
 	 * @param int    $user_id   The user whose tokens go.
 	 *
-	 * @return int How many access tokens were revoked; 0 when the user held no live one.
+	 * @return int How many tokens of one kind were revoked; 0 when the user held no live token.
 	 * @since 1.5.0
 	 */
 	public function revokeUserTokens( string $client_id, int $user_id ): int {
@@ -498,10 +498,11 @@ class ClientRepository implements ClientRepositoryInterface {
 
 		$tables = Tables::oauth();
 
+		// Revoked access tokens too: a signed-out assistant still holds a refresh token. See revokeAllTokens().
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
 		$token_ids = $wpdb->get_col(
 			$wpdb->prepare(
-				'SELECT token_id FROM %i WHERE client_id = %s AND user_id = %d AND revoked = 0',
+				'SELECT token_id FROM %i WHERE client_id = %s AND user_id = %d',
 				$tables['access_tokens'],
 				$client_id,
 				$user_id
@@ -513,20 +514,21 @@ class ClientRepository implements ClientRepositoryInterface {
 		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
-		$wpdb->update(
+		$access = (int) $wpdb->update(
 			$tables['access_tokens'],
 			[ 'revoked' => 1 ],
 			[
 				'client_id' => $client_id,
 				'user_id'   => $user_id,
+				'revoked'   => 0,
 			],
 			[ '%d' ],
-			[ '%s', '%d' ]
+			[ '%s', '%d', '%d' ]
 		);
 
-		( new RefreshTokenRepository() )->revokeForAccessTokens( (array) $token_ids );
+		$refresh = ( new RefreshTokenRepository() )->revokeForAccessTokens( (array) $token_ids );
 
-		return count( $token_ids );
+		return max( $access, $refresh );
 	}
 
 	/**
