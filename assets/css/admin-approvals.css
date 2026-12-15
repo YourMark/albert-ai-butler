@@ -137,6 +137,15 @@
 	overflow-wrap: anywhere;
 }
 
+/* The email a customer would get, with the line breaks it was written with. */
+.albert-approvals__note {
+	margin: var(--albert-space-200) 0 0;
+	padding-inline-start: var(--albert-space-300);
+	border-inline-start: 3px solid var(--albert-color-border);
+	white-space: pre-line;
+	overflow-wrap: anywhere;
+}
+
 .albert-approvals__provenance {
 	margin: var(--albert-space-300) 0 0;
 	font-size: var(--albert-font-size-sm);

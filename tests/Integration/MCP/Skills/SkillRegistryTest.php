@@ -198,6 +198,8 @@ class SkillRegistryTest extends TestCase {
 	 * @return void
 	 */
 	public function test_a_registered_skill_is_a_prompt(): void {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
+
 		add_filter(
 			'albert/skills/registry',
 			static fn( array $skills ): array => $skills + [

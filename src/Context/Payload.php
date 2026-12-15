@@ -80,10 +80,17 @@ class Payload {
 	 * the assistant cannot reach is worse than no index, it spends budget to
 	 * send it somewhere that is not there.
 	 *
-	 * @return string The rendered index, or an empty string when no skill applies or the fetch ability is off.
+	 * And for someone who may not fetch a skill: the index would name the owner's
+	 * own guides to a person they are not for.
+	 *
+	 * @return string The rendered index, or an empty string when no skill applies or can be fetched.
 	 * @since 1.4.0
 	 */
 	public static function skills(): string {
+		if ( ! SiteContext::for_editors() ) {
+			return '';
+		}
+
 		if ( ! ContextSettings::enabled() || ! ContextSettings::section_enabled( 'skills' ) ) {
 			return '';
 		}

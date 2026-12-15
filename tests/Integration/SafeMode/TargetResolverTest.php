@@ -76,4 +76,28 @@ class TargetResolverTest extends TestCase {
 		$this->assertTrue( $resolver->has_drifted( $staged, $resolver->describe( 'albert/restore-revision', [ 'revision_id' => $revision_id ] ) ) );
 		$this->assertNull( $resolver->describe( 'albert/restore-revision', [ 'revision_id' => $page_id ] ), 'A post ID is not a revision.' );
 	}
+
+	/**
+	 * A held WooCommerce order call names the order and its status, never the customer.
+	 *
+	 * @return void
+	 */
+	public function test_a_woocommerce_order_is_named(): void {
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			$this->assertNull( ( new TargetResolver() )->describe( 'woocommerce/order-update-status', [ 'id' => 1 ] ), 'Without WooCommerce there is no order to name.' );
+			return;
+		}
+
+		$order = wc_create_order();
+		$order->set_billing_first_name( 'Johanna' );
+		$order->save();
+
+		$target = ( new TargetResolver() )->describe( 'woocommerce/order-update-status', [ 'id' => $order->get_id() ] );
+
+		$this->assertIsArray( $target );
+		$this->assertSame( 'Order #' . $order->get_order_number(), $target['label'] );
+		$this->assertSame( 'Pending payment', $target['status'] );
+		$this->assertStringNotContainsString( 'Johanna', (string) wp_json_encode( $target ) );
+		$this->assertNull( ( new TargetResolver() )->describe( 'woocommerce/order-update-status', [ 'id' => $order->get_id() + 1000 ] ) );
+	}
 }

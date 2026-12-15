@@ -15,6 +15,7 @@ namespace Albert\Tests\Integration\Admin;
 use Albert\Admin\Connections;
 use Albert\Database\Installer;
 use Albert\Database\Tables;
+use Albert\Admin\Connections\UserPickerModal;
 use Albert\OAuth\AllowedUsers;
 use Albert\OAuth\Repositories\ClientRepository;
 use Albert\Tests\TestCase;
@@ -584,11 +585,73 @@ class ConnectionsTest extends TestCase {
 	}
 
 	/**
-	 * Someone without the picker's capability is not added, even by a crafted request.
+	 * Someone with a read-only role is searched for and added like anyone else.
+	 *
+	 * @return void
+	 */
+	public function test_the_picker_adds_a_user_who_cannot_edit_content(): void {
+		add_role( 'albert_reader', 'Reader', [ 'read' => true ] );
+		$reader = self::factory()->user->create( [ 'role' => 'albert_reader' ] );
+
+		UserPickerModal::enqueue( 'connections' );
+		$config = (string) wp_scripts()->get_data( 'albert-connections', 'data' );
+
+		$this->submit_picker( (string) $reader );
+		remove_role( 'albert_reader' );
+
+		$this->assertSame( [ $reader ], AllowedUsers::ids() );
+		$this->assertStringContainsString( '"capability":""', $config );
+		$this->assertStringContainsString( '"suggestCapability":"edit_posts"', $config, 'Suggestions leave out people such as a shop\'s customers.' );
+	}
+
+	/**
+	 * The picker asks for the edit context only where it does not hide people.
+	 *
+	 * @return void
+	 */
+	public function test_the_picker_asks_for_a_context_that_lists_everyone(): void {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+
+		UserPickerModal::enqueue( 'connections' );
+
+		$this->assertStringContainsString(
+			is_multisite() ? '"context":"view"' : '"context":"edit"',
+			(string) wp_scripts()->get_data( 'albert-connections', 'data' )
+		);
+	}
+
+	/**
+	 * On a network, someone who is not on this site is not added; a network administrator is.
+	 *
+	 * @return void
+	 */
+	public function test_the_picker_refuses_a_network_user_who_is_not_on_this_site(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Needs a network.' );
+		}
+
+		$stranger = self::factory()->user->create();
+		$network  = self::factory()->user->create();
+		grant_super_admin( $network );
+		remove_user_from_blog( $stranger );
+		remove_user_from_blog( $network );
+
+		$this->submit_picker( $stranger . ',' . $network );
+
+		$this->assertSame( [ $network ], AllowedUsers::ids() );
+	}
+
+	/**
+	 * Where a site narrows the picker, someone it does not offer is not added, even by a crafted request.
 	 *
 	 * @return void
 	 */
 	public function test_the_picker_does_not_add_a_user_it_would_not_offer(): void {
+		add_filter( 'albert/connections/allowed_user_capability', static fn(): string => 'publish_posts' );
+
+		UserPickerModal::enqueue( 'connections' );
+		$this->assertStringContainsString( '"suggestCapability":"publish_posts"', (string) wp_scripts()->get_data( 'albert-connections', 'data' ) );
+
 		$editor     = self::factory()->user->create( [ 'role' => 'editor' ] );
 		$subscriber = self::factory()->user->create( [ 'role' => 'subscriber' ] );
 
