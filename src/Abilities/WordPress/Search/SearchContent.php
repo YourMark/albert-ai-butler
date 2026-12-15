@@ -30,6 +30,7 @@ class SearchContent extends BaseAbility {
 	 * Post type of synced patterns, which core's search leaves out.
 	 *
 	 * @var string
+	 * @since 1.6.0
 	 */
 	private const PATTERN_TYPE = 'wp_block';
 
@@ -37,6 +38,7 @@ class SearchContent extends BaseAbility {
 	 * Post type of template parts, searched through core's template-parts route.
 	 *
 	 * @var string
+	 * @since 1.6.0
 	 */
 	private const TEMPLATE_PART_TYPE = 'wp_template_part';
 
@@ -44,6 +46,7 @@ class SearchContent extends BaseAbility {
 	 * Statuses searched besides `publish`; each result is still checked with `read_post`.
 	 *
 	 * @var string[]
+	 * @since 1.6.0
 	 */
 	private const EXTRA_STATUSES = [ 'future', 'draft', 'pending', 'private' ];
 
@@ -51,6 +54,7 @@ class SearchContent extends BaseAbility {
 	 * Query var that marks the search query, so the status clause touches no other query.
 	 *
 	 * @var string
+	 * @since 1.6.0
 	 */
 	private const QUERY_FLAG = 'albert_search_content';
 
@@ -260,6 +264,7 @@ class SearchContent extends BaseAbility {
 	 * @param int      $page          Page number.
 	 * @param int      $per_page      Results per page.
 	 * @return array{0: array<int, array<string, mixed>>, 1: int, 2: int}|WP_Error Results, total, total pages.
+	 * @since 1.6.0
 	 */
 	private function search_core( string $search, string $type, array $subtypes, bool $with_patterns, bool $only_patterns, int $page, int $per_page ): array|WP_Error {
 		$request = new WP_REST_Request( 'GET', '/wp/v2/search' );
@@ -357,6 +362,7 @@ class SearchContent extends BaseAbility {
 	 * @param string   $where The WHERE clause.
 	 * @param WP_Query $query The query.
 	 * @return string The WHERE clause.
+	 * @since 1.6.0
 	 */
 	public function limit_to_readable( string $where, WP_Query $query ): string {
 		global $wpdb;
@@ -397,6 +403,7 @@ class SearchContent extends BaseAbility {
 	 *
 	 * @param string $search Search words.
 	 * @return array<int, array<string, mixed>> Matching template parts.
+	 * @since 1.6.0
 	 */
 	private function search_template_parts( string $search ): array {
 		$response = rest_do_request( new WP_REST_Request( 'GET', '/wp/v2/template-parts' ) );
@@ -435,6 +442,7 @@ class SearchContent extends BaseAbility {
 	 *
 	 * @param string $search Search words.
 	 * @return array{include: string[], exclude: string[]} Words to match and to leave out.
+	 * @since 1.6.0
 	 */
 	private function parse_search( string $search ): array {
 		$terms  = [
@@ -465,6 +473,7 @@ class SearchContent extends BaseAbility {
 	 * @param string                                      $text  Text to search.
 	 * @param array{include: string[], exclude: string[]} $terms Parsed search words.
 	 * @return bool
+	 * @since 1.6.0
 	 */
 	private function matches( string $text, array $terms ): bool {
 		if ( ! $terms['include'] ) {
@@ -488,6 +497,7 @@ class SearchContent extends BaseAbility {
 	 *
 	 * @param string $post_type Post type.
 	 * @return string post, page, pattern, or other.
+	 * @since 1.6.0
 	 */
 	private function kind_of( string $post_type ): string {
 		return match ( $post_type ) {

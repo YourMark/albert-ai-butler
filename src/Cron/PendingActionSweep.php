@@ -65,6 +65,7 @@ class PendingActionSweep implements Hookable {
 	 * Wire the sweep to its store.
 	 *
 	 * @param Repository|null $repository The pending-actions store; defaults to a fresh one.
+	 * @since 1.5.0
 	 */
 	public function __construct( private ?Repository $repository = null ) {
 		$this->repository = $repository ?? new Repository();

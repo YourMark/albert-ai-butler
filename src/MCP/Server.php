@@ -823,6 +823,7 @@ class Server implements Hookable {
 	 * @param string $ip IPv4 address.
 	 *
 	 * @return bool
+	 * @since 1.7.0
 	 */
 	private static function is_local_ip( string $ip ): bool {
 		return wp_http_validate_url( 'http://' . $ip . '/' ) === false;

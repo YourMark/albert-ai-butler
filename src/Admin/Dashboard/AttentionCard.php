@@ -26,6 +26,7 @@ class AttentionCard {
 	 * Id of the heading while the card has items.
 	 *
 	 * @var string
+	 * @since 1.7.0
 	 */
 	private const TITLE_ID = 'albert-attention-title';
 
@@ -33,6 +34,7 @@ class AttentionCard {
 	 * Id of the heading in the empty state.
 	 *
 	 * @var string
+	 * @since 1.7.0
 	 */
 	private const EMPTY_TITLE_ID = 'albert-attention-empty-title';
 

@@ -116,7 +116,8 @@ class SkillLoader {
 	 * @param Skill $skill The skill.
 	 *
 	 * @return McpPrompt|null
-	 * @since 1.7.0
+	 * @since 1.2.0
+	 * @since 1.7.0 Takes a skill instead of a file path.
 	 */
 	private static function build_prompt( Skill $skill ): ?McpPrompt {
 		if ( $skill->body() === '' ) {

@@ -35,6 +35,8 @@ class SkillsPage extends AbstractReactPage {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function asset_key(): string {
 		return 'skills';
@@ -42,6 +44,8 @@ class SkillsPage extends AbstractReactPage {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function menu_position(): int {
 		return Menu::POSITION_SKILLS;
@@ -49,6 +53,8 @@ class SkillsPage extends AbstractReactPage {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function screen_title(): string {
 		return __( 'Skills', 'albert-ai-butler' );
@@ -56,6 +62,8 @@ class SkillsPage extends AbstractReactPage {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function root_id(): string {
 		return 'albert-skills-root';
@@ -63,6 +71,8 @@ class SkillsPage extends AbstractReactPage {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function js_global(): string {
 		return 'albertSkills';
@@ -70,6 +80,8 @@ class SkillsPage extends AbstractReactPage {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function rest_suffix(): string {
 		return 'skills';
@@ -77,6 +89,8 @@ class SkillsPage extends AbstractReactPage {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function stylesheet(): array {
 		return [
@@ -87,6 +101,8 @@ class SkillsPage extends AbstractReactPage {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function needs_dataviews_css(): bool {
 		return true;

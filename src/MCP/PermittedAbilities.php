@@ -35,9 +35,36 @@ use WP_Error;
  */
 class PermittedAbilities implements Hookable {
 
+	/**
+	 * The meta-tool that lists abilities.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
 	private const DISCOVER_TOOL = 'mcp-adapter/discover-abilities';
+
+	/**
+	 * The meta-tool that describes one ability.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
 	private const GET_INFO_TOOL = 'mcp-adapter/get-ability-info';
-	private const EXECUTE_TOOL  = 'mcp-adapter/execute-ability';
+
+	/**
+	 * The meta-tool that runs an ability.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
+	private const EXECUTE_TOOL = 'mcp-adapter/execute-ability';
+
+	/**
+	 * WordPress's content query, from 7.2.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
 	private const CONTENT_QUERY = 'core/content-query';
 
 	/**
