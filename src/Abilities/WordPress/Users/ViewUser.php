@@ -55,7 +55,7 @@ class ViewUser extends BaseAbility {
 	 * Phased out for WordPress's user query, which returns every field this does.
 	 *
 	 * Points there only where {@see CoreAbilityOverlap::would_prefer_core()} allows,
-	 * only for a caller core's query shows every field of every user, and not
+	 * only for a caller who may edit everyone, and not
 	 * while Albert Premium rules on it are missing from core's.
 	 *
 	 * @return Deprecation
@@ -148,37 +148,26 @@ class ViewUser extends BaseAbility {
 			);
 		}
 
-		if ( ! UserDetails::visible( $user ) ) {
-			return [
-				'user'   => [
-					'id'           => $user->ID,
-					'username'     => $user->user_nicename,
-					'email'        => '',
-					'display_name' => $user->display_name,
-					'first_name'   => '',
-					'last_name'    => '',
-					'roles'        => [],
-					'registered'   => '',
-					'url'          => $user->user_url,
-					'description'  => $user->description,
-				],
-				'notice' => 'Only the public details of this user are shown, because this account may not edit them. The username is their public slug, not their login.',
-			];
-		}
-
-		return [
+		$visible = UserDetails::visible( $user );
+		$result  = [
 			'user' => [
 				'id'           => $user->ID,
-				'username'     => $user->user_login,
-				'email'        => $user->user_email,
-				'display_name' => $user->display_name,
-				'first_name'   => $user->first_name,
-				'last_name'    => $user->last_name,
-				'roles'        => $user->roles,
-				'registered'   => $user->user_registered,
+				'username'     => $visible ? $user->user_login : '',
+				'email'        => $visible ? $user->user_email : '',
+				'display_name' => $visible ? $user->display_name : UserDetails::public_name( $user ),
+				'first_name'   => $visible ? $user->first_name : '',
+				'last_name'    => $visible ? $user->last_name : '',
+				'roles'        => $visible ? $user->roles : [],
+				'registered'   => $visible ? $user->user_registered : '',
 				'url'          => $user->user_url,
 				'description'  => $user->description,
 			],
 		];
+
+		if ( ! $visible ) {
+			$result['notice'] = 'Only the public details of this user are shown, because this account may not edit them.';
+		}
+
+		return $result;
 	}
 }

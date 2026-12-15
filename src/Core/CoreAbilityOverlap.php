@@ -165,10 +165,8 @@ class CoreAbilityOverlap {
 	/**
 	 * Whether core's ability, as Albert's MCP layer extends it, returns what Albert's does here.
 	 *
-	 * Users (Find Users and View User): only for a caller who may see every
-	 * field of every user listed; core leaves out the login,
-	 * email and roles of a user the caller cannot edit, and on a network
-	 * matches email only for a network administrator. Asked on every lookup
+	 * Users (Find Users and View User): only for a caller who may edit
+	 * everyone ({@see UserDetails::all_visible()}). Asked on every lookup
 	 * for that request's user, so without one (cron, WP-CLI) neither is
 	 * deprecated. Content: only where core's query exposes the post type.
 	 *
@@ -185,7 +183,7 @@ class CoreAbilityOverlap {
 		}
 
 		if ( $type === null ) {
-			return current_user_can( 'list_users' ) && current_user_can( 'edit_users' ) && ( ! is_multisite() || current_user_can( 'manage_network_users' ) );
+			return UserDetails::all_visible();
 		}
 
 		$ability = function_exists( 'wp_has_ability' ) && wp_has_ability( $core_id ) ? wp_get_ability( $core_id ) : null;

@@ -155,6 +155,11 @@ class FindCustomers extends BaseAbility {
 			'order'   => strtoupper( sanitize_key( $args['order'] ?? 'DESC' ) ),
 		];
 
+		// Left out of the query, not only blanked: a search or the order would tell what is withheld.
+		if ( ! UserDetails::all_visible() ) {
+			$query_args['role__not_in'] = UserDetails::staff_roles();
+		}
+
 		if ( ! empty( $args['search'] ) ) {
 			$query_args['search']         = '*' . sanitize_text_field( $args['search'] ) . '*';
 			$query_args['search_columns'] = [ 'user_login', 'user_email', 'user_nicename', 'display_name' ];
@@ -166,14 +171,14 @@ class FindCustomers extends BaseAbility {
 		$customers  = [];
 
 		foreach ( $users as $user ) {
-			// Someone can be a customer and work on the site.
+			// Someone can have a capability of their own that no role shows.
 			$visible     = UserDetails::visible_as_customer( $user );
 			$customers[] = [
 				'id'              => $user->ID,
 				'email'           => $visible ? $user->user_email : '',
 				'first_name'      => $visible ? get_user_meta( $user->ID, 'first_name', true ) : '',
 				'last_name'       => $visible ? get_user_meta( $user->ID, 'last_name', true ) : '',
-				'display_name'    => $user->display_name,
+				'display_name'    => $visible ? $user->display_name : UserDetails::public_name( $user ),
 				'date_registered' => $visible ? $user->user_registered : '',
 			];
 		}

@@ -11,6 +11,7 @@ namespace Albert\MCP\CoreExtensions;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Core\UserDetails;
 use Albert\Privacy\UserSearch;
 use Closure;
 use WP_Error;
@@ -175,9 +176,8 @@ final class UsersQuerySearch extends BaseCoreAbilityExtension {
 			return static function (): void {};
 		}
 
-		$may_match_email = current_user_can( 'list_users' ) && ( ! is_multisite() || current_user_can( 'manage_network_users' ) );
-		$plan            = UserSearch::plan( $term, $may_match_email ? null : UserSearch::PUBLIC_COLUMNS, $this->ability() );
-		$this->notice    = $plan['notice'];
+		$plan         = UserSearch::plan( $term, UserDetails::all_visible() ? null : UserDetails::SEARCH_COLUMNS, $this->ability() );
+		$this->notice = $plan['notice'];
 
 		$this->searched = null;
 		$page           = max( 1, (int) ( $input['pagination']['page'] ?? 1 ) );

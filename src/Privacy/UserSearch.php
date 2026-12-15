@@ -44,14 +44,6 @@ final class UserSearch {
 	public const NAME_COLUMNS = [ 'user_login', 'user_nicename', 'display_name' ];
 
 	/**
-	 * The columns WordPress's REST users search allows a caller without `list_users`.
-	 *
-	 * @since 1.7.0
-	 * @var list<string>
-	 */
-	public const PUBLIC_COLUMNS = [ 'ID', 'user_nicename', 'display_name' ];
-
-	/**
 	 * The privacy mode a search follows: the site's on a connected call, else off.
 	 *
 	 * @return PrivacyMode

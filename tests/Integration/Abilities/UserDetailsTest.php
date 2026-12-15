@@ -9,7 +9,9 @@ namespace Albert\Tests\Integration\Abilities;
 
 use Albert\Abilities\WooCommerce\FindCustomers;
 use Albert\Abilities\WooCommerce\ViewCustomer;
+use Albert\Abilities\WordPress\Users\FindUsers;
 use Albert\Abilities\WordPress\Users\ViewUser;
+use Albert\Core\UserDetails;
 use Albert\Tests\TestCase;
 
 /**
@@ -20,7 +22,7 @@ use Albert\Tests\TestCase;
  */
 class UserDetailsTest extends TestCase {
 
-	private const SECRETS = [ 'boss_login', 'boss@albert.test', 'Beatrix', 'Bossman', 'Secret Street', '0612345678' ];
+	private const SECRETS = [ 'bosslogin', 'boss@albert.test', 'Beatrix', 'Bossman', 'Secret Street', '0612345678' ];
 
 	/**
 	 * An administrator with details worth keeping.
@@ -39,13 +41,13 @@ class UserDetailsTest extends TestCase {
 
 		$this->boss = self::factory()->user->create(
 			[
-				'user_login'    => 'boss_login',
-				'user_nicename' => 'public-slug',
-				'user_email'    => 'boss@albert.test',
-				'display_name'  => 'The Boss',
-				'first_name'    => 'Beatrix',
-				'last_name'     => 'Bossman',
-				'role'          => 'administrator',
+				'user_login'   => 'bosslogin',
+				'user_email'   => 'boss@albert.test',
+				// What WordPress fills in when someone is created without a name.
+				'display_name' => 'bosslogin',
+				'first_name'   => 'Beatrix',
+				'last_name'    => 'Bossman',
+				'role'         => 'administrator',
 			]
 		);
 		update_user_meta( $this->boss, 'billing_address_1', 'Secret Street 1' );
@@ -69,8 +71,8 @@ class UserDetailsTest extends TestCase {
 
 				$result = ( new ViewUser() )->execute( [ 'id' => $this->boss ] );
 				$this->assert_no_secrets( $result );
-				$this->assertSame( 'public-slug', $result['user']['username'] );
-				$this->assertSame( 'The Boss', $result['user']['display_name'] );
+				$this->assertSame( 'User #' . $this->boss, $result['user']['display_name'], 'A display name that is the login is not shown.' );
+				$this->assert_no_secrets( ( new FindUsers() )->execute( [ 'id' => $this->boss ] ) );
 				$this->assertSame( [], $result['user']['roles'] );
 				$this->assertSame( '', $result['user']['registered'] );
 				$this->assertNotEmpty( $result['notice'] );
@@ -130,7 +132,59 @@ class UserDetailsTest extends TestCase {
 		$this->assert_no_secrets( $found );
 		$rows = array_column( $found['customers'], null, 'id' );
 		$this->assertSame( 'customer@albert.test', $rows[ $buyers['customer'] ]['email'] );
-		$this->assertSame( '', $rows[ $this->boss ]['email'] );
+		$this->assertArrayNotHasKey( $this->boss, $rows );
+		foreach ( [ 'boss@', 'bosslogin' ] as $guess ) {
+			$this->assertSame( 0, ( new FindCustomers() )->execute( [ 'search' => $guess ] )['total'], 'Nor does a search confirm them.' );
+			$this->assertSame( 0, ( new FindUsers() )->execute( [ 'search' => $guess ] )['total'] );
+		}
+		$this->assertSame( 1, ( new FindCustomers() )->execute( [ 'search' => 'customer@albert.test' ] )['total'], 'Customers are still found by email.' );
+	}
+
+	/**
+	 * Every kind of staff counts as working on the site.
+	 *
+	 * @return void
+	 */
+	public function test_a_role_for_orders_only_is_staff(): void {
+		add_role( 'albert_desk', 'Order desk', [ 'edit_shop_orders' => true ] );
+		add_role( 'albert_lister', 'Lister', [ 'list_users' => true ] );
+
+		try {
+			$desk  = get_userdata( self::factory()->user->create( [ 'role' => 'albert_desk' ] ) );
+			$buyer = get_userdata( self::factory()->user->create( [ 'role' => 'subscriber' ] ) );
+			wp_set_current_user( self::factory()->user->create( [ 'role' => 'albert_lister' ] ) );
+
+			$this->assertFalse( UserDetails::visible_as_customer( $desk ) );
+			$this->assertContains( 'albert_desk', UserDetails::staff_roles() );
+			$this->assertTrue( UserDetails::visible_as_customer( $buyer ) );
+			$this->assertNotContains( 'subscriber', UserDetails::staff_roles() );
+		} finally {
+			remove_role( 'albert_desk' );
+			remove_role( 'albert_lister' );
+		}
+	}
+
+	/**
+	 * Someone who may edit everyone sees and finds everything, as before.
+	 *
+	 * @return void
+	 */
+	public function test_a_full_administrator_sees_everything(): void {
+		wp_set_current_user( self::create_full_administrator() );
+
+		$user = ( new ViewUser() )->execute( [ 'id' => $this->boss ] );
+		$this->assertSame( 'bosslogin', $user['user']['username'] );
+		$this->assertSame( 'Beatrix', $user['user']['first_name'] );
+		$this->assertArrayNotHasKey( 'notice', $user );
+
+		$found = ( new FindUsers() )->execute( [ 'search' => 'boss@albert' ] );
+		$this->assertSame( [ 'boss@albert.test' ], array_column( $found['users'], 'email' ) );
+		$this->assertArrayNotHasKey( 'notice', $found );
+
+		if ( class_exists( 'WooCommerce' ) ) {
+			$customer = ( new ViewCustomer() )->execute( [ 'id' => $this->boss ] );
+			$this->assertSame( '0612345678', $customer['customer']['billing']['phone'] );
+		}
 	}
 
 	/**
