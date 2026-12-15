@@ -235,6 +235,7 @@ Website: https://yourmark.nl
 - Assistants can connect on servers whose OpenSSL has no default configuration file, such as Local and many Windows setups. Before, sign-in failed with "Invalid key supplied".
 - Another plugin's ability that declares its options in a common shorthand no longer stops Albert from working on the Balanced privacy setting.
 - On the Abilities screen the toolbar, the selection bar, the rows and the footer start on one line, in every layout.
+- Your assistant can use the HTML your posts allow in category, tag and other term descriptions, such as paragraphs, headings, lists and images, and renaming a term no longer removes HTML already in its description. Scripts and other unsafe code are removed, whoever is connected. WordPress itself still strips most of this HTML when someone edits the term in wp-admin, unless your site changed that.
 - On a network, a user your assistant creates no longer also gets an email that their password was changed.
 - Your assistant now finds every user your account may list. Before, Find Users left out people you may see but not edit, without saying so: a shop manager missed administrators and other staff, and a site administrator on a network saw only their own account. In that list the username, email and role only show for people you may edit.
 - On a WooCommerce store, an order note that WooCommerce emails to the customer now waits for your approval in safe mode, because an email cannot be unsent. The approval shows the note and the order. A private note still goes through.
