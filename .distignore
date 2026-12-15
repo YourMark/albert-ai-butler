@@ -43,6 +43,7 @@ tests-fakes/
 # Documentation (dev-only)
 CLAUDE.md
 DEVELOPER_GUIDE.md
+SECURITY.md
 plan.md
 README.md
 docs/
