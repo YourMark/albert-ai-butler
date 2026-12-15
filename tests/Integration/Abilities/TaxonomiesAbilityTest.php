@@ -991,7 +991,8 @@ class TaxonomiesAbilityTest extends TestCase {
 			]
 		);
 
-		$this->assertSame( '<p>New</p><img alt="Kit" src="x.jpg">', $updated['description'] );
+		// WordPress 7.1 writes the image with a closing slash.
+		$this->assertSame( '<p>New</p><img alt="Kit" src="x.jpg">', str_replace( ' />', '>', $updated['description'] ) );
 		$this->assertSame( $updated['description'], get_term( $created['id'] )->description );
 	}
 
