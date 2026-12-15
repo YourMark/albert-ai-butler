@@ -30,7 +30,8 @@ Read with `albert/view-post` or `albert/view-page`, or where those are switched 
 A large post comes in parts. While `_meta.truncated` is `true`, read on with `offset` set to
 `_meta.next_offset`. Without a `next_offset` a text was cut short: ask for a smaller `limit` or
 one format. With `core/content-query`, pass `"block_window": {}`; each post then carries
-`block_window` with the keys of `_meta`. Read on with `"block_window": { "offset": <next_offset> }`. Never rewrite a whole post from one part of it.
+`block_window` with the keys of `_meta`. Read on one post at a time, with its id in `where.ids` and
+`"block_window": { "offset": <next_offset> }`. Never rewrite a whole post from one part of it.
 
 ## Choose the smallest change
 
