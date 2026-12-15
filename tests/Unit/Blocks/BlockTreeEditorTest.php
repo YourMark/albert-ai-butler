@@ -507,4 +507,30 @@ class BlockTreeEditorTest extends TestCase {
 		$this->assertInstanceOf( WP_Error::class, $result );
 		$this->assertSame( 'block_path_not_found', $result->get_error_code() );
 	}
+
+	public function test_edit_uses_the_children_the_replacement_brings(): void {
+		$group = static fn ( string $text ): array => parse_blocks( '<!-- wp:group --><div class="wp-block-group"><!-- wp:paragraph --><p>' . $text . '</p><!-- /wp:paragraph --></div><!-- /wp:group -->' );
+
+		$result = $this->editor->edit( $group( 'Old' ), [ 0 ], $group( 'New' )[0], null, true );
+
+		$this->assertIsArray( $result );
+		$this->assertSame( '<p>New</p>', $result[0]['innerBlocks'][0]['innerHTML'] );
+	}
+
+	public function test_a_kept_quote_text_stays_before_a_new_citation(): void {
+		$tree  = parse_blocks( '<!-- wp:quote --><blockquote class="wp-block-quote"><!-- wp:paragraph --><p>Text</p><!-- /wp:paragraph --></blockquote><!-- /wp:quote -->' );
+		$html  = '<blockquote class="wp-block-quote"><cite>Jane</cite></blockquote>';
+		$quote = [
+			'blockName'    => 'core/quote',
+			'attrs'        => [],
+			'innerBlocks'  => [],
+			'innerHTML'    => $html,
+			'innerContent' => [ $html ],
+		];
+
+		$result = $this->editor->edit( $tree, [ 0 ], $quote, null, true );
+
+		$this->assertIsArray( $result );
+		$this->assertSame( [ '<blockquote class="wp-block-quote">', null, '<cite>Jane</cite></blockquote>' ], $result[0]['innerContent'] );
+	}
 }
