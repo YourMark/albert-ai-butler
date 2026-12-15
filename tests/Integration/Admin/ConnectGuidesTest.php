@@ -97,14 +97,32 @@ class ConnectGuidesTest extends TestCase {
 	public function test_a_local_site_lists_apps_that_need_a_public_site_last(): void {
 		$guides = ClientSetupGuides::for_location( self::HTTP, SiteLocation::LOCAL );
 
-		$this->assertSame( [ 'claude-desktop', 'claude-code', 'codex', 'cursor', 'vscode', 'other', 'claude', 'chatgpt' ], $this->ids( $guides ) );
+		$this->assertSame( [ 'claude-desktop', 'chatgpt-desktop', 'claude-code', 'codex', 'cursor', 'vscode', 'other', 'claude', 'chatgpt' ], $this->ids( $guides ) );
 
-		foreach ( array_slice( $guides, 6 ) as $guide ) {
+		foreach ( array_slice( $guides, 7 ) as $guide ) {
 			$this->assertTrue( $guide['needs_public'] );
 			$this->assertNotSame( '', $guide['unavailable'] );
+			$this->assertContains( $guide['instead']['id'], $this->ids( array_slice( $guides, 0, 7 ) ) );
 		}
 
-		$this->assertSame( 'Claude on the web and phone', $guides[6]['label'] );
+		$this->assertSame( 'Claude on the web and phone', $guides[7]['label'] );
+		$this->assertSame( 'ChatGPT on the web and phone', $guides[8]['label'] );
+	}
+
+	/**
+	 * The ChatGPT desktop app connects from this computer, so a local site
+	 * gets its steps, with the address to paste.
+	 *
+	 * @return void
+	 */
+	public function test_the_chatgpt_desktop_app_connects_to_a_local_site(): void {
+		$endpoint = 'https://site.test/wp-json/albert/v1/mcp';
+		$guide    = ClientSetupGuides::get( 'chatgpt-desktop', $endpoint, SiteLocation::LOCAL );
+
+		$this->assertFalse( $guide['needs_public'] );
+		$this->assertStringContainsString( 'Streamable HTTP', $guide['steps'][1]['text'] );
+		$this->assertSame( $endpoint, $guide['steps'][1]['action']['value'] );
+		$this->assertNull( ClientSetupGuides::get( 'chatgpt-desktop', self::HTTPS, SiteLocation::PUBLIC ) );
 	}
 
 	/**
