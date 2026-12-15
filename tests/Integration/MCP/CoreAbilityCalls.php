@@ -28,6 +28,13 @@ trait CoreAbilityCalls {
 	private array $registered = [];
 
 	/**
+	 * What each core class registered here: one class may register more than one ability.
+	 *
+	 * @var array<string, list<string>>
+	 */
+	private array $by_class = [];
+
+	/**
 	 * Execute-ability arguments.
 	 *
 	 * @param string               $ability    The ability.
@@ -157,10 +164,10 @@ trait CoreAbilityCalls {
 	 * @return void
 	 */
 	private function reregister( string $id, string $core_class ): void {
-		// From 7.3 a class registers siblings too (core/content-create); a second register() would collide with them.
+		// From 7.3 a class registers siblings too (core/content-create, core/user-create); a second register() would collide with them.
 		$family = substr( $id, 0, (int) strrpos( $id, '-' ) + 1 );
 		foreach ( array_keys( wp_get_abilities() ) as $name ) {
-			if ( $name === $id || str_starts_with( $name, $family ) ) {
+			if ( $name === $id || str_starts_with( $name, $family ) || in_array( $name, $this->by_class[ $core_class ] ?? [], true ) ) {
 				wp_unregister_ability( $name );
 			}
 		}
@@ -170,7 +177,9 @@ trait CoreAbilityCalls {
 			function () use ( $id, $core_class ): void {
 				$before = array_keys( wp_get_abilities() );
 				( new $core_class() )->register();
-				$this->registered = array_values( array_unique( array_merge( $this->registered, array_diff( array_keys( wp_get_abilities() ), $before ), [ $id ] ) ) );
+				$added                         = array_values( array_diff( array_keys( wp_get_abilities() ), $before ) );
+				$this->by_class[ $core_class ] = array_values( array_unique( array_merge( $this->by_class[ $core_class ] ?? [], $added ) ) );
+				$this->registered              = array_values( array_unique( array_merge( $this->registered, $added, [ $id ] ) ) );
 			}
 		);
 	}
