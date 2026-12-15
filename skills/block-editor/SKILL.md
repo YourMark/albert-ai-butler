@@ -17,7 +17,8 @@ they share.
 
 ## Read first
 
-Read with `albert/view-post` or `albert/view-page` and check `editor`:
+Read with `albert/view-post` or `albert/view-page`, or where those are switched off with
+`core/content-query` and `"include": ["blocks", "editor"]`, and check `editor`:
 
 - `"block"`: write `blocks`, as below.
 - `"classic"`: send HTML in `content`. `blocks` and the block abilities are refused there.
@@ -28,7 +29,9 @@ Read with `albert/view-post` or `albert/view-page` and check `editor`:
 
 A large post comes in parts. While `_meta.truncated` is `true`, read on with `offset` set to
 `_meta.next_offset`. Without a `next_offset` a text was cut short: ask for a smaller `limit` or
-one format. Never rewrite a whole post from one part of it.
+one format. With `core/content-query`, pass `"block_window": {}`; each post then carries
+`block_window` with the keys of `_meta`. Read on one post at a time, with its id in `where.ids` and
+`"block_window": { "offset": <next_offset> }`. Never rewrite a whole post from one part of it.
 
 ## Choose the smallest change
 
@@ -93,7 +96,8 @@ source are only there.
   Keep those of existing images unless asked for another image.
 - Write `alt` for what the image does in that place; change it later with
   `albert/update-image-alt`.
-- A link is a URL. For a page on this site use the `permalink` a read returns; never guess one.
+- A link is a URL. For a page on this site use the `permalink` a read returns (`link` in
+  `core/content-query`'s `fields`); never guess one.
 
 ## Patterns
 

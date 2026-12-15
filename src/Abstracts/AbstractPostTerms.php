@@ -74,7 +74,7 @@ abstract class AbstractPostTerms extends BaseAbility {
 				'post_id'  => [
 					'type'        => 'integer',
 					'minimum'     => 1,
-					'description' => 'ID of the post. Find it with albert/find-posts.',
+					'description' => 'ID of the post. Search posts to find it.',
 				],
 				'taxonomy' => [
 					'type'        => 'string',
@@ -139,7 +139,7 @@ abstract class AbstractPostTerms extends BaseAbility {
 				'post_not_found',
 				sprintf(
 					/* translators: %d: Post ID */
-					__( 'No post exists with ID %d. Find the post with albert/find-posts.', 'albert-ai-butler' ),
+					__( 'No post exists with ID %d. Search posts to find it.', 'albert-ai-butler' ),
 					$post_id
 				),
 				[ 'status' => 404 ]

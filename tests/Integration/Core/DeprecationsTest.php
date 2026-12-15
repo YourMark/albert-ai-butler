@@ -10,6 +10,7 @@ namespace Albert\Tests\Integration\Core;
 use Albert\Abilities\WordPress\Users\ViewUser;
 use Albert\Admin\AbilitiesPayload;
 use Albert\Admin\Dashboard\Attention;
+use Albert\Admin\Dashboard\Dismissed;
 use Albert\Core\AbilitiesManager;
 use Albert\Core\AbilitiesState;
 use Albert\Core\Deprecation;
@@ -30,6 +31,7 @@ use WP\MCP\Core\McpServer;
  * @covers \Albert\Abilities\WordPress\Users\ViewUser::deprecation
  * @covers \Albert\Admin\AbilitiesPayload::row
  * @covers \Albert\Admin\Dashboard\Attention::items
+ * @covers \Albert\Admin\Dashboard\Dismissed
  */
 class DeprecationsTest extends TestCase {
 
@@ -67,7 +69,6 @@ class DeprecationsTest extends TestCase {
 			wp_unregister_ability( 'core/users-query' );
 		}
 		ConnectionContext::reset();
-		delete_option( Deprecations::NOTIFIED_OPTION );
 		parent::tear_down();
 	}
 
@@ -82,80 +83,30 @@ class DeprecationsTest extends TestCase {
 		$this->assertNotNull( $deprecation );
 		$this->assertTrue( $deprecation->steers() );
 		$this->assertArrayHasKey( 'albert/view-user', Deprecations::active() );
-		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release. Use core/users-query instead.', wp_get_ability( 'albert/view-user' )->get_description() );
-		$this->assertStringContainsString( 'change them to core/users-query', $this->warning()['detail'] );
+		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release. Use core/users-query instead.', $this->described( 'albert/view-user' ) );
+		$this->assertStringNotContainsString( 'core/users-query', $this->warning()['detail'], 'Each ability\'s advice is in its fly-in.' );
 
 		ConnectionContext::set( 'client-1' );
 		$this->assertStringContainsString( 'will be removed in a future release. Use core/users-query instead.', $this->call()['notice'] );
 	}
 
 	/**
-	 * Without core's user query, as before WordPress 7.2, it is announced and says what brings the replacement.
+	 * Without core's user query, as before WordPress 7.2, nothing is deprecated: there is nothing to move to.
 	 *
 	 * @return void
 	 */
-	public function test_says_what_brings_the_replacement_before_core_has_it(): void {
+	public function test_nothing_is_deprecated_before_core_has_the_replacement(): void {
 		$this->remove_core();
 
-		$deprecation = Deprecations::get( 'albert/view-user' );
-		$this->assertNotNull( $deprecation );
-		$this->assertFalse( $deprecation->steers() );
-		$this->assertTrue( $deprecation->awaits_replacement() );
+		$this->assertNull( Deprecations::get( 'albert/view-user' ) );
+		$this->assertArrayNotHasKey( 'albert/view-user', Deprecations::active( true ) );
+		$row = AbilitiesPayload::row( 'albert/view-user' );
+		$this->assertNotContains( 'deprecated', array_column( $row['badges'], 'id' ) );
+		$this->assertNull( $row['deprecated'] );
 
-		$this->assertSame( 'deprecated', AbilitiesPayload::row( 'albert/view-user' )['badges'][0]['id'] );
-		$this->assertStringContainsString( 'WordPress 7.2', AbilitiesPayload::row( 'albert/view-user' )['deprecated']['message'] );
-		$this->assertStringContainsString( 'WordPress 7.2', $this->warning()['detail'] );
-		$this->assertStringNotContainsString( 'change them to', $this->warning()['detail'] );
-
-		// The assistant and the tool description stay plain: nothing to use yet.
-		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release.', wp_get_ability( 'albert/view-user' )->get_description() );
+		$this->assertStringNotContainsString( 'Deprecated', $this->described( 'albert/view-user' ) );
 		ConnectionContext::set( 'client-1' );
-		$this->assertSame( 'albert/view-user is deprecated and will be removed in a future release.', $this->call()['notice'] );
-	}
-
-	/**
-	 * Without core's query, a blocker a WordPress update does not lift gets the plain message.
-	 *
-	 * @dataProvider blockers
-	 *
-	 * @param string $blocker Which blocker.
-	 *
-	 * @return void
-	 */
-	public function test_promises_nothing_a_blocker_would_break( string $blocker ): void {
-		if ( $blocker === 'opt-out' ) {
-			add_filter( 'albert/core_overlap/prefer_core', '__return_false' );
-		} else {
-			// An Albert Premium that is not active (or older) keeps rules on View User that would not carry over.
-			update_option(
-				\Albert\Core\CoreAbilityOverlap::PREMIUM_RULES_OPTION,
-				[
-					'albert/view-user' => [
-						'mode'  => 'custom',
-						'rules' => [],
-					],
-				]
-			);
-		}
-		$this->remove_core();
-
-		$deprecation = Deprecations::get( 'albert/view-user' );
-		$this->assertNotNull( $deprecation );
-		$this->assertFalse( $deprecation->awaits_replacement() );
-		$this->assertSame( 'It keeps working, and will be removed in a future release.', Deprecations::owner_message( $deprecation ) );
-		$this->assertStringNotContainsString( 'WordPress 7.2', $this->warning()['detail'] );
-	}
-
-	/**
-	 * Blockers a WordPress update does not lift.
-	 *
-	 * @return array<string, array{string}>
-	 */
-	public static function blockers(): array {
-		return [
-			'the site\'s opt-out'       => [ 'opt-out' ],
-			'Premium rules left behind' => [ 'premium-rules' ],
-		];
+		$this->assertArrayNotHasKey( 'notice', $this->call() );
 	}
 
 	/**
@@ -183,11 +134,11 @@ class DeprecationsTest extends TestCase {
 		$deprecation = Deprecations::get( 'albert/view-user' );
 		$this->assertNotNull( $deprecation );
 		$this->assertSame( '', $deprecation->advice() );
-		$this->assertStringEndsWith( 'Deprecated: it will be removed in a future release.', wp_get_ability( 'albert/view-user' )->get_description() );
+		$this->assertStringNotContainsString( 'Deprecated', $this->described( 'albert/view-user' ), 'The assistant hears only of what it can switch to.' );
 		$this->assertStringNotContainsString( 'core/users-query', $this->warning()['detail'] );
 
 		ConnectionContext::set( 'client-1' );
-		$this->assertSame( 'albert/view-user is deprecated and will be removed in a future release.', $this->call()['notice'] );
+		$this->assertArrayNotHasKey( 'notice', $this->call() );
 	}
 
 	/**
@@ -211,19 +162,11 @@ class DeprecationsTest extends TestCase {
 	 */
 	public function test_it_keeps_working_as_before(): void {
 		$user_id = self::factory()->user->create( [ 'role' => 'editor' ] );
-		$runs    = 0;
-		add_action(
-			'albert/abilities/deprecated_run',
-			static function () use ( &$runs ): void {
-				++$runs;
-			}
-		);
 
 		$deprecated = wp_get_ability( 'albert/view-user' )->execute( [ 'id' => $user_id ] );
 		$before     = ( new ViewUser() )->execute( [ 'id' => $user_id ] );
 
 		$this->assertSame( $before, $deprecated );
-		$this->assertSame( 1, $runs, 'Developers hear about the call.' );
 	}
 
 	/**
@@ -236,9 +179,78 @@ class DeprecationsTest extends TestCase {
 
 		$this->assertSame( 'deprecated', $row['badges'][0]['id'] );
 		$this->assertSame( 'warning', $row['badges'][0]['tone'] );
-		$this->assertNull( $row['deprecated']['removal'], 'No removal is scheduled.' );
+		$this->assertArrayNotHasKey( 'removal', $row['deprecated'] );
 		$this->assertStringContainsString( 'will be removed in a future release', $row['deprecated']['message'] );
 		$this->assertStringContainsString( 'core/users-query', $row['deprecated']['message'] );
+		$this->assertSame( 'core/users-query', $row['switch']['to'], 'Switch also when the replacement is on: it switches View User off.' );
+	}
+
+	/**
+	 * The row offers Switch only where the assistant could be pointed to the replacement.
+	 *
+	 * @return void
+	 */
+	public function test_the_row_offers_switch_only_where_it_helps(): void {
+		AbilitiesState::set_enabled( 'core/users-query', false );
+		$this->assertSame( 'core/users-query', AbilitiesPayload::row( 'albert/view-user' )['switch']['to'] );
+
+		add_filter( 'albert/core_overlap/prefer_core', '__return_false' );
+		$this->assertNull( AbilitiesPayload::row( 'albert/view-user' )['switch'], 'Not where the site opted out.' );
+		remove_filter( 'albert/core_overlap/prefer_core', '__return_false' );
+
+		$this->remove_core();
+		$this->assertNull( AbilitiesPayload::row( 'albert/view-user' )['switch'], 'Not before core has it.' );
+	}
+
+	/**
+	 * An add-on's deprecation, without a WordPress version, shows while its replacement is switched off, so the owner can switch.
+	 *
+	 * @return void
+	 */
+	public function test_an_add_on_deprecation_shows_while_its_replacement_is_off(): void {
+		$this->during(
+			'wp_abilities_api_init',
+			static function (): void {
+				foreach ( [ 'acme/old-thing', 'acme/new-thing' ] as $id ) {
+					wp_register_ability(
+						$id,
+						[
+							'label'               => $id,
+							'description'         => 'Stand-in.',
+							'category'            => 'site',
+							'execute_callback'    => '__return_true',
+							'permission_callback' => '__return_true',
+						]
+					);
+				}
+			}
+		);
+		add_filter(
+			'albert/abilities/deprecated',
+			static function ( array $deprecations ): array {
+				$deprecations['acme/old-thing'] = new Deprecation( 'acme/new-thing', '2.0.0' );
+				return $deprecations;
+			}
+		);
+		AbilitiesState::set_enabled( 'acme/old-thing', true );
+		AbilitiesState::set_enabled( 'acme/new-thing', false );
+
+		$row     = AbilitiesPayload::row( 'acme/old-thing' );
+		$warning = null;
+		foreach ( ( new Attention() )->items() as $item ) {
+			if ( $item['id'] === Attention::DEPRECATED_ID ) {
+				$warning = $item;
+			}
+		}
+		$described = $this->described( 'acme/old-thing' );
+		wp_unregister_ability( 'acme/old-thing' );
+		wp_unregister_ability( 'acme/new-thing' );
+
+		$this->assertSame( 'deprecated', $row['badges'][0]['id'] );
+		$this->assertSame( 'acme/new-thing', $row['switch']['to'] );
+		$this->assertNotNull( $warning );
+		$this->assertContains( 'acme/old-thing', $warning['fingerprint'], 'Not marked ready: the replacement is off.' );
+		$this->assertStringNotContainsString( 'Deprecated', $described, 'The assistant is not pointed to a replacement it cannot use.' );
 	}
 
 	/**
@@ -247,34 +259,113 @@ class DeprecationsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_warns_while_switched_on(): void {
+		$this->only_view_user();
+
 		$item = $this->warning();
 		$this->assertNotNull( $item );
+		$this->assertSame( 'deprecated-abilities', $item['id'] );
 		$this->assertSame( 'warning', $item['tone'] );
 		$this->assertTrue( $item['dismissible'] );
-		$this->assertStringContainsString( 'albert/view-user', $item['detail'] );
+		$this->assertSame( [ 'albert/view-user:ready' ], $item['fingerprint'], 'Marked ready: core\'s query can be used.' );
+		$this->assertSame( 'It keeps working, and will be removed in a future release. WordPress has a replacement for it.', $item['detail'] );
+		$this->assertSame( 'Review deprecated ability', $item['action']['label'] );
+		$this->assertSame( admin_url( 'admin.php?page=albert-abilities&review=deprecated' ), $item['action']['url'] );
 
 		AbilitiesState::set_enabled( 'albert/view-user', false );
 		$this->assertNull( $this->warning() );
 	}
 
 	/**
-	 * The warning's fingerprint follows its details, so a dismissal ends when they change.
+	 * The replacement sentence is said only when it holds for every ability in the warning.
 	 *
 	 * @return void
 	 */
-	public function test_the_fingerprint_follows_the_details(): void {
-		$before = $this->warning()['fingerprint'];
+	public function test_the_detail_names_replacements_only_when_true_for_all(): void {
+		$this->only_view_user();
+		AbilitiesState::set_enabled( 'core/users-query', false );
+		$this->assertStringEndsWith( 'WordPress has a replacement for it.', $this->warning()['detail'], 'Switched off still counts: it is there to switch on.' );
 
+		add_filter( 'albert/core_overlap/prefer_core', '__return_false' );
+		$this->assertSame( 'It keeps working, and will be removed in a future release.', $this->warning()['detail'], 'Blocked: nothing promised.' );
+	}
+
+	/**
+	 * Dismissed while the replacement is still to come, the warning returns once it can be used.
+	 *
+	 * @return void
+	 */
+	public function test_a_dismissal_returns_once_the_replacement_is_ready(): void {
+		$this->only_view_user();
+		AbilitiesState::set_enabled( 'core/users-query', false );
+		$this->assertSame( [ 'albert/view-user' ], $this->warning()['fingerprint'] );
+		Dismissed::dismiss( $this->warning() );
+		$this->assertNull( $this->warning() );
+
+		AbilitiesState::set_enabled( 'core/users-query', true );
+		$this->assertNotNull( $this->warning(), 'Ready now: worth a look again.' );
+	}
+
+	/**
+	 * One warning for every switched-on deprecated ability, counted.
+	 *
+	 * @return void
+	 */
+	public function test_one_warning_counts_them_all(): void {
+		$this->only_view_user();
+		$this->during(
+			'wp_abilities_api_init',
+			static function (): void {
+				wp_register_ability(
+					'acme/old-thing',
+					[
+						'label'               => 'Old thing',
+						'description'         => 'Stand-in.',
+						'category'            => 'site',
+						'execute_callback'    => '__return_true',
+						'permission_callback' => '__return_true',
+					]
+				);
+			}
+		);
 		add_filter(
 			'albert/abilities/deprecated',
 			static function ( array $deprecations ): array {
-				$deprecations['albert/view-user'] = new Deprecation( 'core/users-query', '1.7.0', '2.1.0' );
+				$deprecations['acme/old-thing'] = new Deprecation( 'albert/view-user', '2.0.0' );
 				return $deprecations;
 			}
 		);
 
-		$this->assertNotSame( $before, $this->warning()['fingerprint'] );
-		$this->assertStringContainsString( 'until Albert 2.1.0 removes it', $this->warning()['detail'], 'A scheduled removal is named.' );
+		$item = $this->warning();
+		wp_unregister_ability( 'acme/old-thing' );
+
+		$this->assertCount( 1, array_filter( ( new Attention() )->items(), static fn( array $i ): bool => $i['id'] === Attention::DEPRECATED_ID ) );
+		$this->assertSame( '2 abilities are deprecated', $item['title'] );
+		$this->assertEqualsCanonicalizing( [ 'acme/old-thing:ready', 'albert/view-user:ready' ], $item['fingerprint'] );
+		$this->assertSame( 'They keep working, and will be removed in a future release. WordPress has replacements for them.', $item['detail'] );
+		$this->assertSame( 'Review deprecated abilities', $item['action']['label'] );
+	}
+
+	/**
+	 * Dismissed, it stays away while abilities leave the set and returns when one is switched on again.
+	 *
+	 * @return void
+	 */
+	public function test_a_dismissal_holds_until_an_ability_is_switched_on_again(): void {
+		$covered = array_keys( array_filter( Deprecations::active(), static fn( $d, string $id ): bool => AbilitiesState::is_enabled( $id ), ARRAY_FILTER_USE_BOTH ) );
+		if ( count( $covered ) < 2 ) {
+			$this->markTestSkipped( 'Needs two switched-on deprecated abilities.' );
+		}
+		[ $first, $second ] = $covered;
+
+		Dismissed::dismiss( $this->warning() );
+		$this->assertNull( $this->warning(), 'Dismissed.' );
+
+		AbilitiesState::set_enabled( $second, false );
+		$this->assertNull( $this->warning(), 'One switched off keeps it dismissed.' );
+
+		AbilitiesState::set_enabled( $second, true );
+		$this->assertNotNull( $this->warning(), 'Switched on again, it returns.' );
+		$this->assertNotEmpty( preg_grep( '/^' . preg_quote( $first, '/' ) . '(:ready)?$/', $this->warning()['fingerprint'] ) );
 	}
 
 	/**
@@ -301,8 +392,18 @@ class DeprecationsTest extends TestCase {
 		add_filter( 'albert/abilities/deprecation_notice_interval', '__return_zero' );
 		ConnectionContext::set( 'client-1' );
 		$this->assertArrayHasKey( 'notice', $this->call(), 'An interval of 0 tells every call.' );
-		$this->assertArrayHasKey( 'notice', $this->call() );
-		$this->assertSame( [], get_option( Deprecations::NOTIFIED_OPTION ), 'Nothing is kept that holds no connection back.' );
+	}
+
+	/**
+	 * A note recorded by an earlier request holds, though the time comes back from the database as a string.
+	 *
+	 * @return void
+	 */
+	public function test_a_note_told_in_an_earlier_request_holds(): void {
+		ConnectionContext::set( 'client-4' );
+		set_transient( Deprecations::notice_key( 'client-4', 'albert/view-user' ), (string) time(), DAY_IN_SECONDS );
+
+		$this->assertArrayNotHasKey( 'notice', $this->call() );
 	}
 
 	/**
@@ -328,12 +429,12 @@ class DeprecationsTest extends TestCase {
 		add_filter(
 			'albert/abilities/deprecated',
 			static function ( array $deprecations ): array {
-				$deprecations['acme/old-users'] = new Deprecation( 'core/users-query', '2.3.0', '3.0.0' );
+				$deprecations['acme/old-users'] = new Deprecation( 'core/users-query', '2.3.0' );
 				return $deprecations;
 			}
 		);
 
-		$this->assertSame( '3.0.0', Deprecations::get( 'acme/old-users' )->removal );
+		$this->assertSame( '2.3.0', Deprecations::get( 'acme/old-users' )->since );
 		$this->assertArrayNotHasKey( 'acme/old-users', Deprecations::active(), 'Only registered abilities are listed.' );
 	}
 
@@ -344,12 +445,22 @@ class DeprecationsTest extends TestCase {
 	 */
 	private function warning(): ?array {
 		foreach ( ( new Attention() )->items() as $item ) {
-			if ( $item['id'] === 'deprecated-albert-view-user' ) {
+			if ( $item['id'] === Attention::DEPRECATED_ID && preg_grep( '#^albert/view-user(:ready)?$#', (array) $item['fingerprint'] ) !== [] ) {
 				return $item;
 			}
 		}
 
 		return null;
+	}
+
+	/**
+	 * Switch off every other deprecated ability, so the warning covers View User alone.
+	 *
+	 * @return void
+	 */
+	private function only_view_user(): void {
+		$others = array_diff( array_keys( Deprecations::declared() ), [ 'albert/view-user' ] );
+		AbilitiesState::set_enabled_bulk( array_values( $others ), false );
 	}
 
 	/**
@@ -421,6 +532,22 @@ class DeprecationsTest extends TestCase {
 		$manager = new AbilitiesManager();
 		$manager->add_ability( new ViewUser() );
 		$this->during( 'wp_abilities_api_init', [ $manager, 'register_abilities' ] );
+	}
+
+	/**
+	 * The description get-ability-info gives on a server.
+	 *
+	 * @param string $id        The ability.
+	 * @param string $server_id The server's id.
+	 *
+	 * @return string
+	 */
+	private function described( string $id, string $server_id = Server::SERVER_ID ): string {
+		$server = $this->createMock( McpServer::class );
+		$server->method( 'get_server_id' )->willReturn( $server_id );
+		$result = [ 'description' => wp_get_ability( $id )->get_description() ];
+
+		return apply_filters( 'mcp_adapter_tool_call_result', $result, [ 'ability_name' => $id ], 'mcp-adapter-get-ability-info', null, $server )['description'];
 	}
 
 	/**

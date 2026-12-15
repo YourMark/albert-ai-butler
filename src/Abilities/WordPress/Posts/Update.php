@@ -361,7 +361,7 @@ class Update extends BaseAbility {
 		return new WP_Error(
 			'post_not_found',
 			/* translators: %d: post ID */
-			sprintf( __( 'No post with ID %d. Find it with albert/find-posts.', 'albert-ai-butler' ), $post_id ),
+			sprintf( __( 'No post with ID %d. Search posts to find it.', 'albert-ai-butler' ), $post_id ),
 			[ 'status' => 404 ]
 		);
 	}

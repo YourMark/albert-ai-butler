@@ -195,6 +195,7 @@ class EnvironmentPolicyTest extends TestCase {
 		$this->assertSame( EnvironmentPolicy::ALL, $payload['policy']['policy'] );
 		$this->assertSame( wp_get_environment_type(), $payload['policy']['environment'] );
 		$this->assertSame( 'filter', $payload['policy']['source'] );
+		$this->assertSame( [], $payload['policy']['missesRules'] );
 	}
 
 	/**

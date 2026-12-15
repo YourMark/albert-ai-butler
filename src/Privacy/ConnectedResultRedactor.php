@@ -247,6 +247,33 @@ class ConnectedResultRedactor implements Hookable {
 	}
 
 	/**
+	 * Mask what Albert adds to a core ability's result on a connected call.
+	 *
+	 * Albert's MCP layer adds its output after core ran, so after
+	 * {@see self::redact()}. It is masked with the full list Albert's own
+	 * abilities get: the blocks and text it adds are the ones Find Posts and
+	 * View Post return. Then with the short list, as every result is.
+	 *
+	 * @param array<string, mixed> $added        What Albert adds.
+	 * @param string               $ability_name The core ability that ran.
+	 * @param bool                 $reveal       Whether the call asked for the real data.
+	 *
+	 * @return array<string, mixed>
+	 * @since 1.7.0
+	 */
+	public static function redact_added( array $added, string $ability_name, bool $reveal ): array {
+		if ( $added === [] || ! self::applies_to( $ability_name ) ) {
+			return $added;
+		}
+
+		$args     = [ self::REVEAL_INPUT => $reveal ];
+		$redacted = PiiPolicy::redact_value( $added, $args, self::anonymizer_options( $ability_name, true ) );
+		$redacted = PiiPolicy::redact_value( $redacted, $args, self::anonymizer_options( $ability_name ) );
+
+		return is_array( $redacted ) ? $redacted : $added;
+	}
+
+	/**
 	 * Mask the people in a core ability's result as Albert masks its own users.
 	 *
 	 * @param mixed                $result       The result.
@@ -369,9 +396,10 @@ class ConnectedResultRedactor implements Hookable {
 		 * from that full list; anything else only from email, phone, IP address,
 		 * password hash and token keys.
 		 *
-		 * Runs twice for `core/users-query`, `core/content-query` and
-		 * `core/get-user-info`: once for the people in the result (`person`),
-		 * then for the whole result (`generic`).
+		 * Runs more than once for `core/users-query`, `core/content-query` and
+		 * `core/get-user-info`: `person` for the full list, used for the people
+		 * in the result and for what Albert's MCP layer adds to it, and
+		 * `generic` for the short list, used for the whole result.
 		 *
 		 * @since 1.6.0
 		 * @since 1.7.0 The people in core's user and content queries, and core's
@@ -379,7 +407,7 @@ class ConnectedResultRedactor implements Hookable {
 		 *
 		 * @param array<string, array<int, string>> $keys         Key names per rule.
 		 * @param string                            $ability_name The ability whose result is masked.
-		 * @param string                            $pass         `person` or `generic`.
+		 * @param string                            $pass         `person` (the full list) or `generic` (the short one).
 		 */
 		$filtered = apply_filters( 'albert/privacy/personal_keys', $keys, $ability_name, $people ? 'person' : 'generic' );
 

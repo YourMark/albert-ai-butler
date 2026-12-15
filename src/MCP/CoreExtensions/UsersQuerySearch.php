@@ -27,7 +27,7 @@ use WP_User_Query;
  *
  * @since 1.7.0
  */
-final class UsersQuerySearch implements CoreAbilityExtension {
+final class UsersQuerySearch extends BaseCoreAbilityExtension {
 
 	/**
 	 * The note for the assistant from the last search planned, if any.
@@ -36,6 +36,14 @@ final class UsersQuerySearch implements CoreAbilityExtension {
 	 * @var string
 	 */
 	private string $notice = '';
+
+	/**
+	 * The query that took the last search, if any.
+	 *
+	 * @since 1.7.0
+	 * @var WP_User_Query|null
+	 */
+	private ?WP_User_Query $searched = null;
 
 	/**
 	 * {@inheritDoc}
@@ -114,6 +122,33 @@ final class UsersQuerySearch implements CoreAbilityExtension {
 	}
 
 	/**
+	 * {@inheritDoc}
+	 *
+	 * Nothing found stands: core may answer without a query. Another total than
+	 * the searched query's means that query was not core's. Equal totals by chance
+	 * pass, and show no more than the caller may list without a search.
+	 *
+	 * @param array<string, mixed> $result Core's result.
+	 *
+	 * @since 1.7.0
+	 */
+	public function verify( array $result ): ?WP_Error {
+		$total = (int) ( $result['pagination']['total'] ?? 0 );
+		if ( ( $result['items'] ?? [] ) === [] && $total === 0 ) {
+			return null;
+		}
+		if ( $this->searched !== null && (int) $this->searched->get_total() === $total ) {
+			return null;
+		}
+
+		return new WP_Error(
+			'users_filter_not_applied',
+			'Another plugin on this site changed the query, so where.search could not be applied. Nothing is returned, because the list would be unfiltered.',
+			[ 'status' => 500 ]
+		);
+	}
+
+	/**
 	 * The search term as it reaches the query, without the `*` WP_User_Query reads as a wildcard.
 	 *
 	 * @param array<string, mixed> $extra The extra input.
@@ -144,8 +179,15 @@ final class UsersQuerySearch implements CoreAbilityExtension {
 		$plan            = UserSearch::plan( $term, $may_match_email ? null : UserSearch::PUBLIC_COLUMNS, $this->ability() );
 		$this->notice    = $plan['notice'];
 
-		// Core runs one user query; the first one after this is it.
-		$search = static function ( WP_User_Query $query ) use ( $plan, &$search ): void {
+		$this->searched = null;
+		$page           = max( 1, (int) ( $input['pagination']['page'] ?? 1 ) );
+
+		// Core runs one user query, a counted page of a set size. Another, as in a capability callback, is not it; get_users() never counts.
+		$search = function ( WP_User_Query $query ) use ( $plan, $page, &$search ): void {
+			if ( (int) $query->get( 'number' ) < 1 || (int) $query->get( 'paged' ) !== $page || ! $query->get( 'count_total' ) ) {
+				return;
+			}
+			$this->searched = $query;
 			remove_action( 'pre_get_users', $search, PHP_INT_MAX );
 			UserSearch::apply( $query, $plan );
 		};
@@ -180,11 +222,12 @@ final class UsersQuerySearch implements CoreAbilityExtension {
 	 * {@inheritDoc}
 	 *
 	 * @param array<string, mixed> $extra  The extra input.
+	 * @param array<string, mixed> $input  Core's own input.
 	 * @param array<string, mixed> $result Core's result.
 	 *
 	 * @since 1.7.0
 	 */
-	public function apply( array $extra, array $result ): array {
+	public function apply( array $extra, array $input, array $result ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- Interface signature.
 		if ( $this->notice !== '' ) {
 			$result['search_notice'] = $this->notice;
 		}

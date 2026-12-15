@@ -13,7 +13,13 @@
  * `albert.abilities.panel_sections` filter, see the [Premium seam] below.
  */
 import { Button, Icon, Modal, ToggleControl } from '@wordpress/components';
-import { Component, useCallback, useRef, useState } from '@wordpress/element';
+import {
+	Component,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from '@wordpress/element';
 import { applyFilters } from '@wordpress/hooks';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { chevronRight } from '@wordpress/icons';
@@ -156,6 +162,8 @@ function CollapsibleSection( {
  * @param {Function} props.onToggle         Enabled toggle handler (item, nextEnabled).
  * @param {Function} [props.onSkillsChange] Called with (abilityId, linkedSkills) after a link changes.
  * @param {Function} props.onMarkReviewed   Marks a new ability as reviewed, leaving it as it is.
+ * @param {Function} props.onSwitch         Opens the Switch dialog for a deprecated ability.
+ * @param {number}   [props.closeRequest]   Raised to close the panel the way its Close button does, add-on guard included.
  * @return {Element} The fly-in.
  */
 export default function FlyInPanel( {
@@ -166,6 +174,8 @@ export default function FlyInPanel( {
 	onToggle,
 	onSkillsChange = () => {},
 	onMarkReviewed,
+	onSwitch,
+	closeRequest = 0,
 } ) {
 	// An add-on (e.g. Premium) can register a close guard via the seam api. On a
 	// close attempt the guard may return a confirmation descriptor; if so we show
@@ -198,6 +208,15 @@ export default function FlyInPanel( {
 		}
 		onClose();
 	}, [ onClose ] );
+
+	// A close asked for from outside, such as after Switch, still asks the guard.
+	const handledCloseRequest = useRef( closeRequest );
+	useEffect( () => {
+		if ( closeRequest !== handledCloseRequest.current ) {
+			handledCloseRequest.current = closeRequest;
+			requestClose();
+		}
+	}, [ closeRequest, requestClose ] );
 
 	/**
 	 * [Premium seam] Sections injected by add-ons (e.g. the advanced permission
@@ -390,12 +409,54 @@ export default function FlyInPanel( {
 
 				<Section title={ __( 'Description', 'albert-ai-butler' ) }>
 					{ ability.deprecated && (
-						<p className="albert-flyin__deprecated">
-							<strong>
-								{ __( 'Deprecated.', 'albert-ai-butler' ) }
-							</strong>{ ' ' }
-							{ ability.deprecated.message }
-						</p>
+						<div className="albert-flyin__deprecated">
+							<p>
+								<strong>
+									{ __( 'Deprecated.', 'albert-ai-butler' ) }
+								</strong>{ ' ' }
+								{ ability.deprecated.message }
+							</p>
+							<div className="albert-flyin__deprecated-actions">
+								{ ability.switch && (
+									<Button
+										variant="secondary"
+										size="compact"
+										onClick={ () => onSwitch( ability ) }
+									>
+										{ sprintf(
+											/* translators: %s: label of the ability that replaces this one */
+											__(
+												'Switch to %s',
+												'albert-ai-butler'
+											),
+											ability.switch.toLabel
+										) }
+									</Button>
+								) }
+								<Button
+									variant="tertiary"
+									size="compact"
+									onClick={ () => {
+										onToggle( ability, false );
+										// The deprecation goes with the switch; the switch stays.
+										window.requestAnimationFrame( () =>
+											enabledRef.current
+												?.querySelector( 'input' )
+												?.focus()
+										);
+									} }
+								>
+									{ sprintf(
+										/* translators: %s: ability label */
+										__(
+											'Switch off %s',
+											'albert-ai-butler'
+										),
+										ability.label
+									) }
+								</Button>
+							</div>
+						</div>
 					) }
 					<p className="albert-flyin__description">
 						{ ability.description }

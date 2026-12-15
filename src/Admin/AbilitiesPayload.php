@@ -14,7 +14,9 @@ namespace Albert\Admin;
 use Albert\Core\AbilitiesRegistry;
 use Albert\Core\AbilitiesState;
 use Albert\Core\AbilityReview;
+use Albert\Core\AbilitySwitch;
 use Albert\Core\AnnotationPresenter;
+use Albert\Core\CoreAbilityOverlap;
 use Albert\Core\Deprecations;
 use Albert\Core\EnvironmentPolicy;
 use Albert\Logging\Repository as LoggingRepository;
@@ -41,7 +43,7 @@ class AbilitiesPayload {
 	 *     categories: array<int, array{value: string, label: string}>,
 	 *     sources: array<int, array{value: string, label: string}>,
 	 *     counts: array{total: int, enabled: int, new: int},
-	 *     policy: array{environment: string, policy: string, source: string}|null,
+	 *     policy: array{environment: string, policy: string, source: string, missesRules: list<string>}|null,
 	 *     ownSkills: list<array{slug: string, title: string}>
 	 * }
 	 * @since 1.3.0
@@ -83,11 +85,15 @@ class AbilitiesPayload {
 		$source_opts   = [];
 		$enabled_count = 0;
 		$new_count     = 0;
+		$misses_rules  = [];
 
 		foreach ( $all as $ability ) {
 			$row         = self::row_from_ability( $ability, $categories, $disabled, $pending, $logs[ $ability->get_name() ] ?? null, $skills[ $ability->get_name() ] ?? [] );
 			$abilities[] = $row;
 
+			if ( CoreAbilityOverlap::misses_premium_rules( $row['id'] ) ) {
+				$misses_rules[] = $row['label'];
+			}
 			if ( $row['enabled'] ) {
 				++$enabled_count;
 			}
@@ -122,7 +128,7 @@ class AbilitiesPayload {
 				'enabled' => $enabled_count,
 				'new'     => $new_count,
 			],
-			'policy'     => EnvironmentPolicy::is_active() ? EnvironmentPolicy::current() : null,
+			'policy'     => EnvironmentPolicy::is_active() ? EnvironmentPolicy::current() + [ 'missesRules' => $misses_rules ] : null,
 			'ownSkills'  => SkillsPayload::own_skills(),
 		];
 	}
@@ -169,7 +175,7 @@ class AbilitiesPayload {
 	 *
 	 * @return array<string, mixed>
 	 * @since 1.3.0
-	 * @since 1.7.0 Takes the abilities awaiting review and sets `isNew`; sets `deprecated` and its badge; adds `skills`.
+	 * @since 1.7.0 Takes the abilities awaiting review and sets `isNew`; sets `deprecated`, its badge and `switch`; adds `skills`.
 	 */
 	private static function row_from_ability( \WP_Ability $ability, array $categories, array $disabled, array $pending, ?object $log = null, array $skills = [] ): array {
 		$id          = $ability->get_name();
@@ -179,11 +185,11 @@ class AbilitiesPayload {
 		$source      = AbilitiesRegistry::get_ability_source( $id );
 		// Only for a switched-on ability: a switched-off one is not in use, so nothing needs changing.
 		$deprecation = in_array( $id, $disabled, true ) ? null : Deprecations::get( $id );
+		$switch      = $deprecation === null ? null : AbilitySwitch::target( $id );
 		$deprecated  = $deprecation === null ? null : [
 			'since'       => $deprecation->since,
 			'replacement' => $deprecation->replacement,
-			'removal'     => $deprecation->removal,
-			'message'     => Deprecations::owner_message( $deprecation ),
+			'message'     => Deprecations::owner_message( $deprecation, $switch !== null ),
 		];
 
 		$row = [
@@ -221,6 +227,8 @@ class AbilitiesPayload {
 			],
 			// Where the deprecation applies: what replaces it and when it goes.
 			'deprecated'      => $deprecated,
+			// Where Switch leads; the dialog fetches the rest when it opens, as it stands then.
+			'switch'          => $switch,
 			'skills'          => $skills,
 			'inputs'          => self::inputs( $ability->get_input_schema() ),
 			'output'          => self::output( $ability->get_output_schema() ),

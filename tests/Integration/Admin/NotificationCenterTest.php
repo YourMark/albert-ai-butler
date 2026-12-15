@@ -346,6 +346,114 @@ class NotificationCenterTest extends TestCase {
 	}
 
 	/**
+	 * The refresh endpoint answers the panel's items as they are now.
+	 *
+	 * @return void
+	 */
+	public function test_refresh_returns_the_current_items(): void {
+		$result = $this->refresh();
+		$this->assertTrue( $result['success'] );
+		$this->assertSame( [ 'limit', 'endpoint', 'skills', 'stuck' ], $this->ids_in( $result['data']['html'] ) );
+
+		array_splice( $this->items, 2, 1 );
+		$this->assertSame( [ 'limit', 'endpoint', 'stuck' ], $this->ids_in( $this->refresh()['data']['html'] ), 'Recomputed, not cached.' );
+	}
+
+	/**
+	 * Only for people who may see the notifications, with a valid nonce.
+	 *
+	 * @return void
+	 */
+	public function test_refresh_checks_capability_and_nonce(): void {
+		$this->assertFalse( $this->refresh( 'wrong' )['success'] ?? false, 'A bad nonce is refused.' );
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
+		$result = $this->refresh();
+		$this->assertFalse( $result['success'] );
+		$this->assertSame( 'forbidden', $result['data']['code'] );
+	}
+
+	/**
+	 * A set fingerprint: dismissed, it stays away while the set shrinks and returns when anything enters it.
+	 *
+	 * @return void
+	 */
+	public function test_a_set_dismissal_returns_when_something_enters(): void {
+		$this->items = [
+			[
+				'id'          => 'set',
+				'tone'        => 'warning',
+				'title'       => 'Some abilities are deprecated',
+				'dismissible' => true,
+				'fingerprint' => [ 'b', 'a' ],
+			],
+		];
+		$this->assertTrue( $this->dismiss( 'set' )['success'] );
+		$this->assertSame( [ 'a', 'b' ], Dismissed::all()['set'] );
+		$this->assertSame( [], $this->ids_in( $this->refresh()['data']['html'] ) );
+
+		$this->items[0]['fingerprint'] = [ 'a' ];
+		$this->assertSame( [], $this->ids_in( $this->refresh()['data']['html'] ), 'One leaving keeps it dismissed.' );
+
+		$this->items[0]['fingerprint'] = [ 'a', 'b' ];
+		$this->assertSame( [ 'set' ], $this->ids_in( $this->refresh()['data']['html'] ), 'The one that left came back.' );
+	}
+
+	/**
+	 * A set dismissal whose item is gone is dropped, so the item returns in full when it comes back.
+	 *
+	 * @return void
+	 */
+	public function test_a_set_dismissal_ends_when_its_item_goes(): void {
+		$this->items = [
+			[
+				'id'          => 'set',
+				'tone'        => 'warning',
+				'title'       => 'Some abilities are deprecated',
+				'dismissible' => true,
+				'fingerprint' => [ 'a' ],
+			],
+		];
+		$this->dismiss( 'set' );
+
+		$saved       = $this->items;
+		$this->items = [];
+		$this->refresh();
+		$this->assertArrayNotHasKey( 'set', Dismissed::all() );
+
+		$this->items = $saved;
+		$this->assertSame( [ 'set' ], $this->ids_in( $this->refresh()['data']['html'] ) );
+	}
+
+	/**
+	 * Ask the refresh endpoint for the panel's items.
+	 *
+	 * @param string|null $nonce Nonce, or null for a valid one.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function refresh( ?string $nonce = null ): array {
+		return $this->call(
+			[ new NotificationCenter(), 'handle_refresh' ],
+			[ 'nonce' => $nonce ?? wp_create_nonce( NotificationCenter::REFRESH_ACTION ) ]
+		);
+	}
+
+	/**
+	 * Item ids in rendered panel markup, in order.
+	 *
+	 * @param string $html Markup.
+	 *
+	 * @return array<int, string>
+	 */
+	private function ids_in( string $html ): array {
+		$document = new DOMDocument();
+		$document->loadHTML( '<?xml encoding="utf-8"?><ul>' . $html . '</ul>', LIBXML_NOERROR | LIBXML_NOWARNING );
+
+		return $this->ids( new DOMXPath( $document ), '//li[@data-albert-item]' );
+	}
+
+	/**
 	 * Dismiss one warning through the endpoint.
 	 *
 	 * @param string $id Item id.

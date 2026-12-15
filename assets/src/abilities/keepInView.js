@@ -22,9 +22,28 @@ export const NOTHING_KEPT = { scope: '', rows: {} };
  * The review field's value for a row: the lists it is in.
  *
  * @param {Object} row Ability row, or the state it is kept as.
- * @return {string[]} `[ 'new' ]` while it awaits review, else none.
+ * @return {string[]} `'new'` while it awaits review, `'deprecated'` while it carries that badge.
  */
-export const reviewValue = ( row ) => ( row.isNew ? [ 'new' ] : [] );
+export const reviewValue = ( row ) => [
+	...( row.isNew ? [ 'new' ] : [] ),
+	...( ( row.badges || [] ).some( ( badge ) => badge.id === 'deprecated' )
+		? [ 'deprecated' ]
+		: [] ),
+];
+
+// A row with `change` applied. The server badges a deprecated ability only
+// while it is switched on, so switching one off takes it off that list too.
+function changed( row, change ) {
+	const next = { ...row, ...change };
+	return next.enabled
+		? next
+		: {
+				...next,
+				badges: ( next.badges || [] ).filter(
+					( badge ) => badge.id !== 'deprecated'
+				),
+		  };
+}
 
 /**
  * The status field's value for a row.
@@ -82,19 +101,20 @@ export function keep( kept, view, rows, change ) {
 		const was = next[ row.id ];
 		if ( was ) {
 			// Switched back to how it was: it filters as it is again.
-			const now = { ...row, ...change };
+			const now = changed( row, change );
 			if ( was.isNew === now.isNew && was.enabled === now.enabled ) {
 				delete next[ row.id ];
 			}
 			return;
 		}
-		if ( ! passes( row, view ) || passes( { ...row, ...change }, view ) ) {
+		if ( ! passes( row, view ) || passes( changed( row, change ), view ) ) {
 			return;
 		}
 		next[ row.id ] = {
 			isNew: row.isNew,
 			enabled: row.enabled,
 			newSince: row.newSince ?? null,
+			badges: row.badges || [],
 		};
 	} );
 	return { scope: scopeOf( view ), rows: next };

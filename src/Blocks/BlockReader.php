@@ -66,12 +66,14 @@ class BlockReader {
 	 * re-parsing. The empty-freeform-separator skip rule is applied identically.
 	 *
 	 * @param array<int|string, array<string, mixed>> $parsed Parsed blocks from parse_blocks().
+	 * @param int                                     $first  Index of the first top-level block in the whole post, so a window's paths address the post.
 	 * @return array<int, array<string, mixed>> Shaped block tree.
 	 *
 	 * @since 1.2.0
+	 * @since 1.7.0 Takes `$first`.
 	 */
-	public function shape( array $parsed ): array {
-		return $this->shape_blocks( $parsed );
+	public function shape( array $parsed, int $first = 0 ): array {
+		return $this->shape_blocks( $parsed, [], $first );
 	}
 
 	/**
@@ -86,13 +88,14 @@ class BlockReader {
 	 *
 	 * @param array<int|string, array<string, mixed>> $blocks Parsed blocks from parse_blocks().
 	 * @param array<int, int>                         $prefix Logical path prefix for this level.
+	 * @param int                                     $first  Logical index of the first kept block at this level.
 	 * @return array<int, array<string, mixed>> Shaped block tree.
 	 *
 	 * @since 1.2.0
 	 */
-	private function shape_blocks( array $blocks, array $prefix = [] ): array {
+	private function shape_blocks( array $blocks, array $prefix = [], int $first = 0 ): array {
 		$shaped = [];
-		$index  = 0;
+		$index  = $first;
 
 		foreach ( $blocks as $block ) {
 			// Skip the empty whitespace "freeform" separators parse_blocks emits

@@ -50,7 +50,7 @@ class RemoveTerms extends AbstractPostTerms {
 		$this->group       = 'posts';
 
 		$this->input_schema  = $this->terms_input_schema(
-			'Category IDs for "category". Tag names (text) or tag IDs (numbers) for "post_tag". Read the post\'s current terms with albert/view-post. A tag that does not exist is skipped.'
+			'Category IDs for "category". Tag names (text) or tag IDs (numbers) for "post_tag". Read the post\'s current terms first. A tag that does not exist is skipped.'
 		);
 		$this->output_schema = $this->terms_output_schema();
 

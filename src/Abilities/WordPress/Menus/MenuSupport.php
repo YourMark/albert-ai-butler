@@ -149,7 +149,7 @@ class MenuSupport {
 		if ( ! $post instanceof WP_Post || ( $post_type !== '' && $post->post_type !== $post_type ) || ! is_post_type_viewable( $post->post_type ) ) {
 			return new WP_Error(
 				'invalid_object_id',
-				__( 'No page or post visitors can open has that "object_id". Find it with albert/find-pages or albert/find-posts.', 'albert-ai-butler' ),
+				__( 'No page or post visitors can open has that "object_id". Search pages or posts to find it.', 'albert-ai-butler' ),
 				[ 'status' => 400 ]
 			);
 		}

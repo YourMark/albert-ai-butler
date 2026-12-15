@@ -28,7 +28,7 @@ const FILTERS = {
 const DEFAULT_SORT = { field: 'label', direction: 'asc' };
 
 // The lists `review=` can name.
-const REVIEW_LISTS = [ 'new' ];
+const REVIEW_LISTS = [ 'new', 'deprecated' ];
 
 // `badges=` filtered by badge before 1.7.0; it is ignored and dropped now.
 const RETIRED_KEYS = [ 'badges' ];

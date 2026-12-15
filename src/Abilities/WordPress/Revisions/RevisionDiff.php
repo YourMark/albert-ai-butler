@@ -250,7 +250,7 @@ class RevisionDiff {
 		if ( ! $post instanceof WP_Post || in_array( $post->post_type, [ 'revision', OwnerSkills::POST_TYPE ], true ) ) {
 			return new WP_Error(
 				'post_not_found',
-				__( 'No content with that ID. Send the ID of any content that keeps revisions; use albert/find-posts or albert/find-pages to find it.', 'albert-ai-butler' ),
+				__( 'No content with that ID. Send the ID of any content that keeps revisions; search posts or pages to find it.', 'albert-ai-butler' ),
 				[ 'status' => 404 ]
 			);
 		}

@@ -54,7 +54,7 @@ class PostFields {
 			],
 			'author'         => [
 				'type'        => 'integer',
-				'description' => 'User ID of the new author. Find it with albert/find-users. The user must be able to edit this content type, and changing it to someone else needs permission to edit others\' content.',
+				'description' => 'User ID of the new author. Search users to find it. The user must be able to edit this content type, and changing it to someone else needs permission to edit others\' content.',
 			],
 			'parent'         => [
 				'type'        => 'integer',

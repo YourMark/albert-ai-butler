@@ -69,6 +69,7 @@ test( 'a row switched on the review page stays on it', () => {
 		isNew: true,
 		enabled: false,
 		newSince: 100,
+		badges: [],
 	} );
 } );
 
@@ -168,6 +169,40 @@ test( 'a new row switched back is due back on the review list', () => {
 	assert.deepEqual( backToReview( kept, reviewView, on, true ), {} );
 	assert.deepEqual(
 		backToReview( kept, { ...reviewView, search: 'x' }, on, false ),
+		{}
+	);
+} );
+
+test( 'a deprecated row switched off stays in the Deprecated list', () => {
+	const deprecated = [ { id: 'deprecated', label: 'Deprecated' } ];
+	const rows = [
+		{
+			id: 'd',
+			label: 'D',
+			isNew: false,
+			enabled: true,
+			badges: deprecated,
+		},
+		{ id: 'e', label: 'E', isNew: false, enabled: true, badges: [] },
+	];
+	const view = {
+		search: '',
+		page: 1,
+		perPage: 20,
+		filters: [
+			{ field: 'review', operator: 'isAny', value: [ 'deprecated' ] },
+		],
+	};
+	const off = { enabled: false, isNew: false };
+	const kept = keep( NOTHING_KEPT, view, [ rows[ 0 ] ], off );
+	// The server sends the row back without its badge once it is off.
+	const after = apply( rows, [ 'd' ], { ...off, badges: [] } );
+	assert.deepEqual( visible( after, kept, view ), [ 'd' ] );
+	assert.deepEqual( visible( after, NOTHING_KEPT, view ), [] );
+
+	// Switching it on again keeps its badge, so nothing needs keeping.
+	assert.deepEqual(
+		keep( NOTHING_KEPT, view, [ rows[ 0 ] ], switchOn ).rows,
 		{}
 	);
 } );
