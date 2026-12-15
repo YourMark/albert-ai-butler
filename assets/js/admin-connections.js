@@ -896,7 +896,10 @@
 				// person with that ID could fall outside the page.
 				if ( /^[1-9]\d*$/.test( term ) ) {
 					searches.push(
-						this.fetchUsers( { include: term, per_page: 1 } )
+						// Without it the search still stands.
+						this.fetchUsers( { include: term, per_page: 1 } ).catch(
+							() => null
+						)
 					);
 				}
 
@@ -938,7 +941,7 @@
 					format(
 						i18n.matchesFirst || '',
 						users.length,
-						total.toLocaleString(),
+						total,
 						term
 					)
 				);

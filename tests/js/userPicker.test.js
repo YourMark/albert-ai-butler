@@ -62,7 +62,11 @@ const count = () =>
 
 // One load for the file: the script listens on `document`, so a second would answer twice.
 beforeAll( () => {
-	load( { capability: '', suggestCapability: 'edit_posts' } );
+	load( {
+		capability: '',
+		suggestCapability: 'edit_posts',
+		context: 'view',
+	} );
 } );
 
 beforeEach( () => {
@@ -80,6 +84,7 @@ test( 'a search asks for everyone', async () => {
 	expect( requests ).toHaveLength( 1 );
 	// Not the narrower one suggestions use.
 	expect( requests[ 0 ].has( 'capabilities[]' ) ).toBe( false );
+	expect( requests[ 0 ].get( 'context' ) ).toBe( 'view' );
 	expect( count() ).toBe( '2 for user' );
 } );
 
@@ -108,6 +113,19 @@ test( 'an ID search puts the person with that ID first', async () => {
 	expect( rows ).toHaveLength( 2 );
 	expect( rows[ 0 ].textContent ).toContain( '#42' );
 	expect( count() ).toBe( 'first 2 of 613 for 42' );
+} );
+
+test( 'a search stands when the ID lookup fails', async () => {
+	respondWith( [ user( 1 ), user( 2 ) ], 2 );
+	const everyone = window.fetch;
+	window.fetch = jest.fn( ( url ) =>
+		new URL( url ).searchParams.has( 'include[]' )
+			? Promise.reject( new Error( 'Blocked' ) )
+			: everyone( url )
+	);
+	await search( '42' );
+
+	expect( count() ).toBe( '2 for 42' );
 } );
 
 test( 'someone whose roles are not shown is not called a person without a role', async () => {

@@ -129,8 +129,8 @@ final class UserPickerModal {
 				'nonce'             => wp_create_nonce( 'wp_rest' ),
 				'capability'        => self::candidate_capability(),
 				'suggestCapability' => self::suggestion_capability(),
-				// REST's edit context adds the email and role, but leaves out everyone
-				// the viewer may not edit: on a network, all but a network administrator's view.
+				// REST's edit context adds the email and role, but leaves out everyone the
+				// viewer may not edit. On a network that is everyone, unless they manage the network.
 				'context'           => current_user_can( 'edit_users' ) ? 'edit' : 'view',
 				'roles'             => self::role_names(),
 				'allowed'           => self::allowed_user_ids(),

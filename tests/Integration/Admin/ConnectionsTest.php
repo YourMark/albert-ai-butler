@@ -605,6 +605,22 @@ class ConnectionsTest extends TestCase {
 	}
 
 	/**
+	 * The picker asks for the edit context only where it does not hide people.
+	 *
+	 * @return void
+	 */
+	public function test_the_picker_asks_for_a_context_that_lists_everyone(): void {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+
+		UserPickerModal::enqueue( 'connections' );
+
+		$this->assertStringContainsString(
+			is_multisite() ? '"context":"view"' : '"context":"edit"',
+			(string) wp_scripts()->get_data( 'albert-connections', 'data' )
+		);
+	}
+
+	/**
 	 * On a network, someone who is not on this site is not added; a network administrator is.
 	 *
 	 * @return void

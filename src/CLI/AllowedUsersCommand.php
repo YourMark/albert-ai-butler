@@ -126,7 +126,7 @@ class AllowedUsersCommand {
 				$capability = Connections::allowed_user_capability();
 
 				WP_CLI::error(
-					$capability === ''
+					$capability === '' || ( is_multisite() && ! is_user_member_of_blog( $user->ID ) )
 						? sprintf( '%s (ID %d) is not a user of this site. Nothing changed.', $user->user_login, $user->ID )
 						: sprintf( '%s (ID %d) lacks the "%s" capability needed to approve an assistant. Nothing changed.', $user->user_login, $user->ID, $capability )
 				);

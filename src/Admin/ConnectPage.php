@@ -66,7 +66,8 @@ class ConnectPage implements Hookable {
 	 *
 	 * It sends everyone who cannot edit posts, such as a customer, from wp-admin
 	 * to My Account, so a setup or approval link would never arrive. The rest of
-	 * wp-admin stays closed to them.
+	 * wp-admin stays closed to them. Also when another plugin asked WooCommerce
+	 * to keep them out: being on the allowed list is the owner's own choice.
 	 *
 	 * @param mixed $prevent Whether WooCommerce keeps this person out.
 	 *
@@ -76,8 +77,8 @@ class ConnectPage implements Hookable {
 	public function let_through_woocommerce( mixed $prevent ): bool {
 		global $pagenow;
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only reads which page is asked for.
-		$page = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_key( $_GET['page'] ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- Only compared, and exactly: a cleaned-up value could match another page.
+		$page = $_GET['page'] ?? '';
 
 		if ( $pagenow === 'admin.php' && in_array( $page, [ self::PAGE_SLUG, ApprovalUrl::PAGE_SLUG ], true ) && current_user_can( ConnectCapability::CAPABILITY ) ) {
 			return false;

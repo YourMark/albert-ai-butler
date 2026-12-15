@@ -255,6 +255,35 @@ class AllowedUsersCommandTest extends TestCase {
 	}
 
 	/**
+	 * On a network, someone from another site is refused with the reason, also where a capability is asked.
+	 *
+	 * @return void
+	 */
+	public function test_add_refuses_someone_from_another_site(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Needs a network.' );
+		}
+
+		$stranger = self::factory()->user->create( [ 'user_login' => 'stranger' ] );
+		remove_user_from_blog( $stranger );
+
+		foreach ( [ '', 'edit_posts' ] as $capability ) {
+			$narrow = static fn(): string => $capability;
+			add_filter( 'albert/connections/allowed_user_capability', $narrow );
+
+			try {
+				( new AllowedUsersCommand() )->add( [ 'stranger' ] );
+				$this->fail( 'Expected an error.' );
+			} catch ( RuntimeException $e ) {
+				$this->assertStringContainsString( 'is not a user of this site', $e->getMessage() );
+			}
+			remove_filter( 'albert/connections/allowed_user_capability', $narrow );
+		}
+
+		$this->assertSame( [], AllowedUsers::ids() );
+	}
+
+	/**
 	 * Remove takes the person off the list and revokes their tokens.
 	 *
 	 * @return void

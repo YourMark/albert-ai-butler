@@ -73,6 +73,8 @@ class ConnectForAllowedUsersTest extends TestCase {
 		$_GET['page'] = ConnectPage::PAGE_SLUG;
 
 		try {
+			$page->register_hooks();
+			$this->assertNotFalse( has_filter( 'woocommerce_prevent_admin_access', [ $page, 'let_through_woocommerce' ] ) );
 			$this->assertTrue( $page->let_through_woocommerce( true ), 'Not on the list.' );
 
 			AllowedUsers::add( $customer );
@@ -81,8 +83,10 @@ class ConnectForAllowedUsersTest extends TestCase {
 			$_GET['page'] = ApprovalUrl::PAGE_SLUG;
 			$this->assertFalse( $page->let_through_woocommerce( true ) );
 
-			$_GET['page'] = 'wc-orders';
-			$this->assertTrue( $page->let_through_woocommerce( true ) );
+			foreach ( [ 'wc-orders', 'Albert-Connect', 'albert-connect/', [ ConnectPage::PAGE_SLUG ] ] as $other ) {
+				$_GET['page'] = $other;
+				$this->assertTrue( $page->let_through_woocommerce( true ), (string) wp_json_encode( $other ) );
+			}
 
 			$_GET['page'] = ConnectPage::PAGE_SLUG;
 			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Stands in for the request.
