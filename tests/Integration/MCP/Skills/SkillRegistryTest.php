@@ -62,7 +62,7 @@ class SkillRegistryTest extends TestCase {
 
 	/**
 	 * Every bundled skill is a valid Agent Skills folder: named as its folder, described, with a body,
-	 * known preconditions and links only to Albert abilities that exist.
+	 * known preconditions, and at least one link, all to Albert abilities that exist.
 	 *
 	 * The entry-point test: a broken file fails here instead of quietly disappearing.
 	 *
@@ -81,6 +81,7 @@ class SkillRegistryTest extends TestCase {
 			$this->assertNotNull( $skill, "{$slug}: not in the registry." );
 			$this->assertNotSame( $skill->summary(), $skill->used_when(), "{$slug}: no used_when for people." );
 			$this->assertMatchesRegularExpression( '/^(When|Before) it .+\.$/', $skill->used_when(), "{$slug}: the list turns this form into \"Used when your assistant…\"." );
+			$this->assertNotSame( [], $skill->abilities(), "{$slug}: no `metadata.abilities`; a bundled skill must link at least one." );
 		}
 	}
 

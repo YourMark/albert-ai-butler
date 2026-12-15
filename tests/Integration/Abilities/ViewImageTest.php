@@ -448,6 +448,15 @@ class ViewImageTest extends TestCase {
 	}
 
 	/**
+	 * The description owners read on the Abilities screen holds no instruction for assistants.
+	 *
+	 * @return void
+	 */
+	public function test_the_description_owners_read_names_no_tool(): void {
+		$this->assertStringNotContainsString( 'execute-ability', ( new ViewImage() )->get_description() );
+	}
+
+	/**
 	 * Read-only, yet off on a fresh install: privacy mode cannot mask a picture.
 	 *
 	 * @return void

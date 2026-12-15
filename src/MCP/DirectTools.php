@@ -55,6 +55,66 @@ class DirectTools implements Hookable {
 		add_filter( 'mcp_adapter_pre_tool_call', [ $this, 'refuse_switched_off' ], 10, 4 );
 		add_action( 'albert/abilities/after_execute', [ self::class, 'note_failure' ], 10, 3 );
 		add_action( 'wp_ability_invoked', [ self::class, 'note_invoked' ], 10, 1 );
+		add_filter( 'mcp_adapter_tool_call_result', [ $this, 'name_the_tool' ], 20, 5 );
+	}
+
+	/**
+	 * Tell the assistant, where it discovers a direct tool's ability, to call the tool itself.
+	 *
+	 * Added here and not to the ability's description, which owners read on the Abilities screen.
+	 *
+	 * @param mixed  $result    The meta-tool's result.
+	 * @param mixed  $args      The tool arguments (unused).
+	 * @param string $tool_name The tool that ran.
+	 * @param mixed  $mcp_tool  The adapter's tool instance (unused).
+	 * @param mixed  $server    The MCP server firing the filter.
+	 *
+	 * @return mixed The result, with the hint on each direct tool's description.
+	 * @since 1.7.0
+	 */
+	public function name_the_tool( $result, $args, string $tool_name, $mcp_tool = null, $server = null ): mixed { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- Hook signature.
+		if ( ! is_array( $result ) || ! Server::is_albert_server( $server ) ) {
+			return $result;
+		}
+
+		$tool = str_replace( '/', '-', $tool_name );
+
+		if ( $tool === 'mcp-adapter-get-ability-info' ) {
+			return self::with_hint( $result );
+		}
+
+		if ( $tool === 'mcp-adapter-discover-abilities' && isset( $result['abilities'] ) && is_array( $result['abilities'] ) ) {
+			$result['abilities'] = array_map( [ self::class, 'with_hint' ], $result['abilities'] );
+		}
+
+		return $result;
+	}
+
+	/**
+	 * An ability entry with the call-it-directly hint, when it is a direct tool.
+	 *
+	 * @param mixed $entry An ability as discover-abilities or get-ability-info returns it.
+	 *
+	 * @return mixed
+	 * @since 1.7.0
+	 */
+	private static function with_hint( $entry ): mixed {
+		if ( ! is_array( $entry ) || ! is_string( $entry['name'] ?? null ) || ! is_string( $entry['description'] ?? null ) ) {
+			return $entry;
+		}
+
+		$ability = self::ability_for( $entry['name'] );
+		if ( $ability === null ) {
+			return $entry;
+		}
+
+		$entry['description'] .= ' ' . sprintf(
+			/* translators: %s: MCP tool name, such as albert-view-image. execute-ability is a tool name: keep it as it is. */
+			__( 'Call it as its own tool, %s, not through execute-ability.', 'albert-ai-butler' ),
+			str_replace( '/', '-', $ability )
+		);
+
+		return $entry;
 	}
 
 	/**
