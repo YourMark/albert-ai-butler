@@ -46,7 +46,7 @@ class MarkupTagsTest extends TestCase {
 	 * @return int User ID.
 	 */
 	private function log_in( string $role ): int {
-		$user_id = self::factory()->user->create( [ 'role' => $role ] );
+		$user_id = $role === 'administrator' ? self::create_full_administrator() : self::factory()->user->create( [ 'role' => $role ] );
 		wp_set_current_user( $user_id );
 
 		return $user_id;

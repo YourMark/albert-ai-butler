@@ -34,7 +34,7 @@ class UsersAbilityTest extends TestCase {
 	public function set_up(): void {
 		parent::set_up();
 
-		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		wp_set_current_user( self::create_full_administrator() );
 		delete_option( 'albert_disabled_abilities' );
 		update_option( 'albert_abilities_saved', true );
 
@@ -138,6 +138,46 @@ class UsersAbilityTest extends TestCase {
 		$this->assertSame( 'login_differs', $result['users'][0]['username'] );
 		$this->assertSame( 'differs@albert.test', $result['users'][0]['email'] );
 		$this->assertSame( [ 'editor' ], $result['users'][0]['roles'] );
+	}
+
+	/**
+	 * Someone who may list users but not edit them all sees everyone, as on the Users screen.
+	 *
+	 * A site administrator on a network is such a user, and so is a shop manager.
+	 *
+	 * @return void
+	 */
+	public function test_find_users_lists_people_the_caller_may_not_edit(): void {
+		add_role(
+			'albert_lister',
+			'Lister',
+			[
+				'read'       => true,
+				'list_users' => true,
+			]
+		);
+		$editor = self::factory()->user->create(
+			[
+				'user_login'    => 'thecolleague',
+				'user_nicename' => 'another-slug',
+				'user_email'    => 'colleague@albert.test',
+				'role'          => 'editor',
+			]
+		);
+
+		foreach ( [ 'albert_lister', 'administrator' ] as $role ) {
+			wp_set_current_user( self::factory()->user->create( [ 'role' => $role ] ) );
+
+			$result = ( new FindUsers() )->execute( [ 'search' => 'thecolleague' ] );
+
+			$this->assertSame( 1, $result['total'], $role );
+			$this->assertSame( [ $editor ], array_column( $result['users'], 'id' ), $role );
+			$this->assertSame( 'thecolleague', $result['users'][0]['username'] );
+			$this->assertSame( 'colleague@albert.test', $result['users'][0]['email'] );
+			$this->assertSame( [ 'editor' ], $result['users'][0]['roles'] );
+		}
+
+		remove_role( 'albert_lister' );
 	}
 
 	/**
@@ -346,7 +386,7 @@ class UsersAbilityTest extends TestCase {
 	public function test_create_user_returns_edit_url(): void {
 		$result = ( new CreateUser() )->execute(
 			[
-				'username' => 'editurl_user',
+				'username' => 'editurluser',
 				'email'    => 'editurl@albert.test',
 			]
 		);
@@ -399,7 +439,7 @@ class UsersAbilityTest extends TestCase {
 		try {
 			$result = ( new CreateUser() )->execute(
 				[
-					'username' => 'invite_user',
+					'username' => 'inviteuser',
 					'email'    => 'invite@albert.test',
 				]
 			);
@@ -411,7 +451,8 @@ class UsersAbilityTest extends TestCase {
 		$this->assertTrue( $result['invitation_sent'] );
 		$this->assertStringNotContainsString( 'action=rp', (string) wp_json_encode( $result ) );
 
-		$to_user = array_filter( $mails, static fn( $mail ) => $mail['to'] === 'invite@albert.test' );
+		// On a network, WordPress itself also mails the new user that their password changed.
+		$to_user = array_filter( $mails, static fn( $mail ) => $mail['to'] === 'invite@albert.test' && str_contains( $mail['message'], 'action=rp' ) );
 		$this->assertCount( 1, $to_user );
 		$this->assertStringContainsString( 'action=rp', (string) reset( $to_user )['message'] );
 	}
@@ -431,7 +472,7 @@ class UsersAbilityTest extends TestCase {
 		try {
 			$result = ( new CreateUser() )->execute(
 				[
-					'username' => 'noreset_user',
+					'username' => 'noresetuser',
 					'email'    => 'noreset@albert.test',
 				]
 			);
@@ -453,7 +494,7 @@ class UsersAbilityTest extends TestCase {
 	public function test_create_user_never_returns_a_password(): void {
 		$result = ( new CreateUser() )->execute(
 			[
-				'username' => 'nopass_user',
+				'username' => 'nopassuser',
 				'email'    => 'nopass@albert.test',
 			]
 		);
@@ -674,7 +715,11 @@ class UsersAbilityTest extends TestCase {
 	 * @return void
 	 */
 	public function test_delete_user_with_reassign(): void {
-		$inheritor = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		if ( is_multisite() ) {
+			$this->markTestSkipped( 'WordPress does not delete users over REST on a network.' );
+		}
+
+		$inheritor = self::create_full_administrator();
 		$victim    = self::factory()->user->create( [ 'role' => 'author' ] );
 		$post_id   = self::factory()->post->create( [ 'post_author' => $victim ] );
 
@@ -737,7 +782,7 @@ class UsersAbilityTest extends TestCase {
 	 */
 	public function test_delete_user_refuses_self(): void {
 		$self      = get_current_user_id();
-		$inheritor = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		$inheritor = self::create_full_administrator();
 
 		$result = ( new DeleteUser() )->execute(
 			[

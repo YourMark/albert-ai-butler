@@ -37,7 +37,12 @@ class UpdateImageAltTest extends TestCase {
 	 */
 	public function set_up(): void {
 		parent::set_up();
-		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
+		$editor = self::factory()->user->create( [ 'role' => 'editor' ] );
+		if ( is_multisite() ) {
+			// An editor there has no unfiltered_html, and WordPress rewrites the markup these tests compare.
+			grant_super_admin( $editor );
+		}
+		wp_set_current_user( $editor );
 		$this->image = self::factory()->attachment->create( [ 'post_mime_type' => 'image/jpeg' ] );
 	}
 

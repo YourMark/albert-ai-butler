@@ -182,11 +182,6 @@ class FindUsers extends BaseAbility {
 			$request->set_param( 'include', [ (int) $args['id'] ] );
 		}
 
-		// Email, roles and the login are only in the edit context, which core allows with list_users.
-		if ( current_user_can( 'list_users' ) ) {
-			$request->set_param( 'context', 'edit' );
-		}
-
 		// Set pagination parameters.
 		$request->set_param( 'page', absint( $args['page'] ?? 1 ) );
 		$request->set_param( 'per_page', absint( $args['per_page'] ?? 10 ) );
@@ -240,15 +235,22 @@ class FindUsers extends BaseAbility {
 			);
 		}
 
+		// As on the Users screen, list_users shows the login, email and roles. Not through REST's
+		// edit context: that leaves out everyone the caller may not edit, such as other users for
+		// a site administrator on a network, and colleagues for a shop manager.
+		$may_list = current_user_can( 'list_users' );
+
 		// Format users data.
 		$users = [];
 		foreach ( $data as $user_data ) {
+			$user = $may_list ? get_userdata( (int) $user_data['id'] ) : false;
+
 			$users[] = [
 				'id'          => $user_data['id'],
-				'username'    => $user_data['username'] ?? $user_data['slug'] ?? '',
+				'username'    => $user ? $user->user_login : ( $user_data['slug'] ?? '' ),
 				'name'        => $user_data['name'] ?? '',
-				'email'       => $user_data['email'] ?? '',
-				'roles'       => $user_data['roles'] ?? [],
+				'email'       => $user ? $user->user_email : '',
+				'roles'       => $user ? array_values( $user->roles ) : [],
 				'url'         => $user_data['url'] ?? '',
 				'description' => $user_data['description'] ?? '',
 			];
