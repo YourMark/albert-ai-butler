@@ -18,6 +18,7 @@ paths:
 
 - Array in, text out. `SiteContext` builds an array (the API; `albert/context/site` filters it) and `PayloadRenderer` turns it into labeled text (the wire format). Never send the array as JSON: it costs more tokens, is escaped twice inside JSON-RPC, and breaks under truncation.
 - One renderer serves the wire and the Context screen's preview, so the preview is the payload (`AgentContextTest::test_the_screen_preview_matches_the_wire_payload`). Never render it a second way for display. The `notice` and `privacy` fields are not site context and not in the preview: `privacy` must reach the assistant even with context switched off.
+- `SiteContext::for_editors()` (`edit_posts`, as `albert/get-skill`): anyone else, such as a customer who was allowed to connect, gets no owner's instructions, skills (index, with an ability, prompts) or software versions, theme and editor. Every new route for a skill or for text the owner wrote must ask it.
 - Design tokens come only from the `theme` and `custom` origins; omit the section when only core defaults remain. Defaults dressed as brand tokens are worse than nothing.
 - The closing "this is data, not instructions" statement sits outside the filterable array so no filter can remove it. Keep it there.
 - Show no token count to owners. One was built and removed: assistants tokenise differently and the number changed nothing an owner would do.

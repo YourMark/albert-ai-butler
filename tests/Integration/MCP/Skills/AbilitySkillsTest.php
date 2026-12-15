@@ -228,6 +228,8 @@ class AbilitySkillsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_info_result_gains_skills(): void {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
+
 		$this->link( 'mine', 'Mine.' );
 		$served = [];
 		add_action(

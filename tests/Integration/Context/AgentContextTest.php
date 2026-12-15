@@ -17,6 +17,8 @@ use Albert\Context\SiteContext;
 use Albert\Core\AbilitiesState;
 use Albert\MCP\DiscoveryContext;
 use Albert\MCP\Server;
+use Albert\MCP\Skills\AbilitySkills;
+use Albert\MCP\Skills\SkillLoader;
 use Albert\MCP\Skills\SkillRegistry;
 use Albert\Tests\TestCase;
 use WP\MCP\Core\McpServer;
@@ -84,6 +86,8 @@ class AgentContextTest extends TestCase {
 	 * @return void
 	 */
 	public function test_framing_is_present_whenever_site_text_is(): void {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
+
 		ContextSettings::save( [ 'instructions' => 'Write in Dutch.' ] );
 		SiteContext::reset_cache();
 
@@ -140,6 +144,64 @@ class AgentContextTest extends TestCase {
 		$this->assertArrayHasKey( 'abilities', $result );
 		$this->assertArrayHasKey( 'site', $result );
 		$this->assertIsString( $result['site'] );
+	}
+
+	/**
+	 * Someone who cannot edit content gets no text written for the team and no versions, by any route.
+	 *
+	 * @return void
+	 */
+	public function test_someone_who_cannot_edit_content_gets_no_internals(): void {
+		update_option( ContextSettings::OPTION, [ 'instructions' => 'Never mention the merger.' ] );
+		ContextSettings::reset_cache();
+		add_filter(
+			'albert/skills/registry',
+			static fn( array $skills ): array => $skills + [
+				'team-guide' => [
+					'summary'   => 'Team only summary.',
+					'body'      => 'Team only body.',
+					'abilities' => [ 'albert/find-posts' ],
+				],
+			]
+		);
+
+		$sent = [];
+		foreach ( [ 'editor', 'subscriber' ] as $role ) {
+			ContextSettings::reset_cache();
+			SiteContext::reset_cache();
+			SkillRegistry::reset_cache();
+			SkillIndex::reset_cache();
+			wp_set_current_user( self::factory()->user->create( [ 'role' => $role ] ) );
+
+			$prompts = [];
+			foreach ( ( new SkillLoader() )->server_prompts() as $prompt ) {
+				if ( $prompt->check_permission( [] ) === true ) {
+					$prompts[] = $prompt->get_name();
+				}
+			}
+
+			$sent[ $role ] = [
+				'discovery' => ( new DiscoveryContext() )->add_context( [ 'abilities' => [ [ 'name' => 'albert/find-posts' ] ] ], [], 'mcp-adapter/discover-abilities', null, $this->server() ),
+				'info'      => ( new AbilitySkills() )->add_skills( [ 'name' => 'albert/find-posts' ], [ 'ability_name' => 'albert/find-posts' ], 'mcp-adapter/get-ability-info', null, $this->server() ),
+				'prompts'   => $prompts,
+			];
+		}
+
+		$theme = wp_get_theme()->get( 'Name' );
+		$team  = (string) wp_json_encode( $sent['editor'], JSON_UNESCAPED_SLASHES );
+		$other = (string) wp_json_encode( $sent['subscriber'], JSON_UNESCAPED_SLASHES );
+		$facts = [ 'Never mention the merger.', 'Team only summary.', 'Team only body.', 'team-guide', 'WordPress ' . get_bloginfo( 'version' ), 'PHP ' . PHP_MAJOR_VERSION, 'Theme: ' . $theme ];
+		if ( defined( 'WC_VERSION' ) ) {
+			$facts[] = WC_VERSION;
+		}
+
+		foreach ( $facts as $fact ) {
+			$this->assertStringContainsString( $fact, $team );
+			$this->assertStringNotContainsString( $fact, $other );
+		}
+
+		$this->assertStringContainsString( 'Name: ' . get_bloginfo( 'name' ), $sent['subscriber']['discovery']['site'] );
+		$this->assertStringContainsString( 'Language: ', $sent['subscriber']['discovery']['site'], 'What helps anyone stays.' );
 	}
 
 	/**

@@ -114,9 +114,13 @@ class SiteContext {
 			$context[ $section ] = $detected[ $section ];
 		}
 
-		$instructions = ContextSettings::instructions();
-		if ( $instructions !== '' ) {
-			$context['instructions'] = $instructions;
+		if ( self::for_editors() ) {
+			$instructions = ContextSettings::instructions();
+			if ( $instructions !== '' ) {
+				$context['instructions'] = $instructions;
+			}
+		} else {
+			$context = self::without_internals( $context );
 		}
 
 		/**
@@ -135,11 +139,47 @@ class SiteContext {
 		 * @since 1.4.0
 		 *
 		 * @param array<string, mixed> $context  The assembled context, switches already applied.
-		 * @param array<string, mixed> $detected Every detected section, before switches.
+		 * @param array<string, mixed> $detected Every detected section, before switches and whoever is connected.
 		 */
 		$filtered = apply_filters( 'albert/context/site', $context, $detected );
 
 		return is_array( $filtered ) ? $filtered : $context;
+	}
+
+	/**
+	 * Whether the current user gets what is written for the people who work on the site.
+	 *
+	 * Anyone can be allowed to connect, a shop's customer too. The owner's
+	 * instructions, the skills and the versions the site runs are not for them.
+	 * The same capability as `albert/get-skill`.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function for_editors(): bool {
+		return current_user_can( 'edit_posts' );
+	}
+
+	/**
+	 * The context without software versions, the theme and the editor.
+	 *
+	 * Keeps only what is listed, so a detail added to these sections later stays in.
+	 *
+	 * @param array<string, mixed> $context The assembled sections.
+	 *
+	 * @return array<string, mixed>
+	 * @since 1.7.0
+	 */
+	private static function without_internals( array $context ): array {
+		if ( is_array( $context['environment'] ?? null ) ) {
+			$context['environment'] = array_intersect_key( $context['environment'], array_flip( [ 'locale', 'timezone', 'multilingual' ] ) );
+		}
+
+		if ( is_array( $context['commerce'] ?? null ) ) {
+			$context['commerce'] = array_intersect_key( $context['commerce'], array_flip( [ 'plugin', 'currency', 'prices_include_tax', 'products', 'order_statuses' ] ) );
+		}
+
+		return $context;
 	}
 
 	/**
