@@ -15,6 +15,7 @@ use Albert\Abstracts\BaseAbility;
 use Albert\Core\Annotations;
 use Albert\Core\CoreAbilityOverlap;
 use Albert\Core\Deprecation;
+use Albert\Core\UserDetails;
 use WP_Error;
 
 /**
@@ -102,9 +103,13 @@ class ViewUser extends BaseAbility {
 		return [
 			'type'       => 'object',
 			'properties' => [
-				'user' => [
+				'user'   => [
 					'type'        => 'object',
 					'description' => 'The requested user object.',
+				],
+				'notice' => [
+					'type'        => 'string',
+					'description' => 'Present when details are left out because the account may not edit this user.',
 				],
 			],
 		];
@@ -141,6 +146,24 @@ class ViewUser extends BaseAbility {
 					$user_id
 				)
 			);
+		}
+
+		if ( ! UserDetails::visible( $user ) ) {
+			return [
+				'user'   => [
+					'id'           => $user->ID,
+					'username'     => $user->user_nicename,
+					'email'        => '',
+					'display_name' => $user->display_name,
+					'first_name'   => '',
+					'last_name'    => '',
+					'roles'        => [],
+					'registered'   => '',
+					'url'          => $user->user_url,
+					'description'  => $user->description,
+				],
+				'notice' => 'Only the public details of this user are shown, because this account may not edit them. The username is their public slug, not their login.',
+			];
 		}
 
 		return [

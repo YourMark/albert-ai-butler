@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 use Albert\Abstracts\BaseAbility;
 use Albert\Core\Annotations;
+use Albert\Core\UserDetails;
 use WC_Customer;
 use WP_Error;
 
@@ -130,6 +131,15 @@ class ViewCustomer extends BaseAbility {
 					__( 'Customer with ID %d not found.', 'albert-ai-butler' ),
 					$customer_id
 				)
+			);
+		}
+
+		$user = get_userdata( $customer->get_id() );
+		if ( ! $user || ! UserDetails::visible_as_customer( $user ) ) {
+			return new WP_Error(
+				'customer_permission_denied',
+				__( 'This user works on the site, and your account may not edit them, so their details are not shown.', 'albert-ai-butler' ),
+				[ 'status' => 403 ]
 			);
 		}
 

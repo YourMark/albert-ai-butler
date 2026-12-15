@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 use Albert\Abstracts\BaseAbility;
 use Albert\Core\Annotations;
+use Albert\Core\UserDetails;
 use WP_Error;
 use WP_User_Query;
 
@@ -165,13 +166,15 @@ class FindCustomers extends BaseAbility {
 		$customers  = [];
 
 		foreach ( $users as $user ) {
+			// Someone can be a customer and work on the site.
+			$visible     = UserDetails::visible_as_customer( $user );
 			$customers[] = [
 				'id'              => $user->ID,
-				'email'           => $user->user_email,
-				'first_name'      => get_user_meta( $user->ID, 'first_name', true ),
-				'last_name'       => get_user_meta( $user->ID, 'last_name', true ),
+				'email'           => $visible ? $user->user_email : '',
+				'first_name'      => $visible ? get_user_meta( $user->ID, 'first_name', true ) : '',
+				'last_name'       => $visible ? get_user_meta( $user->ID, 'last_name', true ) : '',
 				'display_name'    => $user->display_name,
-				'date_registered' => $user->user_registered,
+				'date_registered' => $visible ? $user->user_registered : '',
 			];
 		}
 
