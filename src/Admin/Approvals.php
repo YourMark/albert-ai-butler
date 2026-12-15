@@ -445,10 +445,10 @@ class Approvals implements Hookable {
 	/**
 	 * Say that approving emails the customer, and show what they will read.
 	 *
-	 * The note is printed as sent, markup included, so a link's address is visible.
+	 * The note is printed as it was written, markup included, so a link's address is visible.
 	 *
 	 * @param PendingAction $action  The staged order note.
-	 * @param string        $text_id The id the dialog is described by.
+	 * @param string        $text_id The id of the warning, which describes the dialog.
 	 *
 	 * @return void
 	 * @since 1.7.0
@@ -457,14 +457,12 @@ class Approvals implements Hookable {
 		$input = InputPresenter::for_display( $action->input, $action->ability_name );
 		$note  = is_string( $input['note'] ?? null ) ? trim( $input['note'] ) : '';
 
-		echo '<div id="' . esc_attr( $text_id ) . '">';
-		echo '<p>' . esc_html__( 'Approving emails this note to the customer straight away. It cannot be unsent.', 'albert-ai-butler' ) . '</p>';
+		// Only the warning: a screen reader would otherwise read out the whole note on opening.
+		echo '<p id="' . esc_attr( $text_id ) . '">' . esc_html__( 'Approving emails this note to the customer straight away. It cannot be unsent.', 'albert-ai-butler' ) . '</p>';
 
 		if ( $note !== '' ) {
 			echo '<blockquote class="albert-approvals__note">' . esc_html( $note ) . '</blockquote>';
 		}
-
-		echo '</div>';
 	}
 
 	/**

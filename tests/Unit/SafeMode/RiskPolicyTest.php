@@ -75,7 +75,7 @@ class RiskPolicyTest extends TestCase {
 		$note = $this->ability( 'woocommerce/order-add-note' );
 
 		foreach ( [ true, 1, '1', 'true', 'false' ] as $flag ) {
-			$this->assertTrue( $this->risk->must_hold( $note, [ 'customer_note' => $flag ] ), 'WooCommerce sends the email for ' . wp_json_encode( $flag ) );
+			$this->assertTrue( $this->risk->must_hold( $note, [ 'customer_note' => $flag ] ), 'WooCommerce reads this as a customer note on WordPress 7.1: ' . wp_json_encode( $flag ) );
 		}
 
 		foreach ( [ [], [ 'customer_note' => false ], [ 'customer_note' => 0 ], [ 'customer_note' => '0' ] ] as $input ) {

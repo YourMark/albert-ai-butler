@@ -24,7 +24,7 @@ use WP_Ability;
  * something that grants privileges.
  *
  * Three layers, because a name list alone cannot see abilities it has never heard
- * of:
+ * of, nor tell one call to an ability from another:
  *
  * 1. **A name list** for Albert's own high-risk abilities, extensible by add-ons
  *    that know their own surface.
@@ -159,8 +159,9 @@ class RiskPolicy {
 	 * Whether this call adds a WooCommerce order note that is emailed to the customer.
 	 *
 	 * WooCommerce sends it at once and it cannot be unsent, yet the ability is
-	 * annotated `destructive: false`. Cast as WooCommerce casts it, so a string
-	 * like "false", which would still send the email, is held too.
+	 * annotated `destructive: false`. Cast as WooCommerce casts it: on WordPress
+	 * 7.1 the string "false" still sends the email. WordPress 7.2 turns it into
+	 * false first, so there the hold is wider than needed, on the safe side.
 	 *
 	 * @param string               $ability_name The ability id.
 	 * @param array<string, mixed> $input        Its captured input.

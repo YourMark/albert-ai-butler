@@ -54,7 +54,12 @@ class CustomerNoteHoldTest extends TestCase {
 
 		Installer::install();
 
-		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$admin_id = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		// On the user: what WooCommerce adds to the role does not reliably survive the test framework.
+		foreach ( [ 'edit_shop_orders', 'edit_others_shop_orders', 'edit_published_shop_orders', 'edit_private_shop_orders' ] as $capability ) {
+			get_userdata( $admin_id )->add_cap( $capability );
+		}
+		wp_set_current_user( $admin_id );
 
 		$this->order = wc_create_order();
 		$this->order->set_billing_email( 'customer@example.test' );
@@ -111,7 +116,10 @@ class CustomerNoteHoldTest extends TestCase {
 	 * @return void
 	 */
 	public function test_approving_sends_the_note(): void {
-		$result     = $this->add_note( [ 'customer_note' => true ] );
+		$result = $this->add_note( [ 'customer_note' => true ] );
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( Outcome::HELD_CODE, $result->get_error_code() );
+
 		$repository = new Repository();
 		$action     = $repository->find_open( $result->get_error_data()['action_id'] );
 

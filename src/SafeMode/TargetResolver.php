@@ -113,7 +113,7 @@ class TargetResolver {
 	}
 
 	/**
-	 * The object family an ability operates on, from its id suffix.
+	 * The object family an ability operates on, from its name.
 	 *
 	 * @param string $ability_name The ability id.
 	 *
