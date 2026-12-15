@@ -236,6 +236,16 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 == Changelog ==
 
+= 1.8.0 =
+
+**Improvements**
+
+* Connections keep working when the MCP Adapter plugin adds its own sign-in, which is planned: Albert switches it off so assistants keep signing in through Albert, and Site Health says so.
+
+**Developer**
+
+* New filter `albert/oauth/disable_adapter_oauth_server` (default true). Return false to let the MCP Adapter plugin's OAuth server run; assistants then can no longer sign in to Albert. Tokens Albert already issued keep working. Albert's routes are never in the adapter's protected resources.
+
 = 1.7.0 =
 
 **Features**
