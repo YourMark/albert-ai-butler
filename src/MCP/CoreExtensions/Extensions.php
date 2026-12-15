@@ -355,6 +355,13 @@ class Extensions implements Hookable {
 			return $result;
 		}
 
+		foreach ( $call['parts'] as $part ) {
+			$refusal = $part['extension']->verify( $result['data'] );
+			if ( $refusal !== null ) {
+				return $refusal;
+			}
+		}
+
 		// Only new keys the extension still offers: core's own output is never changed.
 		$added = [];
 		$items = [];

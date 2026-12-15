@@ -527,6 +527,74 @@ class CoreExtensionsTest extends TestCase {
 	}
 
 	/**
+	 * A filter another plugin keeps from core's listing refuses the call: an unfiltered list would pass for a match.
+	 *
+	 * @return void
+	 */
+	public function test_content_refuses_a_listing_it_could_not_filter(): void {
+		self::factory()->post->create( [ 'post_title' => 'Unrelated' ] );
+		$widen = static function ( \WP_Query $query ): void {
+			if ( $query->get( 'post_type' ) === 'post' ) {
+				$query->set( 'post_type', [ 'post', 'page' ] );
+			}
+		};
+		add_action( 'pre_get_posts', $widen );
+		$result = $this->call( 'core/content-query', $this->content_search( 'cinnamon', 'publish' ), Server::SERVER_ID );
+		remove_action( 'pre_get_posts', $widen );
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'content_filter_not_applied', $result->get_error_code() );
+	}
+
+	/**
+	 * A search on a later page filters that page and its total.
+	 *
+	 * @return void
+	 */
+	public function test_content_search_filters_later_pages(): void {
+		self::factory()->post->create_many( 3, [ 'post_content' => 'cinnamon' ] );
+		self::factory()->post->create_many( 3, [ 'post_content' => 'pepper' ] );
+		$input = $this->content_search( 'cinnamon', 'publish' );
+
+		$input['pagination'] = [
+			'page'     => 2,
+			'per_page' => 2,
+		];
+		$result              = $this->call( 'core/content-query', $input, Server::SERVER_ID );
+		$this->assertCount( 1, $result['data']['items'] );
+		$this->assertSame( 3, $result['data']['pagination']['total'] );
+
+		// Unfiltered there would be a third page; core's count query is filtered too.
+		$input['pagination']['page'] = 3;
+		$this->assertFalse( $this->call( 'core/content-query', $input, Server::SERVER_ID )['success'] );
+	}
+
+	/**
+	 * A user query a capability callback runs during core's call neither gets nor uses up the search.
+	 *
+	 * @return void
+	 */
+	public function test_a_capability_callbacks_user_query_does_not_take_the_search(): void {
+		$everyone = count( get_users( [ 'fields' => 'ID' ] ) );
+		$seen     = [];
+		$busy     = false;
+		$query    = static function ( array $caps ) use ( &$seen, &$busy ): array {
+			if ( ! $busy && doing_action( 'wp_before_execute_ability' ) === false ) {
+				$busy   = true;
+				$seen[] = count( get_users( [ 'fields' => 'ID' ] ) );
+				$busy   = false;
+			}
+			return $caps;
+		};
+		add_filter( 'user_has_cap', $query );
+		$result = $this->call( 'core/users-query', $this->users_input( 'Jane' ), Server::SERVER_ID );
+		remove_filter( 'user_has_cap', $query );
+
+		$this->assertSame( [ $this->jane ], array_column( $result['data']['items'], 'id' ) );
+		$this->assertSame( [ $everyone ], array_values( array_unique( $seen ) ) );
+	}
+
+	/**
 	 * A taxonomy the post type lacks, and relevance without a search, are refused before anything runs.
 	 *
 	 * @return void

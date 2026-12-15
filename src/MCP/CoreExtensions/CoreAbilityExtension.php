@@ -94,6 +94,18 @@ interface CoreAbilityExtension {
 	public function start( array $extra, array $input ): Closure;
 
 	/**
+	 * Refuse a result core made without the extra input, such as when another plugin changed its query.
+	 *
+	 * Without this an unfiltered list would pass for a match.
+	 *
+	 * @param array<string, mixed> $result Core's result.
+	 *
+	 * @return WP_Error|null Null when the result stands.
+	 * @since 1.7.0
+	 */
+	public function verify( array $result ): ?WP_Error;
+
+	/**
 	 * Add the extra output to core's result.
 	 *
 	 * @param array<string, mixed> $extra  The extra input.

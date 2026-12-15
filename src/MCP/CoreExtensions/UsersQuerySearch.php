@@ -38,6 +38,14 @@ final class UsersQuerySearch extends BaseCoreAbilityExtension {
 	private string $notice = '';
 
 	/**
+	 * Whether the last search reached core's listing.
+	 *
+	 * @since 1.7.0
+	 * @var bool
+	 */
+	private bool $applied = false;
+
+	/**
 	 * {@inheritDoc}
 	 *
 	 * @since 1.7.0
@@ -114,6 +122,27 @@ final class UsersQuerySearch extends BaseCoreAbilityExtension {
 	}
 
 	/**
+	 * {@inheritDoc}
+	 *
+	 * Nothing found stands: core may answer without a query.
+	 *
+	 * @param array<string, mixed> $result Core's result.
+	 *
+	 * @since 1.7.0
+	 */
+	public function verify( array $result ): ?WP_Error {
+		if ( $this->applied || ( ( $result['items'] ?? [] ) === [] && (int) ( $result['pagination']['total'] ?? 0 ) === 0 ) ) {
+			return null;
+		}
+
+		return new WP_Error(
+			'users_filter_not_applied',
+			'Another plugin on this site changed the query, so where.search could not be applied. Nothing is returned, because the list would be unfiltered.',
+			[ 'status' => 500 ]
+		);
+	}
+
+	/**
 	 * The search term as it reaches the query, without the `*` WP_User_Query reads as a wildcard.
 	 *
 	 * @param array<string, mixed> $extra The extra input.
@@ -144,8 +173,16 @@ final class UsersQuerySearch extends BaseCoreAbilityExtension {
 		$plan            = UserSearch::plan( $term, $may_match_email ? null : UserSearch::PUBLIC_COLUMNS, $this->ability() );
 		$this->notice    = $plan['notice'];
 
-		// Core runs one user query; the first one after this is it.
-		$search = static function ( WP_User_Query $query ) use ( $plan, &$search ): void {
+		$this->applied = false;
+		$applied       = &$this->applied;
+		$page          = max( 1, (int) ( $input['pagination']['page'] ?? 1 ) );
+
+		// Core runs one user query, a page of a set size. Another, as in a capability callback, is not it.
+		$search = static function ( WP_User_Query $query ) use ( $plan, $page, &$search, &$applied ): void {
+			if ( (int) $query->get( 'number' ) < 1 || (int) $query->get( 'paged' ) !== $page ) {
+				return;
+			}
+			$applied = true;
 			remove_action( 'pre_get_users', $search, PHP_INT_MAX );
 			UserSearch::apply( $query, $plan );
 		};

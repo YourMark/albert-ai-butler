@@ -50,6 +50,14 @@ final class ContentQueryFilters extends BaseCoreAbilityExtension {
 	];
 
 	/**
+	 * Whether the last call's filters reached core's listing.
+	 *
+	 * @since 1.7.0
+	 * @var bool
+	 */
+	private bool $applied = false;
+
+	/**
 	 * {@inheritDoc}
 	 *
 	 * @since 1.7.0
@@ -197,7 +205,10 @@ final class ContentQueryFilters extends BaseCoreAbilityExtension {
 		$limit = $search !== '' || $tax_query !== [] ? self::visibility_clause( $type ) : '';
 		$ours  = [];
 
-		$shape = static function ( WP_Query $query ) use ( $type, $page, $search, $tax_query, $extra, &$ours, &$shape ): void {
+		$this->applied = false;
+		$applied       = &$this->applied;
+
+		$shape = static function ( WP_Query $query ) use ( $type, $page, $search, $tax_query, $extra, &$ours, &$shape, &$applied ): void {
 			if ( $query->get( 'post_type' ) !== $type || ! $query->get( 'ignore_sticky_posts' ) ) {
 				return;
 			}
@@ -224,6 +235,7 @@ final class ContentQueryFilters extends BaseCoreAbilityExtension {
 				$query->set( 'order', strtoupper( (string) $extra['order'] ) );
 			}
 			$ours[ spl_object_id( $query ) ] = true;
+			$applied                         = true;
 
 			// Core counts again only when a page past the first comes back empty.
 			if ( $count || $page === 1 ) {
@@ -259,6 +271,27 @@ final class ContentQueryFilters extends BaseCoreAbilityExtension {
 		add_action( 'the_post', $stop, PHP_INT_MIN );
 
 		return $stop;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * Nothing found stands: core may answer without a query.
+	 *
+	 * @param array<string, mixed> $result Core's result.
+	 *
+	 * @since 1.7.0
+	 */
+	public function verify( array $result ): ?WP_Error {
+		if ( $this->applied || ( ( $result['items'] ?? [] ) === [] && (int) ( $result['pagination']['total'] ?? 0 ) === 0 ) ) {
+			return null;
+		}
+
+		return new WP_Error(
+			'content_filter_not_applied',
+			'Another plugin on this site changed the query, so where.search, where.terms, orderby and order could not be applied. Nothing is returned, because the list would be unfiltered.',
+			[ 'status' => 500 ]
+		);
 	}
 
 	/**

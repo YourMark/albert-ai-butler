@@ -68,6 +68,17 @@ abstract class BaseCoreAbilityExtension implements CoreAbilityExtension {
 	/**
 	 * {@inheritDoc}
 	 *
+	 * @param array<string, mixed> $result Core's result.
+	 *
+	 * @since 1.7.0
+	 */
+	public function verify( array $result ): ?WP_Error { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Interface signature.
+		return null;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
 	 * @param array<string, mixed> $extra  The extra input.
 	 * @param array<string, mixed> $input  Core's own input.
 	 * @param array<string, mixed> $result Core's result.
