@@ -290,6 +290,7 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 * Searching users by the administrator role no longer waits for approval in safe mode. A search only finds people; it gives nobody a role.
 * When the server cannot create the keys that sign sign-ins at all, administrators see why on Albert's screens and the Plugins screen, and the sign-in window says so instead of showing a library error.
 * Assistants can connect to a site in a subdirectory, such as example.com/shop/, when the main site on that domain also runs Albert. Update Albert on the main site, then connect the assistant again.
+* On a WPML site with languages in folders, the sign-in details sent to assistants contained the language folder and a double slash, such as example.com/pt//wp-json/. They now match the address Albert shows on Connections.
 * Every i-button looks and works the same on all of Albert's screens: the same light box, size and place. On phones the box stays on the screen.
 * Marking an image as decorative while it still had alt text reported success, but screen readers kept reading the old text. The change is now refused with an error that points your assistant to `albert/update-image-alt`.
 * The instructions for uploading media by link named a field that does not exist, so an assistant that followed them got an error.

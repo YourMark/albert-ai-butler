@@ -10,6 +10,8 @@
 
 namespace Albert\Tests\Integration\OAuth;
 
+use Albert\MCP\Server;
+use Albert\OAuth\ServerMetadata;
 use Albert\Tests\TestCase;
 use RuntimeException;
 
@@ -41,6 +43,31 @@ class PathInsertionDiscoveryTest extends TestCase {
 
 		$this->assertSame( 'authorization-server', get_query_var( 'albert_oauth_discovery' ) );
 		$this->assertFalse( is_404() );
+	}
+
+	/**
+	 * A language folder WPML adds to a bare `home_url()` stays out of the metadata,
+	 * and the connector URL's own discovery path is still served.
+	 *
+	 * @return void
+	 */
+	public function test_language_folder_in_home_url_does_not_change_the_resource(): void {
+		$root     = home_url();
+		$endpoint = Server::get_endpoint_url();
+
+		add_filter(
+			'home_url',
+			static fn( string $url, $path ): string => trim( (string) $path, '/' ) === '' ? rtrim( $url, '/' ) . '/pt/' : $url,
+			10,
+			2
+		);
+
+		$this->assertSame( $endpoint, ServerMetadata::protected_resource()['resource'] );
+		$this->assertSame( $root . '/wp-json/albert/v1/oauth', ServerMetadata::issuer_url() );
+
+		$this->go_to( $root . '/.well-known/oauth-protected-resource/wp-json/albert/v1/mcp' );
+
+		$this->assertSame( 'protected-resource', get_query_var( 'albert_oauth_discovery' ) );
 	}
 
 	/**

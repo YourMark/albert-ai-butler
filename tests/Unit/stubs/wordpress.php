@@ -978,6 +978,25 @@ if ( ! function_exists( 'rest_get_url_prefix' ) ) {
 	}
 }
 
+if ( ! function_exists( 'rest_url' ) ) {
+	/**
+	 * Stub rest_url for pretty and index permalinks.
+	 *
+	 * Reads $GLOBALS['albert_test_rest_home'] first: a translation plugin can
+	 * give REST URLs another base than a bare home_url().
+	 *
+	 * @param string $path REST route.
+	 *
+	 * @return string
+	 */
+	function rest_url( string $path = '' ): string {
+		$rewrite = $GLOBALS['wp_rewrite'] ?? null;
+		$index   = $rewrite instanceof WP_Rewrite && $rewrite->using_index_permalinks() ? '/index.php' : '';
+
+		return rtrim( $GLOBALS['albert_test_rest_home'] ?? home_url(), '/' ) . $index . '/wp-json/' . ltrim( $path, '/' );
+	}
+}
+
 if ( ! class_exists( 'WP_Rewrite' ) ) {
 	/**
 	 * Minimal WP_Rewrite: just enough to answer using_index_permalinks().
