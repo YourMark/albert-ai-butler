@@ -264,6 +264,18 @@ class CoreAbilityOverlap {
 	}
 
 	/**
+	 * Whether a core ability would do an Albert ability's job without the Albert Premium rules on it.
+	 *
+	 * @param string $core_id Core's ability id.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function misses_premium_rules( string $core_id ): bool {
+		return array_filter( self::sharing( $core_id ), [ self::class, 'premium_rules_stay_behind' ] ) !== [];
+	}
+
+	/**
 	 * Whether Albert Premium stores a custom rule for an ability, active or not.
 	 *
 	 * @param string $ability_id The ability.

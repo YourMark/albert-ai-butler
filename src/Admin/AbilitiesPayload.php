@@ -16,6 +16,7 @@ use Albert\Core\AbilitiesState;
 use Albert\Core\AbilityReview;
 use Albert\Core\AbilitySwitch;
 use Albert\Core\AnnotationPresenter;
+use Albert\Core\CoreAbilityOverlap;
 use Albert\Core\Deprecations;
 use Albert\Core\EnvironmentPolicy;
 use Albert\Logging\Repository as LoggingRepository;
@@ -84,11 +85,15 @@ class AbilitiesPayload {
 		$source_opts   = [];
 		$enabled_count = 0;
 		$new_count     = 0;
+		$misses_rules  = [];
 
 		foreach ( $all as $ability ) {
 			$row         = self::row_from_ability( $ability, $categories, $disabled, $pending, $logs[ $ability->get_name() ] ?? null, $skills[ $ability->get_name() ] ?? [] );
 			$abilities[] = $row;
 
+			if ( CoreAbilityOverlap::misses_premium_rules( $row['id'] ) ) {
+				$misses_rules[] = $row['label'];
+			}
 			if ( $row['enabled'] ) {
 				++$enabled_count;
 			}
@@ -123,7 +128,7 @@ class AbilitiesPayload {
 				'enabled' => $enabled_count,
 				'new'     => $new_count,
 			],
-			'policy'     => EnvironmentPolicy::is_active() ? EnvironmentPolicy::current() : null,
+			'policy'     => EnvironmentPolicy::is_active() ? EnvironmentPolicy::current() + [ 'missesRules' => $misses_rules ] : null,
 			'ownSkills'  => SkillsPayload::own_skills(),
 		];
 	}

@@ -17,8 +17,8 @@ defined( 'ABSPATH' ) || exit;
  * The toggles live in the database, so a staging copy refreshed from production
  * inherits production's locked-down set. A policy set in code survives that, and
  * removing it brings the site's own toggles back. It only ever widens what is
- * switched on; safe mode still holds what it would hold. Abilities that start
- * off for privacy ({@see AbilitiesRegistry::starts_off()}) follow their toggle.
+ * switched on; safe mode still holds what it would hold. Some abilities follow
+ * their toggle whatever the policy, see {@see self::follows_toggle()}.
  *
  * Resolution: `ALBERT_ENVIRONMENT_ABILITIES` (an array of environment type to
  * policy) wins when it names this environment with a known policy; otherwise
@@ -149,7 +149,7 @@ class EnvironmentPolicy {
 	 *
 	 * @return array<int, string>
 	 * @since 1.6.0
-	 * @since 1.7.0 Leaves {@see AbilitiesRegistry::starts_off()} abilities to their toggle.
+	 * @since 1.7.0 Leaves the abilities {@see self::follows_toggle()} names to their toggle.
 	 */
 	public static function apply( array $disabled ): array {
 		$policy = self::current()['policy'];
@@ -164,8 +164,7 @@ class EnvironmentPolicy {
 			array_filter(
 				$disabled,
 				static function ( string $id ) use ( $policy, $registered ): bool {
-					// Privacy mode cannot mask what these send, so only the owner switches them on.
-					if ( AbilitiesRegistry::starts_off( $id ) ) {
+					if ( self::follows_toggle( $id ) ) {
 						return true;
 					}
 
@@ -184,6 +183,21 @@ class EnvironmentPolicy {
 				}
 			)
 		);
+	}
+
+	/**
+	 * Whether only the owner may switch an ability on, whatever the policy.
+	 *
+	 * One whose output privacy mode cannot mask, and a core ability that would
+	 * serve an Albert ability's job past the Albert Premium rules on it.
+	 *
+	 * @param string $id The ability.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	private static function follows_toggle( string $id ): bool {
+		return AbilitiesRegistry::starts_off( $id ) || CoreAbilityOverlap::misses_premium_rules( $id );
 	}
 
 	/**
