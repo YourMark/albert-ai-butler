@@ -668,6 +668,46 @@ class UpdateImageAltTest extends TestCase {
 	}
 
 	/**
+	 * Without `unfiltered_html`, the alt text lands, and only HTML that was really removed is reported.
+	 *
+	 * WordPress rewrites the tags either way, for example with their attributes sorted.
+	 *
+	 * @return void
+	 */
+	public function test_only_removed_html_is_reported_without_unfiltered_html(): void {
+		$author = self::factory()->user->create( [ 'role' => 'author' ] );
+		$image  = [
+			[
+				'path' => [ 0 ],
+				'alt'  => 'New & "quoted"',
+			],
+		];
+		$plain  = $this->image_block( 'Old', 'https://example.test/?a=1&amp;b=2' );
+		$posts  = [];
+		foreach ( [ $plain, $plain . "\n\n<!-- wp:html -->\n<iframe src=\"https://example.test\"></iframe>\n<!-- /wp:html -->" ] as $content ) {
+			$posts[] = self::factory()->post->create(
+				[
+					'post_author'  => $author,
+					'post_content' => $content,
+				]
+			);
+		}
+		$this->assertStringContainsString( '<iframe', get_post( $posts[1] )->post_content );
+
+		wp_set_current_user( $author );
+		$this->assertFalse( current_user_can( 'unfiltered_html' ) );
+
+		$kept = $this->update( $posts[0], $image );
+		$this->assertTrue( $kept['updated'] );
+		$this->assertArrayNotHasKey( 'notice', $kept );
+		$this->assertStringContainsString( 'alt="New &amp; &quot;quoted&quot;"', get_post( $posts[0] )->post_content );
+
+		$removed = $this->update( $posts[1], $image );
+		$this->assertStringContainsString( 'WordPress changed the content while saving it', $removed['notice'] );
+		$this->assertStringNotContainsString( '<iframe', get_post( $posts[1] )->post_content );
+	}
+
+	/**
 	 * The block abilities refuse a decorative flag on an image whose alt text is still read out.
 	 *
 	 * @return void

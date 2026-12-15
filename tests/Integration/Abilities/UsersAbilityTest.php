@@ -141,7 +141,7 @@ class UsersAbilityTest extends TestCase {
 	}
 
 	/**
-	 * Someone who may list users but not edit them all sees everyone, as on the Users screen.
+	 * Someone who may list users but not edit them all sees everyone, with details only of who they may edit.
 	 *
 	 * A site administrator on a network is such a user, and so is a shop manager.
 	 *
@@ -164,20 +164,75 @@ class UsersAbilityTest extends TestCase {
 				'role'          => 'editor',
 			]
 		);
+		$roles  = is_multisite() ? [ 'albert_lister', 'administrator' ] : [ 'albert_lister' ];
 
-		foreach ( [ 'albert_lister', 'administrator' ] as $role ) {
-			wp_set_current_user( self::factory()->user->create( [ 'role' => $role ] ) );
+		try {
+			foreach ( $roles as $role ) {
+				$caller = self::factory()->user->create( [ 'role' => $role ] );
+				wp_set_current_user( $caller );
 
-			$result = ( new FindUsers() )->execute( [ 'search' => 'thecolleague' ] );
+				$result = ( new FindUsers() )->execute( [ 'id' => $editor ] );
+				$this->assertSame( 1, $result['total'], $role );
+				$this->assertSame( [ $editor ], array_column( $result['users'], 'id' ), $role );
+				$this->assertSame( 'another-slug', $result['users'][0]['username'], 'Not the login.' );
+				$this->assertSame( '', $result['users'][0]['email'] );
+				$this->assertSame( [], $result['users'][0]['roles'] );
 
-			$this->assertSame( 1, $result['total'], $role );
-			$this->assertSame( [ $editor ], array_column( $result['users'], 'id' ), $role );
-			$this->assertSame( 'thecolleague', $result['users'][0]['username'] );
-			$this->assertSame( 'colleague@albert.test', $result['users'][0]['email'] );
-			$this->assertSame( [ 'editor' ], $result['users'][0]['roles'] );
+				$own = ( new FindUsers() )->execute( [ 'id' => $caller ] );
+				$this->assertSame( [ $role ], $own['users'][0]['roles'], 'Their own details stay.' );
+			}
+		} finally {
+			remove_role( 'albert_lister' );
+		}
+	}
+
+	/**
+	 * A site that hides the email from REST hides it here too.
+	 *
+	 * @return void
+	 */
+	public function test_find_users_follows_the_rest_filter_on_a_user(): void {
+		$user_id = self::factory()->user->create( [ 'user_email' => 'hidden@albert.test' ] );
+		$hide    = static function ( \WP_REST_Response $response ): \WP_REST_Response {
+			$data = $response->get_data();
+			unset( $data['email'] );
+			$response->set_data( $data );
+			return $response;
+		};
+
+		add_filter( 'rest_prepare_user', $hide );
+		$result = ( new FindUsers() )->execute( [ 'id' => $user_id ] );
+		remove_filter( 'rest_prepare_user', $hide );
+
+		$this->assertSame( '', $result['users'][0]['email'] );
+		$this->assertSame( [ 'subscriber' ], $result['users'][0]['roles'] );
+	}
+
+	/**
+	 * A site administrator on a network may not create, change or delete users, and hears so.
+	 *
+	 * @return void
+	 */
+	public function test_a_site_administrator_on_a_network_may_not_manage_users(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Needs a network.' );
 		}
 
-		remove_role( 'albert_lister' );
+		$other = self::factory()->user->create();
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+
+		foreach ( [ new CreateUser(), new UpdateUser(), new DeleteUser() ] as $ability ) {
+			$this->assertWPError( $ability->check_permission(), $ability::class );
+		}
+		$this->assertWPError(
+			( new UpdateUser() )->execute(
+				[
+					'id'         => $other,
+					'first_name' => 'Changed',
+				]
+			)
+		);
+		$this->assertSame( '', get_userdata( $other )->first_name );
 	}
 
 	/**
@@ -451,8 +506,7 @@ class UsersAbilityTest extends TestCase {
 		$this->assertTrue( $result['invitation_sent'] );
 		$this->assertStringNotContainsString( 'action=rp', (string) wp_json_encode( $result ) );
 
-		// On a network, WordPress itself also mails the new user that their password changed.
-		$to_user = array_filter( $mails, static fn( $mail ) => $mail['to'] === 'invite@albert.test' && str_contains( $mail['message'], 'action=rp' ) );
+		$to_user = array_filter( $mails, static fn( $mail ) => $mail['to'] === 'invite@albert.test' );
 		$this->assertCount( 1, $to_user );
 		$this->assertStringContainsString( 'action=rp', (string) reset( $to_user )['message'] );
 	}
@@ -715,10 +769,6 @@ class UsersAbilityTest extends TestCase {
 	 * @return void
 	 */
 	public function test_delete_user_with_reassign(): void {
-		if ( is_multisite() ) {
-			$this->markTestSkipped( 'WordPress does not delete users over REST on a network.' );
-		}
-
 		$inheritor = self::create_full_administrator();
 		$victim    = self::factory()->user->create( [ 'role' => 'author' ] );
 		$post_id   = self::factory()->post->create( [ 'post_author' => $victim ] );
@@ -729,6 +779,12 @@ class UsersAbilityTest extends TestCase {
 				'reassign' => $inheritor,
 			]
 		);
+
+		if ( is_multisite() ) {
+			$this->assertWPError( $result, 'WordPress does not delete users over REST on a network.' );
+			$this->assertNotFalse( get_userdata( $victim ) );
+			return;
+		}
 
 		$this->assertIsArray( $result );
 		$this->assertTrue( $result['deleted'] );

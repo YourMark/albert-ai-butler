@@ -238,9 +238,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # On a network an administrator may do less than on a single site, such
-        # as editing users or saving unfiltered HTML. The same suite, so a
-        # change that only works on a single site shows up here.
+        # The same suite on a network, where WordPress follows other rules for
+        # usernames, plugins and REST. Most tests act as a network administrator,
+        # so what a site administrator may not do needs a test of its own.
         include:
           - wordpress: 'latest'
             woocommerce: 'latest'
