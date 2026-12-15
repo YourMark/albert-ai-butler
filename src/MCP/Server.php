@@ -587,21 +587,33 @@ class Server implements Hookable {
 	/**
 	 * Get the base URL for OAuth endpoints.
 	 *
-	 * Consults the `albert/mcp/external_url` filter. Returns `home_url()` when
-	 * the filter is empty or returns a value that fails
-	 * {@see wp_http_validate_url()}.
+	 * The `albert/mcp/external_url` filter when it returns a valid URL, otherwise
+	 * the address {@see rest_url()} is built on, as {@see self::get_endpoint_url()}
+	 * uses. Not a bare `home_url()`: WPML adds a language folder and a trailing
+	 * slash there, so the metadata would name another resource than the endpoint.
 	 *
-	 * @return string The base URL.
+	 * @return string The base URL, without a trailing slash.
 	 * @since 1.0.0
+	 * @since 1.7.0 Built on rest_url() instead of home_url(), without a trailing slash.
 	 */
 	public static function get_base_url(): string {
+		global $wp_rewrite;
+
 		$state = self::get_external_url_state();
 
 		if ( $state['state'] === 'active' ) {
 			return $state['value'];
 		}
 
-		return home_url();
+		$pattern = '#^([^?\#]+?)(?:/index\.php)?/' . preg_quote( rest_get_url_prefix(), '#' ) . '/?(?:[?\#].*)?$#';
+
+		// rest_url() is fatal before $wp_rewrite exists, and under plain permalinks it
+		// has no path to take the base from.
+		$base = $wp_rewrite instanceof \WP_Rewrite && preg_match( $pattern, rest_url(), $matches ) === 1
+			? $matches[1]
+			: home_url();
+
+		return rtrim( $base, '/' );
 	}
 
 	/**

@@ -15,6 +15,7 @@ namespace Albert\Tests\Unit\OAuth;
 
 require_once dirname( __DIR__ ) . '/stubs/wordpress.php';
 
+use Albert\MCP\Server;
 use Albert\OAuth\Endpoints\OAuthController;
 use Albert\OAuth\Endpoints\OAuthDiscovery;
 use Albert\OAuth\Jwks;
@@ -45,7 +46,7 @@ class ServerMetadataTest extends TestCase {
 	 * @return void
 	 */
 	protected function tearDown(): void {
-		unset( $GLOBALS['wp_rewrite'] );
+		unset( $GLOBALS['wp_rewrite'], $GLOBALS['albert_test_home_url'], $GLOBALS['albert_test_rest_home'] );
 
 		parent::tearDown();
 	}
@@ -278,6 +279,81 @@ class ServerMetadataTest extends TestCase {
 		$this->assertSame( $base . 'wp-json/albert/v1/oauth/token', $metadata['token_endpoint'] );
 		$this->assertSame( $base . 'wp-json/albert/v1/oauth/register', $metadata['registration_endpoint'] );
 		$this->assertSame( $base . 'wp-json/albert/v1/mcp', ServerMetadata::protected_resource()['resource'] );
+	}
+
+	/**
+	 * The metadata follows the connector URL, not a language folder in `home_url()`.
+	 *
+	 * @return void
+	 */
+	public function test_language_folder_in_home_url_stays_out_of_the_metadata(): void {
+		$this->use_permalinks( '/%postname%/' );
+		$GLOBALS['albert_test_home_url']  = 'https://example.test/pt/';
+		$GLOBALS['albert_test_rest_home'] = 'https://example.test';
+
+		$metadata = ServerMetadata::authorization_server();
+
+		$this->assertSame( Server::get_endpoint_url(), ServerMetadata::protected_resource()['resource'] );
+		$this->assertSame( 'https://example.test/wp-json/albert/v1/oauth', $metadata['issuer'] );
+		$this->assertSame( 'https://example.test/oauth/authorize', $metadata['authorization_endpoint'] );
+	}
+
+	/**
+	 * A site that uses its language folder for REST URLs too keeps that address.
+	 *
+	 * @return void
+	 */
+	public function test_language_folder_in_rest_urls_is_kept(): void {
+		$this->use_permalinks( '/%postname%/' );
+		$GLOBALS['albert_test_home_url'] = 'https://example.test/nl/';
+
+		$this->assertSame( 'https://example.test/nl/wp-json/albert/v1/mcp', ServerMetadata::protected_resource()['resource'] );
+		$this->assertSame( Server::get_endpoint_url(), ServerMetadata::protected_resource()['resource'] );
+	}
+
+	/**
+	 * A language folder and index permalinks together: `index.php` appears once, the folder not at all.
+	 *
+	 * @return void
+	 */
+	public function test_language_folder_with_index_permalinks(): void {
+		$this->use_permalinks( '/index.php/%postname%/' );
+		$GLOBALS['albert_test_home_url']  = 'https://example.test/pt/';
+		$GLOBALS['albert_test_rest_home'] = 'https://example.test';
+
+		$metadata = ServerMetadata::authorization_server();
+
+		$this->assertSame( 'https://example.test/index.php/wp-json/albert/v1/oauth', $metadata['issuer'] );
+		$this->assertSame( 'https://example.test/index.php/oauth/authorize', $metadata['authorization_endpoint'] );
+		$this->assertSame( Server::get_endpoint_url(), ServerMetadata::protected_resource()['resource'] );
+	}
+
+	/**
+	 * A plugin that gives only REST URLs another domain gets the metadata on that domain.
+	 *
+	 * @return void
+	 */
+	public function test_metadata_follows_rest_urls_to_another_domain(): void {
+		$this->use_permalinks( '/%postname%/' );
+		$GLOBALS['albert_test_rest_home'] = 'https://example.nl';
+
+		$metadata = ServerMetadata::authorization_server();
+
+		$this->assertSame( 'https://example.nl/wp-json/albert/v1/oauth', $metadata['issuer'] );
+		$this->assertSame( 'https://example.nl/oauth/authorize', $metadata['authorization_endpoint'] );
+		$this->assertSame( Server::get_endpoint_url(), ServerMetadata::protected_resource()['resource'] );
+	}
+
+	/**
+	 * Before WordPress sets up its rewrite rules the base is `home_url()`, without a trailing slash.
+	 *
+	 * @return void
+	 */
+	public function test_without_rewrite_rules_the_base_is_home_url(): void {
+		$GLOBALS['albert_test_home_url']  = 'https://example.test/pt/';
+		$GLOBALS['albert_test_rest_home'] = 'https://example.nl';
+
+		$this->assertSame( 'https://example.test/pt', Server::get_base_url() );
 	}
 
 	/**

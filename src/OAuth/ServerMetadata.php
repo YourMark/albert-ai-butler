@@ -132,8 +132,8 @@ class ServerMetadata {
 	/**
 	 * The base URL for OAuth endpoints.
 	 *
-	 * The external URL override when one is set and valid, otherwise `home_url()`.
-	 * Delegates so the override filter is read, cached and diagnosed in one place.
+	 * The external URL override when one is set and valid, otherwise the address
+	 * `rest_url()` is built on. Delegates so the override filter is read, cached and diagnosed in one place.
 	 *
 	 * @return string The base URL.
 	 * @since 1.4.0
@@ -145,8 +145,8 @@ class ServerMetadata {
 	/**
 	 * A REST URL built on the current base URL.
 	 *
-	 * Deliberately not `rest_url()`: that resolves against `home_url()` and
-	 * would ignore the external URL an MCP client was told to use.
+	 * Deliberately not WordPress's `rest_url()`: that would ignore the
+	 * external URL an MCP client was told to use.
 	 *
 	 * @param string $path The REST route path.
 	 *
