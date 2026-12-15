@@ -11,6 +11,7 @@ namespace Albert\MCP\Skills;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Context\SiteContext;
 use Albert\Context\SkillIndex;
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\Core\Plugin;
@@ -229,14 +230,14 @@ class NativeSkills implements Hookable {
 	/**
 	 * Whether native skills are on for this request.
 	 *
-	 * Needs `edit_posts`, as `albert/get-skill` does, so a user who may not
+	 * Only for who works on the site, as `albert/get-skill`, so a user who may not
 	 * read skills one way cannot read them this way.
 	 *
 	 * @return bool
 	 * @since 1.7.0
 	 */
 	private static function enabled(): bool {
-		if ( ! current_user_can( 'edit_posts' ) ) {
+		if ( ! SiteContext::for_editors() ) {
 			return false;
 		}
 

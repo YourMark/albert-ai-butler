@@ -68,7 +68,7 @@ class CoreExtensionsTest extends TestCase {
 
 		$this->register_core();
 		AbilitiesState::set_enabled( 'core/content-query', true );
-		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		wp_set_current_user( self::create_full_administrator() );
 		update_option( 'albert_privacy_mode', 'off' );
 	}
 
@@ -579,6 +579,8 @@ class CoreExtensionsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_users_refuse_a_listing_when_another_query_took_the_search(): void {
+		// A network administrator skips the filter this test uses.
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
 		$busy  = false;
 		$query = static function ( array $caps ) use ( &$busy ): array {
 			if ( ! $busy ) {
@@ -625,6 +627,8 @@ class CoreExtensionsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_a_capability_callbacks_user_query_does_not_take_the_search(): void {
+		// A network administrator skips the filter this test uses.
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
 		$everyone = count( get_users( [ 'fields' => 'ID' ] ) );
 		$seen     = [];
 		$busy     = false;

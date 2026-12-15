@@ -2325,8 +2325,13 @@ class Connections implements Hookable {
 	 *
 	 * @return bool
 	 * @since 1.6.0
+	 * @since 1.7.0 On a network, only someone on this site, or a network administrator.
 	 */
 	public static function can_be_allowed( \WP_User $user ): bool {
+		if ( is_multisite() && ! is_user_member_of_blog( $user->ID ) && ! is_super_admin( $user->ID ) ) {
+			return false;
+		}
+
 		$capability = self::allowed_user_capability();
 
 		return $capability === '' || user_can( $user, $capability );

@@ -64,6 +64,8 @@ class TargetResolver {
 				return $this->describe_user( $id );
 			case 'term':
 				return $this->describe_term( $id );
+			case 'order':
+				return $this->describe_order( $id );
 			default:
 				return null;
 		}
@@ -111,15 +113,19 @@ class TargetResolver {
 	}
 
 	/**
-	 * The object family an ability operates on, from its id suffix.
+	 * The object family an ability operates on, from its name.
 	 *
 	 * @param string $ability_name The ability id.
 	 *
-	 * @return string One of post|user|term|'' (unknown).
+	 * @return string One of post|user|term|order|'' (unknown).
 	 * @since 1.5.0
 	 */
 	private function family( string $ability_name ): string {
 		$name = strtolower( $ability_name );
+
+		if ( str_starts_with( $name, 'woocommerce/order-' ) ) {
+			return 'order';
+		}
 
 		if ( str_contains( $name, 'post' ) || str_contains( $name, 'page' ) || str_contains( $name, 'media' ) || str_contains( $name, 'featured-image' ) ) {
 			return 'post';
@@ -206,6 +212,31 @@ class TargetResolver {
 			'id'          => $id,
 			'label'       => (string) $term->name,
 			'status'      => '',
+			'modified_at' => null,
+		];
+	}
+
+	/**
+	 * Describe a WooCommerce order target, without the customer's name.
+	 *
+	 * @param int $id Order id.
+	 *
+	 * @return array{type: string, id: int, label: string, status: string, modified_at: string|null}|null
+	 * @since 1.7.0
+	 */
+	private function describe_order( int $id ): ?array {
+		$order = function_exists( 'wc_get_order' ) ? wc_get_order( $id ) : null;
+
+		if ( ! $order instanceof \WC_Order ) {
+			return null;
+		}
+
+		return [
+			'type'        => 'order',
+			'id'          => $id,
+			/* translators: %s: order number. */
+			'label'       => sprintf( __( 'Order #%s', 'albert-ai-butler' ), $order->get_order_number() ),
+			'status'      => wc_get_order_status_name( $order->get_status() ),
 			'modified_at' => null,
 		];
 	}

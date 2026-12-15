@@ -124,7 +124,10 @@ class FindUsers extends BaseAbility {
 						'type'       => 'object',
 						'properties' => [
 							'id'          => [ 'type' => 'integer' ],
-							'username'    => [ 'type' => 'string' ],
+							'username'    => [
+								'type'        => 'string',
+								'description' => 'The login for people you may edit, otherwise their public slug, with an empty email and no roles.',
+							],
 							'name'        => [ 'type' => 'string' ],
 							'email'       => [ 'type' => 'string' ],
 							'roles'       => [
@@ -182,11 +185,6 @@ class FindUsers extends BaseAbility {
 			$request->set_param( 'include', [ (int) $args['id'] ] );
 		}
 
-		// Email, roles and the login are only in the edit context, which core allows with list_users.
-		if ( current_user_can( 'list_users' ) ) {
-			$request->set_param( 'context', 'edit' );
-		}
-
 		// Set pagination parameters.
 		$request->set_param( 'page', absint( $args['page'] ?? 1 ) );
 		$request->set_param( 'per_page', absint( $args['per_page'] ?? 10 ) );
@@ -240,15 +238,19 @@ class FindUsers extends BaseAbility {
 			);
 		}
 
+		$details = self::editable_details( array_map( 'intval', array_column( (array) $data, 'id' ) ) );
+
 		// Format users data.
 		$users = [];
 		foreach ( $data as $user_data ) {
+			$detail = $details[ $user_data['id'] ] ?? [];
+
 			$users[] = [
 				'id'          => $user_data['id'],
-				'username'    => $user_data['username'] ?? $user_data['slug'] ?? '',
+				'username'    => $detail['username'] ?? $user_data['slug'] ?? '',
 				'name'        => $user_data['name'] ?? '',
-				'email'       => $user_data['email'] ?? '',
-				'roles'       => $user_data['roles'] ?? [],
+				'email'       => $detail['email'] ?? '',
+				'roles'       => $detail['roles'] ?? [],
 				'url'         => $user_data['url'] ?? '',
 				'description' => $user_data['description'] ?? '',
 			];
@@ -270,5 +272,31 @@ class FindUsers extends BaseAbility {
 		}
 
 		return $output;
+	}
+
+	/**
+	 * The login, email and roles of the listed users this caller may edit.
+	 *
+	 * A second request: these are only in REST's edit context, which leaves out
+	 * everyone the caller may not edit, such as administrators for a shop manager.
+	 *
+	 * @param list<int> $user_ids The listed users.
+	 *
+	 * @return array<int, array<string, mixed>> REST's user data by ID.
+	 * @since 1.7.0
+	 */
+	private static function editable_details( array $user_ids ): array {
+		if ( $user_ids === [] || ! current_user_can( 'list_users' ) ) {
+			return [];
+		}
+
+		$request = new WP_REST_Request( 'GET', '/wp/v2/users' );
+		$request->set_param( 'context', 'edit' );
+		$request->set_param( 'include', $user_ids );
+		$request->set_param( 'per_page', count( $user_ids ) );
+
+		$response = rest_do_request( $request );
+
+		return $response->is_error() ? [] : array_column( (array) rest_get_server()->response_to_data( $response, false ), null, 'id' );
 	}
 }

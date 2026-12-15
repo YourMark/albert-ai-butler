@@ -12,6 +12,7 @@
 
 namespace Albert\Abilities\WordPress\Skills;
 
+use Albert\Context\SiteContext;
 use Albert\Abstracts\BaseAbility;
 use Albert\Core\Annotations;
 use Albert\MCP\Skills\AbilitySkills;
@@ -33,7 +34,7 @@ defined( 'ABSPATH' ) || exit;
  * use. Prompt registration stays alongside it for clients that do expose
  * prompts.
  *
- * Read-only, and gated on `edit_posts`: a skill is written guidance about how to
+ * Read-only, and only for who works on the site ({@see SiteContext::for_editors()}): a skill is written guidance about how to
  * work on this site, so the people who may read it are the people who may work
  * on it.
  *
@@ -121,7 +122,7 @@ class GetSkill extends BaseAbility {
 	 * @since 1.4.0
 	 */
 	public function check_permission(): bool|WP_Error {
-		return $this->require_capability( 'edit_posts' );
+		return SiteContext::for_editors() ? true : $this->require_capability( 'edit_posts' );
 	}
 
 	/**

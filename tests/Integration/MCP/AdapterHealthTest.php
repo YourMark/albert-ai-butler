@@ -241,7 +241,7 @@ class AdapterHealthTest extends TestCase {
 		$health->render_notice();
 		$this->assertSame( '', ob_get_clean() );
 
-		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		wp_set_current_user( self::create_full_administrator() );
 		ob_start();
 		$health->render_notice();
 		$notice = (string) ob_get_clean();
