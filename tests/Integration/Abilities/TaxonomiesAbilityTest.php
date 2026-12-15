@@ -1053,6 +1053,53 @@ class TaxonomiesAbilityTest extends TestCase {
 	}
 
 	/**
+	 * The filter comes back at its own priority when a save breaks off halfway.
+	 *
+	 * @return void
+	 */
+	public function test_the_filter_is_back_after_an_exception(): void {
+		remove_filter( 'pre_term_description', 'wp_filter_kses' );
+		add_filter( 'pre_term_description', 'wp_filter_kses', 0 );
+		$fail = static function (): void {
+			throw new \RuntimeException( 'Broken plugin.' );
+		};
+		add_action( 'created_category', $fail );
+
+		try {
+			( new CreateTerm() )->execute(
+				[
+					'name'        => 'Broken',
+					'description' => '<p>Text</p>',
+				]
+			);
+			$this->fail( 'Expected the exception.' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertSame( 0, has_filter( 'pre_term_description', 'wp_filter_kses' ) );
+		} finally {
+			remove_action( 'created_category', $fail );
+		}
+
+		$term = wp_insert_term( 'After', 'category', [ 'description' => '<p>After</p>' ] );
+		$this->assertSame( 'After', get_term( $term['term_id'] )->description );
+	}
+
+	/**
+	 * An open tag is closed, so it cannot swallow the page the description is on.
+	 *
+	 * @return void
+	 */
+	public function test_open_tags_are_closed(): void {
+		$result = ( new CreateTerm() )->execute(
+			[
+				'name'        => 'Open',
+				'description' => '<div><p>Text</p><textarea>Rest',
+			]
+		);
+
+		$this->assertSame( '<div><p>Text</p><textarea>Rest</textarea></div>', get_term( $result['id'] )->description );
+	}
+
+	/**
 	 * A term another plugin saves during Albert's save is filtered by WordPress as always.
 	 *
 	 * @return void

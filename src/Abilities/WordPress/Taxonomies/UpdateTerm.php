@@ -192,7 +192,7 @@ class UpdateTerm extends BaseAbility {
 			$description = self::clean_description( $args['description'] );
 			$request->set_param( 'description', $description );
 		} else {
-			$stored      = get_term( $term_id );
+			$stored      = get_term( $term_id, $taxonomy );
 			$description = $stored instanceof \WP_Term ? $stored->description : '';
 		}
 

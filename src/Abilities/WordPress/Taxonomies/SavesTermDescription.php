@@ -31,7 +31,8 @@ trait SavesTermDescription {
 	 *
 	 * For everyone, whatever their role: not even a user with `unfiltered_html`
 	 * saves a script this way, and neither does a site that took core's own
-	 * filter on term descriptions away.
+	 * filter on term descriptions away. Open tags are closed, so none can swallow
+	 * the rest of the page it is shown on.
 	 *
 	 * @param mixed $description The description as sent.
 	 *
@@ -39,14 +40,15 @@ trait SavesTermDescription {
 	 * @since 1.7.0
 	 */
 	private static function clean_description( mixed $description ): string {
-		return is_string( $description ) ? wp_kses_post( wp_check_invalid_utf8( $description ) ) : '';
+		return is_string( $description ) ? wp_kses_post( force_balance_tags( wp_check_invalid_utf8( $description ) ) ) : '';
 	}
 
 	/**
-	 * Save a term, letting exactly one description past core's filter.
+	 * Save a term, letting exactly one text past core's filter.
 	 *
 	 * The filter is never off: any other description saved meanwhile, such as
-	 * another plugin's on `created_term`, is still filtered by core's rules.
+	 * another plugin's on `created_term`, is still filtered by core's rules. So is
+	 * this one when another filter changed it first: no match means core's rules.
 	 *
 	 * @param WP_REST_Request $request The create or update request.
 	 * @param string          $allowed A cleaned description, or the term's stored one when it does not change.
