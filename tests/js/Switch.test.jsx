@@ -584,6 +584,69 @@ test( 'what did not carry over is named, and Undo stays', async () => {
 	expect( container.textContent ).not.toContain( 'did not carry over' );
 } );
 
+test( 'switching from the panel also leaves focus on what did not carry over', async () => {
+	await load();
+	switchToReplacement.mockResolvedValue(
+		switched( [ row( 'core/users-query', 'Query Users' ) ], {
+			notCarried: [ 'Copy the rules of Find Users to Query Users' ],
+		} )
+	);
+	fetchSwitchOffer.mockResolvedValue( offer() );
+	await act( async () =>
+		container
+			.querySelector(
+				'[data-item-id="albert/find-users"] .albert-data-views__title-button'
+			)
+			.click()
+	);
+	const inPanel = [ ...document.querySelectorAll( 'button' ) ].find(
+		( element ) =>
+			/^Switch/.test( element.textContent ) &&
+			! element.closest( '.albert-row-actions' )
+	);
+	await act( async () => inPanel.click() );
+	await act( async () => button( 'Switch', dialog() ).click() );
+	await frame();
+	await frame();
+
+	expect( document.activeElement.textContent ).toContain(
+		'did not carry over'
+	);
+} );
+
+test( 'under an environment policy a switch reloads what the policy says', async () => {
+	await load();
+	const served = {
+		abilities: abilities(),
+		categories: [],
+		sources: [],
+		roles: [],
+		policy: {
+			environment: 'staging',
+			policy: 'all',
+			source: 'filter',
+			missesRules: [ 'Query Users' ],
+		},
+	};
+	act( () => root.unmount() );
+	root = createRoot( container );
+	fetchAbilities.mockResolvedValue( served );
+	await act( async () => root.render( <AbilitiesApp /> ) );
+	expect( container.textContent ).toContain( 'follows its toggle too' );
+
+	fetchAbilities.mockResolvedValue( {
+		...served,
+		policy: { ...served.policy, missesRules: [] },
+	} );
+	switchToReplacement.mockResolvedValue(
+		switched( [ row( 'core/users-query', 'Query Users' ) ] )
+	);
+	await openDialog();
+	await act( async () => button( 'Switch', dialog() ).click() );
+
+	expect( container.textContent ).not.toContain( 'follows its toggle too' );
+} );
+
 test( 'a switch whose offer fails to load leaves focus on the reason', async () => {
 	await load();
 	fetchSwitchOffer.mockRejectedValueOnce( new Error( 'No offer.' ) );

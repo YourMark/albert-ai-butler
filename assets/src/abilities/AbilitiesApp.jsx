@@ -224,6 +224,8 @@ export default function AbilitiesApp() {
 
 	// Move focus to the error banner when one appears so it isn't missed.
 	const errorRef = useRef( null );
+	// Whether the panel, closed by a switch, leaves focus to the banner instead of its row.
+	const panelClosesToBanner = useRef( false );
 	useEffect( () => {
 		if ( error ) {
 			errorRef.current?.focus();
@@ -792,7 +794,17 @@ export default function AbilitiesApp() {
 						)
 					);
 					closeSwitch();
+					panelClosesToBanner.current =
+						!! openId && notCarried.length > 0;
 					setPanelCloseRequest( ( count ) => count + 1 );
+					if ( policy ) {
+						// Copied rules change what the policy switches on.
+						fetchAbilities()
+							.then( ( payload ) =>
+								setPolicy( payload.policy || null )
+							)
+							.catch( () => {} );
+					}
 					const revert = () => {
 						// What did not carry over no longer matters.
 						setError( null );
@@ -912,7 +924,15 @@ export default function AbilitiesApp() {
 				} )
 				.finally( () => setIsSwitching( false ) );
 		},
-		[ switchFrom, switchOffer, releaseFromView, failed, closeSwitch ]
+		[
+			switchFrom,
+			switchOffer,
+			openId,
+			policy,
+			releaseFromView,
+			failed,
+			closeSwitch,
+		]
 	);
 
 	const actions = useMemo(
@@ -1107,7 +1127,12 @@ export default function AbilitiesApp() {
 
 	const onCloseFlyIn = useCallback( () => {
 		setOpenId( null );
-		focusItem( openId );
+		if ( ! panelClosesToBanner.current ) {
+			focusItem( openId );
+			return;
+		}
+		panelClosesToBanner.current = false;
+		window.requestAnimationFrame( () => errorRef.current?.focus() );
 	}, [ openId ] );
 
 	const hasUndeclared = useMemo(
