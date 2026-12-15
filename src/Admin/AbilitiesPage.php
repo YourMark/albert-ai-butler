@@ -18,6 +18,7 @@ namespace Albert\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Admin\Dashboard\AddonState;
 use Albert\Admin\Dashboard\Icons;
 use Albert\Core\AbilitiesState;
 
@@ -107,13 +108,27 @@ class AbilitiesPage extends AbstractReactPage {
 	}
 
 	/**
-	 * The review bar's warning triangle, the one the notification center draws.
+	 * The review bar's warning triangle, and Premium's state for the permissions section.
+	 *
+	 * The permissions section only reaches Free when Premium's editor did not
+	 * load: Premium is absent, switched off on this site, or its script is
+	 * missing. Each needs different words, and only the first is an offer.
 	 *
 	 * @return array<string, mixed>
 	 * @since 1.7.0
 	 */
 	protected function script_config(): array {
-		return [ 'warningIcon' => Icons::get( 'attention' ) ];
+		return [
+			'warningIcon' => Icons::get( 'attention' ),
+			'premium'     => [
+				'state'       => AddonState::of(
+					'AlbertPremium\\AlbertPremiumService',
+					'albert-premium-service/albert-premium-service.php'
+				),
+				'activateUrl' => AddonState::can_activate() ? AddonState::activation_url( 'Albert Premium Service' ) : '',
+				'multisite'   => is_multisite(),
+			],
+		];
 	}
 
 	/**

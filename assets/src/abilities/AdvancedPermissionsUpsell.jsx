@@ -6,7 +6,9 @@
  * cannot read an ability's own permission check, so it says nothing about it.
  *
  * When Premium is active it replaces this whole section via the
- * `albert.abilities.permissions_section` filter.
+ * `albert.abilities.permissions_section` filter. So this section shows with
+ * Premium installed only when it is switched off on this site, or when its
+ * editor did not load; both get told what to do instead of an offer.
  *
  * The locked preview is decorative (aria-hidden); the pitch and CTA carry the
  * accessible content.
@@ -17,27 +19,91 @@ import { __ } from '@wordpress/i18n';
 const UPGRADE_URL =
 	'https://albertwp.com/add-ons/premium-service/?utm_source=plugin&utm_medium=abilities-flyin&utm_campaign=advanced-permissions';
 
-export default function AdvancedPermissionsUpsell() {
+/**
+ * Premium is installed, but its editor is not here: what to do about it.
+ *
+ * @param {Object}  props             Props.
+ * @param {Element} props.toggle      The locked "Advanced permissions" switch.
+ * @param {string}  props.state       `active` when its script is missing, `inactive` when switched off.
+ * @param {string}  props.activateUrl The Plugins screen, or empty when the user may not activate plugins.
+ * @param {boolean} props.multisite   Whether the site is part of a network.
+ * @return {Element} The section.
+ */
+function PremiumNotRunning( { toggle, state, activateUrl, multisite } ) {
+	let message;
+
+	if ( state === 'active' ) {
+		message = __(
+			'Albert Premium Service is active, but its permissions editor did not load. Reinstall Albert Premium Service to fix it. Rules you saved earlier still apply.',
+			'albert-ai-butler'
+		);
+	} else if ( activateUrl ) {
+		message = __(
+			'Albert Premium Service is installed but switched off on this site. Switch it on to set advanced permissions.',
+			'albert-ai-butler'
+		);
+	} else if ( multisite ) {
+		message = __(
+			'Albert Premium Service is installed but switched off on this site. Ask your network administrator to switch it on.',
+			'albert-ai-butler'
+		);
+	} else {
+		message = __(
+			'Albert Premium Service is installed but switched off. Ask an administrator to switch it on.',
+			'albert-ai-butler'
+		);
+	}
+
 	return (
 		<div className="albert-perms-upsell albert-perms-panel">
-			<ToggleControl
-				__nextHasNoMarginBottom
-				label={
-					<span className="albert-perms-upsell__custom-label">
-						{ __( 'Advanced permissions', 'albert-ai-butler' ) }
-						<span
-							className="dashicons dashicons-lock"
-							aria-hidden="true"
-						/>
-						<span className="screen-reader-text">
-							{ __( '(Premium)', 'albert-ai-butler' ) }
-						</span>
+			{ toggle }
+			<p className="albert-perms-upsell__status">{ message }</p>
+			{ state === 'inactive' && activateUrl && (
+				<Button variant="secondary" href={ activateUrl }>
+					{ __( 'Switch it on', 'albert-ai-butler' ) }
+				</Button>
+			) }
+		</div>
+	);
+}
+
+export default function AdvancedPermissionsUpsell() {
+	const premium = window.albertAbilities?.premium ?? {};
+	const toggle = (
+		<ToggleControl
+			__nextHasNoMarginBottom
+			label={
+				<span className="albert-perms-upsell__custom-label">
+					{ __( 'Advanced permissions', 'albert-ai-butler' ) }
+					<span
+						className="dashicons dashicons-lock"
+						aria-hidden="true"
+					/>
+					<span className="screen-reader-text">
+						{ __( '(Premium)', 'albert-ai-butler' ) }
 					</span>
-				}
-				checked={ false }
-				disabled
-				onChange={ () => {} }
+				</span>
+			}
+			checked={ false }
+			disabled
+			onChange={ () => {} }
+		/>
+	);
+
+	if ( premium.state === 'active' || premium.state === 'inactive' ) {
+		return (
+			<PremiumNotRunning
+				toggle={ toggle }
+				state={ premium.state }
+				activateUrl={ premium.activateUrl }
+				multisite={ premium.multisite }
 			/>
+		);
+	}
+
+	return (
+		<div className="albert-perms-upsell albert-perms-panel">
+			{ toggle }
 
 			<div className="albert-perms-upsell__custom">
 				<ul className="albert-perms-upsell__benefits">

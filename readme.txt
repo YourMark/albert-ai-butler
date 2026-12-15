@@ -319,6 +319,8 @@ Your assistant learns how you work: write your own skills, let it look at an ima
 * View Post and View Page gave the blocks of a window past the first block the wrong addresses, so editing one by its address could change another block. Addresses now count from the start of the post.
 * On a phone, Albert's tabs no longer sit under the WordPress admin bar, so every tab can be tapped.
 
+* With Albert Premium Service installed but switched off, an ability's Permissions section offers to switch it on, or says to ask the network administrator, instead of selling Premium. If Premium's editor did not load, it says to reinstall Premium. Switch it on links only show to people who may switch plugins on.
+
 **Security**
 
 * Personal details only show to people who may edit that person: the login, email, first and last name, role and registration date in View User and Find Users, and the address and phone number too in View Customer and Find Customers on a WooCommerce store. Before, the assistant of a shop manager, or of a site administrator on a network, could look up an administrator. The display name, which your site shows under what someone writes, stays. Your own details still show, and so do buyers who do not work on the site.
