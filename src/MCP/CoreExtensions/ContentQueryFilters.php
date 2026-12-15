@@ -58,6 +58,14 @@ final class ContentQueryFilters extends BaseCoreAbilityExtension {
 	private bool $applied = false;
 
 	/**
+	 * The extra input of the last call.
+	 *
+	 * @since 1.7.0
+	 * @var list<string>
+	 */
+	private array $asked = [];
+
+	/**
 	 * {@inheritDoc}
 	 *
 	 * @since 1.7.0
@@ -119,9 +127,19 @@ final class ContentQueryFilters extends BaseCoreAbilityExtension {
 	 * @since 1.7.0
 	 */
 	public function description( array $properties ): string {
-		$names = array_map( static fn( string $name ): string => in_array( $name, [ 'search', 'terms' ], true ) ? 'where.' . $name : $name, $properties );
+		return sprintf( 'Through this connection it also takes %s.', implode( ', ', self::paths( $properties ) ) );
+	}
 
-		return sprintf( 'Through this connection it also takes %s.', implode( ', ', $names ) );
+	/**
+	 * Extra input properties as the assistant writes them, such as `where.search`.
+	 *
+	 * @param list<string> $properties The properties.
+	 *
+	 * @return list<string>
+	 * @since 1.7.0
+	 */
+	private static function paths( array $properties ): array {
+		return array_map( static fn( string $name ): string => in_array( $name, [ 'search', 'terms' ], true ) ? 'where.' . $name : $name, $properties );
 	}
 
 	/**
@@ -205,6 +223,7 @@ final class ContentQueryFilters extends BaseCoreAbilityExtension {
 		$limit = $search !== '' || $tax_query !== [] ? self::visibility_clause( $type ) : '';
 		$ours  = [];
 
+		$this->asked   = array_keys( $extra );
 		$this->applied = false;
 		$applied       = &$this->applied;
 
@@ -289,7 +308,7 @@ final class ContentQueryFilters extends BaseCoreAbilityExtension {
 
 		return new WP_Error(
 			'content_filter_not_applied',
-			'Another plugin on this site changed the query, so where.search, where.terms, orderby and order could not be applied. Nothing is returned, because the list would be unfiltered.',
+			sprintf( 'Another plugin on this site changed the query, so %s could not be applied. Nothing is returned, because the list would not be the one asked for.', implode( ', ', self::paths( $this->asked ) ) ),
 			[ 'status' => 500 ]
 		);
 	}

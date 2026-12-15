@@ -105,6 +105,8 @@ class Extensions implements Hookable {
 		add_filter( 'mcp_adapter_pre_tool_call', [ $this, 'take_extra_input' ], PHP_INT_MAX, 4 );
 		// Last, so a hook before it that runs a query of its own never meets the shaping.
 		add_action( 'wp_before_execute_ability', [ $this, 'start' ], PHP_INT_MAX, 1 );
+		// First, on core's own result, so the log records a refusal as the failure it is.
+		add_filter( 'wp_ability_execute_result', [ $this, 'verify' ], PHP_INT_MIN, 2 );
 		add_filter( 'mcp_adapter_tool_call_result', [ $this, 'finish' ], 5, 5 );
 	}
 
@@ -324,6 +326,30 @@ class Extensions implements Hookable {
 	}
 
 	/**
+	 * Refuse core's result when an extension could not shape the query behind it.
+	 *
+	 * @param mixed  $result       What core's callback returned.
+	 * @param string $ability_name The ability that ran.
+	 *
+	 * @return mixed The result, or the extension's WP_Error.
+	 * @since 1.7.0
+	 */
+	public function verify( mixed $result, string $ability_name = '' ): mixed {
+		if ( ! is_array( $result ) || $this->call === null || $this->call['stops'] === null || $this->call['ability'] !== $ability_name ) {
+			return $result;
+		}
+
+		foreach ( $this->call['parts'] as $part ) {
+			$refusal = $part['extension']->verify( $result );
+			if ( $refusal !== null ) {
+				return $refusal;
+			}
+		}
+
+		return $result;
+	}
+
+	/**
 	 * Stop the extension and add its output to a successful result.
 	 *
 	 * @param mixed  $result    The meta-tool result.
@@ -353,13 +379,6 @@ class Extensions implements Hookable {
 
 		if ( ! is_array( $result ) || ( $result['success'] ?? false ) !== true || ! is_array( $result['data'] ?? null ) ) {
 			return $result;
-		}
-
-		foreach ( $call['parts'] as $part ) {
-			$refusal = $part['extension']->verify( $result['data'] );
-			if ( $refusal !== null ) {
-				return $refusal;
-			}
 		}
 
 		// Only new keys the extension still offers: core's own output is never changed.

@@ -542,8 +542,58 @@ class CoreExtensionsTest extends TestCase {
 		$result = $this->call( 'core/content-query', $this->content_search( 'cinnamon', 'publish' ), Server::SERVER_ID );
 		remove_action( 'pre_get_posts', $widen );
 
-		$this->assertInstanceOf( WP_Error::class, $result );
-		$this->assertSame( 'content_filter_not_applied', $result->get_error_code() );
+		$this->assertFalse( $result['success'] );
+		$this->assertStringContainsString( 'so where.search could not be applied', $result['error'] );
+	}
+
+	/**
+	 * A user query another plugin reshapes refuses the search, and the call counts as failed, not as run.
+	 *
+	 * @return void
+	 */
+	public function test_users_refuse_a_listing_the_search_did_not_reach(): void {
+		$outcome = null;
+		$observe = static function ( mixed $result ) use ( &$outcome ): mixed {
+			$outcome = $result;
+			return $result;
+		};
+		$ran     = did_action( 'wp_after_execute_ability' );
+		$all     = static function ( \WP_User_Query $query ): void {
+			$query->set( 'number', -1 );
+		};
+		add_action( 'pre_get_users', $all );
+		add_filter( 'wp_ability_execute_result', $observe, PHP_INT_MAX );
+		$result = $this->call( 'core/users-query', $this->users_input( 'Jane' ), Server::SERVER_ID );
+		remove_filter( 'wp_ability_execute_result', $observe, PHP_INT_MAX );
+		remove_action( 'pre_get_users', $all );
+
+		$this->assertFalse( $result['success'] );
+		$this->assertWPError( $outcome, 'The log reads the outcome here.' );
+		$this->assertSame( 'users_filter_not_applied', $outcome->get_error_code() );
+		$this->assertSame( $ran, did_action( 'wp_after_execute_ability' ) );
+	}
+
+	/**
+	 * A counted page of users a capability callback queries takes the search; core's unfiltered list is then refused.
+	 *
+	 * @return void
+	 */
+	public function test_users_refuse_a_listing_when_another_query_took_the_search(): void {
+		$busy  = false;
+		$query = static function ( array $caps ) use ( &$busy ): array {
+			if ( ! $busy ) {
+				$busy = true;
+				new \WP_User_Query( [ 'number' => 1 ] );
+				$busy = false;
+			}
+			return $caps;
+		};
+		add_filter( 'user_has_cap', $query );
+		$result = $this->call( 'core/users-query', $this->users_input( 'Jane' ), Server::SERVER_ID );
+		remove_filter( 'user_has_cap', $query );
+
+		$this->assertFalse( $result['success'] );
+		$this->assertStringContainsString( 'where.search could not be applied', $result['error'] );
 	}
 
 	/**
@@ -582,7 +632,8 @@ class CoreExtensionsTest extends TestCase {
 			if ( ! $busy && doing_action( 'wp_before_execute_ability' ) === false ) {
 				$busy   = true;
 				$seen[] = count( get_users( [ 'fields' => 'ID' ] ) );
-				$busy   = false;
+				get_users( [ 'number' => 1 ] );
+				$busy = false;
 			}
 			return $caps;
 		};

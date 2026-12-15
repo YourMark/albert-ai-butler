@@ -38,12 +38,12 @@ final class UsersQuerySearch extends BaseCoreAbilityExtension {
 	private string $notice = '';
 
 	/**
-	 * Whether the last search reached core's listing.
+	 * The query that took the last search, if any.
 	 *
 	 * @since 1.7.0
-	 * @var bool
+	 * @var WP_User_Query|null
 	 */
-	private bool $applied = false;
+	private ?WP_User_Query $searched = null;
 
 	/**
 	 * {@inheritDoc}
@@ -124,14 +124,19 @@ final class UsersQuerySearch extends BaseCoreAbilityExtension {
 	/**
 	 * {@inheritDoc}
 	 *
-	 * Nothing found stands: core may answer without a query.
+	 * Nothing found stands: core may answer without a query. Another total than
+	 * the searched query's means that query was not core's.
 	 *
 	 * @param array<string, mixed> $result Core's result.
 	 *
 	 * @since 1.7.0
 	 */
 	public function verify( array $result ): ?WP_Error {
-		if ( $this->applied || ( ( $result['items'] ?? [] ) === [] && (int) ( $result['pagination']['total'] ?? 0 ) === 0 ) ) {
+		$total = (int) ( $result['pagination']['total'] ?? 0 );
+		if ( ( $result['items'] ?? [] ) === [] && $total === 0 ) {
+			return null;
+		}
+		if ( $this->searched !== null && (int) $this->searched->get_total() === $total ) {
 			return null;
 		}
 
@@ -173,16 +178,15 @@ final class UsersQuerySearch extends BaseCoreAbilityExtension {
 		$plan            = UserSearch::plan( $term, $may_match_email ? null : UserSearch::PUBLIC_COLUMNS, $this->ability() );
 		$this->notice    = $plan['notice'];
 
-		$this->applied = false;
-		$applied       = &$this->applied;
-		$page          = max( 1, (int) ( $input['pagination']['page'] ?? 1 ) );
+		$this->searched = null;
+		$page           = max( 1, (int) ( $input['pagination']['page'] ?? 1 ) );
 
-		// Core runs one user query, a page of a set size. Another, as in a capability callback, is not it.
-		$search = static function ( WP_User_Query $query ) use ( $plan, $page, &$search, &$applied ): void {
-			if ( (int) $query->get( 'number' ) < 1 || (int) $query->get( 'paged' ) !== $page ) {
+		// Core runs one user query, a counted page of a set size. Another, as in a capability callback, is not it; get_users() never counts.
+		$search = function ( WP_User_Query $query ) use ( $plan, $page, &$search ): void {
+			if ( (int) $query->get( 'number' ) < 1 || (int) $query->get( 'paged' ) !== $page || ! $query->get( 'count_total' ) ) {
 				return;
 			}
-			$applied = true;
+			$this->searched = $query;
 			remove_action( 'pre_get_users', $search, PHP_INT_MAX );
 			UserSearch::apply( $query, $plan );
 		};
