@@ -302,8 +302,7 @@ class FindPages extends BaseAbility {
 		foreach ( $data as $page_data ) {
 			$page = get_post( (int) $page_data['id'] );
 			// Core REST blanks protected content, but it is re-read raw here.
-			$withheld    = $page && ProtectedContent::is_withheld( $page );
-			$raw_content = $page && ! $withheld ? $page->post_content : '';
+			$raw_content = $page ? ProtectedContent::for_reader( $page ) : '';
 
 			$pages[] = array_merge(
 				[

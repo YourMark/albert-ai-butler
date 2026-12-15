@@ -11,6 +11,7 @@ namespace Albert\MCP;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Logging\ExecutionLogMarker;
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\Core\AbilitiesState;
 use WP_Error;
@@ -131,6 +132,8 @@ class DirectTools implements Hookable {
 	public static function note_invoked( string $ability_name ): void {
 		if ( in_array( $ability_name, self::ABILITIES, true ) ) {
 			self::$reported[ $ability_name ] = true;
+			// Also by the tool's own name, which is all Albert Premium 1.1.0's handler compares.
+			ExecutionLogMarker::mark( str_replace( '/', '-', $ability_name ) );
 		}
 	}
 

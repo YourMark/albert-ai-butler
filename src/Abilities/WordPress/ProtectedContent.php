@@ -39,6 +39,62 @@ final class ProtectedContent {
 	}
 
 	/**
+	 * The post's content as the current user may have it.
+	 *
+	 * The stored markup for whoever can edit this kind of content. Anyone else,
+	 * such as a customer, gets what the site would show them: the stored text can
+	 * hold what a shortcode, a block or a membership plugin keeps from a visitor.
+	 * Core's REST API gives a reader only the rendered content too.
+	 *
+	 * @param object $post The post (a WP_Post).
+	 * @phpstan-param object{ID: int, post_type: string, post_content: string, post_password?: string} $post
+	 *
+	 * @return string Empty when withheld.
+	 * @since 1.7.0
+	 */
+	public static function for_reader( object $post ): string {
+		if ( self::is_withheld( $post ) ) {
+			return '';
+		}
+
+		$type = get_post_type_object( (string) $post->post_type );
+
+		if ( ( $type && current_user_can( $type->cap->edit_posts ) ) || current_user_can( 'edit_post', (int) $post->ID ) ) {
+			return (string) $post->post_content;
+		}
+
+		return self::rendered( $post );
+	}
+
+	/**
+	 * The content through `the_content`, with the post as the global one, as on its own page.
+	 *
+	 * @param object $post The post (a WP_Post).
+	 * @phpstan-param object{ID: int, post_content: string} $post
+	 *
+	 * @return string
+	 * @since 1.7.0
+	 */
+	private static function rendered( object $post ): string {
+		$before = $GLOBALS['post'] ?? null;
+
+		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As core's REST posts controller does; put back below.
+		$GLOBALS['post'] = $post;
+		setup_postdata( $post->ID );
+
+		try {
+			/** This filter is documented in wp-includes/post-template.php */
+			return (string) apply_filters( 'the_content', $post->post_content );
+		} finally {
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Puts back what was there.
+			$GLOBALS['post'] = $before;
+			if ( $before instanceof \WP_Post ) {
+				setup_postdata( $before );
+			}
+		}
+	}
+
+	/**
 	 * Whether the post has a password, for the `protected` output field.
 	 *
 	 * @param object $post The post (a WP_Post).
