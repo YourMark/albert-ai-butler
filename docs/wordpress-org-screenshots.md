@@ -17,8 +17,9 @@ hyphenated name, and nothing ever read the dotted one. It has been deleted.
 | `screenshot-1.jpg` | Dashboard |
 | `screenshot-2.jpg` | Connections |
 | `screenshot-3.jpg` | Abilities |
-| `screenshot-4.jpg` | Context |
+| `screenshot-4.jpg` | Approvals, with a review open |
 | `screenshot-5.jpg` | Skills |
+| `screenshot-6.jpg` | Context |
 
 Captions live in `readme.txt` under `== Screenshots ==`, one line per file, in
 this order. WordPress.org pairs them by position, so adding a screenshot means
@@ -38,14 +39,16 @@ adding a caption in the same place.
 
 ## Retaking them
 
-Captured from a real site at a 1291x1145 browser window, which yields a
-1270x952 viewport, then resized to 1280x960.
+Use a headless browser with a 1280x960 viewport, so nothing needs resizing.
 
-Before shooting, make sure the admin is in **English**, debug bars such as Query
-Monitor are off, and no admin notices are covering the page. Check that no Albert
-screen is showing a warning state: if `albert/get-skill` is switched off, the
-Skills screen carries a "No assistant can read these" banner and the Dashboard
-raises an attention item, and both make a working plugin look broken.
+- **Made-up data only.** An invented company on `https://www.example.com`, with invented people on
+  `@example.com` addresses. Never a real name, email address or site. The current set shows the
+  ceramics studio Willow & Wren.
+- **A clean site.** Only Albert and the MCP Adapter plugin, admin in English, avatars off, no notices.
+- **Let Albert fill the screens.** Connect a few assistants and have them do some work, so activity and
+  approvals are real output.
+- **Nothing that looks broken.** No failed actions and nothing under Needs your attention. One blocked
+  delete is fine: it shows safe mode.
+- The Abilities screen is searched for "post", so Write and Destructive both show.
 
-Last retaken for 1.4.0, when the admin was rebuilt on the shared design system
-and the Context and Skills screens were added.
+Last retaken for 1.7.0.
