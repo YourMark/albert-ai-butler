@@ -107,6 +107,9 @@ class Server implements Hookable {
 		add_filter( 'mcp_adapter_tools_list', [ $this, 'hide_unauthorized_tools' ], 10, 2 );
 		add_filter( 'mcp_adapter_prompts_list', [ $this, 'hide_unavailable_prompts' ], 10, 2 );
 
+		// Let a call with wrong input reach the filters below on every adapter version.
+		( new InputErrors() )->register_hooks();
+
 		// Improve LLM-facing tool errors and log failures rejected before the
 		// ability runs (e.g. input-schema validation).
 		( new ToolCallObserver() )->register_hooks();
