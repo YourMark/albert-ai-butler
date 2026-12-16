@@ -100,6 +100,8 @@ class Logger implements Hookable {
 	 * @since 1.6.0
 	 */
 	public function record( string $ability_name, mixed $input, array|WP_Error $result, int $user_id, ?string $stage = null ): void {
+		$input = UnloggedInput::mask( $ability_name, $input );
+
 		try {
 			$is_error      = is_wp_error( $result );
 			$status        = $is_error ? Outcome::for_error( $result, $ability_name, $stage ) : Outcome::SUCCESS;

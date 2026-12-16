@@ -86,6 +86,7 @@ class Interceptor implements Hookable {
 	 * @param Repository          $repository      The pending-actions store.
 	 * @param TargetResolver|null $target_resolver Describes the affected object; defaults to a fresh one.
 	 * @param RiskPolicy|null     $risk            Spots a protected option in the input; defaults to a fresh one.
+	 * @since 1.5.0
 	 */
 	public function __construct(
 		private InterceptorDecision $decision,
@@ -253,12 +254,15 @@ class Interceptor implements Hookable {
 	private function awaiting_approval( PendingAction $pending ): WP_Error {
 		$url = ApprovalUrl::for_action( $pending->action_id );
 
-		$message = sprintf(
+		if ( RiskPolicy::emails_customer( $pending->ability_name, $pending->input ) ) {
 			/* translators: 1: wp-admin approval URL, 2: action reference. */
-			__( 'This action was not performed. For safety, this site holds destructive changes for a person to approve first. It is queued for approval (reference %2$s). Ask the site owner to approve or reject it in wp-admin: %1$s Retrying will not run it; it runs only once a person approves.', 'albert-ai-butler' ),
-			$url,
-			$pending->action_id
-		);
+			$template = __( 'This note was not sent yet. WooCommerce emails it to the customer, and an email cannot be unsent, so a person reads it first. Give the user this link to read the note and approve it: %1$s (reference %2$s). It is sent as soon as they approve. Until then, do not say it was sent, do not send it again and do not reach the customer another way.', 'albert-ai-butler' );
+		} else {
+			/* translators: 1: wp-admin approval URL, 2: action reference. */
+			$template = __( 'This action was not performed. For safety, this site holds destructive changes for a person to approve first. It is queued for approval (reference %2$s). Ask the site owner to approve or reject it in wp-admin: %1$s Retrying will not run it; it runs only once a person approves. Do not reach the same result another way, and leave the steps that depend on it until it is approved.', 'albert-ai-butler' );
+		}
+
+		$message = sprintf( $template, $url, $pending->action_id );
 
 		return new WP_Error(
 			Outcome::HELD_CODE,

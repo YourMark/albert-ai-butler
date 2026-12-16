@@ -54,7 +54,7 @@ class PostFields {
 			],
 			'author'         => [
 				'type'        => 'integer',
-				'description' => 'User ID of the new author. Find it with albert/find-users. The user must be able to edit this content type, and changing it to someone else needs permission to edit others\' content.',
+				'description' => 'User ID of the new author. Search users to find it. The user must be able to edit this content type, and changing it to someone else needs permission to edit others\' content.',
 			],
 			'parent'         => [
 				'type'        => 'integer',
@@ -135,6 +135,7 @@ class PostFields {
 	 *
 	 * @param mixed $value Supplied date.
 	 * @return bool
+	 * @since 1.6.0
 	 */
 	private static function is_real_date( mixed $value ): bool {
 		if ( ! is_string( $value ) ) {
@@ -155,6 +156,7 @@ class PostFields {
 	 * @param int    $user_id   Supplied user ID.
 	 * @param string $post_type Post type being written.
 	 * @return WP_Error|null
+	 * @since 1.6.0
 	 */
 	private static function author_refusal( int $user_id, string $post_type ): ?WP_Error {
 		$caps = get_post_type_object( $post_type )->cap ?? null;
@@ -183,6 +185,7 @@ class PostFields {
 	 * @param string $post_type Post type being written.
 	 * @param int    $post_id   Post being updated, 0 on create.
 	 * @return WP_Error|null
+	 * @since 1.6.0
 	 */
 	private static function parent_refusal( int $parent_id, string $post_type, int $post_id ): ?WP_Error {
 		$parent = $parent_id > 0 ? get_post( $parent_id ) : null;

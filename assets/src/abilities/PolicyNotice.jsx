@@ -5,7 +5,7 @@
  * this a switched-off toggle would look like it does nothing.
  */
 import { createInterpolateElement } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 
 const SOURCES = {
 	constant: 'ALBERT_ENVIRONMENT_ABILITIES',
@@ -34,9 +34,9 @@ function environmentLabel( environment ) {
 /**
  * The notice shown while an environment policy is in force.
  *
- * @param {Object}                                                   props
- * @param {{environment: string, policy: string, source: string}|null} props.policy
- * @param {boolean}                                                  props.hidden Hidden while the fly-in is open.
+ * @param {Object}                                                                             props
+ * @param {{environment: string, policy: string, source: string, missesRules: string[]}|null} props.policy
+ * @param {boolean}                                                                            props.hidden Hidden while the fly-in is open.
  * @return {JSX.Element|null} The notice, or nothing when the toggles decide.
  */
 export default function PolicyNotice( { policy, hidden } ) {
@@ -45,13 +45,14 @@ export default function PolicyNotice( { policy, hidden } ) {
 	}
 
 	const environment = environmentLabel( policy.environment );
+	const missesRules = policy.missesRules ?? [];
 
 	const effect =
 		policy.policy === 'all'
 			? sprintf(
 					/* translators: %s: environment type, e.g. "staging". */
 					__(
-						'This is a %s site, and its environment policy switches on every ability for assistants connected through Albert.',
+						'This is a %s site, and its environment policy switches on every ability for assistants connected through Albert, except View Image, which follows its toggle.',
 						'albert-ai-butler'
 					),
 					environment
@@ -59,7 +60,7 @@ export default function PolicyNotice( { policy, hidden } ) {
 			: sprintf(
 					/* translators: %s: environment type, e.g. "staging". */
 					__(
-						'This is a %s site, and its environment policy switches on every Read and Write ability for assistants connected through Albert. Destructive abilities, and abilities that do not say what they do, follow their toggle.',
+						'This is a %s site, and its environment policy switches on every Read and Write ability for assistants connected through Albert. Destructive abilities, abilities that do not say what they do, and View Image follow their toggle.',
 						'albert-ai-butler'
 					),
 					environment
@@ -81,6 +82,20 @@ export default function PolicyNotice( { policy, hidden } ) {
 					'albert-ai-butler'
 				) }
 			</p>
+			{ missesRules.length > 0 && (
+				<p>
+					{ sprintf(
+						/* translators: %s: ability labels, e.g. "Query Users, Query Content". */
+						_n(
+							'%s follows its toggle too: it replaces abilities that have Albert Premium rules, and those rules do not apply to it.',
+							'%s follow their toggle too: they replace abilities that have Albert Premium rules, and those rules do not apply to them.',
+							missesRules.length,
+							'albert-ai-butler'
+						),
+						missesRules.join( ', ' )
+					) }
+				</p>
+			) }
 			{ SOURCES[ policy.source ] && (
 				<p>
 					{ createInterpolateElement(

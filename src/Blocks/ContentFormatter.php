@@ -274,7 +274,8 @@ class ContentFormatter {
 		$returned     = count( $window );
 
 		$window_markup = serialize_blocks( $window );
-		$shaped        = ( new BlockReader() )->shape( $window );
+		// Paths count from the start of the post, so a block-edit ability finds the block.
+		$shaped = ( new BlockReader() )->shape( $window, $offset );
 
 		$out = self::representations( $requested, $window_markup, $shaped );
 

@@ -46,12 +46,21 @@ defined( 'ABSPATH' ) || exit;
  *     manual: AlbertGuideManual|null,
  *     more: array<int, AlbertGuideSnippet>,
  *     unavailable: string,
+ *     instead: array{id: string, label: string}|null,
  *     blocked: string
  * }
  *
  * @since 1.4.0
  */
 class ClientSetupGuides {
+
+	/**
+	 * The mcp-remote version the Node.js bridge snippet pins.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
+	public const MCP_REMOTE_VERSION = '0.15.1';
 
 	/**
 	 * Every app's guide for this site, in the order the connect flow lists them.
@@ -81,6 +90,7 @@ class ClientSetupGuides {
 		if ( $context['local'] ) {
 			return [
 				self::claude_desktop( $context ),
+				self::chatgpt_desktop( $context ),
 				self::claude_code( $context ),
 				self::codex( $context ),
 				self::cursor( $context ),
@@ -145,7 +155,14 @@ class ClientSetupGuides {
 		if ( $context['http'] ) {
 			$notes[] = self::note( __( 'Claude needs this site on an https address.', 'albert-ai-butler' ) );
 		}
-		$notes[] = self::note( __( 'A free Claude account can add one custom connector. On a Team or Enterprise plan, an owner adds it for the organisation first.', 'albert-ai-butler' ), '', true );
+
+		// Anthropic's cloud reaches custom connectors on port 443 only.
+		$port = wp_parse_url( $endpoint, PHP_URL_PORT );
+		if ( ! $context['http'] && is_int( $port ) && $port !== 443 ) {
+			$notes[] = self::note( __( 'Claude only connects on the standard https port, so it cannot reach this address with its own port number.', 'albert-ai-butler' ) );
+		}
+		$notes[] = self::note( __( 'Once added, it works in Claude on the web, in Claude Desktop and in the phone apps.', 'albert-ai-butler' ), '', true );
+		$notes[] = self::note( __( 'A free Claude account can add one custom connector. On a Team or Enterprise plan, an owner adds it under Organization settings, then Connectors, and each person chooses Connect next to it.', 'albert-ai-butler' ), '', true );
 
 		return self::guide(
 			[
@@ -155,20 +172,24 @@ class ClientSetupGuides {
 				'needs_public' => $context['local'],
 				'steps'        => [
 					self::step( __( 'Click Add to Claude.', 'albert-ai-butler' ), self::link( __( 'Add to Claude', 'albert-ai-butler' ), $deeplink ) ),
-					self::step( __( 'Claude asks to add the connector: choose Add.', 'albert-ai-butler' ) ),
+					self::step( __( 'Claude opens Add custom connector with the name and address filled in: choose Continue, then Add.', 'albert-ai-butler' ) ),
 					self::approve_step(),
 				],
 				'notes'        => $notes,
 				'manual'       => self::manual(
 					[
-						__( 'In Claude, open Settings, then Connectors.', 'albert-ai-butler' ),
-						__( 'Choose "Add custom connector".', 'albert-ai-butler' ),
-						__( 'Paste the address below as the connector URL and save.', 'albert-ai-butler' ),
+						__( 'In Claude, open Customize, then Connectors.', 'albert-ai-butler' ),
+						__( 'Choose Add, then "Add custom connector".', 'albert-ai-butler' ),
+						__( 'Give it a name, paste the address below as the MCP server URL and choose Continue, then Add.', 'albert-ai-butler' ),
 					],
 					$endpoint,
-					__( 'Connector URL', 'albert-ai-butler' )
+					__( 'MCP server URL', 'albert-ai-butler' )
 				),
 				'unavailable'  => __( 'Claude on the web and phone connects from Anthropic’s servers, which cannot reach a site on your computer.', 'albert-ai-butler' ),
+				'instead'      => [
+					'id'    => 'claude-desktop',
+					'label' => __( 'Claude Desktop', 'albert-ai-butler' ),
+				],
 			]
 		);
 	}
@@ -254,7 +275,8 @@ class ClientSetupGuides {
 	}
 
 	/**
-	 * Codex: OpenAI's coding agent, in its app, its CLI and the IDE extension.
+	 * Codex: OpenAI's coding agent, in the ChatGPT desktop app, its CLI and
+	 * the IDE extension.
 	 *
 	 * The three share one setup, so the terminal commands cover all of them.
 	 *
@@ -276,7 +298,7 @@ class ClientSetupGuides {
 				],
 				'notes' => array_merge(
 					self::http_note( $context ),
-					[ self::note( __( 'The Codex app, the command line and the IDE extension share this setup, so this connects all three.', 'albert-ai-butler' ), '', true ) ]
+					[ self::note( __( 'ChatGPT Desktop, the Codex command line and the IDE extension share this setup, so this connects all three.', 'albert-ai-butler' ), '', true ) ]
 				),
 			]
 		);
@@ -355,7 +377,7 @@ class ClientSetupGuides {
 					self::step( __( 'VS Code asks to install the server: choose Install.', 'albert-ai-butler' ) ),
 					self::approve_step(),
 				],
-				'notes'  => array_merge( [ self::note( __( 'Albert’s tools work in Copilot Chat’s Agent mode.', 'albert-ai-butler' ) ) ], self::http_note( $context ) ),
+				'notes'  => array_merge( self::http_note( $context ), [ self::note( __( 'On a Copilot Business or Enterprise plan, your organisation has to allow MCP servers in Copilot first.', 'albert-ai-butler' ), '', true ) ] ),
 				'manual' => self::manual(
 					[
 						__( 'Create the file named below in your project folder.', 'albert-ai-butler' ),
@@ -370,11 +392,48 @@ class ClientSetupGuides {
 	}
 
 	/**
-	 * ChatGPT.
+	 * The ChatGPT desktop app on a local site: an MCP server in its settings.
 	 *
-	 * No install link: OpenAI publishes none, and the settings it would open
-	 * have moved more than once, so the steps name the setting rather than a
-	 * menu path that may be stale by the time somebody reads it.
+	 * Those connect from this computer; a plugin added on the web connects from
+	 * OpenAI's servers. The setting is Codex's own (`~/.codex/config.toml`), but
+	 * the guide goes by the name people know. Labels as in ChatGPT for macOS
+	 * 26.1209, checked 2026-12-16.
+	 *
+	 * @param array{endpoint: string, local: bool, http: bool, insecure: bool} $context The site.
+	 *
+	 * @return AlbertClientGuide The guide entry.
+	 * @since 1.7.0
+	 */
+	private static function chatgpt_desktop( array $context ): array {
+		return self::guide(
+			[
+				'id'    => 'chatgpt-desktop',
+				'label' => __( 'ChatGPT Desktop', 'albert-ai-butler' ),
+				'icon'  => 'chatgpt',
+				'steps' => [
+					self::step( __( 'In the ChatGPT app on this computer, open Settings, then Plugins. Choose Add, then Add MCP server.', 'albert-ai-butler' ) ),
+					self::step( __( 'Give it a name, choose Streamable HTTP as the type and paste this address as the URL.', 'albert-ai-butler' ), self::copy( __( 'Copy', 'albert-ai-butler' ), $context['endpoint'] ) ),
+					self::step( __( 'Choose Save, and Restart if ChatGPT offers it. Then choose Authenticate next to the name you gave it.', 'albert-ai-butler' ) ),
+					self::approve_step(),
+				],
+				'notes' => array_merge(
+					self::http_note( $context ),
+					[
+						self::note( __( 'It works in ChatGPT conversations that run on this computer, including Codex. Conversations that run in the cloud, like those on the web and your phone, can’t reach a local site.', 'albert-ai-butler' ), '', true ),
+						self::note( __( 'No Plugins in Settings? Open MCP servers there and choose Add server. Don’t use Add custom MCP server in the plugin directory: that one connects from OpenAI’s servers.', 'albert-ai-butler' ), '', true ),
+						self::note( __( 'ChatGPT and Codex share this setup. If you already connected Codex on this computer, ChatGPT has Albert too.', 'albert-ai-butler' ), '', true ),
+					]
+				),
+			]
+		);
+	}
+
+	/**
+	 * ChatGPT: a custom MCP server, added per site on the web.
+	 *
+	 * No install link: OpenAI publishes none. A listed plugin would need one
+	 * fixed server for every site, which means a hosted gateway Albert does
+	 * not run. Labels as in OpenAI's help, checked 2026-11-28.
 	 *
 	 * @param array{endpoint: string, local: bool, http: bool, insecure: bool} $context The site.
 	 *
@@ -386,21 +445,28 @@ class ClientSetupGuides {
 		if ( $context['http'] ) {
 			$notes[] = self::note( __( 'ChatGPT needs this site on an https address.', 'albert-ai-butler' ) );
 		}
-		$notes[] = self::note( __( 'Custom connectors need ChatGPT’s Developer mode, which is not on every plan.', 'albert-ai-butler' ), '', true );
+		$notes[] = self::note( __( 'Business, Enterprise and Edu workspaces can add one if an admin allows it. On Pro it can only read. OpenAI’s help does not list Free or Plus.', 'albert-ai-butler' ), '', true );
+		$notes[] = self::note( __( 'Once added, ChatGPT asks you to confirm each change before Albert makes it.', 'albert-ai-butler' ), '', true );
+		$notes[] = self::note( __( 'Can’t add one on your plan? Try ChatGPT Desktop, the app on your computer: open Settings, then Plugins, choose Add, then Add MCP server, and paste the same address as a Streamable HTTP server. It then works in conversations that run on that computer.', 'albert-ai-butler' ), '', true );
 
 		return self::guide(
 			[
 				'id'           => 'chatgpt',
-				'label'        => __( 'ChatGPT', 'albert-ai-butler' ),
+				'label'        => $context['local'] ? __( 'ChatGPT on the web and phone', 'albert-ai-butler' ) : __( 'ChatGPT', 'albert-ai-butler' ),
 				'icon'         => 'chatgpt',
 				'needs_public' => $context['local'],
 				'steps'        => [
-					self::step( __( 'In ChatGPT’s settings, turn on Developer mode.', 'albert-ai-butler' ) ),
-					self::step( __( 'Create a connector, paste this address as its URL and choose OAuth.', 'albert-ai-butler' ), self::copy( __( 'Copy', 'albert-ai-butler' ), $context['endpoint'] ) ),
+					self::step( __( 'In ChatGPT on the web, open Plugins, select the plus button and choose Add custom MCP server.', 'albert-ai-butler' ) ),
+					self::step( __( 'Give it a name, paste this address as the server URL and choose OAuth to sign in.', 'albert-ai-butler' ), self::copy( __( 'Copy', 'albert-ai-butler' ), $context['endpoint'] ) ),
+					self::step( __( 'Tick “I understand and want to continue”, then choose Create as a plugin.', 'albert-ai-butler' ) ),
 					self::approve_step(),
 				],
 				'notes'        => $notes,
-				'unavailable'  => __( 'ChatGPT connects from OpenAI’s servers, which cannot reach a site on your computer. Give the site a public address with a tunnel, such as Cloudflare Tunnel or ngrok, or use Codex, OpenAI’s app that connects from your computer.', 'albert-ai-butler' ),
+				'unavailable'  => __( 'ChatGPT on the web and phone connects from OpenAI’s servers, which cannot reach a site on your computer.', 'albert-ai-butler' ),
+				'instead'      => [
+					'id'    => 'chatgpt-desktop',
+					'label' => __( 'ChatGPT Desktop', 'albert-ai-butler' ),
+				],
 			]
 		);
 	}
@@ -498,7 +564,7 @@ class ClientSetupGuides {
 	private static function bridge( array $context ): array {
 		$server = [
 			'command' => 'npx',
-			'args'    => [ '-y', 'mcp-remote@' . ClaudeDesktopBundle::BRIDGE_VERSION, $context['endpoint'] ],
+			'args'    => [ '-y', 'mcp-remote@' . self::MCP_REMOTE_VERSION, $context['endpoint'] ],
 		];
 
 		// A local https site's certificate is one Node does not trust by default.
@@ -597,6 +663,7 @@ class ClientSetupGuides {
 				'manual'       => null,
 				'more'         => [],
 				'unavailable'  => '',
+				'instead'      => null,
 				'blocked'      => '',
 			],
 			$fields

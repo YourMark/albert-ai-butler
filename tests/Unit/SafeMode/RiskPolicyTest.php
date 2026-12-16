@@ -67,6 +67,25 @@ class RiskPolicyTest extends TestCase {
 	}
 
 	/**
+	 * WooCommerce's order note is held only when it emails the customer.
+	 *
+	 * @return void
+	 */
+	public function test_holds_an_order_note_only_when_it_emails_the_customer(): void {
+		$note = $this->ability( 'woocommerce/order-add-note' );
+
+		foreach ( [ true, 1, '1', 'true', 'false' ] as $flag ) {
+			$this->assertTrue( $this->risk->must_hold( $note, [ 'customer_note' => $flag ] ), 'WooCommerce reads this as a customer note on WordPress 7.1: ' . wp_json_encode( $flag ) );
+		}
+
+		foreach ( [ [], [ 'customer_note' => false ], [ 'customer_note' => 0 ], [ 'customer_note' => '0' ] ] as $input ) {
+			$this->assertFalse( $this->risk->must_hold( $note, $input ) );
+		}
+
+		$this->assertFalse( $this->risk->must_hold( $this->ability( 'thirdparty/add-note' ), [ 'customer_note' => true ] ) );
+	}
+
+	/**
 	 * Albert's own privilege abilities are held by name, despite destructive:false.
 	 *
 	 * @return void
@@ -76,6 +95,18 @@ class RiskPolicyTest extends TestCase {
 		$this->assertTrue( $this->risk->must_hold( $this->ability( 'albert/create-user' ), [] ) );
 		$this->assertTrue( $this->risk->must_hold( $this->ability( 'albert/reply-to-comment' ), [] ), 'A reply is public the moment it is saved.' );
 		$this->assertTrue( $this->risk->must_hold( $this->ability( 'albert/moderate-comment' ), [] ), 'Approving publishes a visitor\'s text.' );
+	}
+
+	/**
+	 * Core's settings writer is held by name, though its input names no option key.
+	 *
+	 * @return void
+	 */
+	public function test_holds_core_settings_update(): void {
+		$input = [ 'data' => [ 'title' => 'New' ] ];
+
+		$this->assertTrue( $this->risk->must_hold( $this->ability( 'core/settings-update' ), $input ) );
+		$this->assertFalse( $this->risk->must_hold( $this->ability( 'core/settings-get' ), [] ), 'Reading settings is not held by name.' );
 	}
 
 	/**
@@ -103,6 +134,38 @@ class RiskPolicyTest extends TestCase {
 	public function test_holds_input_that_grants_an_admin_role(): void {
 		$this->assertTrue( $this->risk->must_hold( $this->ability( 'thirdparty/set-role' ), [ 'role' => 'administrator' ] ) );
 		$this->assertTrue( $this->risk->must_hold( $this->ability( 'thirdparty/set-role' ), [ 'roles' => [ 'administrator' ] ] ) );
+	}
+
+	/**
+	 * A read-only ability's role is a filter, so searching administrators is not held.
+	 *
+	 * @return void
+	 */
+	public function test_a_read_only_role_filter_is_not_held(): void {
+		$finder = new WP_Ability(
+			'albert/find-users',
+			[
+				'annotations' => [
+					'readonly'    => true,
+					'destructive' => false,
+				],
+			]
+		);
+
+		$this->assertFalse( $this->risk->must_hold( $finder, [ 'role' => 'administrator' ] ) );
+		$this->assertFalse( $this->risk->must_hold( $finder, [ 'roles' => [ 'administrator' ] ] ) );
+	}
+
+	/**
+	 * Without the read-only annotation the same input is still a grant, and held.
+	 *
+	 * @return void
+	 */
+	public function test_a_role_on_an_undeclared_ability_is_still_held(): void {
+		$undeclared = new WP_Ability( 'thirdparty/find-users', [ 'annotations' => [ 'readonly' => false ] ] );
+
+		$this->assertTrue( $this->risk->must_hold( $undeclared, [ 'role' => 'administrator' ] ) );
+		$this->assertTrue( $this->risk->must_hold( new WP_Ability( 'thirdparty/find-users', [] ), [ 'role' => 'administrator' ] ) );
 	}
 
 	/**

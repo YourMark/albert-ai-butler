@@ -31,6 +31,7 @@ class BlockSchema {
 	 * Per-request cache of the shaped schema map.
 	 *
 	 * @var array<string, array<string, mixed>>|null
+	 * @since 1.2.0
 	 */
 	private ?array $schemas = null;
 
@@ -38,6 +39,7 @@ class BlockSchema {
 	 * Per-request cache of the raw block type objects, keyed by block name.
 	 *
 	 * @var array<string, object>|null
+	 * @since 1.2.0
 	 */
 	private ?array $block_types = null;
 

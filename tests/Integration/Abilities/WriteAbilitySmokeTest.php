@@ -54,7 +54,7 @@ class WriteAbilitySmokeTest extends TestCase {
 	public function set_up(): void {
 		parent::set_up();
 
-		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		wp_set_current_user( self::create_full_administrator() );
 
 		// Ensure no ability is disabled.
 		delete_option( 'albert_disabled_abilities' );
@@ -247,7 +247,11 @@ class WriteAbilitySmokeTest extends TestCase {
 	 * @return void
 	 */
 	public function test_delete_user_happy_path(): void {
-		$inheritor = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		if ( is_multisite() ) {
+			$this->markTestSkipped( 'WordPress does not delete users over REST on a network.' );
+		}
+
+		$inheritor = self::create_full_administrator();
 		$victim    = self::factory()->user->create( [ 'role' => 'subscriber' ] );
 
 		$result = ( new DeleteUser() )->execute(

@@ -61,12 +61,24 @@ class ConnectionGuard implements Hookable {
 		'albert_privacy_mode',
 		'albert_abilities_saved',
 		'albert_known_abilities',
+		'albert_abilities_to_review',
+		// Rewinding it brings a dismissed notice about new abilities back.
+		'albert_abilities_review_latest',
+		// A dismissal silences a warning for the whole site; legacy ones become dismissals.
+		'albert_dismissed_attention_site',
+		'albert_dismissed_attention_legacy',
+		// When each notification appeared; the owner's record, not the assistant's.
+		'albert_attention_first_seen',
 		'albert_context',
 		'albert_allowed_user_expiry_days',
 		'albert_connection_never_used_days',
 		'albert_connection_idle_days',
 		'albert_upload_link_max_mb',
 		'albert_site_location',
+		// An assistant that edits its own guidance keeps an injected instruction.
+		'albert_disabled_skills',
+		// Rewriting it would hide that a skill changed.
+		'albert_skill_versions',
 		// Deleting or rewinding these re-runs migrations and rewrite flushes.
 		'albert_installed_version',
 		'albert_db_version',
@@ -113,6 +125,7 @@ class ConnectionGuard implements Hookable {
 		'albert_disabled_abilities' => [],
 		'albert_allowed_users'      => [],
 		'albert_privacy_mode'       => 'strict',
+		'albert_disabled_skills'    => [],
 	];
 
 	/**
@@ -151,6 +164,7 @@ class ConnectionGuard implements Hookable {
 	 * Wire the guard.
 	 *
 	 * @param OptionNames|null $names Name matcher; defaults to a fresh one.
+	 * @since 1.5.0
 	 */
 	public function __construct( ?OptionNames $names = null ) {
 		$this->names = $names ?? new OptionNames();

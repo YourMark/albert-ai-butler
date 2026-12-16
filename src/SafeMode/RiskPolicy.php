@@ -23,8 +23,8 @@ use WP_Ability;
  * third-party ability that reuses the "update"/"create" annotation preset for
  * something that grants privileges.
  *
- * Two layers, because a name list alone cannot see abilities it has never heard
- * of:
+ * Three layers, because a name list alone cannot see abilities it has never heard
+ * of, nor tell one call to an ability from another:
  *
  * 1. **A name list** for Albert's own high-risk abilities, extensible by add-ons
  *    that know their own surface.
@@ -32,6 +32,8 @@ use WP_Ability;
  *    resolved input grants an administrator-capability role or writes a
  *    high-risk option. This is the axis that survives a plugin registering
  *    `foo/update-option` tomorrow.
+ * 3. **WooCommerce's customer note** ({@see self::emails_customer()}), which is
+ *    only a risk with one flag set, so a name on the list would hold too much.
  *
  * The hard resource guard ({@see ConnectionGuard}) is the backstop for Albert's
  * own gate-controlling options; this decides what a person gets to *approve*.
@@ -56,6 +58,9 @@ class RiskPolicy {
 		'albert/moderate-comment',
 		// Undoable through a new revision, but it replaces live content in one call.
 		'albert/restore-revision',
+		// Core's settings writer (7.3). Held by name: its settings sit under `data`,
+		// which the option-key scan does not read.
+		'core/settings-update',
 	];
 
 	/**
@@ -128,6 +133,7 @@ class RiskPolicy {
 	 * Wire the policy.
 	 *
 	 * @param OptionNames|null $names Name matcher; defaults to a fresh one.
+	 * @since 1.5.0
 	 */
 	public function __construct( ?OptionNames $names = null ) {
 		$this->names = $names ?? new OptionNames();
@@ -141,11 +147,31 @@ class RiskPolicy {
 	 *
 	 * @return bool
 	 * @since 1.5.0
+	 * @since 1.7.0 Also holds a WooCommerce order note that emails the customer.
 	 */
 	public function must_hold( WP_Ability $ability, array $input ): bool {
 		return self::is_high_risk_ability( $ability->get_name() )
-			|| $this->grants_admin_role( $input )
-			|| $this->writes_high_risk_option( $input );
+			|| ( ! self::is_readonly( $ability ) && $this->grants_admin_role( $input ) )
+			|| $this->writes_high_risk_option( $input )
+			|| self::emails_customer( $ability->get_name(), $input );
+	}
+
+	/**
+	 * Whether this call adds a WooCommerce order note that is emailed to the customer.
+	 *
+	 * WooCommerce sends it at once and it cannot be unsent, yet the ability is
+	 * annotated `destructive: false`. Cast as WooCommerce casts it: on WordPress
+	 * 7.1 the string "false" still sends the email. WordPress 7.2 turns it into
+	 * false first, so there the hold is wider than needed, on the safe side.
+	 *
+	 * @param string               $ability_name The ability id.
+	 * @param array<string, mixed> $input        Its captured input.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	public static function emails_customer( string $ability_name, array $input ): bool {
+		return $ability_name === 'woocommerce/order-add-note' && (bool) ( $input['customer_note'] ?? false );
 	}
 
 	/**
@@ -163,8 +189,7 @@ class RiskPolicy {
 	 * @since 1.5.0
 	 */
 	public function protected_option( WP_Ability $ability, array $input ): ?string {
-		$annotations = $ability->get_meta_item( 'annotations', [] );
-		if ( is_array( $annotations ) && ( $annotations['readonly'] ?? false ) === true ) {
+		if ( self::is_readonly( $ability ) ) {
 			return null;
 		}
 
@@ -192,6 +217,23 @@ class RiskPolicy {
 		$held = apply_filters( 'albert/safe_mode/high_risk_abilities', self::HELD_ABILITIES );
 
 		return is_array( $held ) && in_array( $ability_name, $held, true );
+	}
+
+	/**
+	 * Whether an ability declares itself read-only.
+	 *
+	 * A read-only ability's `role` filters what it finds rather than assigning
+	 * one, so `find-users { role: "administrator" }` is a search, not a grant.
+	 *
+	 * @param WP_Ability $ability The ability about to execute.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	private static function is_readonly( WP_Ability $ability ): bool {
+		$annotations = $ability->get_meta_item( 'annotations', [] );
+
+		return is_array( $annotations ) && ( $annotations['readonly'] ?? false ) === true;
 	}
 
 	/**

@@ -13,6 +13,9 @@ defined( 'ABSPATH' ) || exit;
 
 use Albert\Abstracts\BaseAbility;
 use Albert\Core\Annotations;
+use Albert\Core\CoreAbilityOverlap;
+use Albert\Core\Deprecation;
+use Albert\Core\UserDetails;
 use WP_Error;
 
 /**
@@ -49,6 +52,28 @@ class ViewUser extends BaseAbility {
 	}
 
 	/**
+	 * Phased out for WordPress's user query, which returns every field this does.
+	 *
+	 * Points there only where {@see CoreAbilityOverlap::would_prefer_core()} allows,
+	 * only for a caller who may edit everyone, and not
+	 * while Albert Premium rules on it are missing from core's.
+	 *
+	 * @return Deprecation
+	 * @since 1.7.0
+	 */
+	public function deprecation(): Deprecation {
+		return new Deprecation(
+			replacement: 'core/users-query',
+			since: '1.7.0',
+			condition: static fn(): bool => CoreAbilityOverlap::would_prefer_core( 'albert/view-user' ),
+			announce_blocked: true,
+			covers: static fn(): bool => CoreAbilityOverlap::phase_out_covers( 'albert/view-user' ),
+			per_user: true,
+			ready: static fn(): bool => ! CoreAbilityOverlap::premium_rules_stay_behind( 'albert/view-user' )
+		);
+	}
+
+	/**
 	 * Get the input schema for this ability.
 	 *
 	 * @return array<string, mixed> JSON Schema array.
@@ -78,9 +103,13 @@ class ViewUser extends BaseAbility {
 		return [
 			'type'       => 'object',
 			'properties' => [
-				'user' => [
+				'user'   => [
 					'type'        => 'object',
 					'description' => 'The requested user object.',
+				],
+				'notice' => [
+					'type'        => 'string',
+					'description' => 'Present when details are left out because the account may not edit this user.',
 				],
 			],
 		];
@@ -119,19 +148,26 @@ class ViewUser extends BaseAbility {
 			);
 		}
 
-		return [
+		$visible = UserDetails::visible( $user );
+		$result  = [
 			'user' => [
 				'id'           => $user->ID,
-				'username'     => $user->user_login,
-				'email'        => $user->user_email,
-				'display_name' => $user->display_name,
-				'first_name'   => $user->first_name,
-				'last_name'    => $user->last_name,
-				'roles'        => $user->roles,
-				'registered'   => $user->user_registered,
+				'username'     => $visible ? $user->user_login : '',
+				'email'        => $visible ? $user->user_email : '',
+				'display_name' => $visible ? $user->display_name : UserDetails::public_name( $user ),
+				'first_name'   => $visible ? $user->first_name : '',
+				'last_name'    => $visible ? $user->last_name : '',
+				'roles'        => $visible ? $user->roles : [],
+				'registered'   => $visible ? $user->user_registered : '',
 				'url'          => $user->user_url,
 				'description'  => $user->description,
 			],
 		];
+
+		if ( ! $visible ) {
+			$result['notice'] = 'Only the public details of this user are shown, because this account may not edit them.';
+		}
+
+		return $result;
 	}
 }

@@ -38,6 +38,7 @@ use Albert\Abilities\WordPress\Menus\RemoveMenuItem;
 use Albert\Abilities\WordPress\Menus\UpdateMenuItem;
 use Albert\Abilities\WordPress\Media\FindMedia;
 use Albert\Abilities\WordPress\Media\SetFeaturedImage;
+use Albert\Abilities\WordPress\Media\UpdateImageAlt;
 use Albert\Abilities\WordPress\Media\UpdateMedia;
 use Albert\Abilities\WordPress\Media\UploadMedia;
 use Albert\Abilities\WordPress\Media\ViewMedia;
@@ -57,6 +58,7 @@ use Albert\Abilities\WordPress\Posts\Update as UpdatePost;
 use Albert\Abilities\WordPress\Posts\ViewPost;
 use Albert\Abilities\WordPress\Search\SearchContent;
 use Albert\Abilities\WordPress\SiteHealth\ViewSiteHealth;
+use Albert\Abilities\WordPress\Plugins\FindPlugins;
 use Albert\Abilities\WordPress\Revisions\FindRevisions;
 use Albert\Abilities\WordPress\Revisions\ViewRevision;
 use Albert\Abilities\WordPress\Revisions\RestoreRevision;
@@ -109,7 +111,7 @@ class ExecuteSchemaTest extends TestCase {
 	public function set_up(): void {
 		parent::set_up();
 
-		$this->admin_id = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		$this->admin_id = self::create_full_administrator();
 		wp_set_current_user( $this->admin_id );
 
 		delete_option( 'albert_disabled_abilities' );
@@ -508,6 +510,10 @@ class ExecuteSchemaTest extends TestCase {
 	 * @return void
 	 */
 	public function test_delete_user_output_matches_schema(): void {
+		if ( is_multisite() ) {
+			$this->markTestSkipped( 'WordPress does not delete users over REST on a network.' );
+		}
+
 		$victim = self::factory()->user->create( [ 'role' => 'subscriber' ] );
 
 		$this->assert_execute_matches_schema(
@@ -572,6 +578,31 @@ class ExecuteSchemaTest extends TestCase {
 				'alt_text' => 'A test image',
 			],
 			'UpdateMedia'
+		);
+	}
+
+	/**
+	 * UpdateImageAlt returns each changed place matching the output schema.
+	 *
+	 * @return void
+	 */
+	public function test_update_image_alt_output_matches_schema(): void {
+		$image = self::factory()->attachment->create( [ 'post_mime_type' => 'image/jpeg' ] );
+		$post  = self::factory()->post->create( [ 'post_content' => '<!-- wp:image {"id":' . $image . '} --><figure class="wp-block-image"><img src="x.jpg" alt="" class="wp-image-' . $image . '"/></figure><!-- /wp:image -->' ] );
+
+		$this->assert_execute_matches_schema(
+			new UpdateImageAlt(),
+			[
+				'post_id' => $post,
+				'images'  => [
+					[
+						'media_id' => $image,
+						'path'     => [ 0 ],
+						'alt'      => 'A test image',
+					],
+				],
+			],
+			'UpdateImageAlt'
 		);
 	}
 
@@ -740,6 +771,28 @@ class ExecuteSchemaTest extends TestCase {
 		$this->assert_execute_matches_schema( new ViewSiteHealth(), [], 'ViewSiteHealth' );
 
 		remove_filter( 'site_status_tests', $only_timezone, 999 );
+	}
+
+	/**
+	 * FindPlugins returns results matching the output schema, with and without an update check.
+	 *
+	 * @return void
+	 */
+	public function test_find_plugins_output_matches_schema(): void {
+		delete_site_transient( 'update_plugins' );
+		$this->assert_execute_matches_schema( new FindPlugins(), [], 'FindPlugins' );
+
+		set_site_transient(
+			'update_plugins',
+			(object) [
+				'last_checked' => time(),
+				'checked'      => [],
+				'response'     => [],
+			]
+		);
+		$this->assert_execute_matches_schema( new FindPlugins(), [], 'FindPlugins' );
+
+		delete_site_transient( 'update_plugins' );
 	}
 
 	/**
@@ -1209,6 +1262,47 @@ class ExecuteSchemaTest extends TestCase {
 	}
 
 	/**
+	 * A pattern update that sends only the name is accepted as in 1.6.0, writes nothing and says so.
+	 *
+	 * @return void
+	 */
+	public function test_update_pattern_with_only_the_name_changes_nothing(): void {
+		$ability = wp_get_ability( 'albert/update-pattern' );
+		if ( ! $ability ) {
+			$this->markTestSkipped( 'albert/update-pattern is not registered.' );
+		}
+
+		$created = ( new CreatePattern() )->execute(
+			[
+				'title'  => 'Pattern Left Alone',
+				'blocks' => [
+					[
+						'name'       => 'core/paragraph',
+						'attributes' => [ 'content' => 'v1' ],
+					],
+				],
+			]
+		);
+
+		$modified = get_post_field( 'post_modified_gmt', $created['id'] );
+		$result   = $ability->execute( [ 'name' => $created['name'] ] );
+
+		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
+		$this->assertFalse( $result['updated'] );
+		$this->assertStringStartsWith( 'Nothing changed.', $result['message'] );
+		$this->assertSame( $modified, get_post_field( 'post_modified_gmt', $created['id'] ) );
+
+		$changed = $ability->execute(
+			[
+				'name'   => $created['name'],
+				'synced' => false,
+			]
+		);
+		$this->assertTrue( $changed['updated'] );
+		$this->assertArrayNotHasKey( 'message', $changed );
+	}
+
+	/**
 	 * DeletePattern removes a user pattern and matches the output schema.
 	 *
 	 * @return void
@@ -1289,6 +1383,11 @@ class ExecuteSchemaTest extends TestCase {
 					'WooCommerce\\ViewProduct',
 				]
 			);
+		}
+
+		// WordPress does not delete users over REST on a network.
+		if ( is_multisite() ) {
+			$known_uncovered[] = 'WordPress\\Users\\Delete';
 		}
 
 		$uncovered = [];

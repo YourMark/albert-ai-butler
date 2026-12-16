@@ -45,6 +45,7 @@ class Approver {
 	 * Wire the approver to its store.
 	 *
 	 * @param Repository $repository The pending-actions store.
+	 * @since 1.5.0
 	 */
 	public function __construct( private Repository $repository ) {
 	}

@@ -40,6 +40,20 @@ if ( ! function_exists( '_n' ) ) {
 	}
 }
 
+if ( ! function_exists( '_x' ) ) {
+	/**
+	 * Stub for WordPress _x() translation-with-context helper.
+	 *
+	 * @param string $text    Text to translate.
+	 * @param string $context Unused context.
+	 * @param string $domain  Unused text domain.
+	 * @return string
+	 */
+	function _x( $text, $context, $domain = 'default' ) { // phpcs:ignore
+		return $text;
+	}
+}
+
 // Composer autoloader for the plugin.
 require_once dirname( __DIR__ ) . '/vendor/autoload.php';
 

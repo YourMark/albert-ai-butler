@@ -11,6 +11,10 @@ namespace Albert\Database;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Core\AbilitiesRegistry;
+use Albert\Core\AbilitiesState;
+use Albert\Core\AbilityReview;
+
 /**
  * Installer class
  *
@@ -61,11 +65,17 @@ class Installer {
 		'albert_disabled_abilities',
 		'albert_abilities_saved',
 		'albert_known_abilities',
+		'albert_disabled_skills',
+		'albert_skill_versions',
+		'albert_client_diagnostics',
+		'albert_abilities_to_review',
+		'albert_abilities_review_latest',
 		'albert_abilities_view_mode',
 		'albert_rewrite_version',
 		'albert_oauth_encryption_key',
 		'albert_oauth_private_key',
 		'albert_oauth_public_key',
+		'albert_oauth_key_error',
 		'albert_upload_link_max_mb',
 		// Written by install_defaults() on every new install.
 		'albert_privacy_mode',
@@ -76,6 +86,12 @@ class Installer {
 		'albert_context',
 		// Where the site runs, chosen in the connect guide.
 		'albert_site_location',
+		// Warnings dismissed in the notification center, for the whole site.
+		'albert_dismissed_attention_site',
+		// Pre-1.7.0 dismissals waiting to move into albert_dismissed_attention_site.
+		'albert_dismissed_attention_legacy',
+		// When each notification first appeared.
+		'albert_attention_first_seen',
 		// Legacy options retired in earlier releases, cleared here for completeness.
 		'albert_logging_db_version',
 		'albert_oauth_db_version',
@@ -92,11 +108,11 @@ class Installer {
 	const USER_META = [
 
 		/*
-		 * Per-user dismissals of "Needs your attention" items, the literal
-		 * value of Attention::DISMISSED_META. Spelled out rather than
-		 * imported: uninstall runs without the admin bootstrapped, so this
-		 * class must not depend on one loading.
+		 * Spelled out rather than imported: uninstall runs without the admin
+		 * bootstrapped, so this class must not depend on one loading.
 		 *
+		 * `albert_dismissed_attention` held per-user dismissals before 1.7.0
+		 * and is moved on upgrade; listed for a site that skipped that.
 		 * `albert_dismissed_domain_host` used to be listed here and is gone.
 		 * Nothing in the plugin ever read or wrote it.
 		 */
@@ -191,7 +207,141 @@ class Installer {
 			}
 		}
 
+		// From 1.6.0 or older only. Gated on the first beta, not on 1.7.0: a site
+		// that ran a beta has done these, and what its owner chose since must stay.
+		if ( version_compare( $stored, '1.7.0-beta1', '<' ) ) {
+			// Abilities the previous release switched off as new lived only in a
+			// one-day transient; whatever is still in it goes on the review list.
+			self::migrate_new_abilities_transient();
+
+			self::migrate_attention_dismissals();
+			self::switch_off_on_unreconciled_sites();
+		}
+
 		self::stamp_version();
+	}
+
+	/**
+	 * Carry the per-user attention dismissals of a pre-1.7.0 release over to the site.
+	 *
+	 * Dismissals that have not lapsed (90 days) are kept as `id => time`, the
+	 * latest per id, for {@see \Albert\Admin\Dashboard\Dismissed::adopt_legacy()}
+	 * to move into the site-wide store the first time each item is current:
+	 * the new store needs the item's fingerprint, which cannot be computed
+	 * this early. A flat list of ids predates timestamps and counts as lapsed,
+	 * as it did in 1.6.0. Then the per-user meta goes.
+	 *
+	 * On multisite the user meta is shared by every site, so only this site's
+	 * users are read and the meta stays: deleting it here would lose the
+	 * dismissals of a site that has not upgraded yet.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	private static function migrate_attention_dismissals(): void {
+		global $wpdb;
+
+		if ( is_multisite() ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- One-off upgrade read across this site's users.
+			$rows = $wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT m.meta_value FROM {$wpdb->usermeta} m INNER JOIN {$wpdb->usermeta} c ON c.user_id = m.user_id AND c.meta_key = %s WHERE m.meta_key = %s",
+					$wpdb->get_blog_prefix() . 'capabilities',
+					'albert_dismissed_attention'
+				)
+			);
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- One-off upgrade read across every user.
+			$rows = $wpdb->get_col( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->usermeta} WHERE meta_key = %s", 'albert_dismissed_attention' ) );
+		}
+
+		$cutoff = time() - ( 90 * DAY_IN_SECONDS );
+		$kept   = [];
+
+		foreach ( $rows as $row ) {
+			$dismissals = maybe_unserialize( $row );
+
+			if ( ! is_array( $dismissals ) ) {
+				continue;
+			}
+
+			foreach ( $dismissals as $id => $when ) {
+				if ( is_string( $id ) && is_numeric( $when ) && (int) $when > $cutoff ) {
+					$kept[ $id ] = max( (int) $when, $kept[ $id ] ?? 0 );
+				}
+			}
+		}
+
+		if ( $kept !== [] ) {
+			update_option( 'albert_dismissed_attention_legacy', $kept, false );
+		}
+
+		if ( ! is_multisite() ) {
+			delete_metadata( 'user', 0, 'albert_dismissed_attention', '', true );
+		}
+	}
+
+	/**
+	 * Switch off the abilities that start off, on a site whose saved toggles were never reconciled.
+	 *
+	 * Toggles saved before 1.2.0 have no `albert_known_abilities`, so the first
+	 * reconcile takes every registered ability as the baseline and leaves it on.
+	 * Gated on the version, not done in that baseline: it also follows the first
+	 * save on a new site, where the owner may have switched such an ability on.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	private static function switch_off_on_unreconciled_sites(): void {
+		if ( ! get_option( AbilitiesState::SAVED_OPTION ) || get_option( 'albert_known_abilities', null ) !== null ) {
+			return;
+		}
+
+		$saved = array_map( 'strval', (array) get_option( AbilitiesState::OPTION, [] ) );
+		$new   = array_values( array_diff( AbilitiesRegistry::READ_ONLY_BUT_OFF, $saved ) );
+
+		if ( $new === [] ) {
+			return;
+		}
+
+		update_option( AbilitiesState::OPTION, array_values( array_merge( $saved, $new ) ) );
+		AbilityReview::add( $new );
+	}
+
+	/**
+	 * Move the abilities a pre-1.7.0 release flagged as new onto the review list.
+	 *
+	 * Before 1.7.0 the only record of which abilities were new was the
+	 * `albert_new_abilities_disabled` transient: kept a day, and deleted by the
+	 * first admin page that showed its notice. It is the only reliable source,
+	 * so nothing else is guessed: a site whose transient is gone gets nothing
+	 * flagged, and what is switched off stays off. An ability switched on since
+	 * was reviewed, so it is left out.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	private static function migrate_new_abilities_transient(): void {
+		$flagged = get_transient( 'albert_new_abilities_disabled' );
+
+		if ( is_array( $flagged ) && $flagged !== [] ) {
+			// The saved list, not AbilitiesState::disabled(): its fresh-install
+			// fallback reads the registry, which must not start this early. Only
+			// a site with saved toggles ever had this transient.
+			$saved     = array_map( 'strval', (array) get_option( AbilitiesState::OPTION, [] ) );
+			$still_off = array_intersect( array_map( 'strval', $flagged ), $saved );
+
+			AbilityReview::add(
+				array_values(
+					array_filter(
+						$still_off,
+						static fn( string $id ): bool => ! AbilitiesRegistry::is_transport_ability( $id )
+					)
+				)
+			);
+		}
+
+		delete_transient( 'albert_new_abilities_disabled' );
 	}
 
 	/**
@@ -391,6 +541,8 @@ class Installer {
 			delete_metadata( 'user', 0, $meta_key, '', true );
 		}
 
+		self::remove_skills();
+
 		// Caches and rate-limit counters. They expire anyway, but uninstall leaves nothing.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall sweep.
 		$transients = $wpdb->get_col(
@@ -404,6 +556,42 @@ class Installer {
 
 		foreach ( $transients as $option ) {
 			delete_option( $option );
+		}
+	}
+
+	/**
+	 * Remove the owner's skills and what Albert keeps about skills and clients, on every site of a network.
+	 *
+	 * Queried, not get_posts(): the post type is not registered while uninstalling.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	private static function remove_skills(): void {
+		global $wpdb;
+
+		$sites = is_multisite() ? get_sites(
+			[
+				'fields' => 'ids',
+				'number' => 0,
+			]
+		) : [ get_current_blog_id() ];
+
+		foreach ( $sites as $site_id ) {
+			$switched = is_multisite() && switch_to_blog( (int) $site_id );
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall sweep.
+			$skills = $wpdb->get_col( $wpdb->prepare( 'SELECT ID FROM %i WHERE post_type = %s', $wpdb->posts, 'albert_skill' ) );
+			foreach ( $skills as $skill_id ) {
+				wp_delete_post( (int) $skill_id, true );
+			}
+			foreach ( [ 'albert_disabled_skills', 'albert_skill_versions', 'albert_client_diagnostics' ] as $option ) {
+				delete_option( $option );
+			}
+
+			if ( $switched ) {
+				restore_current_blog();
+			}
 		}
 	}
 

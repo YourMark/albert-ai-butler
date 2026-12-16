@@ -14,6 +14,7 @@ on:
       - 'lib/mcp-adapter/composer.lock'
       - 'phpunit.xml.dist'
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '**.php'
       - 'composer.json'
@@ -24,10 +25,17 @@ on:
   release:
     types: [published]
 
+# A newer push to the same PR cancels the older run; drafts skip CI until
+# they are marked ready for review.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   unit:
     name: Unit Tests (PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
 
     strategy:
       fail-fast: false
@@ -65,6 +73,7 @@ jobs:
   integration:
     name: Integration Tests (PHP ${{ matrix.php }}, WP ${{ matrix.wordpress }})
     runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     timeout-minutes: 20
 
     strategy:
@@ -159,6 +168,7 @@ jobs:
   integration-woocommerce:
     name: Integration Tests (WooCommerce ${{ matrix.woocommerce }})
     runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     timeout-minutes: 20
 
     strategy:
@@ -217,4 +227,92 @@ jobs:
           bin/install-wp-tests.sh wordpress_test root root 127.0.0.1 latest true
 
       - name: Run integration tests
+        run: ./vendor/bin/phpunit --configuration phpunit.xml.dist --no-coverage
+
+  integration-multisite:
+    name: Integration Tests (multisite, WP ${{ matrix.wordpress }})
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    timeout-minutes: 20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # The same suite on a network, where WordPress follows other rules for
+        # usernames, plugins and REST. Most tests act as a network administrator,
+        # so what a site administrator may not do needs a test of its own.
+        include:
+          - wordpress: 'latest'
+            woocommerce: 'latest'
+          - wordpress: '7.1'
+            woocommerce: ''
+          - wordpress: 'rc'
+            woocommerce: ''
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: wordpress_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          extensions: mysqli, pdo_mysql
+          coverage: none
+
+      - name: Get Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: ${{ runner.os }}-composer-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-progress
+
+      - name: Resolve WordPress version
+        id: wp
+        run: |
+          version='${{ matrix.wordpress }}'
+          if [ "$version" = 'rc' ]; then
+            # The beta channel offers the next release's beta or RC next to the stable branches.
+            version=$(curl -fsS 'https://api.wordpress.org/core/version-check/1.7/?channel=beta' \
+              | jq -r '.offers[].version' | grep -E '^[0-9]+\.[0-9]+-(beta|RC)[0-9]+$' | sort -V | tail -n 1 || true)
+            if [ -z "$version" ]; then
+              echo "::notice::No WordPress beta or RC on offer; the rc row tests latest."
+              version='latest'
+            fi
+          fi
+          echo "Testing WordPress $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Install WordPress test suite
+        env:
+          WC_VERSION: ${{ matrix.woocommerce }}
+        run: |
+          chmod +x bin/install-wp-tests.sh
+          bin/install-wp-tests.sh wordpress_test root root 127.0.0.1 ${{ steps.wp.outputs.version }} true
+
+      - name: Run integration tests on a network
+        env:
+          WP_MULTISITE: 1
         run: ./vendor/bin/phpunit --configuration phpunit.xml.dist --no-coverage

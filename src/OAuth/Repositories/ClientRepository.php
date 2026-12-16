@@ -40,7 +40,7 @@ class ClientRepository implements ClientRepositoryInterface {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
-				'SELECT * FROM %i WHERE client_id = %s',
+				'SELECT *, UNIX_TIMESTAMP( created_at ) AS created_ts FROM %i WHERE client_id = %s',
 				$tables['clients'],
 				$client_identifier
 			),
@@ -192,14 +192,14 @@ class ClientRepository implements ClientRepositoryInterface {
 		if ( $user_id === null ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$rows = $wpdb->get_results(
-				$wpdb->prepare( 'SELECT * FROM %i ORDER BY created_at DESC', $tables['clients'] ),
+				$wpdb->prepare( 'SELECT *, UNIX_TIMESTAMP( created_at ) AS created_ts FROM %i ORDER BY created_at DESC', $tables['clients'] ),
 				ARRAY_A
 			);
 		} else {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					'SELECT * FROM %i WHERE user_id = %d ORDER BY created_at DESC',
+					'SELECT *, UNIX_TIMESTAMP( created_at ) AS created_ts FROM %i WHERE user_id = %d ORDER BY created_at DESC',
 					$tables['clients'],
 					$user_id
 				),
@@ -242,8 +242,9 @@ class ClientRepository implements ClientRepositoryInterface {
 			$client->setLabelSetAt( new \DateTimeImmutable( (string) $row['label_set_at'] ) );
 		}
 
-		if ( ! empty( $row['created_at'] ) ) {
-			$client->setCreatedAt( new \DateTimeImmutable( $row['created_at'] ) );
+		// The database stamps created_at in its own time zone, so it converts it too.
+		if ( ! empty( $row['created_ts'] ) ) {
+			$client->setCreatedAt( new \DateTimeImmutable( '@' . (int) $row['created_ts'] ) );
 		}
 
 		if ( ! empty( $row['last_used_at'] ) ) {
@@ -490,7 +491,7 @@ class ClientRepository implements ClientRepositoryInterface {
 	 * @param string $client_id The client.
 	 * @param int    $user_id   The user whose tokens go.
 	 *
-	 * @return int How many access tokens were revoked; 0 when the user held no live one.
+	 * @return int How many tokens of one kind were revoked; 0 when the user held no live token.
 	 * @since 1.5.0
 	 */
 	public function revokeUserTokens( string $client_id, int $user_id ): int {
@@ -498,10 +499,11 @@ class ClientRepository implements ClientRepositoryInterface {
 
 		$tables = Tables::oauth();
 
+		// Revoked access tokens too: a signed-out assistant still holds a refresh token. See revokeAllTokens().
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
 		$token_ids = $wpdb->get_col(
 			$wpdb->prepare(
-				'SELECT token_id FROM %i WHERE client_id = %s AND user_id = %d AND revoked = 0',
+				'SELECT token_id FROM %i WHERE client_id = %s AND user_id = %d',
 				$tables['access_tokens'],
 				$client_id,
 				$user_id
@@ -513,20 +515,21 @@ class ClientRepository implements ClientRepositoryInterface {
 		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
-		$wpdb->update(
+		$access = (int) $wpdb->update(
 			$tables['access_tokens'],
 			[ 'revoked' => 1 ],
 			[
 				'client_id' => $client_id,
 				'user_id'   => $user_id,
+				'revoked'   => 0,
 			],
 			[ '%d' ],
-			[ '%s', '%d' ]
+			[ '%s', '%d', '%d' ]
 		);
 
-		( new RefreshTokenRepository() )->revokeForAccessTokens( (array) $token_ids );
+		$refresh = ( new RefreshTokenRepository() )->revokeForAccessTokens( (array) $token_ids );
 
-		return count( $token_ids );
+		return max( $access, $refresh );
 	}
 
 	/**
@@ -630,8 +633,7 @@ class ClientRepository implements ClientRepositoryInterface {
 				'SELECT
 					t.client_id AS client_id,
 					COUNT( DISTINCT t.id ) AS token_count,
-					MAX( UNIX_TIMESTAMP( t.expires_at ) ) AS expires_ts,
-					MIN( UNIX_TIMESTAMP( t.created_at ) ) AS first_token_ts,
+					MIN( t.created_at ) AS first_token_at,
 					GROUP_CONCAT( DISTINCT t.user_id ) AS user_ids
 				FROM %i t
 				LEFT JOIN %i r
@@ -641,7 +643,7 @@ class ClientRepository implements ClientRepositoryInterface {
 				WHERE ( t.revoked = 0 AND t.expires_at > UTC_TIMESTAMP() )
 					OR r.id IS NOT NULL
 				GROUP BY t.client_id
-				ORDER BY first_token_ts DESC',
+				ORDER BY first_token_at DESC',
 				$tables['access_tokens'],
 				$tables['refresh_tokens']
 			),
@@ -668,7 +670,7 @@ class ClientRepository implements ClientRepositoryInterface {
 				'label'        => $client ? (string) $client->getLabel() : '',
 				'label_set_by' => $client ? (int) $client->getLabelSetBy() : 0,
 				'label_set_at' => $label_set_at instanceof \DateTimeImmutable ? $label_set_at->getTimestamp() : 0,
-				'created_ts'   => $created instanceof \DateTimeImmutable ? $created->getTimestamp() : (int) $row['first_token_ts'],
+				'created_ts'   => $created instanceof \DateTimeImmutable ? $created->getTimestamp() : (int) strtotime( $row['first_token_at'] . ' UTC' ),
 				'last_used_ts' => $last_used instanceof \DateTimeImmutable ? $last_used->getTimestamp() : 0,
 				'token_count'  => (int) $row['token_count'],
 				'user_ids'     => array_map( 'intval', array_filter( explode( ',', (string) $row['user_ids'] ) ) ),

@@ -428,4 +428,26 @@ class RepositoryTest extends TestCase {
 		$this->repository->reject( $rejected->id, 3 );
 		$this->assertSame( 0, $this->repository->count_open_for_user( 7 ) );
 	}
+
+	/**
+	 * The held action passes the stored hold, read back before it fires.
+	 *
+	 * @return void
+	 */
+	public function test_the_held_action_passes_the_stored_hold(): void {
+		$seen = [];
+		$spy  = static function ( string $ability_name, $staged = null ) use ( &$seen ): void {
+			$seen[] = [ $ability_name, $staged ];
+		};
+		add_action( 'albert/safe_mode/held', $spy, 10, 2 );
+
+		$action = $this->stage();
+
+		remove_action( 'albert/safe_mode/held', $spy, 10 );
+
+		$this->assertCount( 1, $seen );
+		$this->assertSame( $action->ability_name, $seen[0][0] );
+		$this->assertInstanceOf( PendingAction::class, $seen[0][1] );
+		$this->assertSame( $action->id, $seen[0][1]->id );
+	}
 }

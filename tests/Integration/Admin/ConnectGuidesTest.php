@@ -61,6 +61,34 @@ class ConnectGuidesTest extends TestCase {
 	}
 
 	/**
+	 * ChatGPT's guide uses Add custom MCP server and no longer sends people
+	 * to Developer mode, which ChatGPT removed.
+	 *
+	 * @return void
+	 */
+	public function test_chatgpt_adds_a_custom_mcp_server(): void {
+		$guide = ClientSetupGuides::get( 'chatgpt', self::HTTPS, SiteLocation::PUBLIC );
+		$text  = implode( ' ', array_merge( array_column( $guide['steps'], 'text' ), array_column( $guide['notes'], 'text' ) ) );
+
+		$this->assertStringContainsString( 'Add custom MCP server', $guide['steps'][0]['text'] );
+		$this->assertSame( self::HTTPS, $guide['steps'][1]['action']['value'] );
+		$this->assertStringNotContainsString( 'Developer mode', $text );
+	}
+
+	/**
+	 * Claude reaches connectors on port 443 only, so another port gets a note.
+	 *
+	 * @return void
+	 */
+	public function test_claude_warns_about_a_non_standard_port(): void {
+		$ported   = ClientSetupGuides::get( 'claude', 'https://example.com:8443/wp-json/albert/v1/mcp', SiteLocation::PUBLIC );
+		$standard = ClientSetupGuides::get( 'claude', self::HTTPS, SiteLocation::PUBLIC );
+
+		$this->assertStringContainsString( 'standard https port', $ported['notes'][0]['text'] );
+		$this->assertStringNotContainsString( 'standard https port', implode( ' ', array_column( $standard['notes'], 'text' ) ) );
+	}
+
+	/**
 	 * On a local site, apps on this computer come first and the two that need
 	 * a public site come last, still listed, with a reason.
 	 *
@@ -69,14 +97,32 @@ class ConnectGuidesTest extends TestCase {
 	public function test_a_local_site_lists_apps_that_need_a_public_site_last(): void {
 		$guides = ClientSetupGuides::for_location( self::HTTP, SiteLocation::LOCAL );
 
-		$this->assertSame( [ 'claude-desktop', 'claude-code', 'codex', 'cursor', 'vscode', 'other', 'claude', 'chatgpt' ], $this->ids( $guides ) );
+		$this->assertSame( [ 'claude-desktop', 'chatgpt-desktop', 'claude-code', 'codex', 'cursor', 'vscode', 'other', 'claude', 'chatgpt' ], $this->ids( $guides ) );
 
-		foreach ( array_slice( $guides, 6 ) as $guide ) {
+		foreach ( array_slice( $guides, 7 ) as $guide ) {
 			$this->assertTrue( $guide['needs_public'] );
 			$this->assertNotSame( '', $guide['unavailable'] );
+			$this->assertContains( $guide['instead']['id'], $this->ids( array_slice( $guides, 0, 7 ) ) );
 		}
 
-		$this->assertSame( 'Claude on the web and phone', $guides[6]['label'] );
+		$this->assertSame( 'Claude on the web and phone', $guides[7]['label'] );
+		$this->assertSame( 'ChatGPT on the web and phone', $guides[8]['label'] );
+	}
+
+	/**
+	 * The ChatGPT desktop app connects from this computer, so a local site
+	 * gets its steps, with the address to paste.
+	 *
+	 * @return void
+	 */
+	public function test_the_chatgpt_desktop_app_connects_to_a_local_site(): void {
+		$endpoint = 'https://site.test/wp-json/albert/v1/mcp';
+		$guide    = ClientSetupGuides::get( 'chatgpt-desktop', $endpoint, SiteLocation::LOCAL );
+
+		$this->assertFalse( $guide['needs_public'] );
+		$this->assertStringContainsString( 'Streamable HTTP', $guide['steps'][1]['text'] );
+		$this->assertSame( $endpoint, $guide['steps'][1]['action']['value'] );
+		$this->assertNull( ClientSetupGuides::get( 'chatgpt-desktop', self::HTTPS, SiteLocation::PUBLIC ) );
 	}
 
 	/**

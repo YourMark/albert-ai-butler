@@ -16,6 +16,8 @@ use Albert\Abilities\WordPress\ProtectedContent;
 use Albert\Abstracts\BaseAbility;
 use Albert\Blocks\ContentFormatter;
 use Albert\Core\Annotations;
+use Albert\Core\CoreAbilityOverlap;
+use Albert\Core\Deprecation;
 use WP_Error;
 
 /**
@@ -57,6 +59,16 @@ class ViewPost extends BaseAbility {
 		];
 
 		parent::__construct();
+	}
+
+	/**
+	 * Phased out for core's query as Albert's MCP connection extends it.
+	 *
+	 * @return Deprecation
+	 * @since 1.7.0
+	 */
+	public function deprecation(): Deprecation {
+		return CoreAbilityOverlap::phase_out( $this->id );
 	}
 
 	/**
@@ -222,7 +234,7 @@ class ViewPost extends BaseAbility {
 			$options['limit'] = max( 0, (int) $args['limit'] );
 		}
 		$withheld    = ProtectedContent::is_withheld( $post );
-		$content     = ContentFormatter::build( $withheld ? '' : $post->post_content, $format, $options );
+		$content     = ContentFormatter::build( ProtectedContent::for_reader( $post ), $format, $options );
 		$post_format = get_post_format( $post );
 
 		return [

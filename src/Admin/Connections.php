@@ -1140,13 +1140,14 @@ class Connections implements Hookable {
 				<p>
 					<?php
 					printf(
-						/* translators: 1: opening <code>, 2: closing </code> for the filter name, 3: opening <code>, 4: closing </code> for the invalid value, 5: the invalid value. */
-						esc_html__( 'The %1$salbert/mcp/external_url%2$s filter returned %3$s%5$s%4$s, which is not a valid web address. Albert is ignoring it and using this site\'s own address instead.', 'albert-ai-butler' ),
+						/* translators: 1: opening <code>, 2: closing </code> for the filter name, 3: opening <code>, 4: closing </code> for the invalid value, 5: the invalid value, 6: why Albert can't use it, e.g. "it uses port 3000, which WordPress doesn't allow". */
+						esc_html__( 'The %1$salbert/mcp/external_url%2$s filter returned %3$s%5$s%4$s, which Albert can\'t use: %6$s. Albert is ignoring it and using this site\'s own address instead.', 'albert-ai-butler' ),
 						'<code>',
 						'</code>',
 						'<code>',
 						'</code>',
-						esc_html( (string) $state['value'] )
+						esc_html( (string) $state['value'] ),
+						esc_html( McpServer::external_url_reason( $state['value'] ) )
 					);
 					?>
 				</p>
@@ -2173,12 +2174,12 @@ class Connections implements Hookable {
 					t.client_id,
 					MAX(t.id) as id,
 					COALESCE(c.label, c.name, 'Unknown') as client_name,
-					MIN( UNIX_TIMESTAMP( t.created_at ) ) as first_connected_ts
+					MIN( t.created_at ) as first_connected_at
 				FROM %i t
 				LEFT JOIN %i c ON t.client_id = c.client_id
 				WHERE t.user_id = %d AND t.revoked = 0
 				GROUP BY t.client_id, c.label, c.name
-				ORDER BY first_connected_ts DESC",
+				ORDER BY first_connected_at DESC",
 				$tables['access_tokens'],
 				$tables['clients'],
 				$user_id
@@ -2253,7 +2254,7 @@ class Connections implements Hookable {
 													printf(
 														/* translators: %s: human-readable time difference. */
 														esc_html__( 'Connected %s', 'albert-ai-butler' ),
-														esc_html( $this->format_ago( $session->first_connected_ts ) )
+														esc_html( $this->format_ago( (int) strtotime( $session->first_connected_at . ' UTC' ) ) )
 													);
 													?>
 												</span>
@@ -2324,8 +2325,13 @@ class Connections implements Hookable {
 	 *
 	 * @return bool
 	 * @since 1.6.0
+	 * @since 1.7.0 On a network, only someone on this site, or a network administrator.
 	 */
 	public static function can_be_allowed( \WP_User $user ): bool {
+		if ( is_multisite() && ! is_user_member_of_blog( $user->ID ) && ! is_super_admin( $user->ID ) ) {
+			return false;
+		}
+
 		$capability = self::allowed_user_capability();
 
 		return $capability === '' || user_can( $user, $capability );

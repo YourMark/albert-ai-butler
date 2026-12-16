@@ -13,8 +13,12 @@ defined( 'ABSPATH' ) || exit;
 
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\Core\AbilitiesRegistry;
+use Albert\Core\AbilitiesState;
 use Albert\Core\Plugin;
+use Albert\Core\RestRequest;
 use Albert\Logging\ObservabilityHandler;
+use Albert\MCP\Skills\AbilitySkills;
+use Albert\MCP\Skills\NativeSkills;
 use Albert\MCP\Skills\SkillLoader;
 use Albert\OAuth\Server\TokenValidator;
 use Albert\OAuth\ServerMetadata;
@@ -56,6 +60,14 @@ class Server implements Hookable {
 	const ROUTE = 'mcp';
 
 	/**
+	 * A dotted IPv4 address, as `wp_http_validate_url()` recognises one.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
+	private const IPV4_PATTERN = '#^(([1-9]?\d|1\d\d|25[0-5]|2[0-4]\d)\.){3}([1-9]?\d|1\d\d|25[0-5]|2[0-4]\d)$#';
+
+	/**
 	 * The MCP adapter's own tool abilities, registered on every Albert server.
 	 *
 	 * Required for protocol discovery and execution — unregistering any of them
@@ -93,6 +105,10 @@ class Server implements Hookable {
 		// discovery matches what's actually callable (the adapter only enforces
 		// permission on tools/call).
 		add_filter( 'mcp_adapter_tools_list', [ $this, 'hide_unauthorized_tools' ], 10, 2 );
+		add_filter( 'mcp_adapter_prompts_list', [ $this, 'hide_unavailable_prompts' ], 10, 2 );
+
+		// Let a call with wrong input reach the filters below on every adapter version.
+		( new InputErrors() )->register_hooks();
 
 		// Improve LLM-facing tool errors and log failures rejected before the
 		// ability runs (e.g. input-schema validation).
@@ -104,9 +120,24 @@ class Server implements Hookable {
 		// Switched-off abilities: hidden from discovery, refused on call.
 		( new DisabledAbilities() )->register_hooks();
 
+		// Abilities that are their own tool: refused through execute-ability.
+		( new DirectTools() )->register_hooks();
+
+		// Abilities the user may not run: left out of discovery and suggestions.
+		( new PermittedAbilities() )->register_hooks();
+
 		// Add `site` and `skills` to the discovery response, so an assistant
 		// knows what this site is before it starts guessing.
 		( new DiscoveryContext() )->register_hooks();
+
+		// Linked skills with each ability's info.
+		( new AbilitySkills() )->register_hooks();
+		// Skills as the MCP skills extension, for clients that declare it.
+		( new NativeSkills() )->register_hooks();
+
+		// Search, ordering and term filters on core's user and content queries,
+		// on the MCP calls Albert serves only; the registry keeps core's as shipped.
+		CoreExtensions\Extensions::create()->register_hooks();
 
 		// CORE_TOOL_ABILITIES otherwise only exist while the adapter's default
 		// server is on, which any plugin can switch off for the whole site.
@@ -217,7 +248,9 @@ class Server implements Hookable {
 	 * The adapter lists every registered tool regardless of permission — only
 	 * tools/call enforces it — so a client (e.g. Claude Desktop) sees tools it
 	 * can't actually run. This drops any tool whose permission check fails for the
-	 * connected user, making discovery consistent with execution. It reuses the
+	 * connected user. The meta-tools always pass, and the abilities behind them
+	 * are filtered by {@see PermittedAbilities}; a {@see DirectTools} tool is
+	 * listed only while switched on and permitted. It reuses the
 	 * ability permission pipeline (WP_Ability::check_permissions() via the wrapped
 	 * permission_callback), so it honours both the baseline capability and Albert
 	 * Premium's advanced permission rules without knowing about either.
@@ -236,6 +269,18 @@ class Server implements Hookable {
 		if ( ! self::is_albert_server( $server ) ) {
 			return $tools;
 		}
+
+		// A switched-off ability is never listed, as discovery leaves it out; only permission is optional below.
+		$tools = array_values(
+			array_filter(
+				$tools,
+				static function ( $tool ): bool {
+					$direct = is_object( $tool ) && method_exists( $tool, 'getName' ) ? DirectTools::ability_for( (string) $tool->getName() ) : null;
+
+					return $direct === null || AbilitiesState::is_enabled( $direct );
+				}
+			)
+		);
 
 		/**
 		 * Filters whether tools the connected user can't execute are hidden from
@@ -273,6 +318,11 @@ class Server implements Hookable {
 					return true;
 				}
 
+				$direct = DirectTools::ability_for( $name );
+				if ( $direct !== null ) {
+					return DirectTools::is_listed( $direct );
+				}
+
 				$mcp_tool = $server->get_mcp_tool( $name );
 
 				// No backing McpTool (unexpected) — leave it listed rather than
@@ -289,15 +339,34 @@ class Server implements Hookable {
 	}
 
 	/**
+	 * Hide prompts whose skill is not offered to the authenticated user and connection.
+	 *
+	 * The prompts are registered before authentication, so the
+	 * `albert/skills/available` filter can only be asked here, at list time.
+	 *
+	 * @param array<int, mixed> $prompts Prompt records about to be returned to the client.
+	 * @param mixed             $server  The MCP server firing the filter.
+	 *
+	 * @return array<int, mixed>
+	 * @since 1.7.0
+	 */
+	public function hide_unavailable_prompts( $prompts, $server ) {
+		if ( ! is_array( $prompts ) || ! self::is_albert_server( $server ) ) {
+			return $prompts;
+		}
+
+		return SkillLoader::visible( $prompts );
+	}
+
+	/**
 	 * Add OAuth discovery headers for unauthorized MCP requests.
 	 *
-	 * When a request to our MCP endpoint fails authentication, we need to tell
-	 * the client where to find OAuth authorization server metadata — on every
-	 * 401, not only when no token was sent. An expired or otherwise invalid
-	 * token (access tokens are 1 hour) previously skipped this entirely, so a
-	 * client mid-session got a bare 401 indistinguishable from "never
-	 * authorised", with no signal that refreshing would fix it. Per RFC 6750
-	 * §3, a token that was supplied but rejected also carries `error="invalid_token"`.
+	 * When a request to our MCP endpoint fails authentication, the client is told
+	 * where to find OAuth authorization server metadata — on every 401, not only
+	 * when no token was sent, so a client whose one-hour access token has just
+	 * expired gets a signal that refreshing will fix it rather than a bare 401
+	 * indistinguishable from "never authorised". Per RFC 6750 §3, a token that
+	 * was supplied but rejected also carries `error="invalid_token"`.
 	 *
 	 * @param mixed                                 $response The response.
 	 * @param array<string, mixed>                  $handler  The handler.
@@ -439,13 +508,14 @@ class Server implements Hookable {
 	/**
 	 * Get the tools to register for this server.
 	 *
-	 * Uses the same core abilities as the default MCP server.
+	 * The adapter's meta-tools, plus the abilities that must be their own tool.
 	 *
 	 * @return list<string> The tool names.
 	 * @since 1.0.0
+	 * @since 1.7.0 Adds {@see DirectTools}.
 	 */
 	private function get_tools(): array {
-		return self::CORE_TOOL_ABILITIES;
+		return [ ...self::CORE_TOOL_ABILITIES, ...DirectTools::registered() ];
 	}
 
 	/**
@@ -467,11 +537,19 @@ class Server implements Hookable {
 	 * Skills are bundled Markdown playbooks loaded as built McpPrompt instances
 	 * (not abilities), mirroring how resources are supplied. See {@see SkillLoader}.
 	 *
+	 * The server is created on every REST request; a request for another route
+	 * never lists prompts, so it skips building the skill registry.
+	 *
 	 * @return list<McpPrompt> The prompt instances to expose.
 	 * @since 1.2.0
+	 * @since 1.7.0 Every registered skill, filtered per user when listed or fetched. None for other REST routes.
 	 */
 	private function get_prompts(): array {
-		return ( new SkillLoader() )->prompts();
+		if ( RestRequest::route() !== '' && ! RestRequest::targets( '/' . Plugin::rest_namespace() . '/' . self::ROUTE ) ) {
+			return [];
+		}
+
+		return ( new SkillLoader() )->server_prompts();
 	}
 
 	/**
@@ -552,25 +630,24 @@ class Server implements Hookable {
 	/**
 	 * Get the current state of the `albert/mcp/external_url` filter.
 	 *
-	 * Used by both the endpoint resolver and the Connections admin screen.
-	 * The filter is evaluated once per request and the result is memoised.
+	 * Used by the endpoint resolver, the Connections screen and the Dashboard.
+	 * The result is memoised per filter value, so validating an address costs
+	 * one DNS lookup per request at most.
 	 *
 	 * Possible states:
 	 *  - `inactive` — filter returns an empty string (no override).
 	 *  - `active`   — filter returns a non-empty, valid URL; `value` is the URL.
 	 *  - `invalid`  — filter returns a non-empty string that fails
 	 *                 {@see wp_http_validate_url()}; `value` is the raw filter
-	 *                 output so the UI can surface it to the admin.
+	 *                 output so the UI can surface it to the admin;
+	 *                 {@see self::external_url_reason()} says why.
 	 *
 	 * @since 1.1.0
 	 *
 	 * @return array{state: 'inactive'|'active'|'invalid', value: string}
 	 */
 	public static function get_external_url_state(): array {
-		static $cache = null;
-		if ( $cache !== null ) {
-			return $cache;
-		}
+		static $cache = [];
 
 		/**
 		 * Filters the external base URL used for the MCP endpoint.
@@ -589,12 +666,16 @@ class Server implements Hookable {
 		$filtered = (string) apply_filters( 'albert/mcp/external_url', '' );
 		$filtered = rtrim( $filtered, '/' );
 
+		if ( isset( $cache[ $filtered ] ) ) {
+			return $cache[ $filtered ];
+		}
+
 		if ( $filtered === '' ) {
-			$cache = [
+			$cache[''] = [
 				'state' => 'inactive',
 				'value' => '',
 			];
-			return $cache;
+			return $cache[''];
 		}
 
 		$validated = wp_http_validate_url( $filtered );
@@ -608,17 +689,146 @@ class Server implements Hookable {
 				),
 				'1.1.0'
 			);
-			$cache = [
+			$cache[ $filtered ] = [
 				'state' => 'invalid',
 				'value' => $filtered,
 			];
-			return $cache;
+			return $cache[ $filtered ];
 		}
 
-		$cache = [
+		$cache[ $filtered ] = [
 			'state' => 'active',
 			'value' => $validated,
 		];
-		return $cache;
+		return $cache[ $filtered ];
+	}
+
+	/**
+	 * Why `wp_http_validate_url()` refuses an address, in words an owner can act on.
+	 *
+	 * That function says only whether, never why, so this repeats its checks in
+	 * its order. Call it where the reason is shown: it may need a DNS lookup. The
+	 * answer is kept for an hour per address, as a code, so that each reader gets
+	 * it in their own language.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @param string $url The refused address.
+	 *
+	 * @return string A phrase that completes "which Albert can't use: ...".
+	 */
+	public static function external_url_reason( string $url ): string {
+		$key  = 'albert_external_url_reason_' . md5( $url );
+		$code = get_transient( $key );
+
+		if ( ! is_string( $code ) || $code === '' ) {
+			$code = self::find_external_url_reason( $url );
+			set_transient( $key, $code, HOUR_IN_SECONDS );
+		}
+
+		return match ( $code ) {
+			'scheme' => _x( 'it doesn\'t start with http:// or https://', 'completes: which Albert can not use: ...', 'albert-ai-butler' ),
+			'malformed' => _x( 'it is not a valid web address', 'completes: which Albert can not use: ...', 'albert-ai-butler' ),
+			'no_host' => _x( 'it has no host name', 'completes: which Albert can not use: ...', 'albert-ai-butler' ),
+			'credentials' => _x( 'it contains a user name or password', 'completes: which Albert can not use: ...', 'albert-ai-butler' ),
+			'ipv6' => _x( 'it is an IPv6 address', 'completes: which Albert can not use: ...', 'albert-ai-butler' ),
+			'host_character' => _x( 'its host name contains a character a host name can\'t have', 'completes: which Albert can not use: ...', 'albert-ai-butler' ),
+			'lookup' => _x( 'this server can\'t look up its host name', 'completes: which Albert can not use: ...', 'albert-ai-butler' ),
+			'private' => _x( 'it points to a private or local network address', 'completes: which Albert can not use: ...', 'albert-ai-butler' ),
+			'port' => sprintf(
+				/* translators: %d: the port number in the address. */
+				_x( 'it uses port %d, which WordPress doesn\'t allow', 'completes: which Albert can not use: ...', 'albert-ai-butler' ),
+				(int) wp_parse_url( $url, PHP_URL_PORT )
+			),
+			default => _x( 'WordPress doesn\'t accept it as a safe address', 'completes: which Albert can not use: ...', 'albert-ai-butler' ),
+		};
+	}
+
+	/**
+	 * The checks behind {@see self::external_url_reason()}, uncached.
+	 *
+	 * @param string $url The refused address.
+	 *
+	 * @return string A reason code.
+	 * @since 1.7.0
+	 */
+	private static function find_external_url_reason( string $url ): string {
+		$parts = wp_parse_url( $url );
+
+		// From the text itself: `https://` with nothing after it does not parse,
+		// yet its scheme is fine.
+		if ( ! preg_match( '#^https?://#i', $url ) ) {
+			return 'scheme';
+		}
+
+		if ( ! is_array( $parts ) ) {
+			return 'malformed';
+		}
+
+		$host = strtolower( (string) ( $parts['host'] ?? '' ) );
+
+		if ( $host === '' ) {
+			return 'no_host';
+		}
+
+		if ( isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
+			return 'credentials';
+		}
+
+		if ( str_starts_with( $host, '[' ) ) {
+			return 'ipv6';
+		}
+
+		if ( strpbrk( $host, ':#?[]' ) !== false ) {
+			return 'host_character';
+		}
+
+		$home      = wp_parse_url( (string) get_option( 'home' ) );
+		$home      = is_array( $home ) ? $home : [];
+		$same_host = isset( $home['host'] ) && strtolower( (string) $home['host'] ) === $host;
+
+		if ( ! $same_host ) {
+			$name  = trim( $host, '.' );
+			$is_ip = (bool) preg_match( self::IPV4_PATTERN, $name );
+			$ip    = $is_ip ? $name : gethostbyname( $name );
+
+			if ( ! $is_ip && $ip === $name ) {
+				return 'lookup';
+			}
+
+			/** This filter is documented in wp-includes/http.php */
+			if ( self::is_local_ip( $ip ) && ! apply_filters( 'http_request_host_is_external', false, $host, $url ) ) {
+				return 'private';
+			}
+		}
+
+		$port = (int) ( $parts['port'] ?? 0 );
+
+		/** This filter is documented in wp-includes/http.php */
+		$allowed_ports = (array) apply_filters( 'http_allowed_safe_ports', [ 80, 443, 8080 ], $host, $url );
+		$home_port     = (int) ( $home['port'] ?? 0 );
+
+		if ( $port !== 0 && ! in_array( $port, $allowed_ports, true ) && ! ( $same_host && $port === $home_port ) ) {
+			return 'port';
+		}
+
+		// Passed every check here, so WordPress refused it for a reason not
+		// repeated above, such as a lookup that failed only the first time.
+		return 'other';
+	}
+
+	/**
+	 * Whether WordPress counts an IPv4 address as local.
+	 *
+	 * Asks core itself, on the bare address, because the ranges it refuses
+	 * grow between WordPress versions.
+	 *
+	 * @param string $ip IPv4 address.
+	 *
+	 * @return bool
+	 * @since 1.7.0
+	 */
+	private static function is_local_ip( string $ip ): bool {
+		return wp_http_validate_url( 'http://' . $ip . '/' ) === false;
 	}
 }

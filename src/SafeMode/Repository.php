@@ -83,6 +83,8 @@ class Repository {
 			[ '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s' ]
 		);
 
+		$staged = $inserted === false ? null : $this->find( $action_id );
+
 		// A failed insert is not a hold: the interceptor reports it as a failure
 		// rather than handing the assistant a link to a row that does not exist.
 		if ( $inserted === false ) {
@@ -109,15 +111,15 @@ class Repository {
 			 * same, but this survives any future retention pruning.
 			 *
 			 * @since 1.5.0
+			 * @since 1.7.0 Added `$staged`.
 			 *
-			 * @param string $ability_name The ability whose call was held.
+			 * @param string             $ability_name The ability whose call was held.
+			 * @param PendingAction|null $staged       The stored hold, or null if it could not be read back.
 			 */
-			do_action( 'albert/safe_mode/held', $ability_name );
+			do_action( 'albert/safe_mode/held', $ability_name, $staged );
 
 			$this->forget_count( $user_id );
 		}
-
-		$staged = $this->find( $action_id );
 
 		// An unsaved instance still carries everything just staged, so the caller
 		// has something to render either way; its zero id marks it as unstored.

@@ -86,7 +86,7 @@ class ConnectDialog {
 			<?php } ?>
 			<?php
 			InfoTip::render(
-				__( 'A local site runs only on your computer, for example in Local, Herd, Studio or Docker, and the internet cannot reach it. Apps on your computer, like Claude Desktop, Claude Code, Codex and Cursor, can still connect. Apps that connect from the cloud, like Claude on the web and ChatGPT, need a public site: one anyone can open at its address.', 'albert-ai-butler' )
+				__( 'A local site runs only on your computer, for example in Local, Herd, Studio or Docker, and the internet cannot reach it. Apps on your computer, like Claude Desktop, ChatGPT Desktop, Claude Code and Cursor, can still connect. Apps that connect from the cloud, like Claude and ChatGPT on the web and phone, need a public site: one anyone can open at its address.', 'albert-ai-butler' )
 				. ' '
 				. ( current_user_can( 'manage_options' )
 					? __( 'Albert detects this from the site’s address, so change it if it is wrong.', 'albert-ai-butler' )
@@ -172,7 +172,7 @@ class ConnectDialog {
 			],
 			SiteLocation::LOCAL  => [
 				__( 'Only on this computer', 'albert-ai-butler' ),
-				__( 'For example Local, Herd, Studio or a Docker setup. Apps that run on this computer can connect; Claude on the web and phone and ChatGPT cannot.', 'albert-ai-butler' ),
+				__( 'For example Local, Herd, Studio or a Docker setup. Apps that run on this computer can connect, like Claude Desktop and ChatGPT Desktop. Claude and ChatGPT on the web and phone cannot.', 'albert-ai-butler' ),
 			],
 		];
 
@@ -210,8 +210,8 @@ class ConnectDialog {
 		<section class="albert-connect__step" data-albert-connect-step="app" data-title="<?php esc_attr_e( 'Which app do you use?', 'albert-ai-butler' ); ?>" hidden>
 			<?php self::render_context_line(); ?>
 			<?php foreach ( $guides as $location => $list ) { ?>
-				<fieldset class="albert-connect__apps" data-albert-connect-apps="<?php echo esc_attr( $location ); ?>" hidden>
-					<legend class="screen-reader-text"><?php esc_html_e( 'Which app do you use?', 'albert-ai-butler' ); ?></legend>
+				<?php // Named by the step's heading, which already asks the question: a legend would read it twice. ?>
+				<fieldset class="albert-connect__apps" data-albert-connect-apps="<?php echo esc_attr( $location ); ?>" aria-labelledby="albert-connect-title" hidden>
 					<?php
 					self::render_app_choices( $location, array_filter( $list, static fn( array $guide ): bool => ! $guide['needs_public'] ) );
 

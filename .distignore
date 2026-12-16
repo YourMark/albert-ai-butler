@@ -35,8 +35,6 @@ webpack.config.js
 assets/src/
 
 # Dev scripts and tests
-# The Claude Desktop bridge's build project; its output in assets/claude-desktop/ ships.
-tools/
 bin/
 scripts/
 tests/
@@ -45,6 +43,7 @@ tests-fakes/
 # Documentation (dev-only)
 CLAUDE.md
 DEVELOPER_GUIDE.md
+SECURITY.md
 plan.md
 README.md
 docs/

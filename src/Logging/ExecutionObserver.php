@@ -14,6 +14,7 @@ defined( 'ABSPATH' ) || exit;
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\Core\AbilitiesRegistry;
 use Albert\OAuth\Server\ConnectionContext;
+use Albert\Support\OutputErrorCode;
 use WP_Error;
 use WP_Filter_Sentinel;
 
@@ -69,12 +70,22 @@ class ExecutionObserver implements Hookable {
 
 	/**
 	 * The last denial seen outside an open call, until `execute-ability`'s
-	 * permission result says whether it ended a call.
+	 * permission result or the end of a direct tool's request says whether it ended a call.
 	 *
 	 * @since 1.6.0
-	 * @var array{ability: string, error: WP_Error}|null
+	 * @since 1.7.0 Holds the input the permission was checked against.
+	 * @var array{ability: string, error: WP_Error, input: mixed}|null
 	 */
 	private ?array $denied = null;
+
+	/**
+	 * The registered observer, for {@see self::log_direct_denial()}: the adapter
+	 * builds its observability handler by class name, so it cannot be handed one.
+	 *
+	 * @since 1.7.0
+	 * @var self|null
+	 */
+	private static ?self $registered = null;
 
 	/**
 	 * The ability whose failure is being relayed on `albert/abilities/after_execute`,
@@ -84,6 +95,14 @@ class ExecutionObserver implements Hookable {
 	 * @var string|null
 	 */
 	private static ?string $relaying = null;
+
+	/**
+	 * Whether a permission check is being asked rather than called, see {@see self::unobserved()}.
+	 *
+	 * @since 1.7.0
+	 * @var bool
+	 */
+	private static bool $unobserved = false;
 
 	/**
 	 * Constructor.
@@ -104,6 +123,8 @@ class ExecutionObserver implements Hookable {
 	 * @since 1.6.0
 	 */
 	public function register_hooks(): void {
+		self::$registered = $this;
+
 		add_action( 'wp_ability_invoked', [ $this, 'open' ], 1, 2 );
 		add_filter( 'wp_pre_execute_ability', [ $this, 'on_pre_execute' ], PHP_INT_MAX, 2 );
 		add_filter( 'wp_ability_normalize_input', [ $this, 'on_normalize_input' ], PHP_INT_MAX, 2 );
@@ -136,7 +157,30 @@ class ExecutionObserver implements Hookable {
 	}
 
 	/**
-	 * Forget every open call. For test isolation.
+	 * Run a permission check that is a question, not a call.
+	 *
+	 * Discovery asks every ability whether the user may run it. Seen as a call,
+	 * each denial would replace the one a real execute left for
+	 * {@see self::log_proxied_denial()}.
+	 *
+	 * @param callable(): mixed $check The check to run.
+	 *
+	 * @return mixed What the check returned.
+	 * @since 1.7.0
+	 */
+	public static function unobserved( callable $check ): mixed {
+		$previous         = self::$unobserved;
+		self::$unobserved = true;
+
+		try {
+			return $check();
+		} finally {
+			self::$unobserved = $previous;
+		}
+	}
+
+	/**
+	 * Forget every open call and pending denial. For test isolation.
 	 *
 	 * @return void
 	 * @since 1.6.0
@@ -144,6 +188,10 @@ class ExecutionObserver implements Hookable {
 	public static function reset(): void {
 		self::$relaying = null;
 		self::$open     = [];
+
+		if ( self::$registered !== null ) {
+			self::$registered->denied = null;
+		}
 	}
 
 	/**
@@ -163,7 +211,7 @@ class ExecutionObserver implements Hookable {
 		}
 
 		self::$open[ $ability_name ][] = [
-			'input'    => $input,
+			'input'    => UnloggedInput::mask( $ability_name, $input ),
 			'running'  => false,
 			'reported' => false,
 		];
@@ -270,6 +318,10 @@ class ExecutionObserver implements Hookable {
 	 * @since 1.6.0
 	 */
 	public function on_permission_result( mixed $permission, string $ability_name, mixed $input = null ): mixed {
+		if ( self::$unobserved ) {
+			return $permission;
+		}
+
 		$error = self::denial( $permission );
 
 		if ( ! empty( self::$open[ $ability_name ] ) ) {
@@ -282,6 +334,7 @@ class ExecutionObserver implements Hookable {
 			$this->denied = $error !== null ? [
 				'ability' => $ability_name,
 				'error'   => $error,
+				'input'   => $input,
 			] : null;
 		}
 
@@ -316,7 +369,7 @@ class ExecutionObserver implements Hookable {
 	 * @since 1.6.0
 	 */
 	public function on_validate_output( mixed $validity, mixed $output, string $ability_name ): mixed { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Hook signature.
-		$error = self::validation_error( $validity, 'ability_invalid_output' );
+		$error = self::validation_error( $validity, OutputErrorCode::rejected() );
 
 		if ( $error !== null ) {
 			$this->end( $ability_name, $error, 'output' );
@@ -424,6 +477,37 @@ class ExecutionObserver implements Hookable {
 	}
 
 	/**
+	 * Log the denial that ended a call to an ability served as its own MCP tool.
+	 *
+	 * The adapter checks such a tool's permission itself and never invokes the
+	 * ability, so only the failed request confirms the denial ended the call.
+	 * Logged as {@see self::log_proxied_denial()} logs one through `execute-ability`.
+	 *
+	 * @param string $ability_name The ability behind the tool.
+	 *
+	 * @return bool Whether a denial was logged.
+	 * @since 1.7.0
+	 */
+	public static function log_direct_denial( string $ability_name ): bool {
+		$observer = self::$registered;
+		if ( $observer === null ) {
+			return false;
+		}
+
+		$denied           = $observer->denied;
+		$observer->denied = null;
+
+		if ( $denied === null || $denied['ability'] !== $ability_name || ConnectionContext::client_id() === null ) {
+			return false;
+		}
+
+		self::relay_failure( $ability_name, $denied['input'], $denied['error'] );
+		$observer->logger->record( $ability_name, $denied['input'], $denied['error'], get_current_user_id(), 'permission' );
+
+		return true;
+	}
+
+	/**
 	 * Fire `albert/abilities/after_execute` for a failure nothing logged yet.
 	 *
 	 * Until 1.6.0 every failed call reached that action, also one that never ran
@@ -445,7 +529,7 @@ class ExecutionObserver implements Hookable {
 		self::$relaying = $ability_name;
 		try {
 			/** This action is documented in src/Abstracts/BaseAbility.php */
-			do_action( 'albert/abilities/after_execute', $ability_name, is_array( $input ) ? $input : [], $error, get_current_user_id() );
+			do_action( 'albert/abilities/after_execute', $ability_name, UnloggedInput::mask( $ability_name, is_array( $input ) ? $input : [] ), $error, get_current_user_id() );
 		} finally {
 			self::$relaying = null;
 		}

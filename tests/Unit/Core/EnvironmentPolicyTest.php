@@ -11,6 +11,7 @@ require_once dirname( __DIR__ ) . '/stubs/wordpress.php';
 require_once dirname( __DIR__ ) . '/stubs/WP_Ability.php';
 
 use Albert\Core\AbilitiesState;
+use Albert\Core\CoreAbilityOverlap;
 use Albert\Core\EnvironmentPolicy;
 use PHPUnit\Framework\TestCase;
 use WP_Ability;
@@ -137,6 +138,57 @@ class EnvironmentPolicyTest extends TestCase {
 		$this->filter_policy( EnvironmentPolicy::READ_WRITE );
 
 		$this->assertSame( [ 'albert/delete-post', 'other/undeclared' ], AbilitiesState::effective() );
+	}
+
+	/**
+	 * View Image stays off under any policy until the owner switches it on: privacy mode cannot mask a picture.
+	 *
+	 * @return void
+	 */
+	public function test_a_privacy_off_ability_follows_its_toggle(): void {
+		$GLOBALS['albert_test_abilities'][]                         = new WP_Ability( 'albert/view-image', [ 'annotations' => [ 'readonly' => true ] ] );
+		$GLOBALS['albert_test_options'][ AbilitiesState::OPTION ][] = 'albert/view-image';
+
+		foreach ( [ EnvironmentPolicy::ALL, EnvironmentPolicy::READ_WRITE ] as $policy ) {
+			$this->filter_policy( $policy );
+			$this->assertContains( 'albert/view-image', AbilitiesState::effective(), $policy );
+		}
+
+		$GLOBALS['albert_test_options'][ AbilitiesState::OPTION ] = [];
+		$this->filter_policy( EnvironmentPolicy::ALL );
+		$this->assertTrue( AbilitiesState::is_enabled( 'albert/view-image' ), 'Switched on by the owner.' );
+	}
+
+	/**
+	 * Core's queries stay off under any policy while Premium rules on what they replace are not on them.
+	 *
+	 * @return void
+	 */
+	public function test_a_replacement_without_the_premium_rules_follows_its_toggle(): void {
+		$custom = [ 'mode' => 'custom' ];
+		foreach ( [ 'core/users-query', 'core/content-query' ] as $core ) {
+			$GLOBALS['albert_test_abilities'][]                         = new WP_Ability( $core, [ 'annotations' => [ 'readonly' => true ] ] );
+			$GLOBALS['albert_test_options'][ AbilitiesState::OPTION ][] = $core;
+		}
+
+		foreach ( [ EnvironmentPolicy::ALL, EnvironmentPolicy::READ_WRITE ] as $policy ) {
+			$this->filter_policy( $policy );
+			$GLOBALS['albert_test_options'][ CoreAbilityOverlap::PREMIUM_RULES_OPTION ] = [];
+			$this->assertTrue( AbilitiesState::is_enabled( 'core/users-query' ), 'Without rules the policy decides.' );
+
+			$GLOBALS['albert_test_options'][ CoreAbilityOverlap::PREMIUM_RULES_OPTION ] = [ 'albert/view-user' => $custom ];
+			$this->assertFalse( AbilitiesState::is_enabled( 'core/users-query' ), $policy );
+			$this->assertTrue( AbilitiesState::is_enabled( 'core/content-query' ), 'Rules on View User say nothing about content.' );
+
+			$GLOBALS['albert_test_options'][ CoreAbilityOverlap::PREMIUM_RULES_OPTION ] = [ 'albert/find-posts' => $custom ];
+			$this->assertFalse( AbilitiesState::is_enabled( 'core/content-query' ), $policy );
+
+			$GLOBALS['albert_test_options'][ CoreAbilityOverlap::PREMIUM_RULES_OPTION ] = [
+				'albert/view-user' => $custom,
+				'core/users-query' => $custom,
+			];
+			$this->assertTrue( AbilitiesState::is_enabled( 'core/users-query' ), 'With rules of its own nothing is bypassed.' );
+		}
 	}
 
 	/**

@@ -32,11 +32,12 @@ Shared (submodule, `git@github.com:YourMark/albert-agent-rules`):
 - [Ability Design](agent-rules/abilities.md) - designing an ability: one question or one transition, names, descriptions, annotations, errors
 - [Testing](agent-rules/testing.md) - test structure and conventions
 - [Changelog](agent-rules/changelog.md) - changelog & readme.txt conventions
+- [Housekeeping review](agent-rules/review.md) - what a change must earn to get in; the `albert-housekeeper` agent reviews against it
 
 Product-specific:
 - [Patterns](.claude/rules/patterns.md) - Albert class patterns, bounded contexts, testing stubs
 - [Abilities](.claude/rules/abilities.md) - creating an ability
-- [Abilities screen](.claude/rules/abilities-screen.md) - the DataViews screen, row augmentation, source labels
+- [Abilities screen](.claude/rules/abilities-screen.md) - the data views screen, row augmentation, source labels
 - [Agent context](.claude/rules/agent-context.md) - what `discover-abilities` tells an assistant, the skills registry
 - [Blocks](.claude/rules/blocks.md) - why block templates are hand-written, the editor validity check
 - [Safe mode](.claude/rules/safe-mode.md) - what is held for approval, and why
@@ -63,6 +64,7 @@ composer phpcbf           # Auto-fix coding standards
 composer phpstan          # Static analysis (level 7)
 composer test             # Run unit tests
 composer test:integration # Run integration tests (requires WP test suite)
+composer test:multisite   # The same suite on a network, as CI does
 composer make-pot         # Regenerate languages/albert-ai-butler.pot (needs WP-CLI as `wp`)
 ```
 

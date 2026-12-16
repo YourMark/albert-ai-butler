@@ -13,6 +13,10 @@ defined( 'ABSPATH' ) || exit;
 
 use Albert\Abstracts\BaseAbility;
 use Albert\Core\Annotations;
+use Albert\Core\UserDetails;
+use Albert\OAuth\Server\ConnectionContext;
+use Albert\Privacy\PrivacyMode;
+use Albert\Privacy\UserSearch;
 use WP_Error;
 use WP_User_Query;
 
@@ -118,6 +122,10 @@ class FindCustomers extends BaseAbility {
 				],
 				'total'       => [ 'type' => 'integer' ],
 				'total_pages' => [ 'type' => 'integer' ],
+				'notice'      => [
+					'type'        => 'string',
+					'description' => 'Why the search did not look at everything, such as email addresses.',
+				],
 			],
 			'required'   => [ 'customers', 'total' ],
 		];
@@ -154,9 +162,32 @@ class FindCustomers extends BaseAbility {
 			'order'   => strtoupper( sanitize_key( $args['order'] ?? 'DESC' ) ),
 		];
 
+		// Left out of the query, not only blanked: a search or the order would tell what is withheld.
+		if ( ! UserDetails::all_visible() ) {
+			$query_args['role__not_in'] = UserDetails::staff_roles();
+			if ( is_multisite() ) {
+				$admins                = array_filter( array_map( static fn( string $login ): int => (int) ( get_user_by( 'login', $login )->ID ?? 0 ), get_super_admins() ) );
+				$query_args['exclude'] = array_values( array_diff( $admins, [ get_current_user_id() ] ) );
+			}
+		}
+
 		if ( ! empty( $args['search'] ) ) {
 			$query_args['search']         = '*' . sanitize_text_field( $args['search'] ) . '*';
 			$query_args['search_columns'] = [ 'user_login', 'user_email', 'user_nicename', 'display_name' ];
+		}
+
+		// As Find Users: what privacy mode masks, a search or the order must not tell.
+		$plan     = empty( $args['search'] ) ? null : UserSearch::plan( sanitize_text_field( $args['search'] ), null, $this->id );
+		$restrict = null;
+		if ( $plan !== null && $plan['restricted'] ) {
+			$restrict = static function ( WP_User_Query $query ) use ( $plan, &$restrict ): void {
+				remove_action( 'pre_get_users', $restrict, PHP_INT_MAX );
+				UserSearch::apply( $query, $plan );
+			};
+			add_action( 'pre_get_users', $restrict, PHP_INT_MAX );
+		}
+		if ( $query_args['orderby'] === 'email' && ConnectionContext::client_id() !== null && PrivacyMode::resolve() !== PrivacyMode::Off ) {
+			$query_args['orderby'] = 'registered';
 		}
 
 		$user_query = new WP_User_Query( $query_args );
@@ -165,20 +196,28 @@ class FindCustomers extends BaseAbility {
 		$customers  = [];
 
 		foreach ( $users as $user ) {
+			// Someone can have a capability of their own that no role shows.
+			$visible     = UserDetails::visible_as_customer( $user );
 			$customers[] = [
 				'id'              => $user->ID,
-				'email'           => $user->user_email,
-				'first_name'      => get_user_meta( $user->ID, 'first_name', true ),
-				'last_name'       => get_user_meta( $user->ID, 'last_name', true ),
-				'display_name'    => $user->display_name,
-				'date_registered' => $user->user_registered,
+				'email'           => $visible ? $user->user_email : '',
+				'first_name'      => $visible ? get_user_meta( $user->ID, 'first_name', true ) : '',
+				'last_name'       => $visible ? get_user_meta( $user->ID, 'last_name', true ) : '',
+				'display_name'    => $visible ? $user->display_name : UserDetails::public_name( $user ),
+				'date_registered' => $visible ? $user->user_registered : '',
 			];
 		}
 
-		return [
+		$output = [
 			'customers'   => $customers,
 			'total'       => $total,
 			'total_pages' => (int) ceil( $total / $per_page ),
 		];
+
+		if ( $plan !== null && $plan['notice'] !== '' ) {
+			$output['notice'] = $plan['notice'];
+		}
+
+		return $output;
 	}
 }

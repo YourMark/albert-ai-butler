@@ -9,9 +9,11 @@ namespace Albert\Tests\Unit\Privacy;
 
 require_once dirname( __DIR__ ) . '/stubs/wordpress.php';
 require_once dirname( __DIR__ ) . '/stubs/WP_Ability.php';
+require_once dirname( __DIR__ ) . '/stubs/wordpress-site.php';
 
 use Albert\OAuth\Server\ConnectionContext;
 use Albert\Privacy\ConnectedResultRedactor;
+use Albert\Support\OutputErrorCode;
 use PHPUnit\Framework\TestCase;
 use WP_Error;
 
@@ -59,6 +61,7 @@ class ConnectedResultRedactorTest extends TestCase {
 	 * @return void
 	 */
 	protected function tearDown(): void {
+		unset( $GLOBALS['albert_test_site'] );
 		ConnectionContext::reset();
 		parent::tearDown();
 	}
@@ -233,6 +236,187 @@ class ConnectedResultRedactorTest extends TestCase {
 	}
 
 	/**
+	 * A post as core's content query returns it, with its author nested.
+	 *
+	 * @param mixed $author The author record.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function content( mixed $author ): array {
+		return [
+			'items' => [
+				[
+					'id'     => 5,
+					'name'   => 'Hello world',
+					'slug'   => 'hello-world',
+					'link'   => 'https://site.example/hello-world',
+					'terms'  => [
+						[
+							'name' => 'News',
+							'slug' => 'news',
+							'link' => 'https://site.example/news',
+						],
+					],
+					'author' => $author,
+				],
+			],
+		];
+	}
+
+	/**
+	 * A bare `{ id, name }` from core's user query is a person, so its name is masked.
+	 *
+	 * @return void
+	 */
+	public function test_users_query_masks_a_bare_id_and_name(): void {
+		$result = [
+			'items' => [
+				[
+					'id'   => 12,
+					'name' => 'Jane Doe',
+				],
+			],
+		];
+
+		$this->assertSame(
+			[
+				'id'   => 12,
+				'name' => 'User #12',
+			],
+			$this->call( 'core/users-query', $result )['items'][0]
+		);
+	}
+
+	/**
+	 * The person pass misses hash and token keys, so the generic pass still runs on all-people results.
+	 *
+	 * @return void
+	 */
+	public function test_person_results_also_get_the_generic_keys(): void {
+		$user = [
+			'id'            => 12,
+			'user_login'    => 'jane',
+			'password_hash' => '$P$abc',
+			'session_token' => 'abc',
+			'auth_token'    => 'def',
+			'access_token'  => 'ghi',
+			'refresh_token' => 'jkl',
+		];
+
+		foreach ( [ 'core/users-query', 'core/get-user-info' ] as $ability ) {
+			$this->assertSame(
+				[
+					'id'         => 12,
+					'user_login' => 'User #12',
+				],
+				$this->call( $ability, $user ),
+				$ability
+			);
+		}
+	}
+
+	/**
+	 * Core's content query masks the author nested in each item and leaves the post's own name, slug and link.
+	 *
+	 * @return void
+	 */
+	public function test_content_query_masks_only_the_nested_author(): void {
+		$item = $this->call(
+			'core/content-query',
+			$this->content(
+				[
+					'id'   => 12,
+					'name' => 'Jane Doe',
+					'slug' => 'jane',
+					'link' => 'https://site.example/author/jane',
+				]
+			)
+		)['items'][0];
+
+		$this->assertSame(
+			[
+				'id'   => 12,
+				'name' => 'User #12',
+				'slug' => 'User #12',
+				'link' => '',
+			],
+			$item['author']
+		);
+		$this->assertSame( 'Hello world', $item['name'] );
+		$this->assertSame( 'hello-world', $item['slug'] );
+		$this->assertSame( 'https://site.example/hello-world', $item['link'] );
+		$this->assertSame( $this->content( null )['items'][0]['terms'], $item['terms'] );
+	}
+
+	/**
+	 * An author that is null, or has null fields, passes without error and reveals nothing.
+	 *
+	 * @return void
+	 */
+	public function test_content_query_takes_a_null_author(): void {
+		$none  = $this->call( 'core/content-query', $this->content( null ) );
+		$blank = $this->call(
+			'core/content-query',
+			$this->content(
+				[
+					'id'   => null,
+					'name' => null,
+					'slug' => null,
+				]
+			)
+		)['items'][0]['author'];
+
+		$this->assertSame( $this->content( null ), $none );
+		$this->assertNull( $blank['id'] );
+		$this->assertNotSame( 'Jane', $blank['name'] );
+	}
+
+	/**
+	 * A content query result that is not an array gets only the generic pass.
+	 *
+	 * @return void
+	 */
+	public function test_content_query_takes_a_non_array_result(): void {
+		$this->assertSame( 3, $this->call( 'core/content-query', 3 ) );
+		$this->assertSame( 'j***@e***.com', $this->call( 'core/content-query', 'jane@example.com' ) );
+	}
+
+	/**
+	 * On Balanced the reveal input returns the real people from core's queries.
+	 *
+	 * @return void
+	 */
+	public function test_core_queries_reveal_on_balanced(): void {
+		$reveal = [ 'reveal_personal_data' => true ];
+		$user   = [
+			'id'   => 12,
+			'name' => 'Jane Doe',
+		];
+
+		$this->assertSame( [ 'items' => [ $user ] ], $this->call( 'core/users-query', [ 'items' => [ $user ] ], $reveal ) );
+		$this->assertSame( 'Jane Doe', $this->call( 'core/content-query', $this->content( $user ), $reveal )['items'][0]['author']['name'] );
+	}
+
+	/**
+	 * `albert/privacy/personal_keys` says which pass it filters.
+	 *
+	 * @return void
+	 */
+	public function test_personal_keys_filter_is_told_the_pass(): void {
+		$passes = [];
+		$GLOBALS['albert_test_filter_callbacks']['albert/privacy/personal_keys'] = static function ( array $keys, string $ability, string $pass ) use ( &$passes ): array {
+			$passes[] = $ability . ':' . $pass;
+
+			return $keys;
+		};
+
+		$this->call( 'core/content-query', $this->content( [ 'id' => 12 ] ) );
+		$this->call( self::ABILITY, [] );
+
+		$this->assertSame( [ 'core/content-query:person', 'core/content-query:generic', self::ABILITY . ':generic' ], $passes );
+	}
+
+	/**
 	 * A call without a connection is the site's own and stays untouched.
 	 *
 	 * @return void
@@ -367,7 +551,7 @@ class ConnectedResultRedactorTest extends TestCase {
 	public function test_stale_result_is_dropped_on_the_next_call(): void {
 		$this->call( 'acme/get-contact', [ 'email' => 'jane@example.com' ] );
 
-		$verdict = new WP_Error( 'ability_invalid_output', 'Real fault.' );
+		$verdict = new WP_Error( OutputErrorCode::LEGACY, 'Real fault.' );
 		$this->call( 'acme/get-contact', [ 'plan' => 'gold' ] );
 
 		$this->assertSame( $verdict, $this->redactor->validate_unredacted( $verdict, [ 'plan' => 'gold' ], 'acme/get-contact' ) );
@@ -454,7 +638,7 @@ class ConnectedResultRedactorTest extends TestCase {
 				return [ 'type' => 'object' ];
 			}
 		};
-		$masked                             = new WP_Error( 'ability_invalid_output', 'Masked email is not an email.' );
+		$masked                             = new WP_Error( OutputErrorCode::LEGACY, 'Masked email is not an email.' );
 
 		$redacted = $this->call( 'acme/get-contact', [ 'email' => 'jane@example.com' ] );
 		$this->assertTrue( $this->redactor->validate_unredacted( $masked, $redacted, 'acme/get-contact' ) );
@@ -463,7 +647,41 @@ class ConnectedResultRedactorTest extends TestCase {
 		$redacted = $this->call( 'acme/get-contact', 'jane@example.com' );
 		$verdict  = $this->redactor->validate_unredacted( true, $redacted, 'acme/get-contact' );
 		$this->assertInstanceOf( WP_Error::class, $verdict );
-		$this->assertSame( 'ability_invalid_output', $verdict->get_error_code() );
+		$this->assertSame( OutputErrorCode::LEGACY, $verdict->get_error_code() );
+	}
+
+	/**
+	 * From WordPress 7.3 a real fault carries core's schema mismatch code.
+	 *
+	 * @return void
+	 */
+	public function test_output_validation_uses_the_73_code(): void {
+		$GLOBALS['albert_test_site']['wordpress'] = '7.3-alpha-65762-src';
+		$GLOBALS['albert_test_abilities'][]       = new class() {
+			/**
+			 * Name.
+			 *
+			 * @return string
+			 */
+			public function get_name(): string {
+				return 'acme/get-contact';
+			}
+
+			/**
+			 * Output schema.
+			 *
+			 * @return array<string, mixed>
+			 */
+			public function get_output_schema(): array {
+				return [ 'type' => 'object' ];
+			}
+		};
+
+		$redacted = $this->call( 'acme/get-contact', 'jane@example.com' );
+		$verdict  = $this->redactor->validate_unredacted( true, $redacted, 'acme/get-contact' );
+
+		$this->assertInstanceOf( WP_Error::class, $verdict );
+		$this->assertSame( OutputErrorCode::SCHEMA_MISMATCH, $verdict->get_error_code() );
 	}
 
 	/**
@@ -472,7 +690,7 @@ class ConnectedResultRedactorTest extends TestCase {
 	 * @return void
 	 */
 	public function test_output_validation_untouched_without_redaction(): void {
-		$verdict = new WP_Error( 'ability_invalid_output', 'Real fault.' );
+		$verdict = new WP_Error( OutputErrorCode::LEGACY, 'Real fault.' );
 
 		$this->call( self::ABILITY, [ 'plan' => 'gold' ] );
 

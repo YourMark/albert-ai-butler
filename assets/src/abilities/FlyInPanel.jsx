@@ -16,6 +16,7 @@ import { Button, Icon, Modal, ToggleControl } from '@wordpress/components';
 import {
 	Component,
 	useCallback,
+	useEffect,
 	useRef,
 	useState,
 } from '@wordpress/element';
@@ -27,6 +28,7 @@ import InfoPopover from '../shared/InfoPopover';
 import { OPERATION_LABELS, operationTitle } from './constants';
 import { Badges } from './fields';
 import AdvancedPermissionsUpsell from './AdvancedPermissionsUpsell';
+import LinkedSkills from './LinkedSkills';
 
 /**
  * Invokes one add-on section's render factory.
@@ -68,7 +70,11 @@ class SectionBoundary extends Component {
 	componentDidCatch( error, info ) {
 		// Surface third-party section failures; the fallback UI is otherwise silent.
 		// eslint-disable-next-line no-console
-		console.error( '[Albert] An abilities panel section threw during render:', error, info );
+		console.error(
+			'[Albert] An abilities panel section threw during render:',
+			error,
+			info
+		);
 	}
 
 	render() {
@@ -148,18 +154,34 @@ function CollapsibleSection( {
 /**
  * The detail fly-in for one ability.
  *
- * @param {Object}   props          Props.
- * @param {Object}   props.ability  The ability row.
- * @param {Array}    props.roles    Role options ({ value, label }) for add-on sections.
- * @param {Function} props.onClose  Close handler.
- * @param {Function} props.onToggle Enabled toggle handler (item, nextEnabled).
+ * @param {Object}   props                  Props.
+ * @param {Object}   props.ability          The ability row.
+ * @param {Array}    props.roles            Role options ({ value, label }) for add-on sections.
+ * @param {Array}    [props.ownSkills]      The owner's own skills (`{ slug, title }`), which can be linked here.
+ * @param {Function} props.onClose          Close handler.
+ * @param {Function} props.onToggle         Enabled toggle handler (item, nextEnabled).
+ * @param {Function} [props.onSkillsChange] Called with (abilityId, linkedSkills) after a link changes.
+ * @param {Function} props.onMarkReviewed   Marks a new ability as reviewed, leaving it as it is.
+ * @param {Function} props.onSwitch         Opens the Switch dialog for a deprecated ability.
+ * @param {number}   [props.closeRequest]   Raised to close the panel the way its Close button does, add-on guard included.
  * @return {Element} The fly-in.
  */
-export default function FlyInPanel( { ability, roles, onClose, onToggle } ) {
+export default function FlyInPanel( {
+	ability,
+	roles,
+	ownSkills = [],
+	onClose,
+	onToggle,
+	onSkillsChange = () => {},
+	onMarkReviewed,
+	onSwitch,
+	closeRequest = 0,
+} ) {
 	// An add-on (e.g. Premium) can register a close guard via the seam api. On a
 	// close attempt the guard may return a confirmation descriptor; if so we show
 	// a styled dialog instead of closing immediately.
 	const closeGuardRef = useRef( null );
+	const enabledRef = useRef( null );
 	const [ closePrompt, setClosePrompt ] = useState( null );
 
 	// Panel-level save status, reported by an add-on via api.setSaveStatus and
@@ -187,6 +209,15 @@ export default function FlyInPanel( { ability, roles, onClose, onToggle } ) {
 		onClose();
 	}, [ onClose ] );
 
+	// A close asked for from outside, such as after Switch, still asks the guard.
+	const handledCloseRequest = useRef( closeRequest );
+	useEffect( () => {
+		if ( closeRequest !== handledCloseRequest.current ) {
+			handledCloseRequest.current = closeRequest;
+			requestClose();
+		}
+	}, [ closeRequest, requestClose ] );
+
 	/**
 	 * [Premium seam] Sections injected by add-ons (e.g. the advanced permission
 	 * manager in Albert Premium). Free renders nothing here. Each entry is
@@ -198,7 +229,9 @@ export default function FlyInPanel( { ability, roles, onClose, onToggle } ) {
 		[],
 		ability,
 		api
-	).slice().sort( ( a, b ) => ( a.priority ?? 10 ) - ( b.priority ?? 10 ) );
+	)
+		.slice()
+		.sort( ( a, b ) => ( a.priority ?? 10 ) - ( b.priority ?? 10 ) );
 
 	/**
 	 * [Premium seam] Replace the whole Permissions section. Returning the
@@ -263,26 +296,33 @@ export default function FlyInPanel( { ability, roles, onClose, onToggle } ) {
 			  )
 			: inputCountLabel;
 
+	// The badges follow the title on its line, after its last word when it wraps.
 	const heading = (
 		<>
-			<span
-				className={ `albert-op-badge albert-op-badge--${ ability.operation }` }
-			>
-				<span className="albert-op-badge__dot" aria-hidden="true" />
-				{ OPERATION_LABELS[ ability.operation ] || ability.operation }
-			</span>
-			{ operationTitle( ability ) && (
-				<InfoPopover
-					inline
-					label={ __( 'About "Not declared"', 'albert-ai-butler' ) }
+			<div className="albert-flyin__title-line">
+				<h2 id="albert-flyin-title" className="albert-flyin__title">
+					{ ability.label }
+				</h2>{ ' ' }
+				<span
+					className={ `albert-op-badge albert-op-badge--${ ability.operation }` }
 				>
-					<p>{ operationTitle( ability ) }</p>
-				</InfoPopover>
-			) }
-			<Badges badges={ ability.badges } />
-			<h2 id="albert-flyin-title" className="albert-flyin__title">
-				{ ability.label }
-			</h2>
+					<span className="albert-op-badge__dot" aria-hidden="true" />
+					{ OPERATION_LABELS[ ability.operation ] ||
+						ability.operation }
+				</span>
+				{ operationTitle( ability ) && (
+					<InfoPopover
+						inline
+						label={ __(
+							'About "Not declared"',
+							'albert-ai-butler'
+						) }
+					>
+						<p>{ operationTitle( ability ) }</p>
+					</InfoPopover>
+				) }{ ' ' }
+				<Badges badges={ ability.badges } />
+			</div>
 			<code className="albert-flyin__id">{ ability.id }</code>
 			{ ability.categoryLabel && (
 				<span className="albert-flyin__category">
@@ -304,7 +344,8 @@ export default function FlyInPanel( { ability, roles, onClose, onToggle } ) {
 				role="status"
 				aria-live="polite"
 			>
-				{ saveStatus === 'saving' && __( 'Saving…', 'albert-ai-butler' ) }
+				{ saveStatus === 'saving' &&
+					__( 'Saving…', 'albert-ai-butler' ) }
 				{ saveStatus === 'saved' && __( 'Saved', 'albert-ai-butler' ) }
 			</span>
 			<Button variant="tertiary" onClick={ requestClose }>
@@ -321,7 +362,7 @@ export default function FlyInPanel( { ability, roles, onClose, onToggle } ) {
 				onRequestClose={ requestClose }
 				footer={ footer }
 			>
-				<div className="albert-flyin__enabled">
+				<div className="albert-flyin__enabled" ref={ enabledRef }>
 					<ToggleControl
 						__nextHasNoMarginBottom
 						label={ __( 'Enabled', 'albert-ai-butler' ) }
@@ -339,13 +380,97 @@ export default function FlyInPanel( { ability, roles, onClose, onToggle } ) {
 						checked={ ability.enabled }
 						onChange={ ( value ) => onToggle( ability, value ) }
 					/>
+					{ ability.isNew && (
+						<div className="albert-flyin__review">
+							<p className="albert-flyin__review-text">
+								{ __(
+									'New since you last saved your abilities. Switch it on, or mark it as reviewed to keep it off.',
+									'albert-ai-butler'
+								) }
+							</p>
+							<Button
+								variant="secondary"
+								size="compact"
+								onClick={ () => {
+									onMarkReviewed( ability );
+									// This button is about to go; the switch above it stays.
+									window.requestAnimationFrame( () =>
+										enabledRef.current
+											?.querySelector( 'input' )
+											?.focus()
+									);
+								} }
+							>
+								{ __( 'Mark as reviewed', 'albert-ai-butler' ) }
+							</Button>
+						</div>
+					) }
 				</div>
 
 				<Section title={ __( 'Description', 'albert-ai-butler' ) }>
+					{ ability.deprecated && (
+						<div className="albert-flyin__deprecated">
+							<p>
+								<strong>
+									{ __( 'Deprecated.', 'albert-ai-butler' ) }
+								</strong>{ ' ' }
+								{ ability.deprecated.message }
+							</p>
+							<div className="albert-flyin__deprecated-actions">
+								{ ability.switch && (
+									<Button
+										variant="secondary"
+										size="compact"
+										onClick={ () => onSwitch( ability ) }
+									>
+										{ sprintf(
+											/* translators: %s: label of the ability that replaces this one */
+											__(
+												'Switch to %s',
+												'albert-ai-butler'
+											),
+											ability.switch.toLabel
+										) }
+									</Button>
+								) }
+								<Button
+									variant="tertiary"
+									size="compact"
+									onClick={ () => {
+										onToggle( ability, false );
+										// The deprecation goes with the switch; the switch stays.
+										window.requestAnimationFrame( () =>
+											enabledRef.current
+												?.querySelector( 'input' )
+												?.focus()
+										);
+									} }
+								>
+									{ sprintf(
+										/* translators: %s: ability label */
+										__(
+											'Switch off %s',
+											'albert-ai-butler'
+										),
+										ability.label
+									) }
+								</Button>
+							</div>
+						</div>
+					) }
 					<p className="albert-flyin__description">
 						{ ability.description }
 					</p>
 				</Section>
+
+				<LinkedSkills
+					ability={ ability }
+					ownSkills={ ownSkills }
+					onChange={ ( skills ) =>
+						onSkillsChange( ability.id, skills )
+					}
+					onStatus={ reportSaveStatus }
+				/>
 
 				{ ability.inputs.length > 0 && (
 					<CollapsibleSection

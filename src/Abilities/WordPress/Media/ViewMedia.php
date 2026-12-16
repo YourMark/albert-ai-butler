@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 use Albert\Abstracts\BaseAbility;
 use Albert\Core\Annotations;
+use Albert\Media\MediaUsage;
 use WP_Error;
 
 /**
@@ -31,7 +32,7 @@ class ViewMedia extends BaseAbility {
 	public function __construct() {
 		$this->id          = 'albert/view-media';
 		$this->label       = __( 'View Media', 'albert-ai-butler' );
-		$this->description = __( 'Retrieve a single media file by ID.', 'albert-ai-butler' );
+		$this->description = __( 'Retrieve a single media file by ID, and where it is used: each post, page or pattern that shows it, with the block path, the alt text there, its link, caption and the text around it. Alt text is set per placement; the media library alt is only the default.', 'albert-ai-butler' );
 		$this->category    = 'content';
 		$this->group       = 'media';
 
@@ -58,10 +59,15 @@ class ViewMedia extends BaseAbility {
 		return [
 			'type'       => 'object',
 			'properties' => [
-				'id' => [
+				'id'            => [
 					'type'        => 'integer',
 					'description' => 'The media ID to retrieve.',
 					'minimum'     => 1,
+				],
+				'include_usage' => [
+					'type'        => 'boolean',
+					'description' => 'Also list where the file is used (used_in), with the alt text and text around each placement. Set true when writing alt text or deciding whether a file can go. Finding the placements searches all content.',
+					'default'     => false,
 				],
 			],
 			'required'   => [ 'id' ],
@@ -78,9 +84,18 @@ class ViewMedia extends BaseAbility {
 		return [
 			'type'       => 'object',
 			'properties' => [
-				'media' => [
+				'media'        => [
 					'type'        => 'object',
 					'description' => 'The requested media object.',
+				],
+				'used_in'      => [
+					'type'        => 'array',
+					'description' => 'Only with include_usage true. Each place the file appears, with its own alt. Searched: the content of posts, pages and other editor content, and featured images, plus places add-ons list; not excerpts, widgets or custom fields. kind: block, classic, featured_image, gallery_shortcode, or an add-on\'s. path, occurrence and override (a synced pattern\'s image with alt text of its own there) address it for albert/update-image-alt; path also for the block-edit abilities. shared: in a synced pattern, so the alt text shows wherever the pattern is used without an override. alt_applies_to: the override sets the alt text of that many images in the synced pattern. decorative: marked so; an empty alt without it may still be on purpose. before and after: the nearest text; for Media & Text and Cover, after is the text beside or over the image. heading: the nearest one above. A placement with a note cannot be changed with albert/update-image-alt.',
+					'items'       => [ 'type' => 'object' ],
+				],
+				'used_in_more' => [
+					'type'        => 'boolean',
+					'description' => 'True when there are more placements than listed.',
 				],
 			],
 		];
@@ -121,8 +136,17 @@ class ViewMedia extends BaseAbility {
 		}
 
 		$metadata = wp_get_attachment_metadata( $media_id );
+		$result   = [];
 
-		return [
+		if ( ( $args['include_usage'] ?? false ) === true ) {
+			$usage  = MediaUsage::of( $media_id );
+			$result = [
+				'used_in'      => $usage['placements'],
+				'used_in_more' => $usage['more'],
+			];
+		}
+
+		return $result + [
 			'media' => [
 				'id'          => $media->ID,
 				'title'       => $media->post_title,

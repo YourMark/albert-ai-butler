@@ -2,10 +2,12 @@
 
 ![Requires PHP](https://img.shields.io/badge/Requires%20PHP-8.2+-blue)
 ![Requires WordPress](https://img.shields.io/badge/Requires%20WordPress-7.1+-blue)
-![Tested up to](https://img.shields.io/badge/Tested%20up%20to-7.1-blue)
+![Tested up to](https://img.shields.io/badge/Tested%20up%20to-7.2-blue)
 ![License](https://img.shields.io/badge/License-GPL--2.0--or--later-green)
 
 **The easiest, safest way to connect Claude, ChatGPT and other AI assistants to WordPress, built on WordPress's own MCP Adapter.**
+
+![The Albert dashboard: three assistants connected, recent activity and nothing that needs attention](.wordpress-org/screenshot-1.jpg)
 
 ## Safe by default
 
@@ -27,6 +29,7 @@ Connect your AI assistant to your site once, and it writes, edits and files your
 - **A proper sign-in.** OAuth 2.0 with short-lived tokens you can revoke.
 - **You choose who may connect.** Only the people on your list can approve an assistant, and Send setup link emails them a link to the steps.
 - **Approval before anything is deleted.** Safe mode holds permanent deletes, new or changed user accounts, and key settings until you approve them.
+- **Skills.** Short guides that teach your assistant how you work. Albert brings its own, and you can write yours.
 - **Real blocks, block patterns and your site's own context**, so the assistant's work fits your site.
 
 ## Works with your plugins
@@ -148,6 +151,8 @@ composer phpcbf
 composer test
 ```
 
+The add-ons' suites run against this checkout with `bin/test-addon.sh <add-on folder> [unit|integration|all]`. CI does the same for every pull request (`.github/workflows/cross-plugin.yml`).
+
 Block markup is checked in the real editor with `WP_CLI="herd php ~/bin/wp-cli.phar" npm run test:editor` (`WP_CLI` defaults to `wp`): it serializes `tests/Editor/cases.php` on the local site and requires `wp.blocks.parse()` to find every block valid.
 
 ## Architecture
@@ -172,6 +177,107 @@ Developed by Mark Jansen, Your Mark Media
 Website: https://yourmark.nl
 
 ## Changelog
+
+### 1.7.0
+
+Teach your assistant how you work with your own skills, let it look at your images, and use what WordPress 7.2 adds. Also closes a way to look up personal details of administrators.
+
+**Features**
+
+- **Your own skills.** Write short guides for one kind of task, such as your house style, in Albert > Skills. Start from an example, upload a file, or edit the skills Albert brings. Earlier versions are kept, and you can switch each skill on or off.
+- **Skills at the right moment.** Your assistant gets a skill right before it uses the abilities the skill is about. Assistants that support skills themselves, such as Claude Code, list Albert's as their own.
+- **Look at an image.** Switch on View Image and your assistant sees the picture itself, so alt text describes what is really in it. Camera data such as the location is removed first. Off until you switch it on.
+- **Alt text for each place.** The same image can get different alt text on each page, or be marked as decorative.
+- **Plugins.** Your assistant can list your plugins, their versions and waiting updates.
+- **Ready for WordPress 7.2.** Search users and content with WordPress's own new abilities. Privacy mode covers them too. Switch moves you from an Albert ability to its WordPress replacement in one step, with Undo.
+
+**Improvements**
+
+- **MCP Adapter plugin needed from Albert 1.8.0.** Albert 1.8.0 will no longer include its own copy. Without the plugin, assistants cannot connect after that update. Everything keeps working in this version, and Albert offers to install the plugin for you.
+- View User, Find Users, Find Posts, Find Pages, View Post and View Page are deprecated on WordPress 7.2. They keep working until a future release removes them.
+- New abilities wait on a review list until you switch them on or mark them as reviewed.
+- Problems and warnings are in one place: the bell on every Albert screen. Dismissing a warning hides it for the whole site.
+- Anyone on your site can be allowed to connect an assistant, also someone who cannot edit content. An assistant of someone who does not work on the site does not get your instructions or skills.
+- Your assistant only sees the abilities your account may run.
+- Safe mode also holds WooCommerce order notes that are emailed to the customer.
+- On Balanced and Strict, part of an email address no longer finds anyone.
+- The connection guides match how each app connects today, with steps for ChatGPT Desktop on a local site.
+- The Claude Desktop install file is much smaller. A file you installed before keeps working.
+- The plugin download is about 800 KB smaller, and the Abilities and Skills screens load faster.
+
+**Fixes**
+
+- Assistants can connect on servers without a default OpenSSL configuration, such as Local and many Windows setups, and to a site in a subdirectory when the main site also runs Albert.
+- Assistants that leave out the protocol version after connecting no longer get an error.
+- With MCP Adapter 0.7.2 or later, an assistant that sends wrong input is told which fields an ability accepts.
+- Blocks: preformatted code keeps its line breaks, wrapped text keeps its words apart, Custom HTML is no longer saved empty, and new inner blocks and citations are saved in the right place.
+- A block with an alignment it does not offer is refused with the right way to do it, instead of being saved broken.
+- In a long post read in parts, editing a block by its address no longer changes another block.
+- Term descriptions keep the HTML your posts allow.
+- Find Users finds everyone your account may list.
+- Find Orders no longer fails when the list reaches a refund.
+- Disconnect on the Connect screen also works when an administrator signed the assistant out just before.
+- Connection and last-used times are right when the database does not run in UTC.
+- On a network, a site administrator can find the site's users, and a new user no longer gets an extra password email.
+- On a WooCommerce store, people who cannot edit content can open Albert's setup and approval links.
+- On a phone, Albert's tabs no longer sit under the admin bar.
+
+**Security**
+
+- Personal details of people who work on your site only show to someone who may edit them. Before, the assistant of a shop manager, or of a site administrator on a network, could look up an administrator.
+- Someone who does not work on the site gets posts and pages as visitors see them, not the stored text.
+- Privacy mode also masks personal data that another plugin returns as objects, and customer searches follow your privacy setting.
+
+**Developer**
+
+- The bundled MCP Adapter is 0.7.3. Albert 1.8.0 removes `lib/mcp-adapter/` and needs the MCP Adapter plugin ([#328](https://github.com/YourMark/albert-ai-butler/issues/328)).
+- For a user who does not work on the site (`SiteContext::for_editors()`) and cannot edit the post, `albert/view-post`, `albert/view-page`, `albert/find-posts`, `albert/find-pages` and the content `include` adds to `core/content-query` hold the content through `the_content`, not the stored markup (`ProtectedContent::for_reader()`).
+- `KeyManager::get_private_key()` and `get_public_key()` throw `Albert\OAuth\Server\KeyGenerationFailed` when the keys cannot be created, instead of returning an empty string. Albert's own callers catch it. Code that calls them directly should catch it too.
+- Restoring a revision says up front what comes back (the title, content, excerpt and any fields the site keeps in revisions) and what stays as it is, so your assistant does not promise more.
+- `albert/safe_mode/held` passes the stored hold, a `PendingAction` or null, as a second argument. Listeners that take one argument are unaffected.
+- New ability `albert/update-image-alt` sets the alt text of one or more images in a post, each by `path` and `occurrence`, or marks them as decorative. It also covers Cover, Media & Text and classic content. `albert/view-media` with `include_usage` returns those places, each with its alt text, link, caption, heading and the text around it.
+- New ability `albert/view-image` returns the image itself as an MCP image block, at most 1024 pixels on its longest side. It is its own tool, `albert-view-image`, beside the three meta-tools: through `execute-ability` an image would arrive as text, so that call is refused with the tool to use. It starts from an uncropped size WordPress already made when the original is larger, turns the picture upright, and always sends a new copy without camera data such as a location, as JPEG, PNG, GIF or WebP; an image kept only as AVIF or HEIC that the site cannot convert is refused by name. An environment policy does not switch it on.
+- `albert/update-image-alt` also sets the alt text an image has in one use of a synced pattern (pattern overrides), addressed by `path` and the new `override` field. `albert/view-media` lists those places with `override`, places inside a synced pattern with `shared: true`, and `[gallery]` shortcodes as `gallery_shortcode`.
+- New filter `albert/media/usage` lets an add-on add places to the `used_in` of `albert/view-media`, such as a product gallery. Albert keeps an added place only when it has a `note` and its post is one the user may read, and removes `occurrence` and `override`: `albert/update-image-alt` changes only places Albert found itself.
+- Albert reports a result that fails validation with the error code WordPress itself uses: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it. This applies to the activity log and to privacy mode's check of the unmasked result.
+- Skills are Agent Skills folders, `skills/<name>/SKILL.md`, with Albert's own keys under `metadata`: `requires`, `abilities` (the abilities a skill belongs to), `priority`, and for people `title`, `used_when`, `changed` and `version`. `albert/skills/registry` takes the same keys. `SkillCheck::problems()` checks a skill file in an add-on's tests.
+- New filter `albert/skills/conditions` lets an add-on add preconditions a skill can require.
+- A skill file's summary may span several lines (`>`, `|` or an indented next line) and use escaped quotes, and a file that starts with a byte order mark is read.
+- Deprecated: `albert/skills/files`. It still starts from Albert's own files, passed at their 1.6.0 paths (`skills/block-editor.md`), so removing or replacing one still works. Extra files now join the skills registry, so they are in the skills index as well as the prompts, and are offered as before, without their `requires`. Register skills through `albert/skills/registry` instead.
+- New filter `albert/skills/available` lets an add-on withhold a skill from a user or connection. It can only narrow what Albert offers.
+- Owner skills and edits of other skills are stored in a private `albert_skill` post type with revisions, and switched-off skills in `albert_disabled_skills`. Neither, nor a skill's revisions, can be written or deleted over an assistant connection, and the revision abilities treat a skill post as not found; uninstall removes both. A refused write fires `albert/safe_mode/skill_write_blocked`.
+- New filters `albert/skills/templates` (add starting texts for new skills) and `albert/skills/editable` (refuse edits to a skill with a reason; never consulted by the on/off switch), and the action `albert/skills/changed` (slug, what changed, user) for every change the owner makes to a skill.
+- Abilities screen rows carry `skills`, the skills sent along with that ability; the payload carries `ownSkills`.
+- New filter `albert/skills/ability_links` and action `albert/skills/served`.
+- New filter `albert/skills/native` turns native MCP skills (the `io.modelcontextprotocol/skills` extension, for clients on protocol 2026-07-28) off. They stand down by themselves when the MCP adapter serves the extension.
+- Removed: the bundled mcp-remote build and its `tools/claude-desktop/` build project. The Claude Desktop bridge is now plain Node.js modules in `assets/claude-desktop/` with no dependencies, tested with `npm run test:bridge`. It keeps its sign-in in `~/.albert-ai-butler/claude-desktop/`. `ClaudeDesktopBundle::BRIDGE_VERSION` is deprecated: use `ClientSetupGuides::MCP_REMOTE_VERSION`.
+- The root `/.well-known/oauth-authorization-server/<path>` and `/.well-known/oauth-protected-resource/<path>` URLs answer only for this site's own issuer or MCP endpoint path. Another Albert path on the domain, such as a subdirectory install, a subsite or `/nl/`, gets a 302 to the metadata route at that path. Anything else is a 404.
+- Discovery on Albert's server, and the suggestions for an unknown name, leave out abilities the connected user may not run, checked without input. `get-ability-info` and `execute-ability` answer as in 1.6.0. Another plugin's ability whose check needs input to answer, such as WooCommerce's for one product or order, stays listed for someone who works on the site; `albert/mcp/ability_visible` can show it to others. Return false from `albert/mcp/hide_unauthorized_tools` to list everything, as before. See `Albert\MCP\PermittedAbilities`.
+- On WordPress 7.2 single sites, `albert/view-user` stays registered with the same input, output shape and permission. Return false from `albert/core_overlap/prefer_core` to keep Albert's as the one to use. `core/content-query` is off for connections by default, and so is `core/users-query` while Albert Premium rules are stored for View User or Find Users; only the owner switches either on, by hand or with Switch. While Premium rules on an Albert ability are not on its core replacement (Switch copies them), the assistant is not pointed there: `CoreAbilityOverlap::premium_rules_stay_behind()`. See `Albert\Core\CoreAbilityOverlap`.
+- For a user the caller may not edit (`edit_user`), `albert/view-user` and `albert/find-users` keep their output shape with the login, email, names, roles and registration date empty, and View User adds a `notice`. `albert/woo-view-customer` returns `customer_permission_denied` for someone who works on the site, and `albert/woo-find-customers` leaves them out, unless the caller may edit them. A caller who may not edit everyone searches users by display name and ID only, in `albert/find-users` and in `where.search` on `core/users-query`: a search by login or email would confirm what is withheld. Asking `albert/find-users` for a role of people who work on the site returns `role_permission_denied` to them. Find a customer by email with `albert/woo-find-customers`.
+- `albert/connections/allowed_user_capability` defaults to `''` (every user) instead of `edit_posts`. It still decides who is found in the picker and who can be added, on the screen and through `wp albert allowed-users add`. Return `edit_posts` to keep the 1.6.0 behaviour. A callback that passes the default on now passes `''`. On a network, only someone on the site or a network administrator can be added, whatever the filter returns.
+- For a user who can edit no posts, pages, products or orders and manages no categories, comments or settings (`SiteContext::for_editors()`), discovery leaves out the owner's instructions, the skills and the software versions, theme and editor, and skills are not sent with `get-ability-info` or listed as prompts. `albert/context/site` still runs last and can add to the context; its second argument holds every detected section.
+- `albert/privacy/personal_keys` starts from the full key list for `core/users-query`, `core/content-query` and `core/get-user-info`, as for Albert's own abilities. For these it runs more than once, and a third argument says which list it filters: `person` (the full list, for the people and for what Albert's connection adds) or `generic` (the short list, for the whole result).
+- The Abilities and Skills screens use Albert's own data views (the table, grid and list on Abilities, the search and paging on Skills), built on `wp-components`, instead of a bundled copy of `@wordpress/dataviews`. It takes the same `fields` and `view` objects. The `albert-dataviews` handles stay; the stylesheet is now `assets/css/admin-data-views.css`.
+- Abilities screen rows carry `isNew` and `newSince`. New REST routes `abilities/reviewed` and `abilities/unreviewed`. The review list is the `albert_abilities_to_review` option, which a connection cannot write. `AbilitiesManager::render_new_abilities_notice()` is deprecated and does nothing.
+- The Abilities screen no longer has a badge filter. Badges from `albert/abilities/payload_row` still label rows and the ability panel; a `badges=` query arg on the screen's URL is ignored.
+- `albert/dashboard/attention` takes the optional keys `blocks_connections`, `fingerprint` and `date`. An item with a tone other than `danger`, such as `info` or none, shows as a warning. `tone_label` is still accepted but not shown.
+- Deprecated: `Attention::dismiss()`, `Attention::is_dismissible()`, `Attention::DISMISSED_META`, `Attention::DISMISS_ACTION` (now `NotificationCenter::DISMISS_ACTION`) and `Dashboard::handle_dismiss_attention()`. They still work. Dismissals are stored for the site in `albert_dismissed_attention_site`, which a connection cannot write, instead of in the per-user `albert_dismissed_attention` meta, which the upgrade moves there. On multisite the meta stays, because every site shares it.
+- New `MCP\Server::external_url_reason()` says why an address set with `albert/mcp/external_url` is refused.
+- Deprecations: `Albert\Core\Deprecation` (replacement, since, optional condition, whether to tell the owner where that condition does not hold, whether it needs Albert's MCP extensions, optional `covers`, `per_user` and `ready`), declared by an Albert ability's `deprecation()` or the `albert/abilities/deprecated` filter. Nothing is deprecated where the replacement is not registered. `state()` is `use`, `switch_on` or `none`; a deprecation applies at `use` and `switch_on`, so it is announced while its replacement is off, and steers the assistant only at `use`. Ability rows carry `deprecated` and a `deprecated` badge. A deprecated run is written to the debug log, never as a PHP notice. Only where the assistant can switch, discovery on Albert's server and the adapter's default server adds a "Deprecated" line, and the `execute-ability` result carries `notice` at most once per connection per `albert/abilities/deprecation_notice_interval` (default 30 days). Registry descriptions are unchanged.
+- The notification panel refreshes its items from the server, without a page load, when a screen fires `albert:notifications-changed` on the document (the Abilities screen does after every change), through the new `albert_notifications` ajax action. An attention item's `fingerprint` may be a list of strings for a site-wide condition: dismissed, it returns only when a string enters the list (`Dismissed::fingerprint_set()`, `Dismissed::narrow()`).
+- Deprecated: `albert/view-user`, where `core/users-query` is registered (WordPress 7.2). It points there once that is switched on, unless something else (a network, the opt-out) keeps it from being used, which `CoreAbilityOverlap::would_prefer_core()` answers. It will be removed in a future release; no date is set.
+- On Albert's MCP server and the adapter's default server, `get-ability-info`, `discover-abilities` and `execute-ability` add `where.search` and `search_notice` to `core/users-query`, and `where.search`, `where.terms`, `orderby`, `order`, `include` and `block_window` to `core/content-query`. `include` adds per item `blocks`, `markup`, `plaintext`, `markdown`, `html`, `editor`/`has_blocks`, `categories`/`tags`, `featured_image`, `template`, `sticky`, `format`, `comment_status` and `menu_order`; more than two text representations need `pagination.per_page` of 20 or less. A call refused for its extra input is logged with the input masked. A content search or term filter finds only posts the caller may read, unless they may edit others' posts. The registry, REST and other MCP servers are unchanged, and a property the registry already has, from core or another plugin, wins. See `Albert\MCP\CoreExtensions`.
+- Deprecated: `albert/find-users`, `albert/find-posts`, `albert/find-pages`, `albert/view-post` and `albert/view-page` (`CoreAbilityOverlap::PHASED_OUT`). Hooks scoped to these ids, such as `wp_before_execute_ability` checks, do not fire for calls made through `core/content-query` or `core/users-query`. Albert Premium custom rules on one of them keep core's query off by default, and an environment policy does not switch it on until core's query has rules of its own; they do not keep the assistant on Albert's once core's is on.
+- Switch: `GET albert/v1/abilities/switch?from=` returns what the dialog shows. `POST albert/v1/abilities/switch` with `from` and optional `choices` (a choice left out counts as false) switches the replacement on and every switched-on ability whose deprecation points to it off, then fires `albert/abilities/switched` (`$from_ids`, `$to_id`, `$choices`) and returns `abilities` (the changed rows), `wasOn` and `notCarried`. `albert/abilities/switch_failures` collects the ids of ticked items that did not carry over, which the screen names; a listener that throws puts the switches back. `albert/abilities/switch_items` adds the dialog's items (`{ id, label, ability, detail, copy, checked, manual }`; `copy` false shows a note instead of a checkbox). Ability rows carry `switch` (`{ to, toLabel }`). Works for any deprecation declared with `albert/abilities/deprecated` whose replacement is registered. `manage_options`, never over a connection. See `Albert\Core\AbilitySwitch`.
+- `albert/privacy/allow_email_search` (bool, mode, ability) returns true to search email addresses as 1.6.0 did. `albert/find-users` results may carry `notice`. `albert/abilities/invoked`, `albert/abilities/after_execute` and `albert/logging/ability_failed` receive the `search` of `albert/find-users`, `albert/find-comments` and `albert/woo-find-customers`, and `core/users-query`'s `where.search`, as `[redacted]`.
+- Deprecated: `AdapterNudge::render_screen_notice()` does nothing: the notification panel on every Albert screen lists the MCP Adapter request.
+- Albert's screens tell the notification center when they resolve an item with an `albert:notification` event on `document`, detail `{ id, resolved }`; an add-on screen can do the same. `resolved: false` shows the item again, and an id also matches the ids that start with it and a colon.
+- An attention item without a `date` is dated when Albert first saw it (`Admin\Dashboard\FirstSeen`, the `albert_attention_first_seen` option, removed on uninstall). A data view's custom title render receives `after`, which the grid layout fills with its badge fields.
+
+**Credits**
+
+- [Marinus Klasen](https://profiles.wordpress.org/mklasen/) for asking to see the plugin versions through the assistant.
 
 ### 1.6.0
 Your assistant can now manage menus, comments and revisions, search your whole site and report Site Health. Requires WordPress 7.1 and PHP 8.2.

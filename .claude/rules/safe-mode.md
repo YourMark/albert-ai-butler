@@ -22,13 +22,14 @@ Holds destructive assistant calls until a person approves them in Albert > Appro
 ## What is held (any one is enough)
 1. The annotation: `destructive !== false`. Never `=== true`: an undeclared ability must be held, or the gate becomes fail-open. This is wider than the Destructive chip, which only shows what an ability declares.
    - One release, `Gate::is_trash_only()`: `albert/delete-post`, `albert/delete-page`, `albert/delete-pattern` and `albert/delete-comment` are not held on this axis when `force` is absent or exactly `false`. Trash is core's undo, and core's REST delete refuses rather than purges when the site has no trash. A literal list, not a declaration, so a third party cannot release itself. Axes 2 and 3 still apply.
-2. `RiskPolicy`: Albert's high-risk abilities by name, and any call (third-party too) that grants an administrator-capability role or writes a high-risk option. The option lookup ignores bare `name` and `key`; they are ordinary words.
+2. `RiskPolicy`: Albert's high-risk abilities by name, and any call (third-party too) that grants an administrator-capability role or writes a high-risk option. A `readonly` ability's `role` is a filter, not a grant, so the role check skips it. The option lookup ignores bare `name` and `key`; they are ordinary words.
+   - `RiskPolicy::emails_customer()`: `woocommerce/order-add-note` with a truthy `customer_note`, which emails the customer at once. A private note runs. The dialog shows the note in full.
 3. An add-on, through `albert/safe_mode/should_hold`. It runs after both axes and is OR-ed with them, so it can add a hold but never release one, and it is not asked when safe mode is off or the ability is exempt.
 
 ## Option tiers
 | Tier | Options | Behaviour |
 |---|---|---|
-| 1. Albert's controls | `albert_safe_mode`, `albert_safe_mode_ttl_minutes`, `albert_disabled_abilities`, `albert_allowed_users`, `albert_privacy_mode`, OAuth keys | Refused by `ConnectionGuard`, never approvable |
+| 1. Albert's controls | `albert_safe_mode`, `albert_safe_mode_ttl_minutes`, `albert_disabled_abilities`, `albert_allowed_users`, `albert_privacy_mode`, `albert_disabled_skills`, OAuth keys | Refused by `ConnectionGuard`, never approvable |
 | 2. High-risk WordPress | `siteurl`, `home`, `admin_email`, `default_role`, `users_can_register`, `template`, `stylesheet`, `active_plugins`, `blog_public`, `permalink_structure` | Held |
 | 3. Everything else | | Passes |
 
@@ -49,3 +50,6 @@ Holds destructive assistant calls until a person approves them in Albert > Appro
 ## Storage and settings
 - `albert_pending_actions`, UTC. `PendingActionSweep` expires lapsed rows, fails claims stale for an hour, and deletes decided rows after 30 days. Without it a lapsed row stays `pending` and drops out of both lists.
 - `albert_safe_mode` and `albert_safe_mode_ttl_minutes` (default 60, 5 minutes to a week) go through `Settings\Value`. The window is short because approving an old `update-post` overwrites later edits. `Gate::means_off()` accepts booleans, for `define( 'ALBERT_SAFE_MODE', false )`.
+
+## The owner's skills
+- `SkillGuard` refuses, over a connection, every write, trash and delete of an `albert_skill` post and its meta, and turning another post into one. Refused, not held: an assistant approving edits to its own guidance is still editing it.

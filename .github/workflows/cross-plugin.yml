@@ -1,0 +1,130 @@
+name: Cross-plugin Tests
+
+# Runs Albert Premium's and Albert for WooCommerce's unit and integration suites
+# against this pull request's Free, so a change that breaks an add-on fails here
+# before it lands. A draft's jobs are skipped; marking it ready runs them.
+# Any branch can be run on demand, with an add-on branch of choice, from the
+# Actions tab or with `gh workflow run cross-plugin.yml --ref <branch>`.
+#
+# Both add-on repositories are private. ALBERT_ADDONS_READ_TOKEN is a
+# fine-grained token with read-only Contents access to them; a pull request
+# from a fork gets no secrets, so its jobs are skipped.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches:
+      - main
+      - development
+    paths:
+      - '.github/workflows/cross-plugin.yml'
+      - 'bin/test-addon.sh'
+      - 'bin/install-wp-tests.sh'
+      - 'albert-ai-butler.php'
+      - 'src/**'
+      - 'skills/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'lib/mcp-adapter/composer.json'
+      - 'lib/mcp-adapter/composer.lock'
+  workflow_dispatch:
+    inputs:
+      addon_ref:
+        description: 'Add-on branch or tag to test'
+        default: 'development'
+
+# Composer's GitHub downloads (Premium's EDD SDK is a VCS package) are rate
+# limited without a token.
+env:
+  COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
+
+jobs:
+  addon:
+    name: "${{ matrix.addon }} / WP ${{ matrix.wordpress }}"
+    if: >-
+      github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository)
+    # A newer push cancels the running job; the group names the matrix entry so
+    # the jobs of one run don't cancel each other.
+    concurrency:
+      group: ${{ github.workflow }}-${{ matrix.addon }}-${{ matrix.wordpress }}-${{ github.ref }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        addon: ['albert-premium-service', 'albert-woocommerce']
+        # `rc` is the next release's beta or RC when one is on offer, else latest.
+        wordpress: ['latest', 'rc']
+
+    env:
+      WP_TESTS_DIR: /tmp/wordpress-tests-lib
+      WP_CORE_DIR: /tmp/wordpress
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: wordpress_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - name: Checkout Albert Free
+        uses: actions/checkout@v4
+        with:
+          path: albert-ai-butler
+
+      - name: Checkout ${{ matrix.addon }}
+        uses: actions/checkout@v4
+        with:
+          repository: YourMark/${{ matrix.addon }}
+          ref: ${{ inputs.addon_ref || 'development' }}
+          token: ${{ secrets.ALBERT_ADDONS_READ_TOKEN }}
+          path: addon
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          extensions: mysqli, pdo_mysql
+          coverage: none
+
+      - name: Install Free dependencies
+        working-directory: albert-ai-butler
+        run: composer install --prefer-dist --no-progress --no-dev
+
+      - name: Install add-on dependencies
+        working-directory: addon
+        run: composer install --prefer-dist --no-progress
+
+      - name: Resolve WordPress version
+        id: wp
+        run: |
+          version='${{ matrix.wordpress }}'
+          if [ "$version" = 'rc' ]; then
+            version=$(curl -fsS 'https://api.wordpress.org/core/version-check/1.7/?channel=beta' \
+              | jq -r '.offers[].version' | grep -E '^[0-9]+\.[0-9]+-(beta|RC)[0-9]+$' | sort -V | tail -n 1 || true)
+            if [ -z "$version" ]; then
+              echo "::notice::No WordPress beta or RC on offer; the rc row tests latest."
+              version='latest'
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Install WordPress test suite
+        env:
+          # The WooCommerce add-on's bootstrap loads WooCommerce from WP_CORE_DIR.
+          WC_VERSION: ${{ matrix.addon == 'albert-woocommerce' && 'latest' || '' }}
+        run: bash albert-ai-butler/bin/install-wp-tests.sh wordpress_test root root 127.0.0.1 ${{ steps.wp.outputs.version }} true
+
+      - name: Run the add-on's suites against this Free
+        run: bash albert-ai-butler/bin/test-addon.sh addon all

@@ -50,7 +50,8 @@ class AbilitiesState {
 	 * The toggles as saved: what the Abilities screen shows and writes.
 	 *
 	 * On a fresh install (no saved toggles yet) returns the default blocklist
-	 * (non-readonly abilities) from {@see AbilitiesRegistry::get_default_disabled_abilities()}.
+	 * (non-readonly abilities, and a few read-only ones) from
+	 * {@see AbilitiesRegistry::get_default_disabled_abilities()}.
 	 * Use {@see self::effective()} to decide what an assistant may use.
 	 *
 	 * @return array<int, string>
@@ -116,34 +117,44 @@ class AbilitiesState {
 	/**
 	 * The refusal an assistant gets for a switched-off ability.
 	 *
-	 * @param string $label The ability's label, or its id when there is none.
+	 * Names the replacement of a deprecated ability when that is on, so a
+	 * skill or description that still names the old one leads somewhere.
+	 *
+	 * @param string $label      The ability's label, or its id when there is none.
+	 * @param string $ability_id The ability, to name its replacement; empty for none.
 	 *
 	 * @return WP_Error Code `ability_disabled`, which the log records as Blocked.
 	 * @since 1.6.0
+	 * @since 1.7.0 Added `$ability_id`.
 	 */
-	public static function switched_off_error( string $label ): WP_Error {
-		return new WP_Error(
-			'ability_disabled',
-			sprintf(
-				/* translators: %s: ability name */
-				__( 'The ability "%s" is switched off on this site.', 'albert-ai-butler' ),
-				$label
-			),
-			[ 'status' => 403 ]
+	public static function switched_off_error( string $label, string $ability_id = '' ): WP_Error {
+		$message = sprintf(
+			/* translators: %s: ability name */
+			__( 'The ability "%s" is switched off on this site.', 'albert-ai-butler' ),
+			$label
 		);
+
+		$deprecation = $ability_id !== '' ? Deprecations::get( $ability_id ) : null;
+		if ( $deprecation !== null && $deprecation->steers() ) {
+			$message .= ' ' . $deprecation->advice();
+		}
+
+		return new WP_Error( 'ability_disabled', $message, [ 'status' => 403 ] );
 	}
 
 	/**
 	 * Enable or disable a single ability.
 	 *
 	 * Mutates only the requested ability so two concurrent toggles can't clobber
-	 * each other, and records that toggles have been saved.
+	 * each other, and records that toggles have been saved. Choosing a state is
+	 * reviewing it, so the ability leaves the review list.
 	 *
 	 * @param string $ability_id Ability ID.
 	 * @param bool   $enabled    Desired enabled state.
 	 *
 	 * @return void
 	 * @since 1.3.0
+	 * @since 1.7.0 Marks the ability as reviewed.
 	 */
 	public static function set_enabled( string $ability_id, bool $enabled ): void {
 		$disabled = self::disabled();
@@ -156,33 +167,53 @@ class AbilitiesState {
 
 		update_option( self::OPTION, $disabled );
 		update_option( self::SAVED_OPTION, true );
+		AbilityReview::mark_reviewed( [ $ability_id ] );
 	}
 
 	/**
-	 * Enable or disable many abilities at once with a single option write.
+	 * Enable or disable many abilities at once with a single option write, and
+	 * mark them as reviewed.
 	 *
 	 * @param array<int, string> $ability_ids Ability IDs to change.
 	 * @param bool               $enabled     Desired enabled state for all of them.
 	 *
 	 * @return void
 	 * @since 1.3.0
+	 * @since 1.7.0 Marks the abilities as reviewed.
 	 */
 	public static function set_enabled_bulk( array $ability_ids, bool $enabled ): void {
-		if ( empty( $ability_ids ) ) {
+		if ( $enabled ) {
+			self::set_switches( $ability_ids, [] );
+		} else {
+			self::set_switches( [], $ability_ids );
+		}
+	}
+
+	/**
+	 * Switch some abilities on and others off with a single option write, and mark them all as reviewed.
+	 *
+	 * @param array<int, string> $on_ids  Ability IDs to switch on.
+	 * @param array<int, string> $off_ids Ability IDs to switch off; they win over `$on_ids`.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	public static function set_switches( array $on_ids, array $off_ids ): void {
+		if ( empty( $on_ids ) && empty( $off_ids ) ) {
 			return;
 		}
 
 		$disabled = array_fill_keys( self::disabled(), true );
 
-		foreach ( $ability_ids as $ability_id ) {
-			if ( $enabled ) {
-				unset( $disabled[ $ability_id ] );
-			} else {
-				$disabled[ $ability_id ] = true;
-			}
+		foreach ( $on_ids as $ability_id ) {
+			unset( $disabled[ $ability_id ] );
+		}
+		foreach ( $off_ids as $ability_id ) {
+			$disabled[ $ability_id ] = true;
 		}
 
 		update_option( self::OPTION, array_values( array_map( 'strval', array_keys( $disabled ) ) ) );
 		update_option( self::SAVED_OPTION, true );
+		AbilityReview::mark_reviewed( array_values( array_unique( [ ...$on_ids, ...$off_ids ] ) ) );
 	}
 }

@@ -11,6 +11,9 @@
 
 namespace Albert\Tests\Integration\Database;
 
+use Albert\Admin\Dashboard\FirstSeen;
+use Albert\Core\AbilityReview;
+use Albert\Core\Deprecations;
 use Albert\Database\Installer;
 use Albert\Database\Tables;
 use Albert\OAuth\AllowedUsers;
@@ -312,6 +315,149 @@ class InstallerTest extends TestCase {
 	}
 
 	/**
+	 * Upgrading from before 1.7.0 moves the abilities the old transient still
+	 * names onto the review list, except one switched on since, and drops the
+	 * transient. Without the transient nothing is flagged. Seeded at 1.5.0:
+	 * below both the running version and the 1.7.0 gate.
+	 *
+	 * @return void
+	 */
+	public function test_maybe_upgrade_moves_the_new_abilities_transient_to_the_review_list(): void {
+		delete_option( AbilityReview::OPTION );
+		update_option( 'albert_disabled_abilities', [ 'albert/delete-comment', 'albert/find-menus' ] );
+		set_transient( 'albert_new_abilities_disabled', [ 'albert/delete-comment', 'albert/view-site-health' ], DAY_IN_SECONDS );
+		update_option( Installer::VERSION_OPTION, '1.5.0' );
+
+		Installer::maybe_upgrade();
+
+		$this->assertSame( [ 'albert/delete-comment' ], array_keys( AbilityReview::pending() ) );
+		$this->assertFalse( get_transient( 'albert_new_abilities_disabled' ) );
+
+		delete_option( AbilityReview::OPTION );
+		update_option( Installer::VERSION_OPTION, '1.5.0' );
+
+		Installer::maybe_upgrade();
+
+		$this->assertSame( [], AbilityReview::pending(), 'No transient, nothing guessed.' );
+
+		delete_option( 'albert_disabled_abilities' );
+	}
+
+	/**
+	 * Upgrading from before 1.7.0 keeps every unlapsed per-user dismissal,
+	 * the latest per id, for the site-wide store, and drops the user meta
+	 * except on multisite.
+	 *
+	 * @return void
+	 */
+	public function test_maybe_upgrade_keeps_unlapsed_attention_dismissals(): void {
+		$now   = time();
+		$one   = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		$two   = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		$three = self::factory()->user->create( [ 'role' => 'administrator' ] );
+
+		update_user_meta(
+			$one,
+			'albert_dismissed_attention',
+			[
+				'skills-unreachable' => $now - 10 * DAY_IN_SECONDS,
+				'long-ago'           => $now - 100 * DAY_IN_SECONDS,
+			]
+		);
+		update_user_meta(
+			$two,
+			'albert_dismissed_attention',
+			[
+				'skills-unreachable' => $now - 5 * DAY_IN_SECONDS,
+				'add-on-thing'       => $now - DAY_IN_SECONDS,
+			]
+		);
+		update_user_meta( $three, 'albert_dismissed_attention', [ 'from-before-timestamps' ] );
+		update_option( Installer::VERSION_OPTION, '1.5.0' );
+
+		Installer::maybe_upgrade();
+
+		$this->assertSame(
+			[
+				'skills-unreachable' => $now - 5 * DAY_IN_SECONDS,
+				'add-on-thing'       => $now - DAY_IN_SECONDS,
+			],
+			get_option( 'albert_dismissed_attention_legacy' )
+		);
+
+		// On multisite the meta is shared with sites that have not upgraded yet.
+		foreach ( [ $one, $two, $three ] as $user_id ) {
+			$this->assertSame( is_multisite(), get_user_meta( $user_id, 'albert_dismissed_attention', true ) !== '' );
+		}
+
+		delete_option( 'albert_dismissed_attention_legacy' );
+		delete_metadata( 'user', 0, 'albert_dismissed_attention', '', true );
+	}
+
+	/**
+	 * A site whose toggles were saved before 1.2.0 has no known abilities, so
+	 * the update switches off what starts off and lists it for review. A site
+	 * with a known set is left to the reconcile, and one never saved to the default.
+	 *
+	 * @return void
+	 */
+	public function test_maybe_upgrade_switches_off_view_image_on_a_site_without_known_abilities(): void {
+		delete_option( AbilityReview::OPTION );
+		delete_option( 'albert_known_abilities' );
+		update_option( 'albert_abilities_saved', true );
+		update_option( 'albert_disabled_abilities', [ 'albert/delete-comment' ] );
+		update_option( Installer::VERSION_OPTION, '0.0.0' );
+
+		Installer::maybe_upgrade();
+
+		$this->assertSame( [ 'albert/delete-comment', 'albert/view-image' ], get_option( 'albert_disabled_abilities' ) );
+		$this->assertSame( [ 'albert/view-image' ], array_keys( AbilityReview::pending() ) );
+
+		delete_option( AbilityReview::OPTION );
+		update_option( 'albert_disabled_abilities', [] );
+		update_option( 'albert_known_abilities', [ 'albert/find-posts' ] );
+		update_option( Installer::VERSION_OPTION, '1.5.0' );
+
+		Installer::maybe_upgrade();
+
+		$this->assertSame( [], get_option( 'albert_disabled_abilities' ), 'The reconcile handles a site with known abilities.' );
+
+		delete_option( 'albert_known_abilities' );
+		delete_option( 'albert_abilities_saved' );
+		update_option( Installer::VERSION_OPTION, '1.5.0' );
+
+		Installer::maybe_upgrade();
+
+		$this->assertSame( [], get_option( 'albert_disabled_abilities' ), 'A site that never saved keeps the default.' );
+		$this->assertSame( [], AbilityReview::pending() );
+
+		delete_option( 'albert_disabled_abilities' );
+	}
+
+	/**
+	 * A site that ran a 1.7.0 beta did the 1.7.0 steps then; they must not run again and undo a choice made since.
+	 *
+	 * @return void
+	 */
+	public function test_the_1_7_0_steps_do_not_run_again_after_a_beta(): void {
+		$user = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		update_user_meta( $user, 'albert_dismissed_attention', [ 'skills-unreachable' => time() ] );
+		update_option( 'albert_abilities_saved', true );
+		delete_option( 'albert_known_abilities' );
+		update_option( 'albert_disabled_abilities', [] );
+		update_option( Installer::VERSION_OPTION, '1.7.0-beta1' );
+
+		Installer::maybe_upgrade();
+
+		$this->assertFalse( get_option( 'albert_dismissed_attention_legacy' ) );
+		$this->assertSame( [], get_option( 'albert_disabled_abilities' ) );
+		$this->assertSame( (string) ALBERT_VERSION, get_option( Installer::VERSION_OPTION ) );
+
+		delete_option( 'albert_abilities_saved' );
+		delete_option( 'albert_disabled_abilities' );
+	}
+
+	/**
 	 * A partially-migrated entry (an interrupted upgrade, or one from an
 	 * earlier development build of this shape) has its missing fields
 	 * filled in without disturbing the ones already correct.
@@ -572,11 +718,29 @@ class InstallerTest extends TestCase {
 	public function test_uninstall_removes_site_location_and_transients(): void {
 		update_option( 'albert_site_location', 'local' );
 		set_transient( 'albert_discovery_reachable', 'ok', HOUR_IN_SECONDS );
+		$note = Deprecations::notice_key( 'client-1', 'albert/view-user' );
+		set_transient( $note, time(), DAY_IN_SECONDS );
 
 		Installer::uninstall();
 
 		$this->assertFalse( get_option( 'albert_site_location' ) );
 		$this->assertFalse( get_transient( 'albert_discovery_reachable' ) );
+		$this->assertFalse( get_transient( $note ), 'The notes about deprecated abilities go with the albert_ prefix.' );
+
+		Installer::install();
+	}
+
+	/**
+	 * Uninstall removes the notification center's first-seen times.
+	 *
+	 * @return void
+	 */
+	public function test_uninstall_removes_first_seen_times(): void {
+		update_option( FirstSeen::OPTION, [ 'skills-unreachable' => time() ], false );
+
+		Installer::uninstall();
+
+		$this->assertFalse( get_option( FirstSeen::OPTION ) );
 
 		Installer::install();
 	}

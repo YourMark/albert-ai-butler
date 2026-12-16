@@ -64,12 +64,11 @@ class Repository {
 	 * writer produced it. Every writer classifies identically instead of each
 	 * one carrying its own copy of the rule.
 	 *
-	 * `ip_address`, `referrer` and `request_id` were dropped from the schema in
-	 * 1.4.0. They are deliberately *not* deprecation-wrapped: the mapping loop
-	 * has always ignored keys it does not recognise, so an add-on built against
-	 * an older Free that still sends them degrades silently instead of erroring,
-	 * and that same property is what lets one build of an add-on run against
-	 * both the old and the new Free.
+	 * `ip_address`, `referrer` and `request_id` are no longer in the schema, and
+	 * are deliberately *not* deprecation-wrapped: the mapping loop ignores keys
+	 * it does not recognise, so an add-on built against an older Free that still
+	 * sends them degrades silently instead of erroring, and one build of an
+	 * add-on runs against both the old and the new Free.
 	 *
 	 * The prune step is gated behind `albert/logging/enabled` so that Premium's
 	 * full-history rows are never trimmed by Free's 2-row cap. When Premium is
@@ -180,7 +179,7 @@ class Repository {
 	 *
 	 * @param string $ability_name The ability identifier.
 	 *
-	 * @return object{id: string, ability_name: string, user_id: string, created_at: string, status: string, error_code: string|null}|null The log entry or null if none found.
+	 * @return object{id: string, ability_name: string, user_id: string, created_at: string, created_ts: string, status: string, error_code: string|null}|null The log entry or null if none found.
 	 * @since 1.1.0
 	 */
 	public function latest_for_ability( string $ability_name ): ?object {
@@ -191,7 +190,7 @@ class Repository {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Direct query required for fetching latest log entry.
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
-				'SELECT id, ability_name, user_id, created_at, status, error_code FROM %i WHERE ability_name = %s ORDER BY created_at DESC, id DESC LIMIT 1',
+				'SELECT id, ability_name, user_id, created_at, UNIX_TIMESTAMP( created_at ) AS created_ts, status, error_code FROM %i WHERE ability_name = %s ORDER BY created_at DESC, id DESC LIMIT 1',
 				$table_name,
 				$ability_name
 			)

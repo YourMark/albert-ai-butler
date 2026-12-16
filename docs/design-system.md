@@ -163,7 +163,7 @@ The tier is a judgement about the **content**, not about the screen:
 - **Wide** is for content that is itself multi-column and has something to put
   in the extra room — Dashboard's stat row and 2fr/1fr body, Connections' two
   cards side by side.
-- **Full** is for a DataViews table, which takes whatever the viewport gives
+- **Full** is for a data table, which takes whatever the viewport gives
   it. Full has no token, because it is the absence of a cap rather than a
   value.
 
@@ -243,7 +243,7 @@ controls bring their own ring.
 | Payload preview | `.albert-preview` | Mono, `pre-wrap`, capped height. Deliberately has no region highlight: see below. |
 | Swatch | `.albert-swatch` | Give it a `title` with the value it shows. |
 | Info control | `.albert-info` / `.albert-tip` | The "(i)" for a term on the line of common knowledge, or a rule with an edge case. React screens use `shared/InfoPopover.jsx`; server-rendered screens call `Admin\InfoTip::render( $text, $label )`. The sentence must read correctly without opening it. |
-| Navigation | `.albert-nav` | Rendered for you on every Albert screen. Real links with `aria-current="page"`, never `role="tab"`. |
+| Navigation | `.albert-nav` | Rendered for you on every Albert screen: the bar that holds the tabs and the notification bell. The landmark is `.albert-nav__menu`, a `<nav>` of real links with `aria-current="page"`, never `role="tab"`. |
 | Radio cards | `.albert-radio-cards` / `.albert-radio-card` | A stack of full-width, self-describing options for a choice worth explaining rather than listing bare in a `<select>` — title, description, optional "Recommended" `.albert-badge`. Selected state is border + tinted background (`:has(input:checked)`), never colour alone: the radio's own dot already carries "which one". `SettingsRenderer`'s `radio-cards` field type renders it (`docs/settings-api.md`). |
 | Save bar | `.albert-savebar` | A sticky footer for a screen that saves via a real, page-reloading submit — keeps the button reachable on a long one-column settings page. Not `.albert-savestate`: that primitive *replaces* a submit button on an instant-save screen; here the button stays real and the bar only keeps it in view. |
 | Stat row | `.albert-stat-row` / `.albert-stat` | A row of plain numbers, never a chart or sparkline. Micro `__label` above a 28px `__value`, with an optional `__meta` line under it. Four fixed tracks, not `auto-fit`: the row ends early when a screen has fewer figures rather than stretching two tiles to half the page each. A tile renders only for a figure the site can actually compute — see "No figure the site can't compute" below. |
@@ -266,7 +266,9 @@ Both halves are components you call, not markup you copy:
 
 ```jsx
 // React screens.
-<InfoPopover text={ __( '…' ) } label={ __( '…' ) } />
+<InfoPopover label={ __( '…' ) }>
+    <p>{ __( '…' ) }</p>
+</InfoPopover>
 ```
 
 `InfoTip` generates the popover id, wires `aria-controls`, and builds the
@@ -288,9 +290,12 @@ through `assets/src/shared/InfoPopover.jsx`. Core handles open state, Escape,
 outside-click, focus-on-mount and collision detection, and `popoverProps.inline`
 keeps the popover inside the Abilities fly-in's focus trap.
 
-`.albert-tip` is the CSS-anchored equivalent for server-rendered screens, which
-have no `Dropdown` to reach for. It is the weaker control by design: placement is
-fixed, and `admin-popover.js` only opens, closes and returns focus.
+`.albert-tip` is the same control for server-rendered screens, which have no
+`Dropdown` to reach for. `admin-popover.js` opens it, closes it, returns focus
+and keeps the box on screen.
+
+**They must look identical.** Every visual rule in `albert-primitives.css` lists
+both selectors. Never style one without the other.
 
 The split is by rendering context, never by screen. Picking the CSS one for a
 React screen is how the Context screen ended up with a second, worse

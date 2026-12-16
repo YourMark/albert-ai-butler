@@ -10,6 +10,7 @@
 namespace Albert\Tests\Integration\Admin;
 
 use Albert\Admin\AdapterNudge;
+use Albert\Admin\Dashboard\Attention;
 use Albert\MCP\AdapterPlugin;
 use Albert\MCP\AdapterSource;
 use Albert\MCP\DiscoveryContext;
@@ -54,7 +55,7 @@ class AdapterNudgeTest extends TestCase {
 	public function set_up(): void {
 		parent::set_up();
 
-		$this->admin_id = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		$this->admin_id = self::create_full_administrator();
 
 		$file = WP_PLUGIN_DIR . '/' . AdapterSource::PLUGIN_FILE;
 		if ( is_readable( $file ) && str_contains( (string) file_get_contents( $file ), self::STAND_IN ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Test fixture.
@@ -125,9 +126,46 @@ class AdapterNudgeTest extends TestCase {
 
 		$this->assertSame( 'warning', $item['tone'] );
 		$this->assertFalse( $item['dismissible'], 'It clears itself once the plugin is active.' );
+		$this->assertSame( 'Install the MCP Adapter plugin before Albert 1.8.0', $item['title'] );
+		$this->assertStringContainsString( 'Albert 1.8.0 will not. Without the plugin, your assistants cannot connect', $item['detail'] );
 		$this->assertSame( 'Install and activate MCP Adapter', $item['action']['label'] );
 		$this->assertStringContainsString( 'update.php?action=install-plugin&plugin=mcp-adapter', html_entity_decode( $item['action']['url'] ) );
-		$this->assertSame( [ 'data-albert-adapter-install' => 'install' ], $item['action']['attributes'] );
+		$this->assertSame( is_multisite() ? [] : [ 'data-albert-adapter-install' => 'install' ], $item['action']['attributes'] );
+	}
+
+	/**
+	 * It leads the warnings, but stays below a real problem.
+	 *
+	 * @return void
+	 */
+	public function test_it_leads_the_warnings_below_problems(): void {
+		wp_set_current_user( $this->admin_id );
+		// Plain permalinks are a problem of their own.
+		update_option( 'permalink_structure', '/%postname%/' );
+		$others = static fn( array $items ): array => array_merge(
+			$items,
+			[
+				[
+					'id'    => 'other-warning',
+					'tone'  => 'warning',
+					'title' => 'Other warning',
+				],
+				[
+					'id'    => 'real-problem',
+					'tone'  => 'danger',
+					'title' => 'Real problem',
+				],
+			]
+		);
+		add_filter( 'albert/dashboard/attention', $others, 5 );
+		( new AdapterNudge() )->register_hooks();
+
+		$ids = array_column( ( new Attention() )->items( $this->admin_id ), 'id' );
+
+		remove_filter( 'albert/dashboard/attention', $others, 5 );
+
+		$this->assertSame( [ 'real-problem', 'mcp-adapter-plugin' ], array_slice( $ids, 0, 2 ) );
+		$this->assertContains( 'other-warning', $ids );
 	}
 
 	/**
@@ -141,43 +179,25 @@ class AdapterNudgeTest extends TestCase {
 		$item = ( new AdapterNudge() )->add_attention_item( [] )[0];
 
 		$this->assertNull( $item['action'] );
-		$this->assertStringContainsString( 'Only a site administrator can install it, so please let them know.', $item['detail'] );
+		$this->assertStringContainsString( sprintf( 'Only a %s administrator can install it, so please let them know.', is_multisite() ? 'network' : 'site' ), $item['detail'] );
 	}
 
 	/**
-	 * The notice shows on Albert's screens but not on the Dashboard, which has its card.
+	 * No separate notice on Albert's screens: the notification panel lists the item there.
 	 *
 	 * @return void
 	 */
-	public function test_screen_notice_skips_the_dashboard(): void {
+	public function test_no_screen_notice_beside_the_notification_panel(): void {
 		wp_set_current_user( $this->admin_id );
-		$nudge = new AdapterNudge();
-
 		set_current_screen( 'albert_page_albert-settings' );
-		$on_settings = get_echo( [ $nudge, 'render_screen_notice' ] );
+		( new AdapterNudge() )->register_hooks();
 
-		set_current_screen( 'toplevel_page_albert' );
-		$on_dashboard = get_echo( [ $nudge, 'render_screen_notice' ] );
+		ob_start();
+		do_action( 'admin_notices' );
+		$notices = (string) ob_get_clean();
 
-		set_current_screen( 'edit-post' );
-		$elsewhere = get_echo( [ $nudge, 'render_screen_notice' ] );
-
-		$this->assertStringContainsString( 'Install the MCP Adapter plugin', $on_settings );
-		$this->assertStringContainsString( 'data-albert-adapter-install="install"', $on_settings );
-		$this->assertSame( '', $on_dashboard );
-		$this->assertSame( '', $elsewhere );
-	}
-
-	/**
-	 * Someone who is not an administrator sees no notice they cannot act on.
-	 *
-	 * @return void
-	 */
-	public function test_screen_notice_is_for_administrators_only(): void {
-		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
-		set_current_screen( 'albert_page_albert-connect' );
-
-		$this->assertSame( '', get_echo( [ new AdapterNudge(), 'render_screen_notice' ] ) );
+		$this->assertStringNotContainsString( 'Install the MCP Adapter plugin', $notices );
+		$this->assertSame( 'mcp-adapter-plugin', apply_filters( 'albert/dashboard/attention', [], $this->admin_id )[0]['id'] ?? '' );
 	}
 
 	/**
@@ -190,15 +210,12 @@ class AdapterNudgeTest extends TestCase {
 		add_filter( 'file_mod_allowed', '__return_false' );
 
 		$item = ( new AdapterNudge() )->add_attention_item( [] )[0];
-		set_current_screen( 'albert_page_albert-settings' );
-		$notice = get_echo( [ new AdapterNudge(), 'render_screen_notice' ] );
 
 		remove_filter( 'file_mod_allowed', '__return_false' );
 
 		$this->assertNull( $item['action'] );
 		$this->assertStringContainsString( 'Plugin installs are switched off on this site', $item['detail'] );
-		$this->assertStringContainsString( 'a site administrator needs to look at it', $notice );
-		$this->assertStringNotContainsString( 'data-albert-adapter-install', $notice );
+		$this->assertStringContainsString( sprintf( 'a %s administrator needs to look at it', is_multisite() ? 'network' : 'site' ), $item['detail'] );
 	}
 
 	/**
@@ -218,7 +235,7 @@ class AdapterNudgeTest extends TestCase {
 		remove_filter( 'file_mod_allowed', '__return_false' );
 
 		$this->assertSame( 'Activate MCP Adapter', $item['action']['label'] );
-		$this->assertSame( [ 'data-albert-adapter-install' => 'activate' ], $item['action']['attributes'] );
+		$this->assertSame( is_multisite() ? [] : [ 'data-albert-adapter-install' => 'activate' ], $item['action']['attributes'] );
 		$this->assertStringContainsString( 'plugins.php?action=activate&plugin=' . rawurlencode( AdapterSource::PLUGIN_FILE ), html_entity_decode( $item['action']['url'] ) );
 		$this->assertStringContainsString( 'It is installed on this site but not active.', $item['detail'] );
 	}
@@ -298,7 +315,7 @@ class AdapterNudgeTest extends TestCase {
 		$result = ( new AdapterNudge() )->run_test();
 
 		$this->assertSame( 'recommended', $result['status'] );
-		$this->assertSame( 'Install the MCP Adapter plugin', $result['label'] );
+		$this->assertSame( 'Install the MCP Adapter plugin before Albert 1.8.0', $result['label'] );
 		$this->assertStringContainsString( 'install-plugin', $result['actions'] );
 	}
 
@@ -313,11 +330,12 @@ class AdapterNudgeTest extends TestCase {
 		$server->method( 'get_server_id' )->willReturn( Server::SERVER_ID );
 
 		wp_set_current_user( $this->admin_id );
-		$for_admin = $context->add_context( [ 'abilities' => [] ], [], DiscoveryContext::DISCOVERY_ABILITY, null, $server );
+		$for_admin = $context->add_context( [ 'abilities' => [ [ 'name' => 'albert/find-posts' ] ] ], [], DiscoveryContext::DISCOVERY_ABILITY, null, $server );
 
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
-		$for_editor = $context->add_context( [ 'abilities' => [] ], [], DiscoveryContext::DISCOVERY_ABILITY, null, $server );
+		$for_editor = $context->add_context( [ 'abilities' => [ [ 'name' => 'albert/find-posts' ] ] ], [], DiscoveryContext::DISCOVERY_ABILITY, null, $server );
 
+		$this->assertStringContainsString( 'from Albert 1.8.0 you cannot connect to this site without that plugin', $for_admin['notice'] );
 		$this->assertStringContainsString( 'Install and activate MCP Adapter', $for_admin['notice'] );
 		$this->assertArrayNotHasKey( 'notice', $for_editor );
 	}
@@ -333,7 +351,7 @@ class AdapterNudgeTest extends TestCase {
 		wp_set_current_user( $this->admin_id );
 		add_filter( 'albert/mcp/adapter_notice', '__return_empty_string' );
 
-		$result = ( new DiscoveryContext() )->add_context( [ 'abilities' => [] ], [], DiscoveryContext::DISCOVERY_ABILITY, null, $server );
+		$result = ( new DiscoveryContext() )->add_context( [ 'abilities' => [ [ 'name' => 'albert/find-posts' ] ] ], [], DiscoveryContext::DISCOVERY_ABILITY, null, $server );
 
 		remove_filter( 'albert/mcp/adapter_notice', '__return_empty_string' );
 

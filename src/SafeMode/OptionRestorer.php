@@ -205,6 +205,7 @@ class OptionRestorer implements Hookable {
 	 * @param bool   $restored Whether it is back as it was.
 	 *
 	 * @return void
+	 * @since 1.5.0
 	 */
 	private function report( string $option, bool $restored ): void {
 		/**
@@ -227,6 +228,7 @@ class OptionRestorer implements Hookable {
 	 * @param string $query The SQL.
 	 *
 	 * @return array<string, int>
+	 * @since 1.5.0
 	 */
 	private function options_tables( string $query ): array {
 		global $wpdb;
@@ -255,6 +257,7 @@ class OptionRestorer implements Hookable {
 	 * The issuer is the first frame outside wpdb and the hook machinery.
 	 *
 	 * @return bool
+	 * @since 1.5.0
 	 */
 	private function issued_by_option_api(): bool {
 		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace -- Attribution, not debugging.
@@ -283,6 +286,7 @@ class OptionRestorer implements Hookable {
 	 * @param string $table Options table.
 	 *
 	 * @return array<string, array{option_name: string, option_value: string, autoload: string}|null>|null Null when the read fails.
+	 * @since 1.5.0
 	 */
 	private function read( string $table ): ?array {
 		global $wpdb;
@@ -328,6 +332,7 @@ class OptionRestorer implements Hookable {
 	 * @param array{option_name: string, option_value: string, autoload: string}|null $was    The row before, or null when there was none.
 	 *
 	 * @return bool Whether it worked.
+	 * @since 1.5.0
 	 */
 	private function put_back( string $table, string $option, ?array $was ): bool {
 		global $wpdb;
@@ -355,6 +360,7 @@ class OptionRestorer implements Hookable {
 	 * @param callable $work The queries.
 	 *
 	 * @return void
+	 * @since 1.5.0
 	 */
 	private function own( callable $work ): void {
 		global $wpdb;
@@ -378,6 +384,7 @@ class OptionRestorer implements Hookable {
 	 * @param list<string> $names Option names to forget.
 	 *
 	 * @return void
+	 * @since 1.5.0
 	 */
 	private function flush_cache( int $blog, array $names ): void {
 		$switched = is_multisite() && $blog !== get_current_blog_id() && switch_to_blog( $blog );

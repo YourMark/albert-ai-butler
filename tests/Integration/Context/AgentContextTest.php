@@ -14,8 +14,11 @@ use Albert\Context\Payload;
 use Albert\Context\PayloadRenderer;
 use Albert\Context\SkillIndex;
 use Albert\Context\SiteContext;
+use Albert\Core\AbilitiesState;
 use Albert\MCP\DiscoveryContext;
 use Albert\MCP\Server;
+use Albert\MCP\Skills\AbilitySkills;
+use Albert\MCP\Skills\SkillLoader;
 use Albert\MCP\Skills\SkillRegistry;
 use Albert\Tests\TestCase;
 use WP\MCP\Core\McpServer;
@@ -41,6 +44,8 @@ class AgentContextTest extends TestCase {
 	public function set_up(): void {
 		parent::set_up();
 
+		// Writing is off by default, and a skill about abilities that are all off is not offered.
+		update_option( AbilitiesState::SAVED_OPTION, true );
 		delete_option( ContextSettings::OPTION );
 		ContextSettings::reset_cache();
 		SiteContext::reset_cache();
@@ -81,6 +86,8 @@ class AgentContextTest extends TestCase {
 	 * @return void
 	 */
 	public function test_framing_is_present_whenever_site_text_is(): void {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
+
 		ContextSettings::save( [ 'instructions' => 'Write in Dutch.' ] );
 		SiteContext::reset_cache();
 
@@ -140,6 +147,102 @@ class AgentContextTest extends TestCase {
 	}
 
 	/**
+	 * Someone who cannot edit content gets no text written for the team and no versions, by any route.
+	 *
+	 * @return void
+	 */
+	public function test_someone_who_cannot_edit_content_gets_no_internals(): void {
+		update_option( ContextSettings::OPTION, [ 'instructions' => 'Never mention the merger.' ] );
+		ContextSettings::reset_cache();
+		add_filter(
+			'albert/skills/registry',
+			static fn( array $skills ): array => $skills + [
+				'team-guide' => [
+					'summary'   => 'Team only summary.',
+					'body'      => 'Team only body.',
+					'abilities' => [ 'albert/find-posts' ],
+				],
+			]
+		);
+
+		$sent = [];
+		foreach ( [ 'editor', 'subscriber' ] as $role ) {
+			ContextSettings::reset_cache();
+			SiteContext::reset_cache();
+			SkillRegistry::reset_cache();
+			SkillIndex::reset_cache();
+			wp_set_current_user( self::factory()->user->create( [ 'role' => $role ] ) );
+
+			$prompts = [];
+			foreach ( ( new SkillLoader() )->server_prompts() as $prompt ) {
+				if ( $prompt->check_permission( [] ) === true ) {
+					$prompts[] = $prompt->get_name();
+				}
+			}
+
+			$records = [];
+			foreach ( [ 'team-guide', 'media-alt-text' ] as $name ) {
+				$records[] = new class( $name ) {
+					public function __construct( private string $name ) {}
+					// phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid -- The adapter's own method.
+					public function getName(): string {
+						return $this->name;
+					}
+				};
+			}
+			$this->assertSame( $role === 'subscriber', SkillLoader::visible( $records ) === [] );
+
+			$sent[ $role ] = [
+				'discovery' => ( new DiscoveryContext() )->add_context( [ 'abilities' => [ [ 'name' => 'albert/find-posts' ] ] ], [], 'mcp-adapter/discover-abilities', null, $this->server() ),
+				'info'      => ( new AbilitySkills() )->add_skills( [ 'name' => 'albert/find-posts' ], [ 'ability_name' => 'albert/find-posts' ], 'mcp-adapter/get-ability-info', null, $this->server() ),
+				'prompts'   => $prompts,
+			];
+		}
+
+		$theme = wp_get_theme()->get( 'Name' );
+		$team  = (string) wp_json_encode( $sent['editor'], JSON_UNESCAPED_SLASHES );
+		$other = (string) wp_json_encode( $sent['subscriber'], JSON_UNESCAPED_SLASHES );
+		$facts = [ 'Never mention the merger.', 'Team only summary.', 'Team only body.', 'team-guide', 'WordPress ' . get_bloginfo( 'version' ), 'PHP ' . PHP_MAJOR_VERSION, 'Theme: ' . $theme ];
+		if ( defined( 'WC_VERSION' ) ) {
+			$facts[] = WC_VERSION;
+		}
+
+		foreach ( $facts as $fact ) {
+			$this->assertStringContainsString( $fact, $team );
+			$this->assertStringNotContainsString( $fact, $other );
+		}
+
+		$this->assertStringContainsString( 'Name: ' . get_bloginfo( 'name' ), $sent['subscriber']['discovery']['site'] );
+		$this->assertStringContainsString( 'Language: ', $sent['subscriber']['discovery']['site'], 'What helps anyone stays.' );
+	}
+
+	/**
+	 * Someone who manages only products, orders or categories does get the owner's boundaries and the skills.
+	 *
+	 * @return void
+	 */
+	public function test_anyone_who_can_change_something_gets_the_instructions(): void {
+		update_option( ContextSettings::OPTION, [ 'instructions' => 'Never touch the prices.' ] );
+		ContextSettings::reset_cache();
+
+		$expected = [
+			'edit_products'     => true,
+			'edit_shop_orders'  => true,
+			'manage_categories' => true,
+			'upload_files'      => false,
+			'read'              => false,
+		];
+		foreach ( $expected as $capability => $sent ) {
+			$user_id = self::factory()->user->create( [ 'role' => 'subscriber' ] );
+			get_userdata( $user_id )->add_cap( $capability );
+			wp_set_current_user( $user_id );
+
+			$this->assertSame( $sent, str_contains( Payload::site(), 'Never touch the prices.' ), $capability );
+			$this->assertSame( $sent, ( new GetSkill() )->check_permission() === true, $capability );
+		}
+	}
+
+	/**
 	 * A tool that is not discovery is never given context.
 	 *
 	 * @return void
@@ -163,7 +266,7 @@ class AgentContextTest extends TestCase {
 		SiteContext::reset_cache();
 		update_option( 'albert_privacy_mode', 'off' );
 
-		$result = [ 'abilities' => [] ];
+		$result = [ 'abilities' => [ [ 'name' => 'albert/find-posts' ] ] ];
 
 		$this->assertSame(
 			$result,
@@ -236,11 +339,53 @@ class AgentContextTest extends TestCase {
 	}
 
 	/**
+	 * A skill the index hides is unknown to `get-skill` too, whatever hides it.
+	 *
+	 * @return void
+	 */
+	public function test_get_skill_refuses_a_hidden_skill_as_unknown(): void {
+		wp_set_current_user( $this->factory()->user->create( [ 'role' => 'administrator' ] ) );
+
+		add_filter(
+			'albert/skills/registry',
+			static fn( array $skills ): array => $skills + [
+				'unmet'    => [
+					'body'     => 'Guidance.',
+					'requires' => [ 'nonsense-condition' ],
+				],
+				'withheld' => [ 'body' => 'Guidance.' ],
+			]
+		);
+		add_filter( 'albert/skills/available', static fn( bool $available, $skill ): bool => $skill->slug() !== 'withheld', 10, 2 );
+		SkillRegistry::reset_cache();
+
+		$unknown = ( new GetSkill() )->execute( [ 'slug' => 'no-such-skill' ] );
+		$this->assertStringNotContainsString( 'unmet', $unknown->get_error_message() );
+		$this->assertStringNotContainsString( 'withheld', $unknown->get_error_message() );
+
+		foreach ( [ 'unmet', 'withheld' ] as $slug ) {
+			$result = ( new GetSkill() )->execute( [ 'slug' => $slug ] );
+
+			$this->assertInstanceOf( WP_Error::class, $result, $slug );
+			$this->assertSame( 'skill_not_found', $result->get_error_code(), $slug );
+			$this->assertSame( str_replace( 'no-such-skill', $slug, $unknown->get_error_message() ), $result->get_error_message() );
+		}
+
+		$this->assertIsArray( ( new GetSkill() )->execute( [ 'slug' => 'block-editor' ] ) );
+
+		remove_all_filters( 'albert/skills/registry' );
+		remove_all_filters( 'albert/skills/available' );
+		SkillRegistry::reset_cache();
+	}
+
+	/**
 	 * A skill only lists when its preconditions hold.
 	 *
 	 * @return void
 	 */
 	public function test_a_skill_lists_only_when_its_preconditions_hold(): void {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+
 		add_filter(
 			'albert/skills/registry',
 			static function ( array $skills ): array {
@@ -298,6 +443,8 @@ class AgentContextTest extends TestCase {
 	 * @return void
 	 */
 	public function test_the_screen_preview_matches_the_wire_payload(): void {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+
 		ContextSettings::save( [ 'instructions' => 'Write in Dutch.' ] );
 		SiteContext::reset_cache();
 

@@ -2,9 +2,10 @@
 /**
  * Abilities Admin Page
  *
- * Mounts the Albert → Abilities screen: a React app built on @wordpress/dataviews
- * that lists every registered ability in a flat, filterable list with per-row
- * enable/disable, bulk actions, and a detail fly-in. The PHP side only renders
+ * Mounts the Albert → Abilities screen: a React app built on Albert's data
+ * views (assets/src/shared/data-views/) that lists every registered ability in
+ * a flat, filterable list with per-row enable/disable, bulk actions, and a
+ * detail fly-in. The PHP side only renders
  * the mount point and enqueues the compiled bundle; all data flows over REST
  * (see Admin\Rest\AbilitiesController).
  *
@@ -17,12 +18,14 @@ namespace Albert\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Admin\Dashboard\AddonState;
+use Albert\Admin\Dashboard\Icons;
 use Albert\Core\AbilitiesState;
 
 /**
  * AbilitiesPage class
  *
- * Registers the Albert → Abilities admin page and enqueues the DataViews app
+ * Registers the Albert → Abilities admin page and enqueues the React app
  * bundle for it. The page is entirely client-rendered; persistence happens
  * through the REST controller, not the Settings API.
  *
@@ -61,6 +64,8 @@ class AbilitiesPage extends AbstractReactPage {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function asset_key(): string {
 		return 'abilities';
@@ -68,6 +73,8 @@ class AbilitiesPage extends AbstractReactPage {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function menu_position(): int {
 		return Menu::POSITION_ABILITIES;
@@ -75,6 +82,8 @@ class AbilitiesPage extends AbstractReactPage {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function screen_title(): string {
 		return __( 'Abilities', 'albert-ai-butler' );
@@ -82,6 +91,8 @@ class AbilitiesPage extends AbstractReactPage {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function root_id(): string {
 		return 'albert-abilities-root';
@@ -89,13 +100,41 @@ class AbilitiesPage extends AbstractReactPage {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function js_global(): string {
 		return 'albertAbilities';
 	}
 
 	/**
+	 * The review bar's warning triangle, and Premium's state for the permissions section.
+	 *
+	 * The permissions section only reaches Free when Premium's editor did not
+	 * load: Premium is absent, switched off on this site, or its script is
+	 * missing. Each needs different words, and only the first is an offer.
+	 *
+	 * @return array<string, mixed>
+	 * @since 1.7.0
+	 */
+	protected function script_config(): array {
+		return [
+			'warningIcon' => Icons::get( 'attention' ),
+			'premium'     => [
+				'state'       => AddonState::of(
+					'AlbertPremium\\AlbertPremiumService',
+					'albert-premium-service/albert-premium-service.php'
+				),
+				'activateUrl' => AddonState::can_activate() ? AddonState::activation_url( 'Albert Premium Service' ) : '',
+				'multisite'   => is_multisite(),
+			],
+		];
+	}
+
+	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function rest_suffix(): string {
 		return 'abilities';
@@ -103,6 +142,8 @@ class AbilitiesPage extends AbstractReactPage {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function stylesheet(): array {
 		return [
@@ -113,6 +154,8 @@ class AbilitiesPage extends AbstractReactPage {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function needs_dataviews_css(): bool {
 		return true;

@@ -60,7 +60,7 @@ class FindRevisions extends BaseAbility {
 			'properties' => [
 				'post_id'  => [
 					'type'        => 'integer',
-					'description' => 'The ID of the content whose revisions to list: a post, page, template, navigation menu or anything else that keeps revisions. Find it with albert/find-posts or albert/find-pages.',
+					'description' => 'The ID of the content whose revisions to list: a post, page, template, navigation menu or anything else that keeps revisions. Search that content to find it.',
 					'minimum'     => 1,
 				],
 				'page'     => [

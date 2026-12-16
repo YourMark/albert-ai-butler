@@ -559,6 +559,36 @@ class BlockSerializerTest extends TestCase {
 		$this->assertSame( [], $result['issues'], 'A legitimate core/html block must not be flagged.' );
 	}
 
+	public function test_core_html_keeps_the_content_attribute(): void {
+		$result = $this->serializer->serialize_with_issues(
+			[
+				[
+					'name'       => 'core/html',
+					'attributes' => [ 'content' => '<b>kept</b>' ],
+				],
+			]
+		);
+
+		$this->assertStringContainsString( '<b>kept</b>', $result['markup'] );
+		$this->assertSame( [], $result['issues'] );
+	}
+
+	public function test_a_dynamic_block_keeps_its_content_attribute_in_the_comment(): void {
+		albert_test_register_block_type( 'core/read-more', true, [ 'content' => [ 'type' => 'string' ] ] );
+
+		$result = $this->serializer->serialize_with_issues(
+			[
+				[
+					'name'       => 'core/read-more',
+					'attributes' => [ 'content' => 'Read on' ],
+				],
+			]
+		);
+
+		$this->assertStringContainsString( '<!-- wp:read-more {"content":"Read on"} /-->', $result['markup'] );
+		$this->assertSame( [], $result['issues'] );
+	}
+
 	public function test_registered_dynamic_untemplated_block_serializes_comment_only(): void {
 		$result = $this->serializer->serialize_with_issues(
 			[
@@ -1174,6 +1204,129 @@ class BlockSerializerTest extends TestCase {
 		$this->assertSame( [], $result['issues'] );
 		$this->assertStringContainsString( 'id="cards"', $result['markup'] );
 		$this->assertStringContainsString( 'class="wp-block-columns are-vertically-aligned-center is-not-stacked-on-mobile project-card"', $result['markup'] );
+	}
+
+	public function test_a_refused_text_align_points_to_the_support_only_where_the_block_has_it(): void {
+		albert_test_register_block_type( 'core/heading', false, [], [ 'typography' => [ 'textAlign' => true ] ] );
+		albert_test_register_block_type( 'core/quote', false, [], [] );
+		albert_test_register_block_type(
+			'core/pullquote',
+			false,
+			[],
+			[
+				'typography' => [
+					'textAlign'                       => true,
+					'__experimentalSkipSerialization' => [ 'textAlign' ],
+				],
+			]
+		);
+
+		$result = $this->serializer->serialize_with_issues(
+			[
+				[
+					'name'       => 'core/heading',
+					'attributes' => [
+						'content'   => 'Hi',
+						'textAlign' => 'center',
+					],
+				],
+				[
+					'name'       => 'core/quote',
+					'attributes' => [ 'textAlign' => 'center' ],
+				],
+				[
+					'name'       => 'core/pullquote',
+					'attributes' => [ 'textAlign' => 'center' ],
+				],
+			]
+		);
+
+		$errors = $this->messages( $result['issues'], 'error' );
+		$this->assertCount( 3, $errors );
+		$this->assertStringContainsString( 'content[0].attributes.textAlign', $errors[0] );
+		$this->assertStringContainsString( 'use style.typography.textAlign', $errors[0] );
+		$this->assertStringContainsString( 'content[1].attributes.textAlign', $errors[1] );
+		$this->assertStringContainsString( 'Remove it', $errors[1] );
+		$this->assertStringContainsString( 'content[2].attributes.textAlign', $errors[2] );
+		$this->assertStringContainsString( 'Remove it', $errors[2] );
+	}
+
+	public function test_an_align_the_block_does_not_list_is_refused(): void {
+		albert_test_register_block_type(
+			'core/paragraph',
+			false,
+			[],
+			[
+				'align'      => [ 'wide', 'full' ],
+				'typography' => [ 'textAlign' => true ],
+			]
+		);
+
+		$result = $this->serializer->serialize_with_issues(
+			[
+				[
+					'name'       => 'core/paragraph',
+					'attributes' => [
+						'content' => 'Centred',
+						'align'   => 'center',
+					],
+				],
+				[
+					'name'       => 'core/paragraph',
+					'attributes' => [
+						'content' => 'Wide',
+						'align'   => 'wide',
+					],
+				],
+			]
+		);
+
+		$errors = $this->messages( $result['issues'], 'error' );
+		$this->assertCount( 1, $errors );
+		$this->assertStringContainsString( 'content[0].attributes.align', $errors[0] );
+		$this->assertStringContainsString( 'use style.typography.textAlign', $errors[0] );
+	}
+
+	/**
+	 * WordPress adds an `align` attribute to every block with align support, so
+	 * a registered paragraph declares it although its text alignment is elsewhere.
+	 *
+	 * @return void
+	 */
+	public function test_a_declared_align_the_block_does_not_list_is_refused(): void {
+		albert_test_register_block_type(
+			'core/paragraph',
+			false,
+			[
+				'content' => [ 'type' => 'rich-text' ],
+				'align'   => [
+					'type' => 'string',
+					'enum' => [ 'left', 'center', 'right', 'wide', 'full', '' ],
+				],
+			],
+			[
+				'align'      => [ 'wide', 'full' ],
+				'typography' => [ 'textAlign' => true ],
+			]
+		);
+
+		$spec = static fn ( string $align ): array => [
+			[
+				'name'       => 'core/paragraph',
+				'attributes' => [
+					'content' => 'Text',
+					'align'   => $align,
+				],
+			],
+		];
+
+		$errors = $this->messages( $this->serializer->serialize_with_issues( $spec( 'center' ) )['issues'], 'error' );
+		$this->assertCount( 1, $errors );
+		$this->assertStringContainsString( 'use style.typography.textAlign', $errors[0] );
+
+		$wide = $this->serializer->serialize_with_issues( $spec( 'wide' ) );
+		$this->assertSame( [], $this->messages( $wide['issues'], 'error' ) );
+		$this->assertStringContainsString( 'alignwide', $wide['markup'] );
 	}
 
 	public function test_an_attribute_no_template_or_support_writes_fails_the_write(): void {

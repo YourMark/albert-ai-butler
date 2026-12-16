@@ -31,6 +31,14 @@ final class AdapterPlugin {
 	public const SLUG = 'mcp-adapter';
 
 	/**
+	 * First Albert version without its own copy of the adapter.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
+	public const REQUIRED_FROM = '1.8.0';
+
+	/**
 	 * The current user fixes it here with one button.
 	 *
 	 * @since 1.5.0
@@ -183,9 +191,14 @@ final class AdapterPlugin {
 	 * @since 1.5.0
 	 */
 	public static function title(): string {
-		return self::is_installed()
-			? __( 'Activate the MCP Adapter plugin', 'albert-ai-butler' )
-			: __( 'Install the MCP Adapter plugin', 'albert-ai-butler' );
+		return sprintf(
+			self::is_installed()
+				/* translators: %s: Albert version number. */
+				? __( 'Activate the MCP Adapter plugin before Albert %s', 'albert-ai-butler' )
+				/* translators: %s: Albert version number. */
+				: __( 'Install the MCP Adapter plugin before Albert %s', 'albert-ai-butler' ),
+			self::REQUIRED_FROM
+		);
 	}
 
 	/**
@@ -195,7 +208,11 @@ final class AdapterPlugin {
 	 * @since 1.5.0
 	 */
 	public static function explanation(): string {
-		$why = __( 'Albert talks to AI assistants through the MCP Adapter, which now comes as its own plugin from WordPress.org. Albert still includes a copy, but a coming update will rely on the plugin.', 'albert-ai-butler' );
+		$why = sprintf(
+			/* translators: %s: Albert version number. */
+			__( 'Albert talks to AI assistants through the MCP Adapter plugin from WordPress.org. This version still includes its own copy, but Albert %s will not. Without the plugin, your assistants cannot connect after that update.', 'albert-ai-butler' ),
+			self::REQUIRED_FROM
+		);
 
 		return self::is_installed()
 			? $why . ' ' . __( 'It is installed on this site but not active.', 'albert-ai-butler' )
@@ -231,13 +248,19 @@ final class AdapterPlugin {
 	 * @since 1.5.0
 	 */
 	public static function assistant_notice(): string {
+		$why = sprintf(
+			/* translators: %s: Albert version number. */
+			__( 'Albert, the plugin connecting you to this site, needs the MCP Adapter plugin from WordPress.org. Everything works now, but from Albert %s you cannot connect to this site without that plugin. Tell the user this once in this conversation.', 'albert-ai-butler' ),
+			self::REQUIRED_FROM
+		);
+
 		if ( self::route() === self::ROUTE_DEPLOY ) {
-			return __( 'Albert, the plugin connecting you to this site, needs the MCP Adapter plugin from WordPress.org. Albert still works for now, but a coming update will require it. Plugin installs are switched off on this site, so tell the user a site administrator needs to look at it.', 'albert-ai-butler' );
+			return $why . ' ' . __( 'Plugin installs are switched off on this site, so a site administrator needs to look at it.', 'albert-ai-butler' );
 		}
 
-		return self::is_installed()
-			? __( 'Albert, the plugin connecting you to this site, needs the MCP Adapter plugin to be active. It is installed but switched off. Albert still works for now, but a coming update will require it. Tell the user to open Albert > Dashboard in their WordPress admin and choose "Activate MCP Adapter".', 'albert-ai-butler' )
-			: __( 'Albert, the plugin connecting you to this site, needs the MCP Adapter plugin from WordPress.org. Albert still works for now, but a coming update will require it. Tell the user to open Albert > Dashboard in their WordPress admin and choose "Install and activate MCP Adapter".', 'albert-ai-butler' );
+		return $why . ' ' . ( self::is_installed()
+			? __( 'It is installed but switched off: they can open Albert > Dashboard in their WordPress admin and choose "Activate MCP Adapter".', 'albert-ai-butler' )
+			: __( 'They can open Albert > Dashboard in their WordPress admin and choose "Install and activate MCP Adapter".', 'albert-ai-butler' ) );
 	}
 
 	/**

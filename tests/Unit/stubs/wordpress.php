@@ -132,6 +132,19 @@ if ( ! function_exists( 'apply_filters' ) ) {
 	}
 }
 
+if ( ! function_exists( 'has_filter' ) ) {
+	/**
+	 * Stub has_filter: a hook counts as filtered when a test set a return value or callback for it.
+	 *
+	 * @param string $hook_name Hook name.
+	 *
+	 * @return bool
+	 */
+	function has_filter( string $hook_name ): bool {
+		return isset( $GLOBALS['albert_test_filter_returns'][ $hook_name ] ) || isset( $GLOBALS['albert_test_filter_callbacks'][ $hook_name ] );
+	}
+}
+
 if ( ! function_exists( '_deprecated_hook' ) ) {
 	/**
 	 * Stub _deprecated_hook that records calls to $GLOBALS['albert_test_deprecated_hooks'].
@@ -471,6 +484,25 @@ if ( ! function_exists( 'update_option' ) ) {
 		$GLOBALS['albert_test_option_writes'][ $option ] = ( $GLOBALS['albert_test_option_writes'][ $option ] ?? 0 ) + 1;
 
 		$GLOBALS['albert_test_options'][ $option ] = $value;
+
+		return true;
+	}
+}
+
+if ( ! function_exists( 'delete_option' ) ) {
+	/**
+	 * Stub delete_option that removes from $GLOBALS['albert_test_options'].
+	 *
+	 * @param string $option Option name.
+	 *
+	 * @return bool Whether the option existed.
+	 */
+	function delete_option( string $option ): bool {
+		if ( ! isset( $GLOBALS['albert_test_options'][ $option ] ) ) {
+			return false;
+		}
+
+		unset( $GLOBALS['albert_test_options'][ $option ] );
 
 		return true;
 	}
@@ -973,5 +1005,25 @@ if ( ! class_exists( 'WP_Rewrite' ) ) {
 		public function using_index_permalinks() {
 			return (bool) preg_match( '#^/*' . $this->index . '#', $this->permalink_structure );
 		}
+	}
+}
+
+if ( ! function_exists( 'wp_http_validate_url' ) ) {
+	/**
+	 * Stub of core's validator, for an address that is an IPv4 literal only:
+	 * refused in the ranges WordPress 7.1 counts as local (0, 10, 127,
+	 * 172.16-31 and 192.168), as core refuses it.
+	 *
+	 * @param string $url Address.
+	 *
+	 * @return string|false
+	 */
+	function wp_http_validate_url( $url ) {
+		$octets = array_map( 'intval', explode( '.', (string) parse_url( $url, PHP_URL_HOST ) ) );
+		$local  = in_array( $octets[0], [ 0, 10, 127 ], true )
+			|| ( $octets[0] === 172 && ( $octets[1] ?? 0 ) >= 16 && ( $octets[1] ?? 0 ) <= 31 )
+			|| ( $octets[0] === 192 && ( $octets[1] ?? 0 ) === 168 );
+
+		return $local ? false : $url;
 	}
 }

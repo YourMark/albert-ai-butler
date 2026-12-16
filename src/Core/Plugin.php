@@ -40,10 +40,12 @@ use Albert\Abilities\WordPress\Users\Create as CreateUser;
 use Albert\Abilities\WordPress\Users\Update as UpdateUser;
 use Albert\Abilities\WordPress\Users\Delete as DeleteUser;
 use Albert\Abilities\WordPress\Media\FindMedia;
+use Albert\Abilities\WordPress\Media\ViewImage;
 use Albert\Abilities\WordPress\Media\ViewMedia;
 use Albert\Abilities\WordPress\Media\SetFeaturedImage;
 use Albert\Abilities\WordPress\Media\UploadMedia;
 use Albert\Abilities\WordPress\Media\CreateUploadLink;
+use Albert\Abilities\WordPress\Media\UpdateImageAlt;
 use Albert\Abilities\WordPress\Media\UpdateMedia;
 use Albert\Abilities\WordPress\Media\DeleteMedia;
 use Albert\Abilities\WordPress\Blocks\GetBlockType;
@@ -71,6 +73,7 @@ use Albert\Abilities\WordPress\Comments\ModerateComment;
 use Albert\Abilities\WordPress\Comments\DeleteComment;
 use Albert\Abilities\WordPress\Search\SearchContent;
 use Albert\Abilities\WordPress\SiteHealth\ViewSiteHealth;
+use Albert\Abilities\WordPress\Plugins\FindPlugins;
 use Albert\Abilities\WordPress\Revisions\FindRevisions;
 use Albert\Abilities\WordPress\Revisions\ViewRevision;
 use Albert\Abilities\WordPress\Revisions\RestoreRevision;
@@ -96,10 +99,12 @@ use Albert\Admin\ConnectPage;
 use Albert\Admin\ContextPage;
 use Albert\Admin\Menu;
 use Albert\Admin\Dashboard;
+use Albert\Admin\NotificationCenter;
 use Albert\Admin\Settings;
 use Albert\Settings\Overrides as SettingsOverrides;
 use Albert\Settings\Storage as SettingsStorage;
 use Albert\Admin\SkillsPage;
+use Albert\Admin\SkillUpdates;
 use Albert\Cron\AllowedUserExpiry;
 use Albert\Cron\ConnectionRetentionSweep;
 use Albert\Cron\PendingActionSweep;
@@ -109,7 +114,10 @@ use Albert\Logging\Logger;
 use Albert\Logging\ExecutionObserver;
 use Albert\Logging\Repository as LoggingRepository;
 use Albert\MCP\AdapterHealth as McpAdapterHealth;
+use Albert\MCP\ClientDiagnostics;
 use Albert\MCP\Server as McpServer;
+use Albert\MCP\Skills\OwnerSkills;
+use Albert\MCP\Skills\SwitchSkills;
 use Albert\Media\UploadLinks\UploadLinkController;
 use Albert\OAuth\Endpoints\AuthorizationPage;
 use Albert\OAuth\Endpoints\ClientRegistration;
@@ -120,6 +128,7 @@ use Albert\Admin\Rest\ConnectController;
 use Albert\Admin\Rest\SkillsController;
 use Albert\OAuth\Endpoints\OAuthDiscovery;
 use Albert\OAuth\DiscoveryHealth;
+use Albert\OAuth\KeyHealth;
 use Albert\OAuth\PasswordChange;
 use Albert\OAuth\UserDeletion;
 use Albert\Privacy\ConnectedResultRedactor;
@@ -131,6 +140,7 @@ use Albert\SafeMode\Approver as SafeModeApprover;
 use Albert\SafeMode\ApprovalPolicy as SafeModeApprovalPolicy;
 use Albert\SafeMode\Interceptor as SafeModeInterceptor;
 use Albert\SafeMode\ConnectionGuard as SafeModeConnectionGuard;
+use Albert\SafeMode\SkillGuard;
 use Albert\SafeMode\OptionRestorer as SafeModeOptionRestorer;
 use Albert\Admin\Approvals;
 use WP\MCP\Core\McpAdapter;
@@ -259,6 +269,12 @@ class Plugin {
 		( new SafeModeConnectionGuard() )->register_hooks();
 		( new SafeModeOptionRestorer() )->register_hooks();
 
+		// The owner's skills: stored as private posts no assistant may write.
+		( new OwnerSkills() )->register_hooks();
+		( new SkillGuard() )->register_hooks();
+		// Switch offers to link the owner's skills to the replacement.
+		( new SwitchSkills() )->register_hooks();
+
 		// Daily sweep of never-authorised allowed-user invitations. schedule()
 		// is idempotent (guarded by wp_next_scheduled()), so calling it here
 		// too — not just from activate() — self-heals sites that already had
@@ -307,6 +323,9 @@ class Plugin {
 			// Dashboard page (creates top-level menu and first submenu).
 			( new Dashboard( $logging_repository ) )->register_hooks();
 
+			// Bell, notification panel and the dismiss endpoints they share with the Dashboard.
+			( new NotificationCenter() )->register_hooks();
+
 			// Asks the owner to install the MCP Adapter plugin, wherever they look.
 			( new AdapterNudge() )->register_hooks();
 
@@ -337,6 +356,9 @@ class Plugin {
 			// Addon submenu pages (registered via filter — see Menu for ordering).
 			add_action( 'admin_menu', [ $this, 'register_addon_admin_pages' ], Menu::POSITION_ADDONS );
 		}
+
+		// Says when an update of Albert changed one of its skills. Also hears the Skills screen's REST writes.
+		( new SkillUpdates() )->register_hooks();
 
 		// Register the abilities REST controller (data + toggles for the admin screen).
 		( new AbilitiesController() )->register_hooks();
@@ -370,6 +392,12 @@ class Plugin {
 		// address is not reachable. Some hosts serve /.well-known/ themselves, so
 		// assistant sign-in fails with no sign of why from inside WordPress.
 		( new DiscoveryHealth() )->register_hooks();
+
+		// Say why assistants cannot connect when OpenSSL could not create the signing keys.
+		( new KeyHealth() )->register_hooks();
+
+		// What each connected client reports about itself, for Site Health.
+		( new ClientDiagnostics() )->register_hooks();
 
 		// Register MCP server (uses OAuth for authentication).
 		( new McpServer() )->register_hooks();
@@ -411,6 +439,9 @@ class Plugin {
 	public function register_abilities(): void {
 		$this->abilities_manager = new AbilitiesManager();
 		$this->abilities_manager->register_hooks();
+
+		// Abilities being phased out: badge, notification, description and a note to the assistant.
+		( new Deprecations() )->register_hooks();
 
 		// Something read the registry earlier in `init`. WordPress no longer
 		// accepts registrations, but the manager still needs its instances
@@ -471,8 +502,10 @@ class Plugin {
 		// Media abilities.
 		$this->abilities_manager->add_ability( new FindMedia() );
 		$this->abilities_manager->add_ability( new ViewMedia() );
+		$this->abilities_manager->add_ability( new ViewImage() );
 		$this->abilities_manager->add_ability( new UploadMedia() );
 		$this->abilities_manager->add_ability( new UpdateMedia() );
+		$this->abilities_manager->add_ability( new UpdateImageAlt() );
 		$this->abilities_manager->add_ability( new DeleteMedia() );
 		$this->abilities_manager->add_ability( new CreateUploadLink() );
 		$this->abilities_manager->add_ability( new SetFeaturedImage() );
@@ -497,6 +530,9 @@ class Plugin {
 
 		// Site Health (read only).
 		$this->abilities_manager->add_ability( new ViewSiteHealth() );
+
+		// Plugins (read only).
+		$this->abilities_manager->add_ability( new FindPlugins() );
 
 		// Revision abilities.
 		$this->abilities_manager->add_ability( new FindRevisions() );

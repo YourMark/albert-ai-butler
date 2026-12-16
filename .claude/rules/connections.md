@@ -7,7 +7,7 @@ paths:
   - "assets/js/admin-connect.js"
   - "assets/js/admin-connections.js"
   - "assets/claude-desktop/**"
-  - "tools/claude-desktop/**"
+  - "tests/ClaudeDesktop/**"
   - "src/OAuth/AllowedUsers.php"
   - "src/OAuth/Server/DomainGuard.php"
   - "src/Cron/AllowedUserExpiry.php"
@@ -22,7 +22,9 @@ paths:
 - Only an administrator saves where the site runs (`albert_site_location`). It is the site's answer, shown to everyone who connects.
 - Setup content is data in `ClientSetupGuides`, rendered only by `GuidePanel`, so the Connections screen and the dialog cannot drift.
 - Never offer a file that holds a credential. Tokens are scoped, expiring and revocable; a file is none of those.
-- The Claude Desktop `.mcpb` holds no secret; the bridge signs in with OAuth. The MCP SDK in `mcp-remote` refuses plain http to anything but localhost, so on such sites the guide withholds the download and asks for https. Never patch that check out of the bundle. Rebuild the bridge from `tools/claude-desktop/` (`npm run build`).
+- The Claude Desktop `.mcpb` holds no secret; the bridge signs in with OAuth. The bridge (`assets/claude-desktop/`) is Albert's own: plain modules on Node's built-ins, no dependencies, no build step, so wordpress.org reviewers read what runs. Every module is listed in `ClaudeDesktopBundle::BRIDGE_FILES`. Test it with `npm run test:bridge`; never open a real browser from a test (inject `openBrowser`).
+- The bridge refuses plain http to anything but this computer, so on such sites the guide withholds the download and asks for https. Never remove that check.
+- The bridge registers a new client for every browser approval: a saved one may have been removed on the site, which would strand the user on an "unknown application" page. Refreshes reuse the saved client, under a lock file, because Albert rotates refresh tokens and two Claude Desktop instances refreshing at once would revoke each other.
 - The dialog never ticks off its numbered steps (they happen in other apps). The approval page posts on `BroadcastChannel('albert-connect')` so the dialog checks at once instead of at its next poll. The Dashboard's connect step is per user.
 - The dialog says "connected" only when `ClientRepository::firstConnectionSince()` finds a code this user approved since the dialog opened, redeemed for a live token. A refresh issues no code, so an older connection never counts, and nobody else's is ever reported.
 
@@ -45,7 +47,10 @@ paths:
 - One picker (`UserPickerModal`) serves the Connections screen and the Dashboard. It is multi-select; someone already allowed is shown muted, not as a checkbox.
 - The Dashboard has no list to update; `UserPicker.canInsertInline()` checks for the container and falls back to a normal submit.
 - The form has `<input name="action">`, which shadows `form.action`. Read `form.getAttribute('action')`.
-- The picker never lists the whole user table. It searches `/wp/v2/users` with explicit `search_columns[]` (otherwise `WP_User_Query` picks columns from what the term looks like), `capabilities[]` from `albert/connections/allowed_user_capability`, and `per_page`. Suggestions before typing are two bounded requests, administrators first, leaving out people already allowed.
+- The picker never lists the whole user table. It searches `/wp/v2/users` with explicit `search_columns[]` (otherwise `WP_User_Query` picks columns from what the term looks like), `capabilities[]` from `albert/connections/allowed_user_capability` (every user by default), and `per_page`. Suggestions before typing are two bounded requests, administrators first, then people with `edit_posts` (a shop must not suggest its customers), leaving out people already allowed.
+- The picker asks REST for the `edit` context only when the viewer has `edit_users`; that context drops everyone they may not edit, so a site administrator on a network gets `view` (name and ID, no email or role).
+- On a network only someone on the site, or a network administrator, can be added (`Connections::can_be_allowed()`).
+- `ConnectPage::let_through_woocommerce()` lets an allowed person without `edit_posts` past WooCommerce's wp-admin lock, to Connect and Approvals only.
 - Those parameters need `list_users`. Fine while the screen is `manage_options`; revisit if that ever narrows.
 - Removing a person revokes all their tokens. `TokenValidator` also checks the list on every request, and a password change or reset revokes too (`OAuth\PasswordChange`). A login rehash must not: core calls `wp_set_password()` for it, so never hook that.
 - `wp albert allowed-users` writes through `AllowedUsers::add()` / `remove()` like the screen, so the `albert/allowed_users/*` actions fire from every path. `remove` revokes tokens as the screen does. The CLI can do nothing the screen cannot: no per-person invitation length, `Connections::can_be_allowed()` gates both, and `add` on an expired invitation restarts it through `AllowedUsers::renew_invitation()` like "Send setup link". Nobody is ever added automatically, not even the installing administrator. Deleting a user removes them (`OAuth\UserDeletion`).

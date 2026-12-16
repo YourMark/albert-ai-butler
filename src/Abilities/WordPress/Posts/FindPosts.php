@@ -16,6 +16,8 @@ use Albert\Abstracts\BaseAbility;
 use Albert\Blocks\ContentFormatter;
 use Albert\Blocks\EditorMode;
 use Albert\Core\Annotations;
+use Albert\Core\CoreAbilityOverlap;
+use Albert\Core\Deprecation;
 use WP_Error;
 use WP_REST_Request;
 
@@ -50,6 +52,16 @@ class FindPosts extends BaseAbility {
 		];
 
 		parent::__construct();
+	}
+
+	/**
+	 * Phased out for core's query as Albert's MCP connection extends it.
+	 *
+	 * @return Deprecation
+	 * @since 1.7.0
+	 */
+	public function deprecation(): Deprecation {
+		return CoreAbilityOverlap::phase_out( $this->id );
 	}
 
 	/**
@@ -297,8 +309,7 @@ class FindPosts extends BaseAbility {
 		foreach ( $data as $post_data ) {
 			$post = get_post( (int) $post_data['id'] );
 			// Core REST blanks protected content, but it is re-read raw here.
-			$withheld    = $post && ProtectedContent::is_withheld( $post );
-			$raw_content = $post && ! $withheld ? $post->post_content : '';
+			$raw_content = $post ? ProtectedContent::for_reader( $post ) : '';
 
 			$posts[] = array_merge(
 				[

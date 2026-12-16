@@ -99,11 +99,16 @@ class Update extends BaseAbility {
 			],
 		];
 
+		$properties = array_merge( $properties, PostFields::input_schema( PostFields::PAGE ) );
+		$fields     = array_diff( array_keys( $properties ), [ 'id' ] );
+
 		return [
 			'type'          => 'object',
-			'properties'    => array_merge( $properties, PostFields::input_schema( PostFields::PAGE ) ),
+			// Core's refusal does not name the fields, so the schema does.
+			'description'   => 'Send the id and at least one of ' . implode( ', ', $fields ) . '.',
+			'properties'    => $properties,
 			'required'      => [ 'id' ],
-			// Refuses a call that sends nothing but `id`.
+			// Every other property is a change, so this refuses a call that sends nothing but `id`.
 			'minProperties' => 2,
 		];
 	}
@@ -308,7 +313,7 @@ class Update extends BaseAbility {
 		return new WP_Error(
 			'page_not_found',
 			/* translators: %d: page ID */
-			sprintf( __( 'No page with ID %d. Find it with albert/find-pages.', 'albert-ai-butler' ), $page_id ),
+			sprintf( __( 'No page with ID %d. Search pages to find it.', 'albert-ai-butler' ), $page_id ),
 			[ 'status' => 404 ]
 		);
 	}

@@ -16,6 +16,7 @@
 namespace Albert\Blocks;
 
 use Albert\Utilities\BlockConverter;
+use WP_HTML_Tag_Processor;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -506,9 +507,12 @@ class BlockSerializer {
 		}
 
 		foreach ( $this->supports->unwritten( $name, $attributes, $this->template_attributes( $name ) ) as $attribute ) {
+			$advice   = in_array( $attribute, [ 'textAlign', 'align' ], true ) && $this->supports->aligns_text( $name )
+				? 'To align text, use style.typography.textAlign.'
+				: "Remove it, or send the block's saved markup in 'html'.";
 			$issues[] = $this->issue(
 				self::SEVERITY_ERROR,
-				"{$path}.attributes.{$attribute} is not written into {$name}'s HTML by this server, so the editor would flag the block as invalid. Remove it, or send the block's saved markup in 'html'."
+				"{$path}.attributes.{$attribute} is not written into {$name}'s HTML by this server, so the editor would flag the block as invalid. {$advice}"
 			);
 		}
 
@@ -541,7 +545,7 @@ class BlockSerializer {
 		$written = self::TEMPLATE_ATTRIBUTES[ $name ] ?? [];
 
 		foreach ( self::DECLARED_TEMPLATE_ATTRIBUTES[ $name ] ?? [] as $attribute ) {
-			if ( $this->declares( $name, $attribute ) ) {
+			if ( $this->declares( $name, $attribute ) && ! $this->is_support_align( $name, $attribute ) ) {
 				$written[] = $attribute;
 			}
 		}
@@ -600,6 +604,20 @@ class BlockSerializer {
 				$issues[] = $this->issue(
 					self::SEVERITY_ERROR,
 					"{$path}.attributes.{$attribute} differs from the block's 'html', where the editor reads it from. Make the change inside 'html', or leave 'html' out to build the block from its attributes."
+				);
+			}
+		}
+
+		// The flag alone changes nothing for a visitor: the alt text in `html` is still read out.
+		if ( ! empty( $attributes['isDecorative'] ) && $this->declares( $name, 'isDecorative' ) ) {
+			$image = new WP_HTML_Tag_Processor( $html );
+			$alt   = $image->next_tag( [ 'tag_name' => 'IMG' ] ) ? $image->get_attribute( 'alt' ) : null;
+			// A valueless `alt` is true here, and as empty as alt="".
+			if ( is_string( $alt ) && trim( $alt ) !== '' ) {
+				$differs  = true;
+				$issues[] = $this->issue(
+					self::SEVERITY_ERROR,
+					"{$path}.attributes.isDecorative is true, but the image in 'html' still has alt text. Use albert/update-image-alt, or in 'html' set alt=\"\" and role=\"none\" to make it decorative."
 				);
 			}
 		}
@@ -706,6 +724,11 @@ class BlockSerializer {
 		// Explicit, registered core/html is legitimate: emit it as-is, no issue.
 		if ( $name === 'core/html' ) {
 			$raw = $this->raw_html_from_spec( $spec );
+
+			// The block's own attribute for its text is `content`.
+			if ( $raw === '' && is_string( $attributes['content'] ?? null ) ) {
+				$raw = $attributes['content'];
+			}
 
 			return $this->make_block( 'core/html', [], $raw, [] );
 		}
@@ -1579,13 +1602,29 @@ class BlockSerializer {
 			return [];
 		}
 
-		// Paragraph `align` is text alignment only where no align support exists.
-		$type = $this->schema->block_type( $name );
-		if ( $attribute === 'align' && is_object( $type ) && ! empty( $type->supports['align'] ) ) {
+		if ( $this->is_support_align( $name, $attribute ) ) {
 			return [];
 		}
 
 		return [ 'has-text-align-' . $align ];
+	}
+
+	/**
+	 * Whether `align` is the block's align support, not its text alignment.
+	 *
+	 * WordPress declares the attribute on every block with that support, so the
+	 * declaration alone does not tell them apart.
+	 *
+	 * @param string $name      Block name.
+	 * @param string $attribute Attribute name.
+	 * @return bool
+	 *
+	 * @since 1.7.0
+	 */
+	private function is_support_align( string $name, string $attribute ): bool {
+		$type = $this->schema->block_type( $name );
+
+		return $attribute === 'align' && is_object( $type ) && ! empty( $type->supports['align'] );
 	}
 
 	/**
