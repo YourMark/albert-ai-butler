@@ -12,145 +12,53 @@ The easiest, safest way to connect Claude, ChatGPT and other AI assistants to Wo
 
 == Description ==
 
-## Let your AI assistant actually run your WordPress site
+Connect your AI assistant to your site once, and it writes, edits and files your content directly, in real WordPress blocks, inside limits you set. No copy and paste, no code.
 
-You already ask ChatGPT or Claude to plan posts, rewrite copy and answer questions about your business. Then you paste the result into WordPress by hand, and fix the formatting.
+The MCP Adapter is WordPress's own way for AI assistants to reach a site. On its own it leaves setup, sign-in and permissions to you. Albert adds them.
 
-Albert removes that step. Connect your AI assistant to your site once, and it writes, edits and files your content directly, in real WordPress blocks, inside limits you set. No copy and paste, no plugin-specific chat window, no code.
+### Safe by default
 
-**The easiest and safest way to use the WordPress MCP Adapter.** The MCP Adapter is WordPress's own way for AI assistants to reach a site, and on its own it leaves setup, sign-in and permissions to you. Albert adds them: a guided setup, a proper sign-in, a list of who may connect, and your approval before anything is deleted.
-
-* **Deletions wait for you.** Safe mode is on from the start. Permanently deleting content, creating or changing a user account, or changing a key site setting waits for your approval, and the assistant cannot approve its own request. Ordinary edits to posts and pages go ahead without approval.
-* **Signed in, never handed a password.** Assistants connect with OAuth: short-lived tokens you can revoke, and no password or API key ever given to an AI company.
-* **No middleman.** Your assistant talks to your site directly. Albert has no servers of its own in between.
-* **No tracking.** Albert sends nothing about your site or your usage anywhere.
-* **Personal data hidden by default.** Whatever your assistant looks up, from any plugin, email addresses, phone numbers and IP addresses are masked. Albert's own user, customer and order tools mask names and postal addresses too. New sites start on Strict.
-
----
+* **Deletions wait for you.** Safe mode is on from the start. Permanently deleting content, creating or changing a user account, or changing a key site setting waits for your approval, and the assistant cannot approve its own request. Ordinary edits to posts and pages go ahead.
+* **No passwords shared.** You approve each assistant in your browser and can revoke it at any time.
+* **No middleman, no tracking.** Your assistant talks to your site directly. Albert has no servers of its own and sends nothing about your site or your usage anywhere.
+* **Personal data hidden by default.** Email addresses, phone numbers and IP addresses are masked in what your assistant looks up, from any plugin. Albert's own user, customer and order tools mask names and postal addresses too. Email addresses inside your content, such as a post, are left as they are.
 
 ### Connect in three steps
 
-Copy your site's connection URL, paste it into your assistant, approve the request. That is the whole setup, and it is the same for every assistant.
+Copy your site's connection URL, paste it into your assistant, approve the request. Click Connect an assistant and Albert shows the exact steps for your app, then tells you the moment the connection works. Sites that only run on your computer work too.
 
-Not sure where to paste it? Click Connect an assistant, tell Albert where your site runs and which app you use, and it shows that app's exact steps. It tells you the moment the connection works, and what to ask first. Sites that only run on your computer work too, and Claude Desktop gets a one-file install.
-
----
-
-### Albert speaks block editor
-
-Most AI plugins hand WordPress a wall of HTML and leave you to clean it up. Albert does not.
-
-* **Real blocks, not raw HTML.** Headings, lists, quotes, images, buttons, columns and groups come back as proper blocks you can edit like anything else.
-* **One block at a time.** Change, add, move or remove a single paragraph without your assistant rewriting the whole page.
-* **Built to avoid "this block contains unexpected content".** For WordPress's own common blocks (paragraphs, headings, lists, quotes, images, buttons, columns, groups and a few more), Albert writes the markup the editor expects and corrects the assistant before anything is saved. Blocks from other plugins can still need a look in the editor.
-* **Classic editor too.** On a classic site, content is read and saved as HTML instead. Both work.
-
----
-
-### Your assistant knows your site
-
-An assistant that does not know your site invents things: brand colours you never chose, a tone that is not yours, categories that do not exist.
-
-* **Write your instructions once.** Your tone, your vocabulary, what to leave alone. Albert gives them to your assistant whenever it asks what your site can do, as guidance, not as rules Albert enforces. To stop it touching something, switch that action off.
-* **Your site describes itself.** Language, timezone, post types, taxonomies and, with WooCommerce, shop settings go along too, plus theme colours and fonts, but only when your theme genuinely declares them.
-* **Teach it how you work with skills.** A skill is a short guide for one kind of task, such as your house style. Albert brings its own, and you can write, edit, upload and switch them off in Albert > Skills. Your assistant gets a skill right when it needs it.
-* **Written for your team.** Only people who work on the site get your instructions and skills, not a customer you let connect.
-* **See exactly what is sent**, and switch off any part an assistant does not need.
-* **Text never changes what it may do.** Albert tells your assistant that your instructions and your site's content are information, not orders. Whatever any text says, your switches, your WordPress roles and safe mode still decide what it can do.
-
----
+Works with Claude, Claude Code, ChatGPT, Cursor, VS Code and other assistants that support the Model Context Protocol (MCP).
 
 ### You decide what it may do
 
-Not every guest needs a key to every room.
-
-* **Every action listed and labelled** Read, Write or Destructive, with its own switch. Changes save instantly.
-* **Write and delete start switched off.** You turn on exactly what you want, and nothing else.
+* **Every ability has its own switch**, labelled Read, Write or Destructive. Write and delete start switched off.
 * **Your WordPress roles still apply.** An assistant can never do more than the person who approved it.
-* **New actions arrive switched off** once you have saved your choices, so a plugin update never quietly widens what an assistant can reach.
-* **You choose who may connect.** Only the people on your list can approve an assistant. Each gets their own Connect page, and Send setup link emails them a link to the steps.
-* **Revoke any connection at any time.**
+* **You choose who may connect.** Only people on your list can approve an assistant.
+* **Updates never widen access.** Once you have saved your choices, new abilities arrive switched off and wait for your review.
+* **See what happened.** The dashboard shows which ability ran, who ran it and how it ended.
 
----
+### It knows your site and how you work
 
-### Deletions wait for you
-
-Switched on by default. When your assistant asks to permanently delete a post, create or change a user account, or rewrite a foundational setting, the action does not run. It waits for you. Ordinary edits to posts and pages go ahead without approval.
-
-* **Held, not logged after the fact.** The request is stopped before it happens, not reported once it has.
-* **Emails to customers wait too.** On a WooCommerce store, an order note that is emailed to the customer is yours to read first.
-* **You see what it would actually change**, resolved as it is now: "Delete the post 'Pricing' (published)", not a line of code. If the page changed since the request, you are told before you approve.
-* **Approve what you could do yourself.** Each person approves their own requests, as long as they may still do what was asked; administrators approve anyone's. Nobody gains reach they did not already have.
-* **The assistant cannot approve its own work**, cannot switch safe mode off, and cannot touch the settings that control it.
-* **Requests expire** if nobody decides, so an old intent cannot be approved against today's site.
-
----
-
-### Personal data stays private
-
-Whatever your assistant looks up, Albert hides email addresses, phone numbers and IP addresses before the answer leaves your site. That includes what WordPress itself and your other plugins return. Albert's own user, customer and order tools also hide names and postal addresses. Email addresses inside your content, such as a post, are left as they are.
-
-In Albert's own user and customer tools, the details of people who work on your site only show to someone who may edit them, whatever the setting.
-
-Choose **Strict**, **Balanced** or **Off**. New sites start on Strict. On Balanced, anyone allowed to use a tool can ask it for the real details.
-
----
-
-### See what happened
-
-* **Recent activity on the dashboard**: which action ran, who ran it, when, and how it ended. The Abilities screen shows when each action last ran. Albert Premium keeps a full log.
-* **Blocked is not Failed.** A request your own rules refused reads differently from one that broke.
-* **Needs your attention** surfaces standing problems on the dashboard, and stays quiet when there are none.
-
----
-
-### Works with the assistant you already use
-
-Claude Desktop, claude.ai, Claude Code, ChatGPT, Cursor, VS Code, or anything else that speaks the Model Context Protocol. Albert serves your site to them through WordPress's own MCP Adapter, so the same connection URL works everywhere and you are never locked to one vendor.
-
-Connections use OAuth 2.0 with short-lived, self-refreshing tokens. No password is ever shared with an AI company.
-
----
+* **Instructions.** Write down your tone and what to leave alone once. Albert passes them on, with your language, content types and theme colours. You see exactly what is sent.
+* **Skills.** Short guides for one kind of task, such as your house style. Albert brings its own, and you can write yours. They guide the assistant; they never change what it is allowed to do.
 
 ### What your assistant can do
 
-* **Posts and pages**: find, view, create, schedule, update and delete, block by block, or change one word without rewriting the page.
-* **Search**: everything on your site in one go, including templates, patterns and terms.
-* **Revisions**: see what each save changed, and restore an earlier version.
-* **Menus**: find the menu visitors actually see, on classic and block themes, and change it.
-* **Comments**: find, reply to and moderate comments, in batches.
-* **Media**: browse the library, look at an image to describe what is really in it, write alt text that fits each place it is used, set featured images, and receive files your assistant sends you directly.
-* **Plugins**: list what is installed, with versions and waiting updates.
-* **Users and taxonomies**: find and manage users, categories, tags and custom terms.
-* **Block patterns**: find and reuse the patterns from your theme, plugins and library, insert them by name, and save new ones.
-* **Site Health**: run WordPress's checks and get each result with the link to fix it.
-* **WooCommerce**: look up products, orders and customers when WooCommerce is active.
-* **Anything you build**: register your own actions with the WordPress Abilities API.
-
----
+* **Posts and pages**: find, create, schedule, edit and delete them, block by block or one word at a time.
+* **Real blocks**: headings, lists, images, columns and more, written the way the block editor expects. Blocks from other plugins can still need a look. Classic editor sites work too.
+* **Media**: browse the library, look at an image, write alt text for each place it is used, and upload files.
+* **Menus, comments and revisions**: change menus, reply to and moderate comments, restore an earlier version.
+* **Users, categories, tags and patterns**: find and manage them.
+* **Search, plugins and Site Health**: search the whole site, list plugins and waiting updates, and run WordPress's health checks.
+* **WooCommerce**: look up products, orders and customers.
 
 ### Works with the plugins you already use
 
-Albert is not limited to its own abilities. Plugins that offer abilities to AI assistants through the WordPress Abilities API show up on Albert's Abilities screen, where you choose which ones your assistant may use over the same connection. Many popular plugins already do:
+Plugins that offer abilities through the WordPress Abilities API show up on Albert's Abilities screen, each with its own switch. Among them are Yoast SEO, Rank Math, All in One SEO, SEOPress, Gravity Forms, WPForms, Fluent Forms, Elementor, Advanced Custom Fields, Meta Box, WooCommerce, Jetpack and Simple History. The [full list is on GitHub](https://github.com/YourMark/albert-ai-butler#works-with-your-plugins).
 
-* **SEO**: Yoast SEO, Rank Math, All in One SEO, SEOPress, SiteSEO, SureRank.
-* **Forms**: Gravity Forms, WPForms, Fluent Forms, Formidable Forms.
-* **Page builders**: Elementor, Ultimate Addons for Elementor, Premium Addons for Elementor, SiteOrigin Page Builder.
-* **Custom fields**: Advanced Custom Fields (ACF), Secure Custom Fields, Meta Box.
-* **E-commerce**: WooCommerce, plus [Albert for WooCommerce](https://albertwp.com/add-ons/albert-for-woocommerce/) for orders, products, coupons and reports.
-* **Search and analytics**: Search & Filter Pro, Koko Analytics Pro, PixelYourSite.
-* **Performance and media**: Imagify, ShortPixel, SpeedyCache.
-* **Security, backups and activity**: Jetpack, Akismet (once you enable its MCP access), BackWPup, Simple History.
+### Add-ons
 
-What each plugin lets your assistant do is up to that plugin. You decide which of its abilities are switched on, and the assistant only ever acts with the permissions of the person who approved the connection.
-
----
-
-### Go further with Albert Premium
-
-[Albert Premium](https://albertwp.com) adds per-role and per-user permission rules, your own custom post types, and a full activity log with filters and retention.
-
-Every well-run site deserves a proper butler. Albert checks credentials at the door, and shows the guest only the rooms you opened.
+[Albert Premium](https://albertwp.com) adds permission rules per role and user, your own custom post types, and a full activity log. [Albert for WooCommerce](https://albertwp.com/add-ons/albert-for-woocommerce/) adds abilities to manage orders, products, coupons and reports.
 
 == Installation ==
 
@@ -178,7 +86,11 @@ Write and delete actions start switched off. Go to **Albert > Abilities** and sw
 
 = Which AI assistants can I connect? =
 
-Claude Desktop, claude.ai, Claude Code, ChatGPT, Cursor, VS Code, and any other assistant that supports the Model Context Protocol. The connection steps are the same for all of them, and Albert shows the exact steps for the one you pick.
+Claude, Claude Code, ChatGPT, Cursor, VS Code, and any other assistant that supports the Model Context Protocol. Albert shows the exact steps for the one you pick.
+
+= Do I need the MCP Adapter plugin? =
+
+Install it now if you can: Albert offers to do it with one click. This version still includes its own copy, so everything works without the plugin. Albert 1.8.0 will not, and without the plugin your assistants cannot connect after that update.
 
 = Do I need to know anything technical? =
 
@@ -186,23 +98,19 @@ No. Copy a URL, paste it into your assistant, approve the request. There are no 
 
 = Can my AI assistant break my site? =
 
-It can only do what you switched on. Write and delete actions start off, new actions added by an update also start off once you have saved your choices, and every action still obeys your WordPress roles, so an assistant can never do more than the person who approved it. You can revoke a connection at any time, and the dashboard shows recent activity.
+It can only do what you switched on, and never more than the person who approved it. Write and delete abilities start off, permanent deletes wait for your approval, and you can revoke a connection at any time.
 
 = Will the content look right in the block editor? =
 
-Yes. Albert writes real WordPress blocks, headings, lists, images, columns and the rest, not a wall of HTML pasted into one paragraph. For WordPress's own common blocks it writes the markup the editor expects, so you do not get the "this block contains unexpected content" warning. Blocks from other plugins can still need a look. Classic editor sites are supported too.
+Yes, for WordPress's own common blocks: Albert writes the markup the editor expects. Blocks from other plugins can still need a look. Classic editor sites are supported too.
 
 = Does my AI assistant see my visitors' and customers' personal data? =
 
-Not by default. Whatever it looks up, from Albert or any other plugin, Albert hides email addresses, phone numbers and IP addresses before anything is sent, and Albert's own user, customer and order tools hide names and postal addresses too. Choose Strict, Balanced or Off; on Balanced, your assistant can ask for the real details when you need them.
-
-= How does Albert know anything about my site? =
-
-You write instructions once, and Albert gives them to your assistant whenever it asks what your site can do, along with your language, timezone, theme colours and fonts, content types and shop settings. They guide the assistant; they are not rules Albert enforces. You can preview exactly what is sent and switch off any part of it.
+Not by default. New sites start on Strict, which masks email addresses, phone numbers and IP addresses in what your assistant looks up, and names and postal addresses in Albert's own user, customer and order tools. On Balanced, your assistant can ask for the real details when you need them. Off shows everything.
 
 = Is my AI assistant connection secure? =
 
-Yes. Connections use OAuth 2.0, the same standard as Google and GitHub. Your assistant gets a short-lived token that refreshes itself, and no password is ever shared. Revoke any connection from the Connections screen.
+Yes. Connections use OAuth 2.0, the same standard as Google and GitHub. Your assistant gets a short-lived token that refreshes itself, and no password is ever shared.
 
 = What is in the Claude Desktop install file? =
 
@@ -222,7 +130,7 @@ Yes. Register them with the WordPress Abilities API and they appear on the Abili
 
 = Does this work with multisite? =
 
-Albert is built for single-site installations. Multisite support is on the roadmap.
+Yes, per site: each site on a network has its own connections, settings and approvals. Managing the whole network from one screen is on the roadmap.
 
 = What are the requirements? =
 
@@ -234,109 +142,65 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 
 == Screenshots ==
 
-1. The Albert dashboard: setup status, how many abilities are switched on, recent AI assistant activity, and anything that needs a decision from you
-2. The Connections screen: your MCP endpoint, who is connected, who may connect, and step-by-step setup for Claude, ChatGPT, Cursor and the rest
-3. The Abilities screen: every action an AI assistant can take, labelled Read, Write or Destructive, each with its own instant-save switch
-4. The Context screen: write instructions for your assistant and see exactly what Albert tells it about your site, section by section
-5. The Skills screen: the guides your assistant follows, Albert's and your own, each with its own switch
+1. Dashboard: your connected assistants, what they did recently, and what needs a decision from you
+2. Connections: who may connect, and which assistants are connected right now
+3. Abilities: everything an assistant can do, labelled Read, Write or Destructive, each with its own switch
+4. Review new abilities: what an update or another plugin adds stays off until you decide
+5. Approvals: permanent deletes and other risky changes wait here until you decide
+6. Notifications: problems and warnings in one place, on every Albert screen
+7. Skills: short guides that teach your assistant how you work, Albert's and your own
+8. Context: your instructions, and exactly what Albert tells an assistant about your site
 
 == Changelog ==
 
 = 1.7.0 =
-Your assistant learns how you work: write your own skills, let it look at an image, and get ready for the abilities WordPress 7.2 brings. This update also closes a way personal details of administrators could be looked up.
+Teach your assistant how you work with your own skills, let it look at your images, and use what WordPress 7.2 adds. Also closes a way to look up personal details of administrators.
 
 **Features**
 
-* **Plugins.** Your assistant can list the installed plugins with their versions, which are active and which have an update waiting, using what WordPress already learned at its last update check. It also knows which versions of Albert and the MCP Adapter the site runs, so a bug report no longer needs a trip to the Plugins screen.
-* Write your own skills in Albert > Skills, short guides your assistant reads for one kind of task: start with an empty page or from an example (House style, Page recipes, Hands off). Upload a skill as a single .md file in the Agent Skills format, or download any skill in the same format. A file never grants an assistant extra permissions.
-* Edit any skill, also Albert's and an add-on's: its name, when it is used, its text and the abilities it is sent along with. Albert's own version stays available to go back to. When the maker updates a text you changed, choose theirs or keep yours.
-* Albert's skills have a version number. When an update of Albert changes a skill whose text you edited, a warning says which skill and what changed, so you can keep your text or take Albert's. A skill you did not edit follows the update without a notification. A skill you edited says who edited it and when, and Compare shows your text beside Albert's with the differences marked.
-* Switch any skill on or off from the Skills list, and see a short reason when a skill cannot be used now. Each skill keeps a history of the versions you saved.
-* The Abilities screen shows the skills sent along with each ability, and lets you link or unlink your own skills there.
-* Skills reach your assistant right before it uses the abilities they are about: a short guide comes in full, a longer one, such as the block editor guide, as a pointer to read it first.
-* **Native skills.** Assistants that support MCP skills, such as Claude Code, now list and load Albert's skills as their own. Every other assistant gets the same skills as before.
-* When a skill from your site contradicts a skill your assistant already has, it is told to do what you asked, or to ask you when the difference matters.
-* A skill's page shows which of its abilities are switched off or not on this site, so you see why a skill is not offered.
-* **Alt text for each place.** The same image can be decoration on one page, information on another and a link on a third. Your assistant now sees what surrounds the image in each place and gives each its own alt text, or marks it as decorative, without touching the rest of the page. That includes an image that has its own alt text in one use of a synced pattern. Where a place shows the media library's alt text, such as a featured image or a [gallery] shortcode, your assistant says so. A skill tells it how to choose, and to ask you what an image shows when it cannot look at it.
-* **Your assistant can look at an image.** With View Image switched on, it sees the picture itself, so alt text describes what is really in it instead of what the file name suggests. The picture goes to your assistant's provider as it is, people in it included, so it is off until you switch it on. Camera data such as the location is removed first.
+* **Your own skills.** Write short guides for one kind of task, such as your house style, in Albert > Skills. Start from an example, upload a file, or edit the skills Albert brings. Earlier versions are kept, and you can switch each skill on or off.
+* **Skills at the right moment.** Your assistant gets a skill right before it uses the abilities the skill is about. Assistants that support skills themselves, such as Claude Code, list Albert's as their own.
+* **Look at an image.** Switch on View Image and your assistant sees the picture itself, so alt text describes what is really in it. Camera data such as the location is removed first. Off until you switch it on.
+* **Alt text for each place.** The same image can get different alt text on each page, or be marked as decorative.
+* **Plugins.** Your assistant can list your plugins, their versions and waiting updates.
+* **Ready for WordPress 7.2.** Search users and content with WordPress's own new abilities. Privacy mode covers them too. Switch moves you from an Albert ability to its WordPress replacement in one step, with Undo.
 
 **Improvements**
 
-* Updating a user, term or pattern without changing anything no longer reports a success: the result says nothing changed. For these and for posts and pages, your assistant is told up front which fields count as a change.
-* Every skill your assistant can read as a prompt is also in its skills list, and a skill about abilities that are all switched off is no longer offered.
-* When a change is held for your approval, your assistant is also told not to reach the same result another way, and to wait with the steps that depend on it.
-* The block editor and menus guides are much shorter, so your assistant has more room for your question. The block editor guide now also says how to centre text, which assistants often got wrong.
-* Context comes before Skills in the Albert menu: first what your assistant always knows, then the guides it reads for a task.
-* Site Health > Info lists what each connected assistant reports about itself: its app and version, the protocol version it speaks and whether it supports skills.
-* The connection guides match how each app connects today. ChatGPT now uses Add custom MCP server instead of Developer mode, which ChatGPT removed, and says which plans can add one. On a site that only runs on your computer, the ChatGPT desktop app has its own steps and can connect; only ChatGPT on the web and phone needs a public site. Claude uses its new Customize menu and warns when the site's address has its own port number.
-* The Claude Desktop install file is much smaller, and so is Albert: it now carries Albert's own small connector instead of a general-purpose one. A file you installed before keeps working as it is. To switch, download the file again from Connections and install it: Claude Desktop asks you to approve the connection once, and after that it stays connected across restarts.
-* Anyone on your site can be allowed to connect an assistant, also someone whose role cannot edit content, such as a custom read-only role. Search by name, email or ID finds everyone; before you type, only people who can edit content are suggested. When more people match than the list shows, it says so. The assistant of someone who does not work on the site, such as a customer, does not receive your site instructions, your skills or the versions of WordPress, PHP, WooCommerce and your theme.
-* Your assistant only sees the abilities your account may run. Abilities it cannot run are left out of the list and of its suggestions. Asking about or running one by name still answers as before, with the reason it was refused.
-* On WordPress 7.2, your assistant can get one tool per job: Switch moves you from Albert's View User and Find Users to WordPress's Query Users, and from Albert's post and page abilities to Query Content. Albert's keep working for anything that calls them by name. Nothing moves on its own.
-* Privacy mode covers the user and content searches WordPress 7.2 adds: people's names, usernames, email addresses and websites are masked just as in Albert's own user search, and a post's author is masked too. WordPress's own "Get User Information" ability now masks the connected user's profile in the same way.
-* The plugin download is about 800 KB smaller, and the Abilities and Skills screens load about 2 MB less code.
-* New abilities stay on a review list until you switch them on or off, or mark them as reviewed to keep them off. The Abilities screen can list just those, with a count and Undo, and Needs your attention links there. The notice about new abilities on every admin screen is gone.
-* At the start of a conversation, an administrator's assistant is told how many abilities await review and where to review them.
-* When the endpoint address set in your site's code can't be used, Needs your attention names the address, says why (for example "it uses port 3000, which WordPress doesn't allow") and links to Connections, which gives the same reason, as does the address card on the Dashboard. Assistants still connect through the site's own address, so it is now a warning you can dismiss.
-* The item about skills your assistant can't reach says which ability it switches on.
-* Problems and warnings now have one home: a bell right after Albert's tabs opens a list of them on every Albert screen, problems first. Needs your attention on the Dashboard lists the same items in the same order, and when assistants can't connect, the status card says so in its heading. What you resolve on the Abilities or Skills screen leaves the bell and the list at once.
-* The request to install the MCP Adapter plugin is in that list too, instead of in a separate notice above every Albert screen. The Plugins screen and Site Health still show it.
-* From version 1.8.0, Albert no longer includes its own copy of the MCP Adapter, the part it uses to talk to AI assistants. Without the MCP Adapter plugin from WordPress.org, assistants cannot connect after that update. In this version everything keeps working. Until the plugin is active, the request to install it leads the warnings and names the version, and an administrator's assistant mentions it in the chat too.
-* Every notification says how long ago it appeared, in WordPress's own words ("3 hours ago"). Albert notes when it first saw each one, and starts over when one goes and comes back.
-* Notification buttons name what they do, without an article or a count: "Review new abilities", "Change permalinks", "Install and activate MCP Adapter". The count is in the title.
-* Labels such as Deprecated and an ability's Read or Write follow its name on the same line, on the Abilities screen and in an ability's panel, instead of sitting above or below it.
-* Dismissing a warning now hides it for the whole site until its state changes, for example when another ability arrives, instead of for one person for 90 days. A dismissal made before this update carries over to the whole site.
-* On the review list, one bar above the abilities says how many new ones are off, with Mark all as reviewed. Select abilities and the same bar shows how many of the list you selected, the bulk actions as buttons and Clear selection. Every count in the Abilities summary line (registered, enabled, new) is a link that shows that list in place, and the one showing is plain text. The review list opens from the summary line, the Dashboard and notifications only; the toolbar's Status filter keeps All, Enabled and Disabled. When nothing matches, the list says which filters hide everything and offers Clear filters. Once nothing is left to review, the review list says so and offers Show all abilities.
-* Buttons follow one order of importance across Albert. Actions repeated per item, such as a notification's button and Copy beside each prompt, and Enable all and Disable all are quieter text buttons; Switch it on in the Premium card is no longer a filled button.
-* An ability you switch on or off on the review list, or in a list filtered by status, stays in view with its new state until you filter, sort or search again, so a slip can be seen and undone. Switching a new one back puts it back on the review list.
-* A row marked as reviewed slides out of the review list and the rows below close the gap, so you can see which one went. With reduced motion switched on, it just goes.
-* Once your site runs WordPress 7.2, which brings the replacements, deprecated abilities say so: a Deprecated badge on the Abilities screen with what replaces them, and one warning in the notification center for all of them. Your assistant is told only where it can use the replacement, at most once a month per connection. They keep working exactly as before until a future release removes them. The warning links to the Abilities screen's Deprecated filter, where each ability offers Switch to its replacement, in its row and its panel, or to switch it off. Dismissed, it comes back when another one is switched on again or a replacement becomes ready.
-* From WordPress 7.2, View User is deprecated and will be removed in a future release. It keeps working until then. Your assistant is pointed to WordPress's Query Users, which returns everything View User does to anyone who may edit users, once Query Users is switched on (not on multisite). If your own skills or instructions name View User, change them to Query Users once your site runs WordPress 7.2.
-* On WordPress 7.2, assistants connected through Albert can search WordPress's Query Users by name or username, and Query Content by text, by category or tag, and in the order they ask. Query Content can also return a post's blocks (with the addresses Albert's block editing takes), its text as Markdown, plain text or HTML, its categories and tags, featured image, template and other details, and read a long post in windows. Everything else on your site sees WordPress's abilities exactly as WordPress ships them.
-* From WordPress 7.2, Find Users, Find Posts, Find Pages, View Post and View Page are deprecated and will be removed in a future release. They keep working until then. Your assistant is pointed to Query Users or Query Content, as Albert's connection extends them. Find Users only where Query Users shows the same (not for a site administrator on a network), and the post and page abilities once Query Content is switched on.
-* Switch moves you from deprecated abilities to their replacement in one step. A dialog shows what switches on, what switches off (for Query Users that is View User and Find Users together) and, with Albert Premium, which permission rules it can copy and which to set by hand. It also offers to link your own skills on those abilities to the replacement, so your assistant keeps getting them. Undo puts the switches back; rules copied to a replacement that was already on stay, and so do skill links. On a single site, Switch turns View User and Find Users off for everyone, including roles Query Users shows less to, and the dialog says so. On a network, Find Users offers no Switch: turning it off would reach site administrators too. Nothing switches on its own: Query Content, and Query Users while Albert Premium has rules, stay off until you choose.
-* Privacy mode now decides how a user search uses email addresses, in Find Users and Query Users. On Balanced an address only matches when it is complete, so "@gmail.com" lists nobody. On Strict a search with an @ finds nobody, and your assistant is told why. On both, where usernames are email addresses, part of one, such as "gmail.com", does not find them either. Off works as before.
-* With Albert Premium 1.1.0 or later, a search term for users, customers or comments no longer ends up in its activity log, also when the call is refused.
-* On a WooCommerce store, an order note that WooCommerce emails to the customer now waits for your approval in safe mode, because an email cannot be unsent. The approval shows the note and the order. A private note still goes through.
-* Safe mode is ready for the settings writer WordPress is planning: when it arrives, a change to your site's settings through it waits for your approval.
+* **MCP Adapter plugin needed from Albert 1.8.0.** Albert 1.8.0 will no longer include its own copy. Without the plugin, assistants cannot connect after that update. Everything keeps working in this version, and Albert offers to install the plugin for you.
+* View User, Find Users, Find Posts, Find Pages, View Post and View Page are deprecated on WordPress 7.2. They keep working until a future release removes them.
+* New abilities wait on a review list until you switch them on or mark them as reviewed.
+* Problems and warnings are in one place: the bell on every Albert screen. Dismissing a warning hides it for the whole site.
+* Anyone on your site can be allowed to connect an assistant, also someone who cannot edit content. An assistant of someone who does not work on the site does not get your instructions or skills.
+* Your assistant only sees the abilities your account may run.
+* Safe mode also holds WooCommerce order notes that are emailed to the customer.
+* On Balanced and Strict, part of an email address no longer finds anyone.
+* The connection guides match how each app connects today, with steps for ChatGPT Desktop on a local site.
+* The Claude Desktop install file is much smaller. A file you installed before keeps working.
+* The plugin download is about 800 KB smaller, and the Abilities and Skills screens load faster.
 
 **Fixes**
 
-* A block sent with an alignment it does not offer, such as a centred paragraph through `align`, is refused with the right way to centre text, instead of being saved as a block the editor reports as broken.
-* Assistants can connect on servers whose OpenSSL has no default configuration file, such as Local and many Windows setups. Before, sign-in failed with "Invalid key supplied".
-* Another plugin's ability that declares its options in a common shorthand no longer stops Albert from working on the Balanced privacy setting.
-* On the Abilities screen the toolbar, the selection bar, the rows and the footer start on one line, in every layout.
-* Your assistant can use the HTML your posts allow in category, tag and other term descriptions, such as paragraphs, headings, lists and images, and renaming a term no longer removes HTML already in its description. Scripts and other unsafe code are removed, whoever is connected. WordPress itself still strips most of this HTML when someone edits the term in wp-admin, unless your site changed that.
-* On a network, a user your assistant creates no longer also gets an email that their password was changed.
-* Your assistant now finds every user your account may list. Before, Find Users left out people you may see but not edit, without saying so: a shop manager missed administrators and other staff, and a site administrator on a network saw only their own account.
-* On a network, a site administrator now finds the site's users when choosing who may connect an assistant. Before, the search came up empty for anyone but a network administrator.
-* On a WooCommerce store, someone you allowed who cannot edit content, such as a customer, can now open Albert's setup and approval links. Before, WooCommerce sent them to My Account.
-* Searching users by the administrator role no longer waits for approval in safe mode. A search only finds people; it gives nobody a role.
-* When the server cannot create the keys that sign sign-ins at all, administrators see why on Albert's screens and the Plugins screen, and the sign-in window says so instead of showing a library error.
-* Assistants can connect to a site in a subdirectory, such as example.com/shop/, when the main site on that domain also runs Albert. Update Albert on the main site, then connect the assistant again.
-* Every i-button looks and works the same on all of Albert's screens: the same light box, size and place. On phones the box stays on the screen.
-* Marking an image as decorative while it still had alt text reported success, but screen readers kept reading the old text. The change is now refused with an error that points your assistant to `albert/update-image-alt`.
-* The instructions for uploading media by link named a field that does not exist, so an assistant that followed them got an error.
-* View Post and View Page gave the blocks of a window past the first block the wrong addresses, so editing one by its address could change another block. Addresses now count from the start of the post.
-* On a phone, Albert's tabs no longer sit under the WordPress admin bar, so every tab can be tapped.
-* On a WooCommerce store, Find Orders no longer fails as soon as the list reaches a refund. Refunds are no longer counted as orders.
-* A Custom HTML block your assistant sends with its HTML in the block's own `content` field is saved, instead of reporting success and saving it empty.
-* HTML your assistant sends as `content` keeps its words apart when the text wraps over several lines, and preformatted code keeps its line breaks and indentation.
-* Editing a block with new markup for the blocks inside it now saves those, instead of keeping the old ones without saying so.
-* Adding a citation to a quote puts it below the quoted text, not above it.
-* Disconnecting your own assistant on the Connect screen also works when an administrator signed it out just before. Before, it reconnected within the hour.
-* When your assistant sends wrong input, it is told which fields an ability accepts, and that an ability is switched off, also with version 0.7.2 or later of the MCP Adapter plugin.
-* On a server whose database does not run in UTC, the times on the Connect and Connections screens and an ability's last use are right. Before, they were off by the time difference.
-* Assistants that leave out the MCP protocol version after connecting no longer get an error: the bundled MCP Adapter is updated to 0.7.3.
-
-* With Albert Premium Service installed but switched off, an ability's Permissions section offers to switch it on, or says to ask the network administrator, instead of selling Premium. If Premium's editor did not load, it says to reinstall Premium. Switch it on links only show to people who may switch plugins on.
+* Assistants can connect on servers without a default OpenSSL configuration, such as Local and many Windows setups, and to a site in a subdirectory when the main site also runs Albert.
+* Assistants that leave out the protocol version after connecting no longer get an error.
+* With MCP Adapter 0.7.2 or later, an assistant that sends wrong input is told which fields an ability accepts.
+* Blocks: preformatted code keeps its line breaks, wrapped text keeps its words apart, Custom HTML is no longer saved empty, and new inner blocks and citations are saved in the right place.
+* A block with an alignment it does not offer is refused with the right way to do it, instead of being saved broken.
+* In a long post read in parts, editing a block by its address no longer changes another block.
+* Term descriptions keep the HTML your posts allow.
+* Find Users finds everyone your account may list.
+* Find Orders no longer fails when the list reaches a refund.
+* Disconnect on the Connect screen also works when an administrator signed the assistant out just before.
+* Connection and last-used times are right when the database does not run in UTC.
+* On a network, a site administrator can find the site's users, and a new user no longer gets an extra password email.
+* On a WooCommerce store, people who cannot edit content can open Albert's setup and approval links.
+* On a phone, Albert's tabs no longer sit under the admin bar.
 
 **Security**
 
-* Personal details only show to people who may edit that person: the login, email, first and last name, role and registration date in View User and Find Users, and the address and phone number too in View Customer and Find Customers on a WooCommerce store. Before, the assistant of a shop manager, or of a site administrator on a network, could look up an administrator. The display name, which your site shows under what someone writes, stays. Your own details still show, and so do buyers who do not work on the site.
-* Someone who does not work on the site, such as a customer you let connect, gets posts and pages as your site shows them, not as they are stored. The stored text can hold what a membership plugin or a shortcode keeps from visitors.
-* Searching customers on a WooCommerce store follows your privacy setting like searching users does: part of an email address no longer finds anyone on Balanced or Strict.
-* Privacy mode now also masks personal data that another plugin's ability returns as objects, such as database rows.
+* Personal details of people who work on your site only show to someone who may edit them. Before, the assistant of a shop manager, or of a site administrator on a network, could look up an administrator.
+* Someone who does not work on the site gets posts and pages as visitors see them, not the stored text.
+* Privacy mode also masks personal data that another plugin returns as objects, and customer searches follow your privacy setting.
 
 **Developer**
 
@@ -349,92 +213,16 @@ The full list, with every new hook and field, is in [README.md on GitHub](https:
 * Validation errors use WordPress's own codes: `ability_output_schema_mismatch` or `ability_output_rejected` from WordPress 7.3, `ability_invalid_output` before it.
 * Deprecated from WordPress 7.2: `albert/view-user`, `albert/find-users`, `albert/find-posts`, `albert/find-pages`, `albert/view-post` and `albert/view-page`. They keep working; no removal date is set. Hooks on these ids do not fire for calls made through `core/users-query` or `core/content-query`.
 * Deprecated: `albert/skills/files` (use `albert/skills/registry`), `ClaudeDesktopBundle::BRIDGE_VERSION`, `Attention::dismiss()`, `Attention::is_dismissible()`, `Attention::DISMISSED_META`, `Attention::DISMISS_ACTION`, `Dashboard::handle_dismiss_attention()`, `AbilitiesManager::render_new_abilities_notice()` and `AdapterNudge::render_screen_notice()`.
+* The bundled MCP Adapter is 0.7.3. Albert 1.8.0 removes it: `lib/mcp-adapter/` goes, so do not load the adapter from there.
 * Removed: the bundled mcp-remote build. The Claude Desktop connector is plain Node.js in `assets/claude-desktop/`.
 
 **Credits**
 
 * [Marinus Klasen](https://profiles.wordpress.org/mklasen/) for asking to see the plugin versions through the assistant.
 
-= 1.6.0 =
-Your assistant can now manage menus, comments and revisions, search your whole site and report Site Health. Requires WordPress 7.1 and PHP 8.2.
-
-**Features**
-
-* **Menus.** Your assistant finds the menu visitors actually see, on classic and block themes, and adds, renames, moves or removes its items. When a change lands on a menu nobody sees, it says so.
-* **Comments.** Find, read and reply to comments, and approve, hold back, mark as spam, trash or delete up to 50 at once. Product reviews are left alone.
-* **Revisions.** See what each save of a post, page, template or menu changed, and restore an earlier version. A restore is saved as a new revision, so it can be undone.
-* **Search everything.** One search across posts, pages, other content types, synced patterns, template parts and terms, including drafts and private items the signed-in user may read.
-* **Site Health.** Your assistant runs WordPress's Site Health checks and reports each result as the Site Health screen does, most urgent first, with the link to fix it.
-* **Alt text.** Find images without alt text, and write the alt text, title, caption and description of any media file. Media files can also be deleted.
-* **Scheduling and post details.** Schedule a post or page, and set its slug, author, parent, order, template, comments, sticky status and format.
-* **Change a word, not the page.** Replace a price, a name or a link without rewriting the page. Your assistant must say how often the text occurs, so it never changes more than intended.
-* **Insert a pattern by name.** Your assistant places one of your block patterns into a page or post in one step, exactly as your site stores it.
-* **Categories and tags.** See a post's categories and tags, and add or remove one without touching the others.
-* **Staging sites.** A setting in your site's code can switch abilities on for staging, development and local copies, so copying your live site over them no longer turns everything off.
-* **Allowed users from the command line.** `wp albert allowed-users` lists, adds and removes the people who may connect an assistant.
-
-New write and delete actions start switched off. With safe mode on, replies, comment moderation, permanent deletes, menu removals and revision restores wait for your approval.
-
-**Improvements**
-
-* Albert now requires WordPress 7.1 and PHP 8.2. Sites on older versions keep Albert 1.5.1. Safe mode now works on every site Albert runs on.
-* The Abilities screen sorts actions into Read, Write and Destructive. Removing a block, and creating or changing a user, now count as Destructive and wait for your approval.
-* An action from another plugin that does not say whether it changes anything is labelled Not declared instead of Write. Safe mode still holds it.
-* Moving a post, page or pattern to the trash no longer waits for approval, since you can restore it. Permanent deletes still do.
-* Several block edits on one page are saved together, as one revision. If one fails, nothing is saved.
-* An edit that would drop a tag another plugin added, such as a ThirstyAffiliates link, is refused until you agree.
-* A block Albert can only guess, such as an image without an address, is refused with what to send instead, rather than saved broken.
-* Deleting a user now always asks who receives their content, and an assistant can no longer delete the account it is connected as.
-* The Abilities screen no longer shows a "Required capability". It was a guess, and wrong in places.
-* The Context screen says that changes apply from the next conversation.
-* Albert is about 2 MB smaller, and ordinary page views no longer load its abilities.
-
-**Fixes**
-
-* Privacy mode covered only Albert's own user, customer and order tools. It now masks personal data in everything your assistant calls through Albert, whichever plugin returns it.
-* Switching an ability off removed it from your whole site, so other plugins using it broke. The switch now applies only to assistants connected through Albert.
-* Paragraphs, headings, lists, buttons and quotes lost tags other plugins add, such as ThirstyAffiliates links. Text is now saved as the editor saves it.
-* Blocks with colours, spacing, borders or extra styling could open with "This block contains unexpected or invalid content". They now open cleanly.
-* Copied blocks lost bold text, links, images and their layout, and a group sent with its contents was saved empty. Blocks are now saved exactly as sent.
-* Markdown was saved as one paragraph with the marks left in. Albert now refuses it and asks for blocks.
-* Deleting a category or tag always failed. It is now deleted permanently, and your assistant is told so first.
-* Moving a post or page to the trash was reported as a permanent delete.
-* A negative ID, such as -5, could change the item with ID 5. IDs below 1 are now refused.
-* Removing categories or tags from a post did nothing, and a category or tag could be left off without a word. Both work now, and one that cannot be used is refused with the reason.
-* User searches returned empty email addresses and roles, the wrong username, and a jumbled result when asked for one user.
-* Searching WooCommerce orders between two dates missed orders in that period.
-* A deleted user stayed on the list of people who may connect an assistant. They are now taken off it.
-* Send setup link now offers to email anyone on the list who has an address, and renews an expired invitation.
-* Recent activity now shows other plugins' actions, shows refusals as Blocked, and shows malformed answers as Failed.
-* The user picker now says why it is empty when a plugin blocks the user list or your role may not list users.
-* The Dashboard's Documentation link opened another plugin's page.
-
-**Security**
-
-* Changing or resetting a person's password now disconnects every assistant connected as them.
-* Reading a WooCommerce product now needs the right to edit products, as searching them already did.
-
-**Developer**
-
-* Error codes no longer carry an `albert_` prefix, and every not-found error ends in `_not_found`. For example `albert_permission_denied` is now `permission_denied`, and `albert/set-featured-image` returns `post_not_found` and `media_not_found` instead of `invalid_post` and `invalid_attachment`.
-* Removed: support for WordPress 6.9 and 7.0, with the `abilities_api_init` and `abilities_api_categories_init` hooks.
-* Removed: the `NAMESPACE` constants of `OAuthController` and `ClientRegistration`. Use `Plugin::rest_namespace()`.
-* Switching an ability off no longer unregisters it. Albert's MCP server hides and refuses it, and a call over an Albert connection is refused on any route. `albert/abilities/disabled_list` now also applies to Albert's own abilities.
-* `albert/abilities/register` fires on `wp_abilities_api_init` instead of `init`, only on requests that read the abilities registry.
-* New: the `ALBERT_ENVIRONMENT_ABILITIES` constant and `albert/abilities/environment_policy` filter, the `albert/privacy/personal_keys` and `albert/safe_mode/should_hold` filters, and the `albert/allowed_users/added` and `albert/allowed_users/removed` actions. `albert/connections/allowed_user_capability` now also decides who may be added.
-* New `Annotations::destructive()`. An Abilities screen row's `operation` is `destructive` (was `delete`) or `undeclared` (was `write`), and the badge class `albert-op-badge--delete` is now `albert-op-badge--destructive`.
-* On Balanced, every ability gets an optional `reveal_personal_data` input, and `discover-abilities` carries a `privacy` field.
-* Deprecated: the `albert/abilities/required_capability` filter, `AbilitiesRegistry::resolve_required_capability()`, `AnnotationPresenter::heuristic_chips()`, and the `categories` and `tags` inputs of `albert/update-post`.
-* New abilities: `albert/find-menus`, `albert/view-menu`, `albert/create-menu`, `albert/delete-menu`, `albert/add-menu-item`, `albert/update-menu-item`, `albert/move-menu-item`, `albert/remove-menu-item`, `albert/assign-menu-location`, `albert/unassign-menu-location`, `albert/find-comments`, `albert/view-comment`, `albert/reply-to-comment`, `albert/moderate-comment`, `albert/delete-comment`, `albert/find-revisions`, `albert/view-revision`, `albert/restore-revision`, `albert/search-content`, `albert/view-site-health`, `albert/update-media`, `albert/delete-media`, `albert/replace-post-text`, `albert/replace-page-text`, `albert/add-post-terms` and `albert/remove-post-terms`.
-* Changed abilities: post and page create and update accept `slug`, `date`, `author`, `template` and `comment_status`, plus `sticky` and `format` for posts and `parent` and `menu_order` for pages. The block-edit abilities accept `edits` and `remove_tags`, and the add-block abilities accept `pattern`. Block trees include each leaf block's saved `html`. `albert/delete-user` requires `reassign`, `albert/delete-term` always deletes permanently, and the delete abilities return `deleted: false` when they trash.
-
-**Credits**
-
-* [Marinus Klasen](https://profiles.wordpress.org/mklasen/) for reporting Markdown saved as one paragraph, and that categories and tags could not be read or removed.
-
 = Earlier versions =
 
-Older releases are listed in `changelog.txt`, bundled with the plugin.
+Older releases are in `changelog.txt`, which comes with the plugin.
 
 == Upgrade Notice ==
 
