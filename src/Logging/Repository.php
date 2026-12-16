@@ -179,7 +179,7 @@ class Repository {
 	 *
 	 * @param string $ability_name The ability identifier.
 	 *
-	 * @return object{id: string, ability_name: string, user_id: string, created_at: string, status: string, error_code: string|null}|null The log entry or null if none found.
+	 * @return object{id: string, ability_name: string, user_id: string, created_at: string, created_ts: string, status: string, error_code: string|null}|null The log entry or null if none found.
 	 * @since 1.1.0
 	 */
 	public function latest_for_ability( string $ability_name ): ?object {
@@ -190,7 +190,7 @@ class Repository {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Direct query required for fetching latest log entry.
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
-				'SELECT id, ability_name, user_id, created_at, status, error_code FROM %i WHERE ability_name = %s ORDER BY created_at DESC, id DESC LIMIT 1',
+				'SELECT id, ability_name, user_id, created_at, UNIX_TIMESTAMP( created_at ) AS created_ts, status, error_code FROM %i WHERE ability_name = %s ORDER BY created_at DESC, id DESC LIMIT 1',
 				$table_name,
 				$ability_name
 			)

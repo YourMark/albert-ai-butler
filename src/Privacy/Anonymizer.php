@@ -131,7 +131,9 @@ class Anonymizer {
 			if ( is_string( $key ) && self::is_payment_key( $key, $payment ) ) {
 				continue;
 			}
-			$out[ $key ] = is_array( $value ) ? self::strip( $value, $payment ) : $value;
+			$plain       = self::plain( $value );
+			$stripped    = is_array( $plain ) ? self::strip( $plain, $payment ) : $plain;
+			$out[ $key ] = $stripped === $plain ? $value : $stripped;
 		}
 
 		return $out;
@@ -174,10 +176,16 @@ class Anonymizer {
 				continue;
 			}
 
+			$source = $value;
+			$value  = self::plain( $value );
+
 			if ( is_array( $value ) ) {
 				$out[ $key ] = $rule === 'empty'
 					? []
 					: self::walk( $value, $fields, $payment, self::child_context( $key, $context ), $always, $label );
+				if ( $out[ $key ] === $value ) {
+					$out[ $key ] = $source;
+				}
 				continue;
 			}
 
@@ -190,9 +198,28 @@ class Anonymizer {
 				'name'     => $ref !== null ? $label . ' #' . $ref : self::mask_name( self::to_string( $value ) ),
 				default    => self::is_email_value( $value ) ? self::mask_email( (string) $value ) : $value,
 			};
+			if ( $out[ $key ] === $value ) {
+				$out[ $key ] = $source;
+			}
 		}
 
 		return $out;
+	}
+
+	/**
+	 * An object as the JSON the assistant would receive; anything else as it is.
+	 *
+	 * Callers keep the object itself when nothing in it was masked, so an empty
+	 * one still encodes as `{}`.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @param mixed $value A value inside an ability's result.
+	 *
+	 * @return mixed
+	 */
+	private static function plain( mixed $value ): mixed {
+		return is_object( $value ) ? json_decode( (string) wp_json_encode( $value ), true ) : $value;
 	}
 
 	/**

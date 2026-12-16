@@ -253,12 +253,22 @@ Your assistant learns how you work: write your own skills, let it look at an ima
 - The instructions for uploading media by link named a field that does not exist, so an assistant that followed them got an error.
 - View Post and View Page gave the blocks of a window past the first block the wrong addresses, so editing one by its address could change another block. Addresses now count from the start of the post.
 - On a phone, Albert's tabs no longer sit under the WordPress admin bar, so every tab can be tapped.
+- On a WooCommerce store, Find Orders no longer fails as soon as the list reaches a refund. Refunds are no longer counted as orders.
+- A Custom HTML block your assistant sends with its HTML in the block's own `content` field is saved, instead of reporting success and saving it empty.
+- HTML your assistant sends as `content` keeps its words apart when the text wraps over several lines, and preformatted code keeps its line breaks and indentation.
+- Editing a block with new markup for the blocks inside it now saves those, instead of keeping the old ones without saying so.
+- Adding a citation to a quote puts it below the quoted text, not above it.
+- Disconnecting your own assistant on the Connect screen also works when an administrator signed it out just before. Before, it reconnected within the hour.
+- When your assistant sends wrong input, it is told which fields an ability accepts, and that an ability is switched off, also with version 0.7.2 or later of the MCP Adapter plugin.
+- On a server whose database does not run in UTC, the times on the Connect and Connections screens and an ability's last use are right. Before, they were off by the time difference.
+- Assistants that leave out the MCP protocol version after connecting no longer get an error: the bundled MCP Adapter is updated to 0.7.3.
 
 **Security**
 
 - Personal details only show to people who may edit that person: the login, email, first and last name, role and registration date in View User and Find Users, and the address and phone number too in View Customer and Find Customers on a WooCommerce store. Before, the assistant of a shop manager, or of a site administrator on a network, could look up an administrator. The display name, which your site shows under what someone writes, stays. Your own details still show, and so do buyers who do not work on the site.
 - Someone who does not work on the site, such as a customer you let connect, gets posts and pages as your site shows them, not as they are stored. The stored text can hold what a membership plugin or a shortcode keeps from visitors.
 - Searching customers on a WooCommerce store follows your privacy setting like searching users does: part of an email address no longer finds anyone on Balanced or Strict.
+- Privacy mode now also masks personal data that another plugin's ability returns as objects, such as database rows.
 
 **Developer**
 

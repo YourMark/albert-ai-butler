@@ -390,9 +390,6 @@ class AbilitiesPayload {
 	/**
 	 * Normalize a log row into the "last used" descriptor for the screen.
 	 *
-	 * Handles both shapes returned by the repository: latest_bulk() includes a
-	 * `created_ts` epoch, latest_for_ability() only a `created_at` datetime.
-	 *
 	 * @param object|null $log Latest log row, or null when never run.
 	 *
 	 * @return array{status: string, timestamp: int, human: string}|null
@@ -403,13 +400,7 @@ class AbilitiesPayload {
 			return null;
 		}
 
-		if ( isset( $log->created_ts ) ) {
-			$timestamp = (int) $log->created_ts;
-		} elseif ( isset( $log->created_at ) ) {
-			$timestamp = (int) strtotime( (string) $log->created_at . ' UTC' );
-		} else {
-			$timestamp = 0;
-		}
+		$timestamp = (int) ( $log->created_ts ?? 0 );
 
 		return [
 			'status'    => (string) ( $log->status ?? '' ),
