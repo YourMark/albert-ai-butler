@@ -281,6 +281,7 @@ Your assistant learns how you work: write your own skills, let it look at an ima
 * The item about skills your assistant can't reach says which ability it switches on.
 * Problems and warnings now have one home: a bell right after Albert's tabs opens a list of them on every Albert screen, problems first. Needs your attention on the Dashboard lists the same items in the same order, and when assistants can't connect, the status card says so in its heading. What you resolve on the Abilities or Skills screen leaves the bell and the list at once.
 * The request to install the MCP Adapter plugin is in that list too, instead of in a separate notice above every Albert screen. The Plugins screen and Site Health still show it.
+* From version 1.8.0, Albert no longer includes its own copy of the MCP Adapter, the part it uses to talk to AI assistants. Without the MCP Adapter plugin from WordPress.org, assistants cannot connect after that update. In this version everything keeps working. Until the plugin is active, the request to install it leads the warnings and names the version, and an administrator's assistant mentions it in the chat too.
 * Every notification says how long ago it appeared, in WordPress's own words ("3 hours ago"). Albert notes when it first saw each one, and starts over when one goes and comes back.
 * Notification buttons name what they do, without an article or a count: "Review new abilities", "Change permalinks", "Install and activate MCP Adapter". The count is in the title.
 * Labels such as Deprecated and an ability's Read or Write follow its name on the same line, on the Abilities screen and in an ability's panel, instead of sitting above or below it.
@@ -438,7 +439,7 @@ Older releases are listed in `changelog.txt`, bundled with the plugin.
 == Upgrade Notice ==
 
 = 1.7.0 =
-Security: the assistant of a shop manager, or of a site administrator on a network, can no longer look up personal details of administrators. Adds your own skills, looking at images and support for WordPress 7.2. Update now.
+Security: the assistant of a shop manager, or of a site administrator on a network, can no longer look up personal details of administrators. Adds skills, images and WordPress 7.2 support. Albert 1.8.0 will need the MCP Adapter plugin: install it now.
 
 = 1.6.0 =
 Requires WordPress 7.1 and PHP 8.2. Error codes lost their albert_ prefix, so check any code that compares them.
