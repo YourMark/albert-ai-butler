@@ -63,6 +63,7 @@ class Approvals implements Hookable {
 	 * @param Approver            $approver   Runs an approved action or records a rejection.
 	 * @param TargetResolver|null $targets    Describes the affected object; defaults to a fresh one.
 	 * @param ApprovalPolicy|null $policy     Decides who may approve or reject; defaults to a fresh one.
+	 * @since 1.5.0
 	 */
 	public function __construct(
 		private Repository $repository,

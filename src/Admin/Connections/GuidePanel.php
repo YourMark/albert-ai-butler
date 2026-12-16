@@ -119,15 +119,27 @@ class GuidePanel {
 		?>
 		<div class="albert-guide-panel albert-guide-panel--unavailable" id="<?php echo esc_attr( $base ); ?>">
 			<p class="albert-guide-panel__intro"><?php echo esc_html( $guide['unavailable'] ); ?></p>
-			<?php if ( current_user_can( 'manage_options' ) ) { ?>
-				<p class="albert-guide-panel__intro"><?php esc_html_e( 'Use an app on this computer, like Claude Desktop or Cursor. Or make the site reachable from the internet, for example with a tunnel such as Cloudflare Tunnel or ngrok, and mark it as public.', 'albert-ai-butler' ); ?></p>
-			<?php } else { ?>
-				<p class="albert-guide-panel__intro"><?php esc_html_e( 'Use an app on this computer, like Claude Desktop or Cursor. If this site is on the internet after all, ask an administrator to mark it as public.', 'albert-ai-butler' ); ?></p>
+			<?php if ( $guide['instead'] !== null ) { ?>
+				<p class="albert-guide-panel__intro">
+					<?php
+					/* translators: %s: an app's name, e.g. "Claude Desktop". */
+					echo esc_html( sprintf( __( '%s runs on this computer, so it can connect.', 'albert-ai-butler' ), $guide['instead']['label'] ) );
+					?>
+				</p>
+				<p class="albert-guide-panel__alternatives">
+					<button type="button" class="button button-primary" data-albert-show-guide="<?php echo esc_attr( $guide['instead']['id'] ); ?>">
+						<?php
+						/* translators: %s: an app's name, e.g. "Claude Desktop". */
+						echo esc_html( sprintf( __( 'Show the steps for %s', 'albert-ai-butler' ), $guide['instead']['label'] ) );
+						?>
+					</button>
+				</p>
 			<?php } ?>
-			<p class="albert-guide-panel__alternatives">
-				<button type="button" class="button button-secondary" data-albert-show-guide="claude-desktop"><?php esc_html_e( 'Show Claude Desktop', 'albert-ai-butler' ); ?></button>
-				<button type="button" class="button button-secondary" data-albert-show-guide="cursor"><?php esc_html_e( 'Show Cursor', 'albert-ai-butler' ); ?></button>
-			</p>
+			<?php if ( current_user_can( 'manage_options' ) ) { ?>
+				<p class="albert-guide-panel__intro"><?php esc_html_e( 'Or make the site reachable from the internet, for example with a tunnel such as Cloudflare Tunnel or ngrok, and mark it as public.', 'albert-ai-butler' ); ?></p>
+			<?php } else { ?>
+				<p class="albert-guide-panel__intro"><?php esc_html_e( 'If this site is on the internet after all, ask an administrator to mark it as public.', 'albert-ai-butler' ); ?></p>
+			<?php } ?>
 			<?php // Where the site runs is the site's answer, so only an administrator changes it. ?>
 			<?php if ( current_user_can( 'manage_options' ) ) { ?>
 				<p class="albert-guide-panel__hint">

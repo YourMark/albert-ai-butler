@@ -182,14 +182,14 @@ class RefreshTokenRepository implements RefreshTokenRepositoryInterface {
 	 *
 	 * @param array<int, string> $access_token_ids `access_tokens.token_id` values, not row ids.
 	 *
-	 * @return void
+	 * @return int How many live refresh tokens were revoked.
 	 * @since 1.4.0
 	 */
-	public function revokeForAccessTokens( array $access_token_ids ): void {
+	public function revokeForAccessTokens( array $access_token_ids ): int {
 		$access_token_ids = array_values( array_filter( array_map( 'strval', $access_token_ids ) ) );
 
 		if ( $access_token_ids === [] ) {
-			return;
+			return 0;
 		}
 
 		global $wpdb;
@@ -198,9 +198,9 @@ class RefreshTokenRepository implements RefreshTokenRepositoryInterface {
 		$placeholders = implode( ', ', array_fill( 0, count( $access_token_ids ), '%s' ) );
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
-		$wpdb->query(
+		return (int) $wpdb->query(
 			$wpdb->prepare(
-				"UPDATE %i SET revoked = 1 WHERE access_token_id IN ({$placeholders})",
+				"UPDATE %i SET revoked = 1 WHERE revoked = 0 AND access_token_id IN ({$placeholders})",
 				$tables['refresh_tokens'],
 				...$access_token_ids
 			)

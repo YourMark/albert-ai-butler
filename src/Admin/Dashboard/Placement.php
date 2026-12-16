@@ -29,7 +29,20 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Placement {
 
-	public const STATUS    = 'status';
+	/**
+	 * On the status card: assistants cannot connect.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
+	public const STATUS = 'status';
+
+	/**
+	 * In Needs your attention.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
 	public const ATTENTION = 'attention';
 
 	/**
@@ -77,6 +90,7 @@ final class Placement {
 	 * @param array<string, mixed> $item Attention item.
 	 *
 	 * @return bool
+	 * @since 1.7.0
 	 */
 	private static function is_problem( array $item ): bool {
 		return ( $item['tone'] ?? null ) === 'danger';

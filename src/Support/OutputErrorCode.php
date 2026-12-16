@@ -25,21 +25,29 @@ final class OutputErrorCode {
 
 	/**
 	 * Before WordPress 7.3: any failed output validation.
+	 *
+	 * @since 1.7.0
 	 */
 	public const LEGACY = 'ability_invalid_output';
 
 	/**
 	 * WordPress 7.3+: the result does not match the output schema.
+	 *
+	 * @since 1.7.0
 	 */
 	public const SCHEMA_MISMATCH = 'ability_output_schema_mismatch';
 
 	/**
 	 * WordPress 7.3+: a `wp_ability_validate_output` filter returned false.
+	 *
+	 * @since 1.7.0
 	 */
 	public const REJECTED = 'ability_output_rejected';
 
 	/**
 	 * Every code core has used for a failed output validation.
+	 *
+	 * @since 1.7.0
 	 */
 	public const ALL = [ self::LEGACY, self::SCHEMA_MISMATCH, self::REJECTED ];
 
@@ -69,6 +77,7 @@ final class OutputErrorCode {
 	 * Read from the version: the rename left nothing to feature-detect.
 	 *
 	 * @return bool
+	 * @since 1.7.0
 	 */
 	private static function split(): bool {
 		return version_compare( get_bloginfo( 'version' ), '7.3-alpha', '>=' );

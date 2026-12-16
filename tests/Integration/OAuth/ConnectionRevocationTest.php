@@ -34,6 +34,7 @@ use DateTimeImmutable;
  *
  * @covers \Albert\Admin\Settings::revoke_user_tokens
  * @covers \Albert\OAuth\Repositories\ClientRepository::revokeAllTokens
+ * @covers \Albert\OAuth\Repositories\ClientRepository::revokeUserTokens
  * @covers \Albert\OAuth\Repositories\RefreshTokenRepository::revokeForAccessTokens
  */
 class ConnectionRevocationTest extends TestCase {
@@ -99,6 +100,21 @@ class ConnectionRevocationTest extends TestCase {
 
 		$this->assertSame( 1, $this->revoked_refresh_tokens( $client_id ) );
 		$this->assertSame( 0, $this->live_refresh_tokens( $client_id ) );
+	}
+
+	/**
+	 * Your own disconnect on the Connect page, after an administrator signed the assistant out.
+	 *
+	 * @return void
+	 */
+	public function test_disconnecting_yourself_after_a_sign_out_revokes_the_refresh_token(): void {
+		$client_id = $this->create_connection( 'Signed out by an administrator' );
+
+		$this->sign_out( $client_id );
+
+		$this->assertSame( 1, ( new ClientRepository() )->revokeUserTokens( $client_id, 1 ) );
+		$this->assertSame( 0, $this->live_refresh_tokens( $client_id ) );
+		$this->assertSame( 0, ( new ClientRepository() )->revokeUserTokens( $client_id, 1 ), 'Nothing is left to disconnect.' );
 	}
 
 	/**

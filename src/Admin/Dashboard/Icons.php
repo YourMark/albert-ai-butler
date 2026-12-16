@@ -26,6 +26,7 @@ final class Icons {
 	 * a triangle for a warning.
 	 *
 	 * @var array<string, array{0: int, 1: string}>
+	 * @since 1.7.0
 	 */
 	private const SHAPES = [
 		'urgent'    => [ 20, '<circle cx="10" cy="10" r="9" fill="currentColor"/><path d="M10 5.5v5.25" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="14.25" r="1.25" fill="#fff"/>' ],

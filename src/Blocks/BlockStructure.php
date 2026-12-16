@@ -29,6 +29,7 @@ class BlockStructure {
 	 * Inline tags a text edit may add or remove inside a block, as rich text does.
 	 *
 	 * @var array<int, string>
+	 * @since 1.6.0
 	 */
 	private const INLINE_TAGS = [ 'A', 'ABBR', 'B', 'BDI', 'BDO', 'BR', 'CITE', 'CODE', 'DATA', 'DEL', 'DFN', 'EM', 'I', 'IMG', 'INS', 'KBD', 'MARK', 'Q', 'S', 'SAMP', 'SMALL', 'SPAN', 'STRONG', 'SUB', 'SUP', 'TIME', 'U', 'VAR' ];
 
