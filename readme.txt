@@ -324,6 +324,9 @@ Your assistant learns how you work: write your own skills, let it look at an ima
 * Editing a block with new markup for the blocks inside it now saves those, instead of keeping the old ones without saying so.
 * Adding a citation to a quote puts it below the quoted text, not above it.
 * Disconnecting your own assistant on the Connect screen also works when an administrator signed it out just before. Before, it reconnected within the hour.
+* When your assistant sends wrong input, it is told which fields an ability accepts, and that an ability is switched off, also with version 0.7.2 or later of the MCP Adapter plugin.
+* On a server whose database does not run in UTC, the times on the Connect and Connections screens and an ability's last use are right. Before, they were off by the time difference.
+* Assistants that leave out the MCP protocol version after connecting no longer get an error: the bundled MCP Adapter is updated to 0.7.3.
 
 * With Albert Premium Service installed but switched off, an ability's Permissions section offers to switch it on, or says to ask the network administrator, instead of selling Premium. If Premium's editor did not load, it says to reinstall Premium. Switch it on links only show to people who may switch plugins on.
 

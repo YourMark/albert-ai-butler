@@ -253,6 +253,9 @@ Your assistant learns how you work: write your own skills, let it look at an ima
 - The instructions for uploading media by link named a field that does not exist, so an assistant that followed them got an error.
 - View Post and View Page gave the blocks of a window past the first block the wrong addresses, so editing one by its address could change another block. Addresses now count from the start of the post.
 - On a phone, Albert's tabs no longer sit under the WordPress admin bar, so every tab can be tapped.
+- When your assistant sends wrong input, it is told which fields an ability accepts, and that an ability is switched off, also with version 0.7.2 or later of the MCP Adapter plugin.
+- On a server whose database does not run in UTC, the times on the Connect and Connections screens and an ability's last use are right. Before, they were off by the time difference.
+- Assistants that leave out the MCP protocol version after connecting no longer get an error: the bundled MCP Adapter is updated to 0.7.3.
 
 **Security**
 
