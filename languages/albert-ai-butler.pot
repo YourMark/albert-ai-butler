@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-15T22:38:37+00:00\n"
+"POT-Creation-Date: 2026-12-16T15:53:34+00:00\n"
 "Project-Id-Version: Albert - The AI Butler 1.7.0-beta1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/albert-ai-butler\n"
 "X-Domain: albert-ai-butler\n"
@@ -31,7 +31,7 @@ msgstr ""
 
 #. Author of the plugin
 #: albert-ai-butler.php:7
-#: src/Admin/AdapterNudge.php:305
+#: src/Admin/AdapterNudge.php:308
 #: src/Admin/Dashboard.php:147
 #: src/Admin/Dashboard.php:260
 #: src/Admin/Menu.php:193
@@ -1722,7 +1722,7 @@ msgstr ""
 msgid "You do not have permission to use \"%1$s\". The \"%2$s\" capability is required."
 msgstr ""
 
-#: src/Admin/AbilitiesPage.php:88
+#: src/Admin/AbilitiesPage.php:89
 #: assets/src/abilities/AbilitiesApp.jsx:1252
 msgid "Abilities"
 msgstr ""
@@ -1741,11 +1741,11 @@ msgstr ""
 #. translators: %s: a human-readable time difference, e.g. "2 minutes".
 #. translators: %s: Time difference
 #. translators: %s: how long ago, from human_time_diff(), such as "3 hours"
-#: src/Admin/AbilitiesPayload.php:419
+#: src/Admin/AbilitiesPayload.php:410
 #: src/Admin/Approvals.php:944
 #: src/Admin/Connections.php:1990
-#: src/Admin/Dashboard.php:1258
-#: src/Admin/Dashboard.php:1485
+#: src/Admin/Dashboard.php:1288
+#: src/Admin/Dashboard.php:1515
 #: src/Admin/Dashboard/AttentionItem.php:134
 #, php-format
 msgid "%s ago"
@@ -1775,43 +1775,43 @@ msgstr ""
 msgid "This screen requires JavaScript."
 msgstr ""
 
-#: src/Admin/AdapterNudge.php:148
+#: src/Admin/AdapterNudge.php:151
 msgid "The MCP Adapter plugin is installed and active."
 msgstr ""
 
-#: src/Admin/AdapterNudge.php:148
+#: src/Admin/AdapterNudge.php:151
 msgid "Albert now uses it to talk to your AI assistants."
 msgstr ""
 
-#: src/Admin/AdapterNudge.php:261
+#: src/Admin/AdapterNudge.php:264
 msgid "MCP Adapter"
 msgstr ""
 
-#: src/Admin/AdapterNudge.php:263
+#: src/Admin/AdapterNudge.php:266
 msgid "Installing the MCP Adapter plugin…"
 msgstr ""
 
-#: src/Admin/AdapterNudge.php:264
+#: src/Admin/AdapterNudge.php:267
 msgid "Activating the MCP Adapter plugin…"
 msgstr ""
 
-#: src/Admin/AdapterNudge.php:265
+#: src/Admin/AdapterNudge.php:268
 msgid "The MCP Adapter plugin is active. Reloading…"
 msgstr ""
 
-#: src/Admin/AdapterNudge.php:266
+#: src/Admin/AdapterNudge.php:269
 msgid "That did not work here. Opening the WordPress screen for it instead…"
 msgstr ""
 
-#: src/Admin/AdapterNudge.php:287
+#: src/Admin/AdapterNudge.php:290
 msgid "MCP Adapter plugin"
 msgstr ""
 
-#: src/Admin/AdapterNudge.php:302
+#: src/Admin/AdapterNudge.php:305
 msgid "The MCP Adapter plugin is active"
 msgstr ""
 
-#: src/Admin/AdapterNudge.php:308
+#: src/Admin/AdapterNudge.php:311
 msgid "Albert talks to AI assistants through the MCP Adapter plugin."
 msgstr ""
 
@@ -2170,15 +2170,16 @@ msgid "MCP URL"
 msgstr ""
 
 #: src/Admin/Connections.php:1043
-#: src/Admin/Connections/ClientSetupGuides.php:261
-#: src/Admin/Connections/ClientSetupGuides.php:288
-#: src/Admin/Connections/ClientSetupGuides.php:289
+#: src/Admin/Connections/ClientSetupGuides.php:267
+#: src/Admin/Connections/ClientSetupGuides.php:295
+#: src/Admin/Connections/ClientSetupGuides.php:296
 #: src/Admin/Connections/ClientSetupGuides.php:415
-#: src/Admin/Connections/ClientSetupGuides.php:443
-#: src/Admin/Connections/GuidePanel.php:261
+#: src/Admin/Connections/ClientSetupGuides.php:460
+#: src/Admin/Connections/ClientSetupGuides.php:492
+#: src/Admin/Connections/GuidePanel.php:273
 #: src/Admin/ConnectPage.php:243
-#: src/Admin/Dashboard.php:1002
-#: src/Admin/Dashboard.php:1136
+#: src/Admin/Dashboard.php:1034
+#: src/Admin/Dashboard.php:1166
 msgid "Copy"
 msgstr ""
 
@@ -2589,282 +2590,320 @@ msgstr ""
 msgid "Connects Claude Desktop to the WordPress site %s through Albert. You approve it once in your browser."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:154
+#: src/Admin/Connections/ClientSetupGuides.php:156
 msgid "Claude needs this site on an https address."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:160
+#: src/Admin/Connections/ClientSetupGuides.php:162
 msgid "Claude only connects on the standard https port, so it cannot reach this address with its own port number."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:162
+#: src/Admin/Connections/ClientSetupGuides.php:164
 msgid "Once added, it works in Claude on the web, in Claude Desktop and in the phone apps."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:163
+#: src/Admin/Connections/ClientSetupGuides.php:165
 msgid "A free Claude account can add one custom connector. On a Team or Enterprise plan, an owner adds it under Organization settings, then Connectors, and each person chooses Connect next to it."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:168
+#: src/Admin/Connections/ClientSetupGuides.php:170
 msgid "Claude on the web and phone"
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:168
+#: src/Admin/Connections/ClientSetupGuides.php:170
 msgid "Claude"
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:172
+#: src/Admin/Connections/ClientSetupGuides.php:174
 msgid "Click Add to Claude."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:172
+#: src/Admin/Connections/ClientSetupGuides.php:174
 msgid "Add to Claude"
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:173
+#: src/Admin/Connections/ClientSetupGuides.php:175
 msgid "Claude opens Add custom connector with the name and address filled in: choose Continue, then Add."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:179
+#: src/Admin/Connections/ClientSetupGuides.php:181
 msgid "In Claude, open Customize, then Connectors."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:180
+#: src/Admin/Connections/ClientSetupGuides.php:182
 msgid "Choose Add, then \"Add custom connector\"."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:181
+#: src/Admin/Connections/ClientSetupGuides.php:183
 msgid "Give it a name, paste the address below as the MCP server URL and choose Continue, then Add."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:184
+#: src/Admin/Connections/ClientSetupGuides.php:186
 msgid "MCP server URL"
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:186
+#: src/Admin/Connections/ClientSetupGuides.php:188
 msgid "Claude on the web and phone connects from Anthropic’s servers, which cannot reach a site on your computer."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:207
-msgid "Download the extension"
-msgstr ""
-
-#: src/Admin/Connections/ClientSetupGuides.php:216
+#: src/Admin/Connections/ClientSetupGuides.php:191
+#: src/Admin/Connections/ClientSetupGuides.php:222
 msgid "Claude Desktop"
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:219
+#: src/Admin/Connections/ClientSetupGuides.php:213
+msgid "Download the extension"
+msgstr ""
+
+#: src/Admin/Connections/ClientSetupGuides.php:225
 msgid "Download Albert’s Claude Desktop extension, made for this site."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:220
+#: src/Admin/Connections/ClientSetupGuides.php:226
 msgid "Open the file. Claude Desktop shows the extension: choose Install."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:221
+#: src/Admin/Connections/ClientSetupGuides.php:227
 msgid "The first time Claude uses Albert, your browser opens this site: sign in as someone listed under Who may connect, and choose Authorize."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:224
+#: src/Admin/Connections/ClientSetupGuides.php:230
 msgid "This server is missing PHP’s Zip extension, so it cannot build the file. Use Claude Code, Cursor or another app on this computer instead."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:228
+#: src/Admin/Connections/ClientSetupGuides.php:234
 msgid "It works in your Claude Desktop chats. Cowork and Code sessions run in a separate sandbox that can’t reach a site on your computer, so Claude may say the extension couldn’t start there."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:230
+#: src/Admin/Connections/ClientSetupGuides.php:236
 msgid "Claude Desktop needs this site on a secure https address, or on localhost. Turn on https for the site in the tool that runs it (for example Secure in Herd, or SSL in Local), then come back for the extension."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:249
+#: src/Admin/Connections/ClientSetupGuides.php:255
 msgid "If Claude Code says it can’t verify the site’s certificate, start it with this command instead:"
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:258
+#: src/Admin/Connections/ClientSetupGuides.php:264
 msgid "Claude Code"
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:261
-#: src/Admin/Connections/ClientSetupGuides.php:288
+#: src/Admin/Connections/ClientSetupGuides.php:267
+#: src/Admin/Connections/ClientSetupGuides.php:295
 msgid "Run this command in your terminal."
 msgstr ""
 
 #. translators: %s: the /mcp slash command.
-#: src/Admin/Connections/ClientSetupGuides.php:263
+#: src/Admin/Connections/ClientSetupGuides.php:269
 #, php-format
 msgid "In Claude Code, type %s, pick albert and choose Authenticate."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:289
+#: src/Admin/Connections/ClientSetupGuides.php:296
 msgid "Then run this one to sign in."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:294
-msgid "The Codex app, the command line and the IDE extension share this setup, so this connects all three."
+#: src/Admin/Connections/ClientSetupGuides.php:301
+msgid "ChatGPT Desktop, the Codex command line and the IDE extension share this setup, so this connects all three."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:322
+#: src/Admin/Connections/ClientSetupGuides.php:329
 msgid "Cursor"
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:325
+#: src/Admin/Connections/ClientSetupGuides.php:332
 msgid "Click Add to Cursor."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:325
+#: src/Admin/Connections/ClientSetupGuides.php:332
 msgid "Add to Cursor"
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:325
+#: src/Admin/Connections/ClientSetupGuides.php:332
 msgid "Nothing happened? Cursor may not be installed. Get it from cursor.com, or follow “Set it up by hand” below."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:326
+#: src/Admin/Connections/ClientSetupGuides.php:333
 msgid "Cursor asks to install the server: choose Install."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:332
+#: src/Admin/Connections/ClientSetupGuides.php:339
 msgid "Open the file named below, which applies to every project."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:333
+#: src/Admin/Connections/ClientSetupGuides.php:340
 msgid "Add the block below. If the file already has an \"mcpServers\" section, add the \"albert\" entry inside it."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:334
+#: src/Admin/Connections/ClientSetupGuides.php:341
 msgid "Reopen Cursor, then approve the sign-in it offers."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:366
+#: src/Admin/Connections/ClientSetupGuides.php:373
 msgid "GitHub Copilot in VS Code"
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:369
+#: src/Admin/Connections/ClientSetupGuides.php:376
 msgid "Click Add to VS Code."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:369
+#: src/Admin/Connections/ClientSetupGuides.php:376
 msgid "Add to VS Code"
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:369
+#: src/Admin/Connections/ClientSetupGuides.php:376
 msgid "Nothing happened? VS Code may not be installed. Get it from code.visualstudio.com, or follow “Set it up by hand” below."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:370
+#: src/Admin/Connections/ClientSetupGuides.php:377
 msgid "VS Code asks to install the server: choose Install."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:373
+#: src/Admin/Connections/ClientSetupGuides.php:380
 msgid "On a Copilot Business or Enterprise plan, your organisation has to allow MCP servers in Copilot first."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:376
+#: src/Admin/Connections/ClientSetupGuides.php:383
 msgid "Create the file named below in your project folder."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:377
+#: src/Admin/Connections/ClientSetupGuides.php:384
 msgid "Add the block below, then use the Start action VS Code shows above the entry."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:402
-msgid "ChatGPT needs this site on an https address."
-msgstr ""
-
-#: src/Admin/Connections/ClientSetupGuides.php:404
-msgid "Business, Enterprise and Edu workspaces can add one if an admin allows it. On Pro it can only read. OpenAI’s help does not list Free or Plus."
-msgstr ""
-
-#: src/Admin/Connections/ClientSetupGuides.php:405
-msgid "Once added, ChatGPT asks you to confirm each change before Albert makes it."
-msgstr ""
-
-#: src/Admin/Connections/ClientSetupGuides.php:410
-msgid "ChatGPT"
+#: src/Admin/Connections/ClientSetupGuides.php:411
+#: src/Admin/Connections/ClientSetupGuides.php:468
+msgid "ChatGPT Desktop"
 msgstr ""
 
 #: src/Admin/Connections/ClientSetupGuides.php:414
-msgid "In ChatGPT on the web, open Plugins, select the plus button and choose Add custom MCP server."
+msgid "In the ChatGPT app on this computer, open Settings, then Plugins. Choose Add, then Add MCP server."
 msgstr ""
 
 #: src/Admin/Connections/ClientSetupGuides.php:415
-msgid "Give it a name, paste this address as the server URL and choose OAuth to sign in."
+msgid "Give it a name, choose Streamable HTTP as the type and paste this address as the URL."
 msgstr ""
 
 #: src/Admin/Connections/ClientSetupGuides.php:416
+msgid "Choose Save, and Restart if ChatGPT offers it. Then choose Authenticate next to the name you gave it."
+msgstr ""
+
+#: src/Admin/Connections/ClientSetupGuides.php:422
+msgid "It works in ChatGPT conversations that run on this computer, including Codex. Conversations that run in the cloud, like those on the web and your phone, can’t reach a local site."
+msgstr ""
+
+#: src/Admin/Connections/ClientSetupGuides.php:423
+msgid "No Plugins in Settings? Open MCP servers there and choose Add server. Don’t use Add custom MCP server in the plugin directory: that one connects from OpenAI’s servers."
+msgstr ""
+
+#: src/Admin/Connections/ClientSetupGuides.php:424
+msgid "ChatGPT and Codex share this setup. If you already connected Codex on this computer, ChatGPT has Albert too."
+msgstr ""
+
+#: src/Admin/Connections/ClientSetupGuides.php:446
+msgid "ChatGPT needs this site on an https address."
+msgstr ""
+
+#: src/Admin/Connections/ClientSetupGuides.php:448
+msgid "Business, Enterprise and Edu workspaces can add one if an admin allows it. On Pro it can only read. OpenAI’s help does not list Free or Plus."
+msgstr ""
+
+#: src/Admin/Connections/ClientSetupGuides.php:449
+msgid "Once added, ChatGPT asks you to confirm each change before Albert makes it."
+msgstr ""
+
+#: src/Admin/Connections/ClientSetupGuides.php:450
+msgid "Can’t add one on your plan? Try ChatGPT Desktop, the app on your computer: open Settings, then Plugins, choose Add, then Add MCP server, and paste the same address as a Streamable HTTP server. It then works in conversations that run on that computer."
+msgstr ""
+
+#: src/Admin/Connections/ClientSetupGuides.php:455
+msgid "ChatGPT on the web and phone"
+msgstr ""
+
+#: src/Admin/Connections/ClientSetupGuides.php:455
+msgid "ChatGPT"
+msgstr ""
+
+#: src/Admin/Connections/ClientSetupGuides.php:459
+msgid "In ChatGPT on the web, open Plugins, select the plus button and choose Add custom MCP server."
+msgstr ""
+
+#: src/Admin/Connections/ClientSetupGuides.php:460
+msgid "Give it a name, paste this address as the server URL and choose OAuth to sign in."
+msgstr ""
+
+#: src/Admin/Connections/ClientSetupGuides.php:461
 msgid "Tick “I understand and want to continue”, then choose Create as a plugin."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:420
-msgid "ChatGPT connects from OpenAI’s servers, which cannot reach a site on your computer. Give the site a public address with a tunnel, such as Cloudflare Tunnel or ngrok, or use Codex, OpenAI’s app that connects from your computer."
+#: src/Admin/Connections/ClientSetupGuides.php:465
+msgid "ChatGPT on the web and phone connects from OpenAI’s servers, which cannot reach a site on your computer."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:440
+#: src/Admin/Connections/ClientSetupGuides.php:489
 msgid "Other apps"
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:443
+#: src/Admin/Connections/ClientSetupGuides.php:492
 msgid "Copy the MCP URL."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:444
+#: src/Admin/Connections/ClientSetupGuides.php:493
 msgid "Paste it where your app adds an MCP server. If it asks how to sign in, choose OAuth."
 msgstr ""
 
 #. translators: %s: the Windsurf config file path.
-#: src/Admin/Connections/ClientSetupGuides.php:453
+#: src/Admin/Connections/ClientSetupGuides.php:502
 #, php-format
 msgid "Add to %s"
 msgstr ""
 
 #. translators: %s: the Gemini CLI sign-in command.
-#: src/Admin/Connections/ClientSetupGuides.php:460
+#: src/Admin/Connections/ClientSetupGuides.php:509
 #, php-format
 msgid "Run in your terminal, then type %s in Gemini CLI to sign in."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:466
+#: src/Admin/Connections/ClientSetupGuides.php:515
 msgid "Add to opencode.json, then run opencode mcp auth albert to sign in."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:481
+#: src/Admin/Connections/ClientSetupGuides.php:530
 msgid "Add to Zed’s settings.json. Zed asks you to sign in the first time."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:487
+#: src/Admin/Connections/ClientSetupGuides.php:536
 msgid "In Cline, open MCP Servers, then Remote Servers, and paste this address."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:494
+#: src/Admin/Connections/ClientSetupGuides.php:543
 msgid "Connects from Microsoft’s cloud, so it needs this site on the internet. An administrator adds it in Copilot Studio as an MCP connector with OAuth."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:495
+#: src/Admin/Connections/ClientSetupGuides.php:544
 msgid "An administrator adds it in Copilot Studio as an MCP connector with OAuth, using this address."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:523
+#: src/Admin/Connections/ClientSetupGuides.php:572
 msgid "Needs this site on a secure https address, or on localhost."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:528
+#: src/Admin/Connections/ClientSetupGuides.php:577
 msgid "If the app can’t verify this site’s certificate, add an env entry NODE_EXTRA_CA_CERTS with the path to your local root certificate."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:534
+#: src/Admin/Connections/ClientSetupGuides.php:583
 msgid "For apps that can’t connect to a URL. Needs Node.js 22 or newer."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:566
+#: src/Admin/Connections/ClientSetupGuides.php:615
 msgid "<path to your local root certificate>"
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:576
+#: src/Admin/Connections/ClientSetupGuides.php:625
 msgid "Your browser opens this site: sign in as someone listed under Who may connect, and choose Authorize."
 msgstr ""
 
-#: src/Admin/Connections/ClientSetupGuides.php:588
+#: src/Admin/Connections/ClientSetupGuides.php:637
 msgid "This app may need a secure https address for your site."
 msgstr ""
 
@@ -2874,7 +2913,7 @@ msgid "Change"
 msgstr ""
 
 #: src/Admin/Connections/ConnectDialog.php:89
-msgid "A local site runs only on your computer, for example in Local, Herd, Studio or Docker, and the internet cannot reach it. Apps on your computer, like Claude Desktop, Claude Code, Codex and Cursor, can still connect. Apps that connect from the cloud, like Claude on the web and ChatGPT, need a public site: one anyone can open at its address."
+msgid "A local site runs only on your computer, for example in Local, Herd, Studio or Docker, and the internet cannot reach it. Apps on your computer, like Claude Desktop, ChatGPT Desktop, Claude Code and Cursor, can still connect. Apps that connect from the cloud, like Claude and ChatGPT on the web and phone, need a public site: one anyone can open at its address."
 msgstr ""
 
 #: src/Admin/Connections/ConnectDialog.php:92
@@ -2910,7 +2949,7 @@ msgid "Only on this computer"
 msgstr ""
 
 #: src/Admin/Connections/ConnectDialog.php:175
-msgid "For example Local, Herd, Studio or a Docker setup. Apps that run on this computer can connect; Claude on the web and phone and ChatGPT cannot."
+msgid "For example Local, Herd, Studio or a Docker setup. Apps that run on this computer can connect, like Claude Desktop and ChatGPT Desktop. Claude and ChatGPT on the web and phone cannot."
 msgstr ""
 
 #: src/Admin/Connections/ConnectDialog.php:180
@@ -3056,35 +3095,39 @@ msgstr ""
 msgid "File"
 msgstr ""
 
-#: src/Admin/Connections/GuidePanel.php:123
-msgid "Use an app on this computer, like Claude Desktop or Cursor. Or make the site reachable from the internet, for example with a tunnel such as Cloudflare Tunnel or ngrok, and mark it as public."
+#. translators: %s: an app's name, e.g. "Claude Desktop".
+#: src/Admin/Connections/GuidePanel.php:126
+#, php-format
+msgid "%s runs on this computer, so it can connect."
 msgstr ""
 
-#: src/Admin/Connections/GuidePanel.php:125
-msgid "Use an app on this computer, like Claude Desktop or Cursor. If this site is on the internet after all, ask an administrator to mark it as public."
+#. translators: %s: an app's name, e.g. "Claude Desktop".
+#: src/Admin/Connections/GuidePanel.php:133
+#, php-format
+msgid "Show the steps for %s"
 msgstr ""
 
-#: src/Admin/Connections/GuidePanel.php:128
-msgid "Show Claude Desktop"
+#: src/Admin/Connections/GuidePanel.php:139
+msgid "Or make the site reachable from the internet, for example with a tunnel such as Cloudflare Tunnel or ngrok, and mark it as public."
 msgstr ""
 
-#: src/Admin/Connections/GuidePanel.php:129
-msgid "Show Cursor"
+#: src/Admin/Connections/GuidePanel.php:141
+msgid "If this site is on the internet after all, ask an administrator to mark it as public."
 msgstr ""
 
-#: src/Admin/Connections/GuidePanel.php:134
+#: src/Admin/Connections/GuidePanel.php:146
 msgid "Is this site public after all?"
 msgstr ""
 
-#: src/Admin/Connections/GuidePanel.php:135
+#: src/Admin/Connections/GuidePanel.php:147
 msgid "Mark it as public"
 msgstr ""
 
-#: src/Admin/Connections/GuidePanel.php:216
+#: src/Admin/Connections/GuidePanel.php:228
 msgid "Steps for a specific app"
 msgstr ""
 
-#: src/Admin/Connections/GuidePanel.php:248
+#: src/Admin/Connections/GuidePanel.php:260
 msgid "Code"
 msgstr ""
 
@@ -3109,7 +3152,7 @@ msgstr ""
 #. translators: 1: the administrator's display name, 2: the site title.
 #: src/Admin/Connections/SetupInvite.php:141
 #, php-format
-msgid "%1$s has given you access to connect an AI assistant, like Claude, Codex or Cursor, to %2$s."
+msgid "%1$s has given you access to connect an AI assistant, like Claude, ChatGPT or Cursor, to %2$s."
 msgstr ""
 
 #: src/Admin/Connections/SetupInvite.php:142
@@ -3507,7 +3550,7 @@ msgid "%1$s connected %2$s."
 msgstr ""
 
 #: src/Admin/Dashboard.php:478
-#: src/Admin/Dashboard.php:1142
+#: src/Admin/Dashboard.php:1172
 msgid "Manage connections"
 msgstr ""
 
@@ -3561,229 +3604,237 @@ msgstr ""
 msgid "%1$d / %2$d"
 msgstr ""
 
-#: src/Admin/Dashboard.php:736
-#: src/Admin/Dashboard.php:753
+#: src/Admin/Dashboard.php:732
+#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:63
+#: assets/src/skills/SkillsApp.jsx:450
+msgid "Switch it on"
+msgstr ""
+
+#: src/Admin/Dashboard.php:742
+msgid "Ask your network administrator to switch it on."
+msgstr ""
+
+#: src/Admin/Dashboard.php:743
+msgid "Ask an administrator to switch it on."
+msgstr ""
+
+#: src/Admin/Dashboard.php:770
+#: src/Admin/Dashboard.php:787
 msgid "Recent activity"
 msgstr ""
 
-#: src/Admin/Dashboard.php:756
+#: src/Admin/Dashboard.php:790
 msgid "The most recent ability executions and connections"
 msgstr ""
 
-#: src/Admin/Dashboard.php:759
+#: src/Admin/Dashboard.php:793
 #: src/Admin/Settings.php:535
 #: assets/src/abilities/fields.js:385
 msgid "Status"
 msgstr ""
 
-#: src/Admin/Dashboard.php:760
+#: src/Admin/Dashboard.php:794
 msgid "Event"
 msgstr ""
 
-#: src/Admin/Dashboard.php:761
+#: src/Admin/Dashboard.php:795
 msgid "By"
 msgstr ""
 
-#: src/Admin/Dashboard.php:762
+#: src/Admin/Dashboard.php:796
 msgid "When"
 msgstr ""
 
-#: src/Admin/Dashboard.php:788
+#: src/Admin/Dashboard.php:822
 msgid "Nothing has happened yet. Connect an AI assistant to get started."
 msgstr ""
 
-#: src/Admin/Dashboard.php:798
+#: src/Admin/Dashboard.php:832
 msgid "Premium is installed but switched off"
 msgstr ""
 
-#: src/Admin/Dashboard.php:799
+#: src/Admin/Dashboard.php:833
 msgid "This list only goes back a few actions"
 msgstr ""
 
-#: src/Admin/Dashboard.php:807
+#: src/Admin/Dashboard.php:841
 msgid "Nothing is being kept while it is off. Albert holds only the most recent runs of each ability, so this history is being lost as it happens."
 msgstr ""
 
-#: src/Admin/Dashboard.php:808
+#: src/Admin/Dashboard.php:842
 msgid "Albert keeps only the most recent runs of each ability, so anything older than this is already gone."
 msgstr ""
 
-#: src/Admin/Dashboard.php:813
+#: src/Admin/Dashboard.php:847
 msgid "Every action kept, for as long as you choose"
 msgstr ""
 
-#: src/Admin/Dashboard.php:814
+#: src/Admin/Dashboard.php:848
 msgid "Filter by person, assistant or date"
 msgstr ""
 
-#: src/Admin/Dashboard.php:815
+#: src/Admin/Dashboard.php:849
 msgid "See what was sent and what came back, errors included"
 msgstr ""
 
-#: src/Admin/Dashboard.php:819
-#: src/Admin/Dashboard.php:1093
-#: assets/src/skills/SkillsApp.jsx:450
-msgid "Switch it on"
-msgstr ""
-
-#: src/Admin/Dashboard.php:823
+#: src/Admin/Dashboard.php:855
 msgid "Keep your full history"
 msgstr ""
 
-#: src/Admin/Dashboard.php:824
-#: src/Admin/Dashboard.php:1098
-#: src/Admin/Dashboard.php:1200
-#: src/Admin/Dashboard.php:1207
+#: src/Admin/Dashboard.php:856
+#: src/Admin/Dashboard.php:1128
+#: src/Admin/Dashboard.php:1230
+#: src/Admin/Dashboard.php:1237
 #: src/Admin/Settings.php:680
 #: src/OAuth/Endpoints/AuthorizationPage.php:790
-#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:103
+#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:169
 msgid "(opens in a new tab)"
 msgstr ""
 
-#: src/Admin/Dashboard.php:853
+#: src/Admin/Dashboard.php:885
 #: src/Admin/SettingsBootstrap.php:114
 msgid "Strict"
 msgstr ""
 
-#: src/Admin/Dashboard.php:854
+#: src/Admin/Dashboard.php:886
 msgid "Personal details are removed"
 msgstr ""
 
-#: src/Admin/Dashboard.php:858
+#: src/Admin/Dashboard.php:890
 #: src/Admin/SettingsBootstrap.php:119
 #: assets/src/shared/data-views/ViewConfig.jsx:155
 msgid "Balanced"
 msgstr ""
 
-#: src/Admin/Dashboard.php:859
+#: src/Admin/Dashboard.php:891
 msgid "Emails and names are masked"
 msgstr ""
 
-#: src/Admin/Dashboard.php:863
+#: src/Admin/Dashboard.php:895
 #: src/Admin/SettingsBootstrap.php:67
 #: src/Admin/SettingsBootstrap.php:123
 msgid "Off"
 msgstr ""
 
-#: src/Admin/Dashboard.php:864
+#: src/Admin/Dashboard.php:896
 msgid "Assistants see personal details in full"
 msgstr ""
 
-#: src/Admin/Dashboard.php:872
+#: src/Admin/Dashboard.php:904
 #: src/Admin/SettingsBootstrap.php:92
 msgid "Privacy"
 msgstr ""
 
 #. translators: 1: opening <code>, 2: closing </code> wrapping a filter name, 3: why Albert can't use the address, e.g. "it uses port 3000, which WordPress doesn't allow".
-#: src/Admin/Dashboard.php:922
+#: src/Admin/Dashboard.php:954
 #, php-format
 msgid "The %1$salbert/mcp/external_url%2$s filter returned an address Albert can't use: %3$s. This is your site's own address instead."
 msgstr ""
 
 #. translators: 1: opening <code>, 2: closing </code> wrapping a filter name
-#: src/Admin/Dashboard.php:930
+#: src/Admin/Dashboard.php:962
 #, php-format
 msgid "This address comes from the %1$salbert/mcp/external_url%2$s filter, not from your site address."
 msgstr ""
 
-#: src/Admin/Dashboard.php:975
+#: src/Admin/Dashboard.php:1007
 msgid "What you will be able to ask"
 msgstr ""
 
-#: src/Admin/Dashboard.php:976
+#: src/Admin/Dashboard.php:1008
 msgid "Try asking your assistant"
 msgstr ""
 
-#: src/Admin/Dashboard.php:984
+#: src/Admin/Dashboard.php:1016
 msgid "Once an assistant is connected, on this site, with what you already have switched on."
 msgstr ""
 
-#: src/Admin/Dashboard.php:985
+#: src/Admin/Dashboard.php:1017
 msgid "Each one works here today, because the abilities it needs are switched on."
 msgstr ""
 
-#: src/Admin/Dashboard.php:1011
+#: src/Admin/Dashboard.php:1043
 msgid "Only the people you choose can authorise an assistant, and you decide which of these it is allowed to do."
 msgstr ""
 
-#: src/Admin/Dashboard.php:1064
+#: src/Admin/Dashboard.php:1096
 msgid "Installed, but switched off"
 msgstr ""
 
-#: src/Admin/Dashboard.php:1097
+#: src/Admin/Dashboard.php:1127
 msgid "See what it adds"
 msgstr ""
 
-#: src/Admin/Dashboard.php:1121
+#: src/Admin/Dashboard.php:1151
 msgid "MCP endpoint"
 msgstr ""
 
-#: src/Admin/Dashboard.php:1122
+#: src/Admin/Dashboard.php:1152
 msgid "Add this URL to your AI assistant as an MCP connector."
 msgstr ""
 
-#: src/Admin/Dashboard.php:1127
+#: src/Admin/Dashboard.php:1157
 msgid "MCP endpoint address"
 msgstr ""
 
-#: src/Admin/Dashboard.php:1191
+#: src/Admin/Dashboard.php:1221
 msgid "Resources"
 msgstr ""
 
-#: src/Admin/Dashboard.php:1199
+#: src/Admin/Dashboard.php:1229
 msgid "Documentation"
 msgstr ""
 
-#: src/Admin/Dashboard.php:1206
+#: src/Admin/Dashboard.php:1236
 msgid "Report an issue"
 msgstr ""
 
-#: src/Admin/Dashboard.php:1254
+#: src/Admin/Dashboard.php:1284
 msgid "just now"
 msgstr ""
 
 #. translators: 1: a comma-separated list of assistant names, 2: how many further assistants are connected.
-#: src/Admin/Dashboard.php:1363
+#: src/Admin/Dashboard.php:1393
 #, php-format
 msgid "%1$s and %2$d more"
 msgid_plural "%1$s and %2$d more"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Admin/Dashboard.php:1415
+#: src/Admin/Dashboard.php:1445
 msgid "New connection"
 msgstr ""
 
 #. translators: %s: Client name
-#: src/Admin/Dashboard.php:1419
+#: src/Admin/Dashboard.php:1449
 #, php-format
 msgid "New connection: %s"
 msgstr ""
 
-#: src/Admin/Dashboard.php:1429
+#: src/Admin/Dashboard.php:1459
 msgid "System"
 msgstr ""
 
-#: src/Admin/Dashboard.php:1449
+#: src/Admin/Dashboard.php:1479
 #: src/Core/AbilitiesRegistry.php:137
 msgid "Unknown"
 msgstr ""
 
-#: src/Admin/Dashboard.php:1528
+#: src/Admin/Dashboard.php:1558
 #: assets/src/abilities/fields.js:155
 msgid "Failed"
 msgstr ""
 
-#: src/Admin/Dashboard.php:1536
+#: src/Admin/Dashboard.php:1566
 #: assets/src/abilities/fields.js:151
 msgid "Blocked"
 msgstr ""
 
-#: src/Admin/Dashboard.php:1540
+#: src/Admin/Dashboard.php:1570
 msgid "Connection"
 msgstr ""
 
-#: src/Admin/Dashboard.php:1544
+#: src/Admin/Dashboard.php:1574
 #: assets/src/abilities/fields.js:147
 msgid "Success"
 msgstr ""
@@ -4493,31 +4544,31 @@ msgid "Block '%s' is not available to you on this site. Call albert/list-block-t
 msgstr ""
 
 #. translators: 1: block name at the path, 2: the path, e.g. [2], 3: replacement block name.
-#: src/Blocks/BlockTreeEditor.php:110
+#: src/Blocks/BlockTreeEditor.php:111
 #, php-format
 msgid "%1$s at %2$s has inner blocks, and they can't be kept automatically under %3$s. Send innerBlocks explicitly: the blocks to keep, or [] to remove them."
 msgstr ""
 
 #. translators: 1: supplied position, 2: comma-separated allowed positions.
-#: src/Blocks/BlockTreeEditor.php:230
+#: src/Blocks/BlockTreeEditor.php:231
 #, php-format
 msgid "Invalid position '%1$s'. Use one of: %2$s."
 msgstr ""
 
 #. translators: 1: block name, 2: the path, e.g. [2].
-#: src/Blocks/BlockTreeEditor.php:263
+#: src/Blocks/BlockTreeEditor.php:264
 #, php-format
 msgid "%1$s at %2$s can't contain inner blocks. Use position 'before' or 'after' to place a sibling, or target a container block such as core/group, core/columns or core/column."
 msgstr ""
 
 #. translators: 1: expected block name, 2: path, 3: actual block name.
-#: src/Blocks/BlockTreeEditor.php:451
+#: src/Blocks/BlockTreeEditor.php:452
 #, php-format
 msgid "Expected %1$s at %2$s but found %3$s. The post changed since you read it. Re-read and retry."
 msgstr ""
 
 #. translators: %s: the path, e.g. [2,0].
-#: src/Blocks/BlockTreeEditor.php:473
+#: src/Blocks/BlockTreeEditor.php:474
 #, php-format
 msgid "No block at path %s. Re-read the post for current paths."
 msgstr ""
@@ -4873,60 +4924,67 @@ msgstr ""
 msgid "nothing"
 msgstr ""
 
-#: src/MCP/AdapterPlugin.php:175
+#: src/MCP/AdapterPlugin.php:183
 msgid "Activate MCP Adapter"
 msgstr ""
 
-#: src/MCP/AdapterPlugin.php:176
+#: src/MCP/AdapterPlugin.php:184
 msgid "Install and activate MCP Adapter"
 msgstr ""
 
-#: src/MCP/AdapterPlugin.php:187
-msgid "Activate the MCP Adapter plugin"
+#: src/MCP/AdapterPlugin.php:197
+#, php-format
+msgid "Activate the MCP Adapter plugin before Albert %s"
 msgstr ""
 
-#: src/MCP/AdapterPlugin.php:188
-msgid "Install the MCP Adapter plugin"
+#: src/MCP/AdapterPlugin.php:199
+#, php-format
+msgid "Install the MCP Adapter plugin before Albert %s"
 msgstr ""
 
-#: src/MCP/AdapterPlugin.php:198
-msgid "Albert talks to AI assistants through the MCP Adapter, which now comes as its own plugin from WordPress.org. Albert still includes a copy, but a coming update will rely on the plugin."
+#. translators: %s: Albert version number.
+#: src/MCP/AdapterPlugin.php:213
+#, php-format
+msgid "Albert talks to AI assistants through the MCP Adapter plugin from WordPress.org. This version still includes its own copy, but Albert %s will not. Without the plugin, your assistants cannot connect after that update."
 msgstr ""
 
-#: src/MCP/AdapterPlugin.php:201
+#: src/MCP/AdapterPlugin.php:218
 msgid "It is installed on this site but not active."
 msgstr ""
 
-#: src/MCP/AdapterPlugin.php:214
+#: src/MCP/AdapterPlugin.php:231
 msgid "Plugin installs are switched off on this site, so a network administrator needs to look at it."
 msgstr ""
 
-#: src/MCP/AdapterPlugin.php:215
+#: src/MCP/AdapterPlugin.php:232
+#: src/MCP/AdapterPlugin.php:258
 msgid "Plugin installs are switched off on this site, so a site administrator needs to look at it."
 msgstr ""
 
-#: src/MCP/AdapterPlugin.php:219
+#: src/MCP/AdapterPlugin.php:236
 msgid "Only a site administrator can activate it, so please let them know."
 msgstr ""
 
-#: src/MCP/AdapterPlugin.php:223
+#: src/MCP/AdapterPlugin.php:240
 msgid "Only a network administrator can install it, so please let them know."
 msgstr ""
 
-#: src/MCP/AdapterPlugin.php:224
+#: src/MCP/AdapterPlugin.php:241
 msgid "Only a site administrator can install it, so please let them know."
 msgstr ""
 
-#: src/MCP/AdapterPlugin.php:235
-msgid "Albert, the plugin connecting you to this site, needs the MCP Adapter plugin from WordPress.org. Albert still works for now, but a coming update will require it. Plugin installs are switched off on this site, so tell the user a site administrator needs to look at it."
+#. translators: %s: Albert version number.
+#: src/MCP/AdapterPlugin.php:253
+#, php-format
+msgid "Albert, the plugin connecting you to this site, needs the MCP Adapter plugin from WordPress.org. Everything works now, but from Albert %s you cannot connect to this site without that plugin. Tell the user this once in this conversation."
 msgstr ""
 
-#: src/MCP/AdapterPlugin.php:239
-msgid "Albert, the plugin connecting you to this site, needs the MCP Adapter plugin to be active. It is installed but switched off. Albert still works for now, but a coming update will require it. Tell the user to open Albert > Dashboard in their WordPress admin and choose \"Activate MCP Adapter\"."
+#: src/MCP/AdapterPlugin.php:262
+msgid "It is installed but switched off: they can open Albert > Dashboard in their WordPress admin and choose \"Activate MCP Adapter\"."
 msgstr ""
 
-#: src/MCP/AdapterPlugin.php:240
-msgid "Albert, the plugin connecting you to this site, needs the MCP Adapter plugin from WordPress.org. Albert still works for now, but a coming update will require it. Tell the user to open Albert > Dashboard in their WordPress admin and choose \"Install and activate MCP Adapter\"."
+#: src/MCP/AdapterPlugin.php:263
+msgid "They can open Albert > Dashboard in their WordPress admin and choose \"Install and activate MCP Adapter\"."
 msgstr ""
 
 #: src/MCP/BlockTypesResource.php:73
@@ -4960,13 +5018,13 @@ msgid "No assistant has connected yet."
 msgstr ""
 
 #. translators: %s: MCP tool name, such as albert-view-image. execute-ability is a tool name: keep it as it is.
-#: src/MCP/DirectTools.php:114
+#: src/MCP/DirectTools.php:115
 #, php-format
 msgid "Call it as its own tool, %s, not through execute-ability."
 msgstr ""
 
 #. translators: %s: MCP tool name, such as albert-view-image.
-#: src/MCP/DirectTools.php:283
+#: src/MCP/DirectTools.php:305
 #, php-format
 msgid "Call the %s tool itself, not through execute-ability: only there does its image reach you as a picture."
 msgstr ""
@@ -4979,72 +5037,72 @@ msgid_plural "Albert, the plugin connecting you to this site, found %1$d new abi
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/MCP/Server.php:492
+#: src/MCP/Server.php:495
 msgid "Albert MCP Server"
 msgstr ""
 
-#: src/MCP/Server.php:493
+#: src/MCP/Server.php:496
 msgid "MCP server for AI assistants to interact with WordPress"
 msgstr ""
 
-#: src/MCP/Server.php:569
+#: src/MCP/Server.php:572
 msgid "OAuth Bearer token required. Include an Authorization header with a valid Bearer token."
 msgstr ""
 
 #. translators: %s: invalid URL returned by the filter
-#: src/MCP/Server.php:684
+#: src/MCP/Server.php:687
 #, php-format
 msgid "Filter returned an invalid URL: %s. Falling back to rest_url()."
 msgstr ""
 
-#: src/MCP/Server.php:727
+#: src/MCP/Server.php:730
 msgctxt "completes: which Albert can not use: ..."
 msgid "it doesn't start with http:// or https://"
 msgstr ""
 
-#: src/MCP/Server.php:728
+#: src/MCP/Server.php:731
 msgctxt "completes: which Albert can not use: ..."
 msgid "it is not a valid web address"
 msgstr ""
 
-#: src/MCP/Server.php:729
+#: src/MCP/Server.php:732
 msgctxt "completes: which Albert can not use: ..."
 msgid "it has no host name"
 msgstr ""
 
-#: src/MCP/Server.php:730
+#: src/MCP/Server.php:733
 msgctxt "completes: which Albert can not use: ..."
 msgid "it contains a user name or password"
 msgstr ""
 
-#: src/MCP/Server.php:731
+#: src/MCP/Server.php:734
 msgctxt "completes: which Albert can not use: ..."
 msgid "it is an IPv6 address"
 msgstr ""
 
-#: src/MCP/Server.php:732
+#: src/MCP/Server.php:735
 msgctxt "completes: which Albert can not use: ..."
 msgid "its host name contains a character a host name can't have"
 msgstr ""
 
-#: src/MCP/Server.php:733
+#: src/MCP/Server.php:736
 msgctxt "completes: which Albert can not use: ..."
 msgid "this server can't look up its host name"
 msgstr ""
 
-#: src/MCP/Server.php:734
+#: src/MCP/Server.php:737
 msgctxt "completes: which Albert can not use: ..."
 msgid "it points to a private or local network address"
 msgstr ""
 
 #. translators: %d: the port number in the address.
-#: src/MCP/Server.php:737
+#: src/MCP/Server.php:740
 #, php-format
 msgctxt "completes: which Albert can not use: ..."
 msgid "it uses port %d, which WordPress doesn't allow"
 msgstr ""
 
-#: src/MCP/Server.php:740
+#: src/MCP/Server.php:743
 msgctxt "completes: which Albert can not use: ..."
 msgid "WordPress doesn't accept it as a safe address"
 msgstr ""
@@ -5722,11 +5780,11 @@ msgstr ""
 msgid "AI assistants cannot connect to this site yet."
 msgstr ""
 
-#: src/OAuth/Repositories/ClientRepository.php:585
+#: src/OAuth/Repositories/ClientRepository.php:588
 msgid "Your assistant"
 msgstr ""
 
-#: src/OAuth/Repositories/ClientRepository.php:667
+#: src/OAuth/Repositories/ClientRepository.php:669
 msgid "Unknown assistant"
 msgstr ""
 
@@ -5984,13 +6042,13 @@ msgid "Switched to %1$s, but this did not carry over: %2$s. Set it by hand, or u
 msgstr ""
 
 #: assets/src/abilities/AbilitiesApp.jsx:942
-#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:72
+#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:138
 #: assets/src/skills/SkillList.jsx:170
 msgid "Enable"
 msgstr ""
 
 #: assets/src/abilities/AbilitiesApp.jsx:950
-#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:83
+#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:149
 #: assets/src/skills/SkillList.jsx:181
 msgid "Disable"
 msgstr ""
@@ -6065,39 +6123,55 @@ msgstr ""
 msgid "Disable every ability? None will be available through Albert’s MCP endpoint until you enable them again."
 msgstr ""
 
-#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:27
-msgid "Advanced permissions"
+#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:36
+msgid "Albert Premium Service is active, but its permissions editor did not load. Reinstall Albert Premium Service to fix it. Rules you saved earlier still apply."
 msgstr ""
 
-#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:33
-msgid "(Premium)"
+#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:41
+msgid "Albert Premium Service is installed but switched off on this site. Switch it on to set advanced permissions."
 msgstr ""
 
-#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:45
-msgid "Allow only specific roles or users"
+#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:46
+msgid "Albert Premium Service is installed but switched off on this site. Ask your network administrator to switch it on."
 msgstr ""
 
 #: assets/src/abilities/AdvancedPermissionsUpsell.jsx:51
+msgid "Albert Premium Service is installed but switched off. Ask an administrator to switch it on."
+msgstr ""
+
+#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:77
+msgid "Advanced permissions"
+msgstr ""
+
+#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:83
+msgid "(Premium)"
+msgstr ""
+
+#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:111
+msgid "Allow only specific roles or users"
+msgstr ""
+
+#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:117
 msgid "Block everyone else automatically"
 msgstr ""
 
-#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:59
+#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:125
 msgid "Example"
 msgstr ""
 
-#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:75
+#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:141
 msgid "when role is"
 msgstr ""
 
-#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:78
+#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:144
 msgid "Editor"
 msgstr ""
 
-#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:86
+#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:152
 msgid "when user is"
 msgstr ""
 
-#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:101
+#: assets/src/abilities/AdvancedPermissionsUpsell.jsx:167
 msgid "Upgrade to Premium"
 msgstr ""
 
