@@ -17,9 +17,11 @@ hyphenated name, and nothing ever read the dotted one. It has been deleted.
 | `screenshot-1.jpg` | Dashboard |
 | `screenshot-2.jpg` | Connections |
 | `screenshot-3.jpg` | Abilities |
-| `screenshot-4.jpg` | Approvals, with a review open |
-| `screenshot-5.jpg` | Skills |
-| `screenshot-6.jpg` | Context |
+| `screenshot-4.jpg` | Abilities, the review list for new ones |
+| `screenshot-5.jpg` | Approvals, with a review open |
+| `screenshot-6.jpg` | Notifications, opened on the Skills screen |
+| `screenshot-7.jpg` | Skills |
+| `screenshot-8.jpg` | Context |
 
 Captions live in `readme.txt` under `== Screenshots ==`, one line per file, in
 this order. WordPress.org pairs them by position, so adding a screenshot means
@@ -47,7 +49,7 @@ Use a headless browser with a 1280x960 viewport, so nothing needs resizing.
 - **A clean site.** Only Albert and the MCP Adapter plugin, admin in English, avatars off, no notices.
 - **Let Albert fill the screens.** Connect a few assistants and have them do some work, so activity and
   approvals are real output.
-- **Nothing that looks broken.** No failed actions and nothing under Needs your attention. One blocked
+- **Nothing that looks broken.** No failed actions, and warnings only on screenshots 4 and 6. One blocked
   delete is fine: it shows safe mode.
 - The Abilities screen is searched for "post", so Write and Destructive both show.
 

@@ -145,9 +145,11 @@ On the [WordPress.org support forums](https://wordpress.org/support/plugin/alber
 1. Dashboard: your connected assistants, what they did recently, and what needs a decision from you
 2. Connections: who may connect, and which assistants are connected right now
 3. Abilities: everything an assistant can do, labelled Read, Write or Destructive, each with its own switch
-4. Approvals: permanent deletes and other risky changes wait here until you decide
-5. Skills: short guides that teach your assistant how you work, Albert's and your own
-6. Context: your instructions, and exactly what Albert tells an assistant about your site
+4. Review new abilities: what an update or another plugin adds stays off until you decide
+5. Approvals: permanent deletes and other risky changes wait here until you decide
+6. Notifications: problems and warnings in one place, on every Albert screen
+7. Skills: short guides that teach your assistant how you work, Albert's and your own
+8. Context: your instructions, and exactly what Albert tells an assistant about your site
 
 == Changelog ==
 
