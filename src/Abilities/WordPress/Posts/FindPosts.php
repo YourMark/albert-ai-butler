@@ -309,8 +309,7 @@ class FindPosts extends BaseAbility {
 		foreach ( $data as $post_data ) {
 			$post = get_post( (int) $post_data['id'] );
 			// Core REST blanks protected content, but it is re-read raw here.
-			$withheld    = $post && ProtectedContent::is_withheld( $post );
-			$raw_content = $post && ! $withheld ? $post->post_content : '';
+			$raw_content = $post ? ProtectedContent::for_reader( $post ) : '';
 
 			$posts[] = array_merge(
 				[

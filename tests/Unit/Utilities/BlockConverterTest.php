@@ -523,4 +523,23 @@ class BlockConverterTest extends TestCase {
 
 		$this->assertSame( $converter->convert(), $converter->convert() );
 	}
+
+	public function test_wrapped_text_keeps_its_words_apart(): void {
+		$result = ( new BlockConverter( "<p>One.  Two wraps\r\n   here <strong>a</strong>  <em>b</em></p>" ) )->convert();
+
+		$this->assertStringContainsString( '<p>One. Two wraps here <strong>a</strong> <em>b</em></p>', $result );
+	}
+
+	public function test_preformatted_text_keeps_its_whitespace(): void {
+		$code   = "function a() {\n    return 1;\n}\n\necho a();";
+		$result = ( new BlockConverter( "<p>x</p><pre><code>{$code}</code></pre>" ) )->convert();
+
+		$this->assertStringContainsString( $code, $result );
+	}
+
+	public function test_indented_list_markup_gets_no_stray_spaces(): void {
+		$result = ( new BlockConverter( "<ul>\n    <li>One</li>\n    <li>Two</li>\n  </ul>" ) )->convert();
+
+		$this->assertSame( ( new BlockConverter( '<ul><li>One</li><li>Two</li></ul>' ) )->convert(), $result );
+	}
 }

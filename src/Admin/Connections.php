@@ -2174,12 +2174,12 @@ class Connections implements Hookable {
 					t.client_id,
 					MAX(t.id) as id,
 					COALESCE(c.label, c.name, 'Unknown') as client_name,
-					MIN( UNIX_TIMESTAMP( t.created_at ) ) as first_connected_ts
+					MIN( t.created_at ) as first_connected_at
 				FROM %i t
 				LEFT JOIN %i c ON t.client_id = c.client_id
 				WHERE t.user_id = %d AND t.revoked = 0
 				GROUP BY t.client_id, c.label, c.name
-				ORDER BY first_connected_ts DESC",
+				ORDER BY first_connected_at DESC",
 				$tables['access_tokens'],
 				$tables['clients'],
 				$user_id
@@ -2254,7 +2254,7 @@ class Connections implements Hookable {
 													printf(
 														/* translators: %s: human-readable time difference. */
 														esc_html__( 'Connected %s', 'albert-ai-butler' ),
-														esc_html( $this->format_ago( $session->first_connected_ts ) )
+														esc_html( $this->format_ago( (int) strtotime( $session->first_connected_at . ' UTC' ) ) )
 													);
 													?>
 												</span>

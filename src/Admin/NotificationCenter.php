@@ -44,7 +44,7 @@ class NotificationCenter implements Hookable {
 	/**
 	 * The ajax action that dismisses a warning, which doubles as its nonce name.
 	 *
-	 * @since 1.4.0
+	 * @since 1.7.0
 	 * @var string
 	 */
 	public const DISMISS_ACTION = 'albert_dismiss_attention';
@@ -85,6 +85,7 @@ class NotificationCenter implements Hookable {
 	 * This request's notifications, built on first use.
 	 *
 	 * @var NotificationSet|null
+	 * @since 1.7.0
 	 */
 	private static ?NotificationSet $current = null;
 
@@ -180,6 +181,7 @@ class NotificationCenter implements Hookable {
 	 * The locale's thousands separator, as number_format_i18n() uses it.
 	 *
 	 * @return string
+	 * @since 1.7.0
 	 */
 	private static function thousands_separator(): string {
 		global $wp_locale;
@@ -379,6 +381,7 @@ class NotificationCenter implements Hookable {
 	 * @param string $action Nonce action.
 	 *
 	 * @return void
+	 * @since 1.7.0
 	 */
 	private function guard( string $action ): void {
 		if ( ! current_user_can( self::CAPABILITY ) ) {

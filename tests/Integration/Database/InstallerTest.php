@@ -435,6 +435,29 @@ class InstallerTest extends TestCase {
 	}
 
 	/**
+	 * A site that ran a 1.7.0 beta did the 1.7.0 steps then; they must not run again and undo a choice made since.
+	 *
+	 * @return void
+	 */
+	public function test_the_1_7_0_steps_do_not_run_again_after_a_beta(): void {
+		$user = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		update_user_meta( $user, 'albert_dismissed_attention', [ 'skills-unreachable' => time() ] );
+		update_option( 'albert_abilities_saved', true );
+		delete_option( 'albert_known_abilities' );
+		update_option( 'albert_disabled_abilities', [] );
+		update_option( Installer::VERSION_OPTION, '1.7.0-beta1' );
+
+		Installer::maybe_upgrade();
+
+		$this->assertFalse( get_option( 'albert_dismissed_attention_legacy' ) );
+		$this->assertSame( [], get_option( 'albert_disabled_abilities' ) );
+		$this->assertSame( (string) ALBERT_VERSION, get_option( Installer::VERSION_OPTION ) );
+
+		delete_option( 'albert_abilities_saved' );
+		delete_option( 'albert_disabled_abilities' );
+	}
+
+	/**
 	 * A partially-migrated entry (an interrupted upgrade, or one from an
 	 * earlier development build of this shape) has its missing fields
 	 * filled in without disturbing the ones already correct.

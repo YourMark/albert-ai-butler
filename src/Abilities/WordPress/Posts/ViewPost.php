@@ -234,7 +234,7 @@ class ViewPost extends BaseAbility {
 			$options['limit'] = max( 0, (int) $args['limit'] );
 		}
 		$withheld    = ProtectedContent::is_withheld( $post );
-		$content     = ContentFormatter::build( $withheld ? '' : $post->post_content, $format, $options );
+		$content     = ContentFormatter::build( ProtectedContent::for_reader( $post ), $format, $options );
 		$post_format = get_post_format( $post );
 
 		return [

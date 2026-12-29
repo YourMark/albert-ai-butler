@@ -72,7 +72,7 @@ jobs:
 
       - name: Build admin assets
         # Compiles the React admin apps into assets/build/ (gitignored).
-        # The "Copy plugin files" step ships it via `cp -r assets`.
+        # The "Copy plugin files" step ships it.
         run: |
           npm ci
           npm run build
@@ -116,6 +116,10 @@ jobs:
             lib/mcp-adapter/vendor/composer/jetpack_autoload_classmap.php \
             assets/build/js \
             skills/block-editor/SKILL.md \
+            skills/media-alt-text/SKILL.md \
+            skills/menus/SKILL.md \
+            assets/css/admin-data-views.css \
+            src/OAuth/Server/openssl.cnf \
             assets/claude-desktop/bridge.mjs \
             assets/claude-desktop/proxy.mjs \
             assets/claude-desktop/oauth.mjs \

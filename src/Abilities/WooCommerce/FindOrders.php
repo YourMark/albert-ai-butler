@@ -174,6 +174,8 @@ class FindOrders extends BaseAbility {
 			'orderby'  => sanitize_key( $args['orderby'] ?? 'date' ),
 			'order'    => strtoupper( sanitize_key( $args['order'] ?? 'DESC' ) ),
 			'paginate' => true,
+			// WooCommerce's default types include refunds, which have no customer.
+			'type'     => array_values( array_diff( wc_get_order_types( 'view-orders' ), [ 'shop_order_refund' ] ) ),
 		];
 
 		if ( ! empty( $args['status'] ) && $args['status'] !== 'any' ) {

@@ -34,6 +34,7 @@ class PatternCatalog {
 	 * Registered patterns, injected for tests or read lazily from the registry.
 	 *
 	 * @var array<int, array<string, mixed>>|null
+	 * @since 1.5.0
 	 */
 	private ?array $registered;
 
@@ -41,6 +42,7 @@ class PatternCatalog {
 	 * User patterns (wp_block posts), injected for tests or read lazily.
 	 *
 	 * @var array<int, array<string, mixed>>|null
+	 * @since 1.5.0
 	 */
 	private ?array $user;
 

@@ -42,6 +42,7 @@ abstract class AbstractReactPage implements Hookable {
 	 * list on Abilities, and the toolbar controls and pagination both screens share.
 	 *
 	 * @var string
+	 * @since 1.7.0
 	 */
 	private const DATAVIEWS_STYLESHEET = 'assets/css/admin-data-views.css';
 
@@ -139,6 +140,8 @@ abstract class AbstractReactPage implements Hookable {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	public function register_hooks(): void {
 		add_action( 'admin_menu', [ $this, 'add_menu_page' ], $this->menu_position() );

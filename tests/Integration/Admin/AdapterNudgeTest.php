@@ -10,6 +10,7 @@
 namespace Albert\Tests\Integration\Admin;
 
 use Albert\Admin\AdapterNudge;
+use Albert\Admin\Dashboard\Attention;
 use Albert\MCP\AdapterPlugin;
 use Albert\MCP\AdapterSource;
 use Albert\MCP\DiscoveryContext;
@@ -125,9 +126,46 @@ class AdapterNudgeTest extends TestCase {
 
 		$this->assertSame( 'warning', $item['tone'] );
 		$this->assertFalse( $item['dismissible'], 'It clears itself once the plugin is active.' );
+		$this->assertSame( 'Install the MCP Adapter plugin before Albert 1.8.0', $item['title'] );
+		$this->assertStringContainsString( 'Albert 1.8.0 will not. Without the plugin, your assistants cannot connect', $item['detail'] );
 		$this->assertSame( 'Install and activate MCP Adapter', $item['action']['label'] );
 		$this->assertStringContainsString( 'update.php?action=install-plugin&plugin=mcp-adapter', html_entity_decode( $item['action']['url'] ) );
 		$this->assertSame( is_multisite() ? [] : [ 'data-albert-adapter-install' => 'install' ], $item['action']['attributes'] );
+	}
+
+	/**
+	 * It leads the warnings, but stays below a real problem.
+	 *
+	 * @return void
+	 */
+	public function test_it_leads_the_warnings_below_problems(): void {
+		wp_set_current_user( $this->admin_id );
+		// Plain permalinks are a problem of their own.
+		update_option( 'permalink_structure', '/%postname%/' );
+		$others = static fn( array $items ): array => array_merge(
+			$items,
+			[
+				[
+					'id'    => 'other-warning',
+					'tone'  => 'warning',
+					'title' => 'Other warning',
+				],
+				[
+					'id'    => 'real-problem',
+					'tone'  => 'danger',
+					'title' => 'Real problem',
+				],
+			]
+		);
+		add_filter( 'albert/dashboard/attention', $others, 5 );
+		( new AdapterNudge() )->register_hooks();
+
+		$ids = array_column( ( new Attention() )->items( $this->admin_id ), 'id' );
+
+		remove_filter( 'albert/dashboard/attention', $others, 5 );
+
+		$this->assertSame( [ 'real-problem', 'mcp-adapter-plugin' ], array_slice( $ids, 0, 2 ) );
+		$this->assertContains( 'other-warning', $ids );
 	}
 
 	/**
@@ -277,7 +315,7 @@ class AdapterNudgeTest extends TestCase {
 		$result = ( new AdapterNudge() )->run_test();
 
 		$this->assertSame( 'recommended', $result['status'] );
-		$this->assertSame( 'Install the MCP Adapter plugin', $result['label'] );
+		$this->assertSame( 'Install the MCP Adapter plugin before Albert 1.8.0', $result['label'] );
 		$this->assertStringContainsString( 'install-plugin', $result['actions'] );
 	}
 
@@ -297,6 +335,7 @@ class AdapterNudgeTest extends TestCase {
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
 		$for_editor = $context->add_context( [ 'abilities' => [ [ 'name' => 'albert/find-posts' ] ] ], [], DiscoveryContext::DISCOVERY_ABILITY, null, $server );
 
+		$this->assertStringContainsString( 'from Albert 1.8.0 you cannot connect to this site without that plugin', $for_admin['notice'] );
 		$this->assertStringContainsString( 'Install and activate MCP Adapter', $for_admin['notice'] );
 		$this->assertArrayNotHasKey( 'notice', $for_editor );
 	}

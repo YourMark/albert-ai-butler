@@ -94,6 +94,7 @@ class PendingAction {
 	 * @param int|null                  $decided_by   The user who approved or rejected, or null.
 	 * @param array<string, mixed>|null $result The execution outcome once approved, or null.
 	 * @param array<string, mixed>|null $target Snapshot of the affected object at stage time, or null.
+	 * @since 1.5.0
 	 */
 	public function __construct(
 		public readonly int $id,

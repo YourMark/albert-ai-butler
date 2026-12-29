@@ -207,9 +207,11 @@ class Installer {
 			}
 		}
 
-		// Abilities the previous release switched off as new lived only in a
-		// one-day transient; whatever is still in it goes on the review list.
-		if ( version_compare( $stored, '1.7.0', '<' ) ) {
+		// From 1.6.0 or older only. Gated on the first beta, not on 1.7.0: a site
+		// that ran a beta has done these, and what its owner chose since must stay.
+		if ( version_compare( $stored, '1.7.0-beta1', '<' ) ) {
+			// Abilities the previous release switched off as new lived only in a
+			// one-day transient; whatever is still in it goes on the review list.
 			self::migrate_new_abilities_transient();
 
 			self::migrate_attention_dismissals();

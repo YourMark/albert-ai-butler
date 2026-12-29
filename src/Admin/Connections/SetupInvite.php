@@ -138,7 +138,7 @@ class SetupInvite {
 			/* translators: %s: the recipient's display name. */
 			'greeting' => sprintf( __( 'Hi %s,', 'albert-ai-butler' ), $user->display_name ),
 			/* translators: 1: the administrator's display name, 2: the site title. */
-			'intro'    => sprintf( __( '%1$s has given you access to connect an AI assistant, like Claude, Codex or Cursor, to %2$s.', 'albert-ai-butler' ), $from->display_name, $site ),
+			'intro'    => sprintf( __( '%1$s has given you access to connect an AI assistant, like Claude, ChatGPT or Cursor, to %2$s.', 'albert-ai-butler' ), $from->display_name, $site ),
 			'action'   => __( 'Open the link and pick the app you use. Albert shows you the steps for it, one at a time.', 'albert-ai-butler' ),
 			'button'   => __( 'Connect your assistant', 'albert-ai-butler' ),
 			'url'      => ConnectPage::setup_url( $user ),

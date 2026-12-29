@@ -761,6 +761,18 @@ code.albert-flyin__card-value {
 	color: var(--albert-color-neutral);
 }
 
+/* Premium installed but not running here: a status line, not a pitch. */
+.albert-perms-upsell__status {
+	margin: 0;
+	font-size: 13px;
+	line-height: 1.5;
+	color: var(--albert-color-text);
+}
+
+.albert-perms-upsell > .components-button {
+	align-self: flex-start;
+}
+
 /* Tab content sits directly under the toggle; the panel's flex gap spaces it. */
 .albert-perms-upsell__custom {
 	display: flex;

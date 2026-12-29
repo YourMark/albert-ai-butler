@@ -31,6 +31,7 @@ class OptionNames {
 	 * Column collation per options table, as `[ charset, collation ]`.
 	 *
 	 * @var array<string, array{0: string, 1: string}>
+	 * @since 1.5.0
 	 */
 	private static array $collations = [];
 
@@ -38,6 +39,7 @@ class OptionNames {
 	 * Answers already given this request, keyed by table, name and list.
 	 *
 	 * @var array<string, string|null>
+	 * @since 1.5.0
 	 */
 	private array $found = [];
 
@@ -79,6 +81,7 @@ class OptionNames {
 	 *
 	 * @return string|null
 	 * @throws RuntimeException When the query fails.
+	 * @since 1.5.0
 	 */
 	private function ask( string $name, array $candidates ): ?string {
 		global $wpdb;
@@ -113,6 +116,7 @@ class OptionNames {
 	 *
 	 * @return array{0: string, 1: string}
 	 * @throws RuntimeException When it cannot be read.
+	 * @since 1.5.0
 	 */
 	private static function collation(): array {
 		global $wpdb;

@@ -1251,7 +1251,7 @@ export default function AbilitiesApp() {
 					<h1 className="albert-page__title">
 						{ __( 'Abilities', 'albert-ai-butler' ) }
 					</h1>
-					<p className="albert-page__description">
+					<div className="albert-page__description">
 						{ __(
 							'Choose which abilities are available through Albert’s MCP endpoint. Open an ability to review its schema and permissions.',
 							'albert-ai-butler'
@@ -1275,7 +1275,7 @@ export default function AbilitiesApp() {
 								) }
 							</p>
 						</InfoPopover>
-					</p>
+					</div>
 				</div>
 			</div>
 

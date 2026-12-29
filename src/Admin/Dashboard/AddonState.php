@@ -107,6 +107,20 @@ class AddonState {
 	}
 
 	/**
+	 * Whether the current user may switch a plugin on from this site's Plugins screen.
+	 *
+	 * On a network a site administrator usually may not, and the Plugins
+	 * screen then refuses them: they are told to ask instead of sent there.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @return bool
+	 */
+	public static function can_activate(): bool {
+		return current_user_can( 'activate_plugins' );
+	}
+
+	/**
 	 * The installed plugins, keyed by file.
 	 *
 	 * `get_plugins()` lives in an admin include that is not always loaded, and

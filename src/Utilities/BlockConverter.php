@@ -519,25 +519,29 @@ class BlockConverter {
 	/**
 	 * Collapse excessive whitespace in a block string.
 	 *
-	 * Embed blocks only collapse horizontal whitespace to preserve structure.
+	 * A run next to a block comment or a structural tag is only indentation and
+	 * goes; any other run separates words and becomes one space, as a browser
+	 * shows it. Preformatted text keeps all of it. Embed blocks only collapse
+	 * horizontal whitespace to preserve structure.
 	 *
 	 * @param string $block The block markup.
 	 * @return string Minified block markup.
 	 *
 	 * @since 1.1.0
+	 * @since 1.7.0 Keeps words apart and leaves preformatted text alone.
 	 */
 	protected function minify_block( string $block ): string {
-		if ( str_contains( $block, 'wp-block-embed' ) ) {
-			$pattern = '/(\h){2,}/s';
-		} else {
-			$pattern = '/(\s){2,}/s';
-		}
+		$run       = str_contains( $block, 'wp-block-embed' ) ? '\h{2,}' : '\s{2,}';
+		$keep      = '<(pre|textarea|script|style)\b.*?</\1\s*>(*SKIP)(*FAIL)';
+		$structure = '</?(?:ul|ol|li|table|thead|tbody|tfoot|tr|td|th|caption|colgroup|col|figure|figcaption|blockquote|div|p|h[1-6]|hr|br)\b[^>]*>';
 
-		if ( preg_match( $pattern, $block ) === 1 ) {
-			return preg_replace( $pattern, '', $block );
-		}
+		$result = preg_replace(
+			[ "~{$keep}|(?:-->|{$structure})\K{$run}|{$run}(?=<!--|{$structure})~is", "~{$keep}|{$run}~is" ],
+			[ '', ' ' ],
+			$block
+		);
 
-		return $block;
+		return $result ?? $block;
 	}
 
 	/**

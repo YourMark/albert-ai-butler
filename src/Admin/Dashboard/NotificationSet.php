@@ -27,8 +27,22 @@ final class NotificationSet {
 	 * @since 1.7.0
 	 */
 	public const BELL_PROBLEM = 'problem';
+
+	/**
+	 * Bell badge: only warnings.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
 	public const BELL_WARNING = 'warning';
-	public const BELL_NONE    = 'none';
+
+	/**
+	 * Bell badge: nothing to show.
+	 *
+	 * @since 1.7.0
+	 * @var string
+	 */
+	public const BELL_NONE = 'none';
 
 	/**
 	 * Build the set.

@@ -11,6 +11,7 @@ namespace Albert\MCP;
 
 defined( 'ABSPATH' ) || exit;
 
+use Albert\Logging\ExecutionLogMarker;
 use Albert\Contracts\Interfaces\Hookable;
 use Albert\Core\AbilitiesState;
 use WP_Error;
@@ -55,6 +56,7 @@ class DirectTools implements Hookable {
 		add_filter( 'mcp_adapter_pre_tool_call', [ $this, 'refuse_switched_off' ], 10, 4 );
 		add_action( 'albert/abilities/after_execute', [ self::class, 'note_failure' ], 10, 3 );
 		add_action( 'wp_ability_invoked', [ self::class, 'note_invoked' ], 10, 1 );
+		add_filter( 'wp_ability_validate_input', [ $this, 'note_input_error' ], PHP_INT_MAX, 3 );
 		add_filter( 'mcp_adapter_tool_call_result', [ $this, 'name_the_tool' ], 20, 5 );
 	}
 
@@ -131,7 +133,30 @@ class DirectTools implements Hookable {
 	public static function note_invoked( string $ability_name ): void {
 		if ( in_array( $ability_name, self::ABILITIES, true ) ) {
 			self::$reported[ $ability_name ] = true;
+			// Also by the tool's own name, which is all Albert Premium 1.1.0's handler compares.
+			ExecutionLogMarker::mark( str_replace( '/', '-', $ability_name ) );
 		}
+	}
+
+	/**
+	 * Remember a direct tool whose input was refused, which needs no log row.
+	 *
+	 * From MCP Adapter 0.7.2 that happens in the permission check, before the
+	 * ability is invoked.
+	 *
+	 * @param mixed  $validity     Whether the input is valid, or a WP_Error.
+	 * @param mixed  $input        The input (unused).
+	 * @param string $ability_name The ability.
+	 *
+	 * @return mixed The validity, unchanged.
+	 * @since 1.7.0
+	 */
+	public function note_input_error( $validity, $input, string $ability_name ): mixed { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- Hook signature.
+		if ( $validity === false || is_wp_error( $validity ) ) {
+			self::note_invoked( $ability_name );
+		}
+
+		return $validity;
 	}
 
 	/**

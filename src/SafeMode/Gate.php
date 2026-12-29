@@ -72,6 +72,7 @@ class Gate {
 	 * Wire the gate to its risk policy.
 	 *
 	 * @param RiskPolicy|null $risk Risk classifier; defaults to a fresh one.
+	 * @since 1.5.0
 	 */
 	public function __construct( ?RiskPolicy $risk = null ) {
 		$this->risk = $risk ?? new RiskPolicy();

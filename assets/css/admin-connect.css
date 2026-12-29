@@ -256,6 +256,12 @@
 	color: var(--albert-color-text-muted);
 }
 
+/* A grid's gap skips the legend, so it brings its own space. */
+.albert-connect__subgroup > .albert-connect__group {
+	margin: 0;
+	padding-block: var(--albert-space-300);
+}
+
 /* A choice card: the whole card is the label, so the target is large. */
 .albert-choice {
 	display: flex;

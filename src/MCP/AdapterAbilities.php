@@ -4,7 +4,7 @@
  *
  * @package Albert
  * @subpackage MCP
- * @since      1.4.3
+ * @since      1.5.0
  */
 
 namespace Albert\MCP;
@@ -27,14 +27,14 @@ use WP\MCP\Abilities\GetAbilityInfoAbility;
  * This fills the gap and never replaces: an ability or category already registered,
  * by the adapter or by another plugin, is left alone.
  *
- * @since 1.4.3
+ * @since 1.5.0
  */
 class AdapterAbilities implements Hookable {
 
 	/**
 	 * The category the adapter files these abilities under.
 	 *
-	 * @since 1.4.3
+	 * @since 1.5.0
 	 * @var string
 	 */
 	const CATEGORY = 'mcp-adapter';
@@ -42,7 +42,7 @@ class AdapterAbilities implements Hookable {
 	/**
 	 * Hook priority. After the adapter's own (10), so it registers first whenever it registers at all.
 	 *
-	 * @since 1.4.3
+	 * @since 1.5.0
 	 * @var int
 	 */
 	const PRIORITY = 100;
@@ -50,7 +50,7 @@ class AdapterAbilities implements Hookable {
 	/**
 	 * The ability classes, keyed by the ability id each registers.
 	 *
-	 * @since 1.4.3
+	 * @since 1.5.0
 	 * @var array<string, class-string>
 	 */
 	const ABILITIES = [
@@ -63,7 +63,7 @@ class AdapterAbilities implements Hookable {
 	 * Register WordPress hooks.
 	 *
 	 * @return void
-	 * @since 1.4.3
+	 * @since 1.5.0
 	 */
 	public function register_hooks(): void {
 		add_action( 'wp_abilities_api_categories_init', [ $this, 'register_category' ], self::PRIORITY );
@@ -74,7 +74,7 @@ class AdapterAbilities implements Hookable {
 	 * Register the `mcp-adapter` category if it is missing.
 	 *
 	 * @return void
-	 * @since 1.4.3
+	 * @since 1.5.0
 	 */
 	public function register_category(): void {
 		if ( ! function_exists( 'wp_register_ability_category' ) || wp_has_ability_category( self::CATEGORY ) ) {
@@ -95,7 +95,7 @@ class AdapterAbilities implements Hookable {
 	 * Register each missing ability through the adapter's own class.
 	 *
 	 * @return void
-	 * @since 1.4.3
+	 * @since 1.5.0
 	 */
 	public function register_abilities(): void {
 		if ( ! function_exists( 'wp_register_ability' ) || ! wp_has_ability_category( self::CATEGORY ) ) {

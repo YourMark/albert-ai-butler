@@ -93,7 +93,8 @@ class BlockTreeEditor {
 				$replacement = $new_block;
 				$target      = $siblings[ $actual_index ];
 
-				if ( $keep_children && ! empty( $target['innerBlocks'] ) && is_array( $target['innerBlocks'] ) ) {
+				// Children the caller sent inside the block's `html` replace the old ones.
+				if ( $keep_children && empty( $replacement['innerBlocks'] ) && ! empty( $target['innerBlocks'] ) && is_array( $target['innerBlocks'] ) ) {
 					// Kept children need a wrapper to sit in. Under a leaf they would land
 					// inside its markup (a heading's <h2>); under a wrapper the serializer
 					// could not build (an untemplated cover) they would be stored bare
@@ -606,6 +607,10 @@ class BlockTreeEditor {
 			// wrapper, not after its closing tag.
 			$chunk = $strings[0] ?? '';
 			$split = strrpos( $chunk, '</' );
+			// A quote's citation follows its children.
+			if ( ( $node['blockName'] ?? null ) === 'core/quote' && preg_match( '~<cite\b[^>]*>.*</cite>\s*</blockquote>\s*$~s', $chunk, $cite, PREG_OFFSET_CAPTURE ) === 1 ) {
+				$split = $cite[0][1];
+			}
 			if ( $split !== false ) {
 				$before = substr( $chunk, 0, $split );
 				$after  = substr( $chunk, $split );

@@ -300,7 +300,7 @@ final class ContentQueryFields extends BaseCoreAbilityExtension {
 	 * @since 1.7.0
 	 */
 	private static function content( WP_Post $post, array $formats, array $options ): array {
-		$built = ContentFormatter::build( ProtectedContent::is_withheld( $post ) ? '' : $post->post_content, $formats, $options );
+		$built = ContentFormatter::build( ProtectedContent::for_reader( $post ), $formats, $options );
 
 		$renamed = [
 			'content' => 'markup',

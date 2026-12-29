@@ -80,7 +80,8 @@ class AdapterNudge implements Hookable {
 	/**
 	 * Add the Dashboard item.
 	 *
-	 * A warning rather than danger: Albert works today on its own copy.
+	 * A warning rather than danger: Albert works today on its own copy. First
+	 * in the list, so it leads the warnings: this one has a deadline.
 	 *
 	 * @param mixed $items Attention items so far.
 	 *
@@ -94,7 +95,7 @@ class AdapterNudge implements Hookable {
 
 		$can_fix = AdapterPlugin::current_user_can_fix();
 
-		$items[] = [
+		$item = [
 			'id'          => 'mcp-adapter-plugin',
 			'tone'        => 'warning',
 			'title'       => AdapterPlugin::title(),
@@ -110,6 +111,8 @@ class AdapterNudge implements Hookable {
 				: null,
 			'dismissible' => false,
 		];
+
+		array_unshift( $items, $item );
 
 		return $items;
 	}

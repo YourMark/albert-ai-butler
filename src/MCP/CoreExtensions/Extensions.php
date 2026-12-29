@@ -198,7 +198,8 @@ class Extensions implements Hookable {
 	 * Take the extra input out of an extended execute-ability call, so core gets only its own.
 	 *
 	 * Runs after the meta-tool's permission check, which only reads core's
-	 * filters. Invalid extra input refuses the call before anything runs.
+	 * filters; {@see \Albert\MCP\InputErrors} lets the extra input past it.
+	 * Invalid extra input refuses the call before anything runs.
 	 *
 	 * @param mixed  $args      The meta-tool arguments.
 	 * @param string $tool_name The tool called.

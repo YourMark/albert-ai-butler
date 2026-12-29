@@ -12,6 +12,7 @@ use Albert\Abilities\WooCommerce\ViewCustomer;
 use Albert\Abilities\WordPress\Users\FindUsers;
 use Albert\Abilities\WordPress\Users\ViewUser;
 use Albert\Core\UserDetails;
+use Albert\OAuth\Server\ConnectionContext;
 use Albert\Tests\TestCase;
 
 /**
@@ -196,6 +197,40 @@ class UserDetailsTest extends TestCase {
 		} finally {
 			remove_role( 'albert_lister' );
 		}
+	}
+
+	/**
+	 * A customer search does not confirm an address that privacy mode masks.
+	 *
+	 * @return void
+	 */
+	public function test_a_customer_search_follows_privacy_mode(): void {
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			$this->markTestSkipped( 'WooCommerce is not active.' );
+		}
+
+		self::factory()->user->create(
+			[
+				'role'         => 'customer',
+				'user_login'   => 'kimklant',
+				'display_name' => 'Kim Klant',
+				'user_email'   => 'kim@shop.test',
+			]
+		);
+		wp_set_current_user( self::create_full_administrator() );
+		ConnectionContext::set( 'client-1' );
+		$total = static fn( string $term ): int => ( new FindCustomers() )->execute( [ 'search' => $term ] )['total'];
+
+		try {
+			update_option( 'albert_privacy_mode', 'balanced' );
+			$this->assertSame( 0, $total( '@shop.test' ) );
+			$this->assertSame( 1, $total( 'kim@shop.test' ), 'A complete address still finds the customer.' );
+			$this->assertSame( 1, $total( 'Kim K' ) );
+		} finally {
+			ConnectionContext::reset();
+		}
+
+		$this->assertSame( 1, $total( '@shop.test' ), 'Outside a connection nothing changes.' );
 	}
 
 	/**

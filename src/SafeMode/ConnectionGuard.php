@@ -164,6 +164,7 @@ class ConnectionGuard implements Hookable {
 	 * Wire the guard.
 	 *
 	 * @param OptionNames|null $names Name matcher; defaults to a fresh one.
+	 * @since 1.5.0
 	 */
 	public function __construct( ?OptionNames $names = null ) {
 		$this->names = $names ?? new OptionNames();

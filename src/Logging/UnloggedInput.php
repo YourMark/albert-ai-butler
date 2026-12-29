@@ -34,8 +34,10 @@ final class UnloggedInput {
 	 * @var array<string, list<string>>
 	 */
 	public const KEYS = [
-		'albert/find-users' => [ 'search' ],
-		'core/users-query'  => [ 'where.search' ],
+		'albert/find-users'         => [ 'search' ],
+		'albert/find-comments'      => [ 'search' ],
+		'albert/woo-find-customers' => [ 'search' ],
+		'core/users-query'          => [ 'where.search' ],
 	];
 
 	/**

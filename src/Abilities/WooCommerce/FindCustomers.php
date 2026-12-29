@@ -14,6 +14,9 @@ defined( 'ABSPATH' ) || exit;
 use Albert\Abstracts\BaseAbility;
 use Albert\Core\Annotations;
 use Albert\Core\UserDetails;
+use Albert\OAuth\Server\ConnectionContext;
+use Albert\Privacy\PrivacyMode;
+use Albert\Privacy\UserSearch;
 use WP_Error;
 use WP_User_Query;
 
@@ -119,6 +122,10 @@ class FindCustomers extends BaseAbility {
 				],
 				'total'       => [ 'type' => 'integer' ],
 				'total_pages' => [ 'type' => 'integer' ],
+				'notice'      => [
+					'type'        => 'string',
+					'description' => 'Why the search did not look at everything, such as email addresses.',
+				],
 			],
 			'required'   => [ 'customers', 'total' ],
 		];
@@ -169,6 +176,20 @@ class FindCustomers extends BaseAbility {
 			$query_args['search_columns'] = [ 'user_login', 'user_email', 'user_nicename', 'display_name' ];
 		}
 
+		// As Find Users: what privacy mode masks, a search or the order must not tell.
+		$plan     = empty( $args['search'] ) ? null : UserSearch::plan( sanitize_text_field( $args['search'] ), null, $this->id );
+		$restrict = null;
+		if ( $plan !== null && $plan['restricted'] ) {
+			$restrict = static function ( WP_User_Query $query ) use ( $plan, &$restrict ): void {
+				remove_action( 'pre_get_users', $restrict, PHP_INT_MAX );
+				UserSearch::apply( $query, $plan );
+			};
+			add_action( 'pre_get_users', $restrict, PHP_INT_MAX );
+		}
+		if ( $query_args['orderby'] === 'email' && ConnectionContext::client_id() !== null && PrivacyMode::resolve() !== PrivacyMode::Off ) {
+			$query_args['orderby'] = 'registered';
+		}
+
 		$user_query = new WP_User_Query( $query_args );
 		$users      = $user_query->get_results();
 		$total      = $user_query->get_total();
@@ -187,10 +208,16 @@ class FindCustomers extends BaseAbility {
 			];
 		}
 
-		return [
+		$output = [
 			'customers'   => $customers,
 			'total'       => $total,
 			'total_pages' => (int) ceil( $total / $per_page ),
 		];
+
+		if ( $plan !== null && $plan['notice'] !== '' ) {
+			$output['notice'] = $plan['notice'];
+		}
+
+		return $output;
 	}
 }

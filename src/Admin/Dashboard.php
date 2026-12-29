@@ -712,6 +712,40 @@ class Dashboard implements Hookable {
 	}
 
 	/**
+	 * A link to switch an installed add-on on, or who to ask when the user may not.
+	 *
+	 * On a network a site administrator usually cannot activate plugins, and
+	 * the Plugins screen would refuse them.
+	 *
+	 * @param string $name    The add-on's name.
+	 * @param string $classes Classes for the link.
+	 *
+	 * @return void
+	 * @since 1.7.0
+	 */
+	private function render_switch_on( string $name, string $classes ): void {
+		if ( AddonState::can_activate() ) {
+			printf(
+				'<a class="%1$s" href="%2$s">%3$s</a>',
+				esc_attr( $classes ),
+				esc_url( AddonState::activation_url( $name ) ),
+				esc_html__( 'Switch it on', 'albert-ai-butler' )
+			);
+
+			return;
+		}
+
+		printf(
+			'<p>%s</p>',
+			esc_html(
+				is_multisite()
+					? __( 'Ask your network administrator to switch it on.', 'albert-ai-butler' )
+					: __( 'Ask an administrator to switch it on.', 'albert-ai-butler' )
+			)
+		);
+	}
+
+	/**
 	 * The recent-activity card: Free's whole logging surface, alongside the
 	 * per-ability "last run" line on the Abilities screen.
 	 *
@@ -815,9 +849,7 @@ class Dashboard implements Hookable {
 						<li><?php esc_html_e( 'See what was sent and what came back, errors included', 'albert-ai-butler' ); ?></li>
 					</ul>
 					<?php if ( $premium_installed ) { ?>
-						<a class="button albert-upsell-cta__button" href="<?php echo esc_url( AddonState::activation_url( 'Albert Premium Service' ) ); ?>">
-							<?php esc_html_e( 'Switch it on', 'albert-ai-butler' ); ?>
-						</a>
+						<?php $this->render_switch_on( 'Albert Premium Service', 'button albert-upsell-cta__button' ); ?>
 					<?php } else { ?>
 						<a class="button button-primary albert-upsell-cta__button" href="<?php echo esc_url( 'https://albertwp.com/add-ons/premium-service/' ); ?>" target="_blank" rel="noopener noreferrer">
 							<?php esc_html_e( 'Keep your full history', 'albert-ai-butler' ); ?>
@@ -1089,9 +1121,7 @@ class Dashboard implements Hookable {
 				</p>
 				<div class="albert-recommend__actions">
 					<?php if ( ( $addon['state'] ?? '' ) === AddonState::INACTIVE ) { ?>
-						<a class="button" href="<?php echo esc_url( AddonState::activation_url( (string) $addon['name'] ) ); ?>">
-							<?php esc_html_e( 'Switch it on', 'albert-ai-butler' ); ?>
-						</a>
+						<?php $this->render_switch_on( (string) $addon['name'], 'button' ); ?>
 					<?php } else { ?>
 						<a class="button" href="<?php echo esc_url( (string) ( $addon['url'] ?? '' ) ); ?>" target="_blank" rel="noopener noreferrer">
 							<?php esc_html_e( 'See what it adds', 'albert-ai-butler' ); ?>

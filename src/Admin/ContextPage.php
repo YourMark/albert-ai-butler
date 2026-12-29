@@ -40,6 +40,8 @@ class ContextPage extends AbstractReactPage {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function asset_key(): string {
 		return 'context';
@@ -47,6 +49,8 @@ class ContextPage extends AbstractReactPage {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function menu_position(): int {
 		return Menu::POSITION_CONTEXT;
@@ -54,6 +58,8 @@ class ContextPage extends AbstractReactPage {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function screen_title(): string {
 		return __( 'Context', 'albert-ai-butler' );
@@ -61,6 +67,8 @@ class ContextPage extends AbstractReactPage {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function root_id(): string {
 		return 'albert-context-root';
@@ -68,6 +76,8 @@ class ContextPage extends AbstractReactPage {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function js_global(): string {
 		return 'albertContext';
@@ -75,6 +85,8 @@ class ContextPage extends AbstractReactPage {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function rest_suffix(): string {
 		return 'context';
@@ -82,6 +94,8 @@ class ContextPage extends AbstractReactPage {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.4.0
 	 */
 	protected function stylesheet(): array {
 		return [

@@ -525,4 +525,46 @@ class AnonymizerTest extends TestCase {
 
 		$this->assertSame( [ 'id' => 3 ], $out );
 	}
+
+	/**
+	 * Database rows are objects: what is in them is masked like any array.
+	 *
+	 * @return void
+	 */
+	public function test_objects_inside_the_result_are_masked(): void {
+		$unchanged = (object) [ 'total' => 3 ];
+		$empty     = new \stdClass();
+
+		$out = Anonymizer::anonymize(
+			[
+				'rows'  => [
+					(object) [
+						'user_email' => 'kim@example.test',
+					],
+				],
+				'stats' => $unchanged,
+				'meta'  => $empty,
+			]
+		);
+
+		$this->assertStringNotContainsString( 'kim@example.test', (string) wp_json_encode( $out ) );
+		$this->assertSame( $unchanged, $out['stats'] );
+		$this->assertSame( $empty, $out['meta'] );
+	}
+
+	/**
+	 * Payment data never goes through, also not inside an object with privacy off.
+	 *
+	 * @return void
+	 */
+	public function test_payment_data_inside_an_object_is_stripped(): void {
+		$GLOBALS['albert_test_filter_returns']['albert/privacy/payment_keys'] = [
+			'keys'     => [ 'card_number' ],
+			'prefixes' => [],
+		];
+
+		$out = Anonymizer::strip_payment_data( [ 'rows' => [ (object) [ 'card_number' => '123' ] ] ] );
+
+		$this->assertStringNotContainsString( '123', (string) wp_json_encode( $out ) );
+	}
 }

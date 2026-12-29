@@ -89,6 +89,7 @@ class AttentionItem {
 	 * @param array<string, mixed> $item Attention item.
 	 *
 	 * @return array{label: string, url: string, attributes: mixed}|null
+	 * @since 1.7.0
 	 */
 	private function action( array $item ): ?array {
 		$action = $item['action'] ?? null;
@@ -126,6 +127,7 @@ class AttentionItem {
 	 * @param int $timestamp Unix time.
 	 *
 	 * @return string
+	 * @since 1.7.0
 	 */
 	private function relative_date( int $timestamp ): string {
 		/* translators: %s: how long ago, from human_time_diff(), such as "3 hours" */
@@ -138,6 +140,7 @@ class AttentionItem {
 	 * @param int $timestamp Unix time.
 	 *
 	 * @return string
+	 * @since 1.7.0
 	 */
 	private function full_date( int $timestamp ): string {
 		return sprintf(
@@ -154,6 +157,7 @@ class AttentionItem {
 	 * @param mixed $attributes Attribute name => value.
 	 *
 	 * @return void
+	 * @since 1.7.0
 	 */
 	private function render_data_attributes( $attributes ): void {
 		if ( ! is_array( $attributes ) ) {

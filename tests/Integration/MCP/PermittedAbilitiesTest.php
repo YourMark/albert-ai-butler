@@ -170,6 +170,36 @@ class PermittedAbilitiesTest extends TestCase {
 	}
 
 	/**
+	 * WooCommerce's abilities for one product or order are listed for who runs the shop, not for a customer.
+	 *
+	 * Their permission check refuses everyone when asked without an ID.
+	 *
+	 * @return void
+	 */
+	public function test_woocommerce_abilities_for_one_item_stay_listed(): void {
+		$names = [ 'woocommerce/product-update', 'woocommerce/product-delete', 'woocommerce/order-add-note', 'woocommerce/order-update-status' ];
+		if ( ! class_exists( 'WooCommerce' ) || ! wp_has_ability( $names[0] ) ) {
+			$this->markTestSkipped( 'WooCommerce does not register its abilities here.' );
+		}
+
+		$this->connect_as( 'administrator' );
+		foreach ( $names as $name ) {
+			$this->assertTrue( PermittedAbilities::permits( $name ), $name );
+		}
+
+		// A rule of Albert Premium is an answer.
+		$deny = static fn() => new \WP_Error( 'albert_permission_denied', 'No.' );
+		add_filter( 'albert/abilities/check_permission', $deny );
+		$this->assertFalse( PermittedAbilities::permits( $names[0] ) );
+		remove_filter( 'albert/abilities/check_permission', $deny );
+
+		$this->connect_as( 'subscriber' );
+		foreach ( $names as $name ) {
+			$this->assertFalse( PermittedAbilities::permits( $name ), $name );
+		}
+	}
+
+	/**
 	 * The meta-tools stay listed: an assistant needs them to do anything.
 	 *
 	 * @return void
@@ -265,12 +295,18 @@ class PermittedAbilitiesTest extends TestCase {
 	}
 
 	/**
-	 * A check that cannot answer without input is hidden; `albert/mcp/ability_visible` can show it.
+	 * A check that cannot answer without input is listed for who works on the site.
+	 * Hidden from anyone else, where `albert/mcp/ability_visible` can show it.
 	 *
 	 * @return void
 	 */
-	public function test_a_check_that_needs_input_can_be_shown_with_a_filter(): void {
-		$this->connect_as( 'administrator' );
+	public function test_a_check_that_needs_input_is_listed_for_staff_and_by_filter(): void {
+		foreach ( [ 'administrator', 'author' ] as $role ) {
+			$this->connect_as( $role );
+			$this->assertTrue( PermittedAbilities::permits( self::NEEDS_ID ), $role );
+		}
+
+		$this->connect_as( 'subscriber' );
 		$this->assertFalse( PermittedAbilities::permits( self::NEEDS_ID ) );
 
 		$show = static fn( bool $visible, string $name ): bool => $name === self::NEEDS_ID ? true : $visible;

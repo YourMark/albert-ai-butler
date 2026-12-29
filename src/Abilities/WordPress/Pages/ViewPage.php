@@ -234,7 +234,7 @@ class ViewPage extends BaseAbility {
 			$options['limit'] = max( 0, (int) $args['limit'] );
 		}
 		$withheld = ProtectedContent::is_withheld( $page );
-		$content  = ContentFormatter::build( $withheld ? '' : $page->post_content, $format, $options );
+		$content  = ContentFormatter::build( ProtectedContent::for_reader( $page ), $format, $options );
 
 		return [
 			'page' => array_merge(
